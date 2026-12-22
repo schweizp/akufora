@@ -1,0 +1,305 @@
+# Pflichtenheft: Raumakustik-Simulation für Veranstaltungssäle
+
+Stand: 22.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+
+## Zielsetzung und Abgrenzung
+
+Die Applikation berechnet, wie Lautsprecher in einem gegebenen Veranstaltungssaal klingen: Direktschallpegel, Reflexionen, Nachhall und Sprachverständlichkeit auf den Publikumsflächen. Sie soll Planung und Einmessung von Beschallungsanlagen in Sälen von etwa 200 bis 20.000 m³ unterstützen; der größte derzeit betreute Saal hat rund 12.000 m³, der Rest ist Reserve.
+
+**Im Umfang (Vorschlag):**
+
+- Import und einfache Bearbeitung von 3D-Raummodellen
+- Platzierung und Ausrichtung von Lautsprechern aus einer Datenbank
+- Zuweisung von Oberflächenmaterialien mit frequenzabhängiger Absorption und Streuung
+- Berechnung von Direktschall-Mappings, Raumimpulsantworten und raumakustischen Kennwerten
+- Ergebnisdarstellung als Mapping, Diagramm und Report
+
+**Nicht im Umfang (vorerst):**
+
+- Bauphysik und Schallschutz zwischen Räumen
+- Freifeld- und Open-Air-Beschallung mit Wettereinfluss
+- Delay- und EQ-Optimierung per DSP-Export (spätere Ausbaustufe)
+- Zertifizierte Nachweise nach Norm (die Ergebnisse sind Planungshilfen)
+
+Dieses Dokument ist ein Arbeitsentwurf. Getroffene Entscheidungen sind in den jeweiligen Abschnitten als „festgelegt“ markiert.
+
+## Nutzergruppen und Anwendungsfälle
+
+Primäre Nutzer sind Beschallungsplaner und Veranstaltungstechniker, sekundär Raumakustiker und Saalbetreiber. Die Gruppen unterscheiden sich vor allem darin, wie viel Physik sie sehen wollen.
+
+| Nutzergruppe | Typische Frage | Benötigte Tiefe |
+| --- | --- | --- |
+| Beschallungsplaner | Welche Lautsprecher, wo, wie ausgerichtet? Reicht die Sprachverständlichkeit? | SPL-Mapping, STI, Frequenzgang je Platz |
+| Veranstaltungstechniker | Wie decke ich diesen Saal mit meinem vorhandenen Material ab? | Schnelle Direktschall-Mappings, Delays |
+| Raumakustiker | Wie wirken Absorber und Diffusoren auf Nachhall und Klarheit? | Impulsantworten, Kennwerte nach ISO 3382-1 |
+| Saalbetreiber | Was bringt eine Umbaumaßnahme oder ein Vorhang? | Vorher-Nachher-Vergleich, einfache Reports |
+
+**Kern-Anwendungsfälle:**
+
+1. Bestehenden Saal aus einem 3D-Modell oder Grundriss aufbauen und Materialien zuweisen.
+2. Lautsprechersystem aus der Datenbank platzieren, ausrichten, Pegel und Delays einstellen.
+3. Direktschall-Mapping auf Publikumsflächen in Echtzeit bzw. in Sekunden berechnen.
+4. Vollständige raumakustische Simulation (Reflexionen, Nachhall) für gewählte Hörplätze und Flächen rechnen.
+5. Varianten vergleichen (Lautsprecher, Material, Bestuhlung, Besetzungsgrad).
+6. Ergebnisse als Report exportieren; optional Auralisation zum Anhören.
+
+## Funktionale Anforderungen
+
+Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn machbar, **Kann** = spätere Ausbaustufe. Alle Prioritäten sind Vorschläge zur Abstimmung.
+
+| ID | Anforderung | Priorität |
+| --- | --- | --- |
+| F01 | Import von Raumgeometrie (siehe Abschnitt Raumgeometrie) | Muss |
+| F02 | Prüfung der Geometrie: geschlossene Hülle, Normalen, Lücken, doppelte Flächen | Muss |
+| F03 | Gruppieren von Flächen zu Materialschichten (Layer) | Muss |
+| F04 | Materialdatenbank mit Absorption und Streuung in Terzbändern (Oktavwerte daraus abgeleitet) | Muss |
+| F05 | Lautsprecherdatenbank, Import der offenen Formate CLF und SOFA (AES69) | Muss |
+| F06 | Platzieren und Ausrichten von Lautsprechern, Pegel, Delay, Polarität, einfacher EQ | Muss |
+| F07 | Definition von Publikumsflächen und Einzel-Hörplätzen | Muss |
+| F08 | Direktschall-Mapping (SPL, Frequenzgang) mit komplexer Summation | Muss |
+| F09 | Raumimpulsantworten und Energie-Zeit-Kurven per Hybridverfahren | Muss |
+| F10 | Kennwerte T20/T30, EDT, C50, C80, D50, STI | Muss |
+| F11 | Statistische Nachhallzeit nach Sabine/Eyring als Plausibilitätscheck | Muss |
+| F12 | Projektdatei speichern und laden (offenes, versioniertes Format) | Muss |
+| F13 | Line-Arrays und gruppierte Systeme mit Splay-Winkeln | Soll |
+| F14 | Wellenbasierte Berechnung des Bassbereichs bis 250 Hz (Raummoden, Beugung, Subwoofer-Arrays) | Muss |
+| F15 | Report-Export als PDF | Soll |
+| F16 | Variantenvergleich nebeneinander | Soll |
+| F17 | Import von Lautsprecher-Konfigurationen im XLD-Format | Kann |
+| F18 | Binaurale Auralisation mit HRTF (SOFA) | Kann |
+| F19 | Optimierung von Ausrichtung und Delays per Algorithmus | Kann |
+| F20 | Web-Plattform: Projekte hochladen, austauschen und im Browser betrachten | Soll |
+
+## Berechnungsverfahren
+
+Vorschlag: ein dreistufiges Hybridverfahren. Die Stufen werden bei Bedarf einzeln gerechnet, damit der Nutzer schnell erste Ergebnisse sieht.
+
+| Stufe | Verfahren | Frequenzbereich | Liefert | Rechenzeit (Größenordnung) |
+| --- | --- | --- | --- | --- |
+| 1 Direktschall | Analytisch: Abstand, Richtcharakteristik, komplexe Summation aller Quellen | gesamt | SPL-Mapping, Interferenz, Abdeckung | Echtzeit bis Sekunden |
+| 2 Frühe Reflexionen | Spiegelschallquellen-Methode bis Ordnung 2–3, mit Sichtbarkeitsprüfung | ab ca. Schröder-Frequenz | Reflexionsmuster, Echos, C50/C80 | Sekunden bis Minuten |
+| 3 Nachhall | Ray- oder Cone-Tracing mit diffuser Streuung (Lambert) bzw. Radiosity | ab ca. Schröder-Frequenz | Energie-Zeit-Kurven, T30, EDT, STI | Minuten |
+| 4 Bassbereich (Muss) | Wellenbasiert: FEM, BEM oder FDTD | bis 250 Hz (festgelegt) | Raummoden, Bassverteilung | Minuten bis Stunden |
+
+Die Übergangsfrequenz zwischen wellenbasiertem und geometrischem Teil ist die Schröder-Frequenz:
+
+```latex
+f_S \approx 2000 \sqrt{\frac{T}{V}}
+```
+
+T ist die Nachhallzeit in s, V das Raumvolumen in m³. Für einen Saal mit 12.000 m³ und 2 s liegt sie bei rund 26 Hz. Stufe 4 bleibt trotzdem nötig: Unter etwa 250 Hz sind die Wellenlängen (1,4 m und mehr) so groß wie Balkone, Bühnenöffnungen und Subwoofer-Abstände, sodass Beugung und die Interferenz von Subwoofer-Arrays geometrisch nicht richtig erfasst werden.
+
+Rechenaufwand für den größten Saal: Bei rund 10 Gitterpunkten pro Wellenlänge braucht ein FDTD-Gitter für 12.000 m³ bis 250 Hz etwa 0,14 m Maschenweite, also rund 5 Mio. Zellen; das ist auf einem aktuellen PC machbar. Bis 500 Hz wären es rund 37 Mio. Zellen, dafür ist eine GPU sinnvoll.
+
+**Festzulegende Details:**
+
+- Frequenzauflösung: Terzbänder (festgelegt), Anzeige wahlweise in Terz oder Oktaven; der wellenbasierte Teil rechnet breitbandig im Zeitbereich.
+- Luftdämpfung nach ISO 9613-1 (Temperatur, Feuchte) als Pflicht ab 2 kHz.
+- Beugung an Kanten (z. B. Balkonbrüstungen): vorerst vernachlässigt, später per UTD oder Biot-Tolstoy-Medwin.
+- Phasenrichtige Summation nur für Direktschall und frühe Reflexionen; der Nachhall wird energetisch addiert.
+
+## Inputdaten: Raumgeometrie
+
+Akustische Modelle sind bewusst grob: einige hundert bis wenige tausend ebene Flächen. Details kleiner als etwa 0,5 m werden nicht modelliert, sondern über den Streugrad der Fläche abgebildet. Architekturmodelle müssen deshalb fast immer vereinfacht werden.
+
+**Anforderungen an ein rechenfähiges Modell:**
+
+- Geschlossene Hülle (wasserdicht), keine Lücken oder überlappenden Flächen
+- Ebene Polygone mit konsistent nach innen zeigenden Normalen
+- Jede Fläche einer Materialschicht zugeordnet
+- Einheit Meter, Ursprung und Achsen dokumentiert
+- Publikumsflächen als eigene Flächen, ca. 1,2 m (sitzend) bzw. 1,7 m (stehend) über dem Boden
+
+| Format | Offenheit | Typische Quelle | Vorschlag |
+| --- | --- | --- | --- |
+| IFC (ISO 16739) | offen | BIM-Modelle von Architekten | Muss: Import über IfcOpenShell, mit Vereinfachung |
+| OBJ | offen | fast jedes 3D-Programm | Muss: einfachster Austauschweg, Layer über Gruppen/Materialnamen |
+| DXF (3DFACE, Polyface) | dokumentiert | AutoCAD, CAD-Pläne | Soll |
+| glTF 2.0 | offen | moderne 3D-Werkzeuge | Soll: auch für die Darstellung nützlich |
+| SketchUp (SKP) | proprietär, SDK frei | Veranstaltungstechnik, Planer | Soll: in der Branche sehr verbreitet |
+| Rhino (3DM) | openNURBS frei | Akustikberater | Kann |
+| Punktwolke (E57, LAS) | offen | Laserscan, Photogrammetrie | Kann: nur als Referenz zum Nachmodellieren |
+
+**Datenquellen für Bestandssäle:** BIM- oder CAD-Pläne vom Betreiber oder Architekten, Grundriss plus Schnitt mit manueller Extrusion, Laserscan bzw. Smartphone-LiDAR als Vorlage. Ein einfacher integrierter Modellierer (Quader, Extrusion von Grundrissen, Rang/Balkon als Vorlage) ist deshalb sinnvoll, auch wenn er kein vollwertiges CAD ersetzt.
+
+## Inputdaten: Lautsprecher
+
+Die EASE-Focus-Datenbank ist für eine eigene Applikation nicht direkt nutzbar. GLL ist ein proprietäres AFMG-Format: EASE Focus ist für Endnutzer gratis, weil die Hersteller Lizenzgebühren zahlen und ihre GLLs per Autorisierungsdatei freischalten lassen ([AFMG](https://afmg.eu/en/node/390)). Eine offene Spezifikation für fremde Leseprogramme gibt es nicht; ein Zugang wäre nur über eine Kooperation mit AFMG denkbar.
+
+**Benötigte Daten je Lautsprecher:**
+
+- Richtcharakteristik als Ballon (Azimut × Elevation), idealerweise komplex (Betrag und Phase), Auflösung 5° oder feiner, in Terzbändern
+- Bezugspunkt der Messung (akustisches Zentrum) und Gehäusegeometrie
+- Empfindlichkeit (dB SPL bei 1 W/1 m bzw. 2,83 V), maximaler Pegel, Frequenzgang auf Achse
+- Bei Line-Arrays: Elementgeometrie, zulässige Splay-Winkel, Rigging-Grenzen
+- Optional: Impedanz, Gewicht, Filter/Presets
+
+| Format | Offenheit | Inhalt | Vorschlag |
+| --- | --- | --- | --- |
+| [CLF](http://www.clfgroup.org/index.htm) (CF1/CF2) | offen, herstellerunabhängig | Ballon in Betrag, Empfindlichkeit, Spezifikationen; auch in ODEON und CATT nutzbar | Muss |
+| [SOFA / AES69](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html), Konvention FreeFieldDirectivityTF | offener AES-Standard | komplexe Übertragungsfunktionen je Richtung | Muss: bestes offenes Format für phasenrichtige Simulation |
+| [XLD](https://www.afmg.eu/sites/default/files/2024-03/Loudspeaker%20Data%20Format%20XLD_0.pdf) | dokumentiertes Textformat | Positionen, Ausrichtung, Delay, Terz-EQ einer ganzen Anlage, exportierbar aus EASE Focus | Kann: Anlagen aus EASE Focus übernehmen |
+| GLL / XGLC | proprietär, lizenziert | vollständige Systembeschreibung | nicht vorgesehen (festgelegt: nur offene Formate) |
+| Eigenes Messformat (CSV/JSON) | eigen | Rohdaten aus eigenen Polarmessungen | Soll: Importpfad für eigene Messungen |
+
+**Datenquellen:** CLF-Dateien von Herstellern und der CLF-Gruppe; Rohdaten auf Anfrage bei Herstellern (viele messen ohnehin komplex für GLL); eigene Messungen mit Drehteller und Messsoftware; Richtcharakteristiken natürlicher Quellen (Sprecher, Instrumente) aus offenen Datenbanken im SOFA-Format, z. B. von der TU Berlin ([arXiv](https://arxiv.org/html/2307.02110v1)).
+
+Rechtlicher Hinweis: GLL-Dateien nicht entschlüsseln oder nachbauen. Datenlizenzen der Hersteller vor der Aufnahme in eine eigene Datenbank klären.
+
+## Inputdaten: Materialien
+
+Die Materialdaten bestimmen die Genauigkeit stärker als der Algorithmus. Jedes Material braucht daher neben den Zahlen auch eine Herkunftsangabe, damit Nutzer die Verlässlichkeit einschätzen können.
+
+**Datenfelder je Material:**
+
+- Absorptionsgrad α je Oktavband 63 Hz–8 kHz (optional Terz), gemessen nach ISO 354
+- Streugrad s je Oktavband nach ISO 17497-1; fehlt er, Default nach Oberflächentyp (z. B. 0,05 glatt, 0,3–0,7 Publikum)
+- Optional Einzahlwerte αw und Absorberklasse nach ISO 11654, nur zur Anzeige
+- Zustand: besetzt/unbesetzt (Publikum, Gestühl)
+- Herkunft: Quelle, Messnorm, Montageart (z. B. Wandabstand), Datum
+
+| Quelle | Inhalt | Lizenz / Zugang | Eignung |
+| --- | --- | --- | --- |
+| [PTB-Absorptionsgrad-Datenbank](https://www.ptb.de/cms/en/ptb/fachabteilungen/abt1/fb-16/ag-163/faq.html) | große Sammlung α und teils s in Oktaven, Excel | frei nutzbar, nicht mehr gepflegt | Grundstock der Startdatenbank |
+| [pyroomacoustics Materials](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html) | typische Baustoffe, Publikum, Bestuhlung | Open Source (MIT) | Ergänzung, maschinenlesbar |
+| Herstellerdatenblätter (Akustikplatten, Vorhänge, Gestühl) | geprüfte Werte nach ISO 354 | frei, aber je Produkt | für konkrete Planungen |
+| Fachliteratur (z. B. Vorländer, Beranek, Fasold/Veres) | Tabellenwerte, Publikum je Sitzart | Buch, Zahlen abtippen erlaubt, Quelle angeben | Publikum und Konzertsäle |
+| [openMat](https://infoscience.epfl.ch/record/188603/files/Schroder_et_al_openMat_DAGA2013.pdf) | Vorschlag für ein offenes Materialformat mit Metadaten | offen | Vorlage für das eigene Datenschema |
+| Kommerzielle Bibliotheken (ODEON, EASE, CATT) | umfangreich, gepflegt | an Lizenz gebunden | nicht übernehmen |
+
+Vorschlag: eigenes JSON-Schema angelehnt an openMat, Import aus CSV/Excel, Startdatenbank aus PTB plus pyroomacoustics mit sauberem Quellenvermerk je Eintrag.
+
+## Ergebnisse und Kennwerte
+
+Die Applikation liefert Mappings über Publikumsflächen, Detailauswertungen je Hörplatz und einen Report. Die Kennwerte folgen den einschlägigen Normen, damit sie mit Messungen vergleichbar sind.
+
+| Kennwert | Norm | Darstellung | Priorität |
+| --- | --- | --- | --- |
+| SPL direkt und gesamt, A/Z-bewertet, je Band | – | Mapping, Frequenzgang je Platz | Muss |
+| Nachhallzeit T20, T30, EDT | ISO 3382-1/-2 | Diagramm je Band, Mapping | Muss |
+| Klarheitsmaß C50, C80, Deutlichkeit D50 | ISO 3382-1 | Mapping | Muss |
+| Sprachübertragungsindex STI | IEC 60268-16 | Mapping, inkl. Störgeräusch und Maskierung | Muss |
+| Impulsantwort, Energie-Zeit-Kurve, Reflektogramm | – | Diagramm je Platz | Muss |
+| Schwerpunktzeit Ts, Stärkemaß G | ISO 3382-1 | Mapping | Soll |
+| Seitenschallgrad LF, IACC | ISO 3382-1 | je Platz | Kann |
+| Echo-Kriterium, Ankunftszeitdifferenzen | – | Warnung im Mapping | Soll |
+| Auralisation (Mono, binaural) | – | WAV-Export, Abhören | Kann |
+
+**Exporte:** PDF-Report, Mappings als PNG, Rohdaten als CSV, Impulsantworten als WAV oder SOFA (Konvention SingleRoomSRIR bzw. SimpleFreeFieldHRIR).
+
+## Nichtfunktionale Anforderungen
+
+| Bereich | Anforderung (Vorschlag) |
+| --- | --- |
+| Rechenzeit | Direktschall-Mapping bei Änderung eines Lautsprechers < 1 s; volle Hybridsimulation eines Saals mit 2.000 Flächen < 10 min auf einem aktuellen Desktop-PC |
+| Genauigkeit | Abweichung zu BRAS-Referenzszenen bzw. Messungen: T30 innerhalb 1 JND (5 %), C80 innerhalb 1 dB, STI innerhalb 0,03 – als Zielwerte, nicht als Garantie |
+| Plattform | Desktop: Windows, macOS (inkl. Apple Silicon) und Linux als Muss; Web-Plattform: aktuelle Browser |
+| Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
+| Reproduzierbarkeit | Gleicher Seed und gleiche Eingabe liefern gleiche Ergebnisse; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
+| Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
+| Bedienung | Deutsch und Englisch; Einheiten metrisch |
+| Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
+| Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, regelmäßige Backups der Projektdateien und Datenbank |
+
+## Technologie und Architektur
+
+Festgelegt: ein eigener Rechenkern in C++ mit Python-Anbindung, getrennt von der Oberfläche. Bestehende Open-Source-Werkzeuge dienen nur als Referenz beim Validieren. So lässt sich der Kern zuerst in Python prototypisch entwickeln und gegen BRAS validieren, bevor die Oberfläche entsteht.
+
+```text
+Raumgeometrie (IFC, OBJ, DXF, glTF)   Lautsprecher (CLF, SOFA, XLD)   Materialien (alpha, s je Terzband)
+                 \                            |                            /
+                  +---------------- Projektmodell (JSON + HDF5) -----------+
+                                              |
+                     Eigener Rechenkern (C++20, Python-Anbindung)
+        1 Direktschall | 2 Spiegelquellen | 3 Ray Tracing | 4 Wellenbasiert (FDTD, bis 250 Hz)
+                                              |
+                Auswertung (ISO 3382-1, STI nach IEC 60268-16, Mappings, Impulsantworten)
+                                              |
+        Desktop-Applikation (Qt; Windows, macOS, Linux)  --Upload-->  Web-Plattform (nur Anzeige)
+```
+
+Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rechnet alle vier Stufen mit dem eigenen Kern, auch den Bassbereich; die Web-Plattform zeigt hochgeladene Projekte nur an.
+
+| Schicht | Empfehlung | Alternativen | Lizenz der Kernbausteine |
+| --- | --- | --- | --- |
+| Prototyp und Tests | Python mit NumPy/SciPy, pyroomacoustics als Vergleich | Julia, MATLAB | BSD, MIT |
+| Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), Eigen, oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), MPL 2.0 (Eigen), BSD (pybind11) |
+| Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export | Open CASCADE | LGPL, BSD |
+| Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python, eigener CLF-Parser | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
+| Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später über Vulkan Compute (Vorschlag): NVIDIA und AMD nativ unter Windows und Linux, Apple-GPUs unter macOS über MoltenVK; kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
+| Oberfläche Desktop | Qt 6 mit VTK oder Qt 3D; alternativ PySide6 | Tauri + Three.js | LGPL, BSD |
+| Web-Plattform (Austausch, Betrachter) | TypeScript, React, Three.js; Backend in Python (z. B. FastAPI) mit PostgreSQL; rechnet selbst nicht (Vorschlag); Betrieb auf eigenem Server als Docker-Container | CHORAS (TU Eindhoven) als Vorbild oder Basis | MIT |
+| Projektformat | JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten | SQLite | offen |
+
+Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit einer Web-Plattform zum Austausch und Betrachten der Projekte. Die Desktop-Applikation lädt Projektdateien hoch; die Web-Plattform zeigt 3D-Modell, Mappings und Reports im Browser.
+
+**Vorgeschlagene Ausbaustufen:**
+
+1. Prototyp in Python mit NumPy: Direktschall, Spiegelquellen, Ray Tracing, FDTD für den Bassbereich und Kennwerte; Validierung an analytischen Fällen, BRAS und im Vergleich mit pyroomacoustics und PFFDTD.
+2. Portierung des Kerns nach C++20 (Embree, oneTBB); die Python-API bleibt. Kombination von wellenbasiertem und geometrischem Teil zu einer Breitband-Impulsantwort.
+3. Datenbanken für Lautsprecher (CLF, SOFA) und Materialien in Terzbändern, mit Importern.
+4. Desktop-Oberfläche (Qt) mit 3D-Ansicht, Lautsprecherplatzierung, Mappings und Report-Export; automatische Builds für Windows, macOS und Linux von Anfang an.
+5. Web-Plattform zum Austausch und Betrachten von Projekten.
+6. Ausbau: GPU-Beschleunigung, Line-Arrays, Auralisation.
+
+### Plattformen
+
+Windows, macOS und Linux sind realistisch, weil alle vorgesehenen Bausteine (Qt 6, Embree, oneTBB, Eigen, IfcOpenShell, Assimp) auf allen drei Systemen und auf Apple Silicon laufen. Drei Punkte erfordern Aufmerksamkeit:
+
+- **Parallelisierung:** oneTBB statt OpenMP, weil der Standard-Compiler auf macOS OpenMP nicht mitliefert.
+- **GPU:** kein CUDA, da es auf macOS nicht verfügbar ist. Im Team gibt es NVIDIA-, AMD- und Apple-GPUs, deshalb nutzt die GPU-Stufe Vulkan Compute (Vorschlag), auf macOS über MoltenVK. Bis 250 Hz reicht die CPU-Variante (rund 5 Mio. Zellen im größten Saal); die GPU ist reine Beschleunigung.
+- **Verteilung:** Installationspakete je System (MSI, DMG, AppImage oder Flatpak); für macOS ist eine Signierung über ein Apple-Entwicklerkonto nötig, sonst warnt das System beim Start.
+- **Entwicklung und Tests:** Hauptentwicklung unter Windows und Linux mit NVIDIA-GPU. Automatische Builds prüfen alle drei Systeme ohne GPU; die GPU-Stufe auf AMD und Apple testen Team-Mitglieder mit diesen Rechnern vor jeder Ausbaustufe.
+
+Automatische Builds und Tests auf allen drei Systemen (z. B. GitHub Actions) verhindern, dass ein System unbemerkt zurückfällt.
+
+### Lizenz des Projekts
+
+Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freizügigen Lizenzen oder unter LGPL. Festgelegt ist GPL-3.0-or-later (SPDX: GPL-3.0-or-later); alle ausgelieferten Bausteine sind damit kompatibel.
+
+| Baustein | Lizenz | Folge für das Projekt |
+| --- | --- | --- |
+| Intel Embree, oneTBB | Apache 2.0 | mit GPL-3.0 kompatibel, nicht mit GPL-2.0-only |
+| Eigen | MPL 2.0 | keine Einschränkung |
+| pybind11, Assimp | BSD | keine Einschränkung |
+| Qt 6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
+| SketchUp SDK | proprietär | nicht vorgesehen; Import über OBJ/glTF |
+| Vergleichswerkzeuge (pyroomacoustics, PFFDTD, edg-acoustics) | MIT bzw. GPL-3.0 | nur in Tests genutzt, nicht ausgeliefert: keine Auswirkung |
+
+Folgen der GPL-3.0-or-later: Weiterentwicklungen und abgeleitete Programme müssen ebenfalls unter der GPL offen bleiben; künftige GPL-Versionen können ohne Zustimmung aller Beitragenden übernommen werden; kommerzielle Nutzung bleibt erlaubt. Bausteine, die nur unter GPL-2.0-only stehen, dürfen nicht eingebunden werden. Jede Quelldatei bekommt einen Lizenzkopf (SPDX-Kennung), Beiträge Dritter werden über ein Developer Certificate of Origin (DCO) angenommen.
+
+Datenbanken (Materialien, Lautsprecher) getrennt lizenzieren, z. B. unter CC BY 4.0 mit Quellenangabe je Eintrag. Herstellerdaten nur mit Zustimmung des Herstellers aufnehmen. Diese Übersicht ersetzt keine Rechtsberatung.
+
+## Validierung und Referenzdaten
+
+Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Oberfläche darauf aufbaut. Jede Stufe bekommt automatisierte Regressionstests.
+
+| Referenz | Inhalt | Zweck |
+| --- | --- | --- |
+| Analytische Fälle | Quaderraum mit Spiegelquellen, Sabine/Eyring, einzelne Reflexion an unendlicher Platte | Unit-Tests der Kernalgorithmen |
+| [BRAS](https://depositonce.tu-berlin.de/items/38410727-febb-4769-8002-9c710ba393c4) (TU Berlin, RWTH Aachen) | Referenzszenen für Reflexion, Streuung, Beugung mit gemessenen Impulsantworten; dazu vier komplexe Räume mit höherer Messunsicherheit | Hauptvalidierung, frei lizenziert |
+| [GRAP](https://depositonce.tu-berlin.de/items/version/155) | 35 virtuelle Raummodelle, teils realen Sälen nachempfunden, mit Impulsantworten und Hörtestdaten | Plausibilität und Wahrnehmung; Lizenz CC BY-NC-SA beachten |
+| Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen |
+| Eigene Messung | ein realer Saal, Impulsantworten nach ISO 3382 (z. B. mit REW, Sweep-Messung) | Abnahmetest der ersten Version |
+| Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme |
+
+## Quellen
+
+- [AFMG: Lautsprecherdaten in EASE Focus aufnehmen (Lizenzmodell für Hersteller)](https://afmg.eu/en/node/390)
+- [AFMG: EASE Focus 3, Software und Datenbank](https://afmg.eu/node/32)
+- [AFMG: Loudspeaker Data Format XLD (Dokumentation)](https://www.afmg.eu/sites/default/files/2024-03/Loudspeaker%20Data%20Format%20XLD_0.pdf)
+- [AFMG: GLL Loudspeaker File Format](https://www.afmg.eu/en/gll-loudspeaker-file-format)
+- [The National Archives (PRONOM): Common Loudspeaker Format v2](https://www.nationalarchives.gov.uk/PRONOM/fmt/1945)
+- [ODEON: Nutzung von CLF-Dateien](https://odeon.dk/?p=6899)
+- [MathWorks: SOFA-Konvention FreeFieldDirectivityTF](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html)
+- [Ackermann et al.: Datenbank mit Richtcharakteristiken von Musikinstrumenten (SOFA)](https://arxiv.org/html/2307.02110v1)
+- [PTB: Room Acoustics Absorption Coefficient Database](https://www.ptb.de/cms/en/ptb/fachabteilungen/abt1/fb-16/ag-163/faq.html)
+- [pyroomacoustics: Materials Database](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html)
+- [Schröder et al.: openMat (DAGA 2013)](https://infoscience.epfl.ch/record/188603/files/Schroder_et_al_openMat_DAGA2013.pdf)
+- [TU Berlin: BRAS – Benchmark for Room Acoustical Simulation](https://depositonce.tu-berlin.de/items/38410727-febb-4769-8002-9c710ba393c4)
+- [TU Berlin: GRAP – Ground Truth on Room Acoustical Analysis and Perception](https://depositonce.tu-berlin.de/items/version/155)
+- [Pachyderm Acoustic Simulation (Open Source, Rhino)](https://www.food4rhino.com/en/app/pachyderm-acoustical-simulation)
+- [PFFDTD: FDTD-Simulation für Raumakustik (GitHub, MIT)](https://github.com/bsxfun/pffdtd)
+- [openCFS: Lizenz und FAQ](https://opencfs.org/)
+- [edg-acoustics: DG-Raumakustik (GitHub, GPL-3.0)](https://github.com/EDG-Acoustics/edg-acoustics)
+- [Willemsen et al.: CHORAS, Community Hub for Open-source Room Acoustics Software (2025)](https://dael.euracoustics.org/confs/fa2025/data/articles/000900.pdf)

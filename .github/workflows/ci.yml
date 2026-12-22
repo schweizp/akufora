@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Baut und testet auf Windows, macOS und Linux (ohne GPU), siehe Pflichtenheft "Plattformen".
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  cpp:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: seanmiddleditch/gha-setup-ninja@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Konfigurieren, bauen, testen (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+          ctest --preset release
+      - name: Konfigurieren, bauen, testen (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          cmake --preset release-msvc
+          cmake --build --preset release-msvc
+          ctest --test-dir build/release-msvc --output-on-failure
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "./python[dev]"
+      - run: ruff check python
+      - run: pytest python/tests

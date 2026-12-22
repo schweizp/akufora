@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Python: Umgebung einrichten",
+      "type": "shell",
+      "linux": { "command": "python3 -m venv .venv && .venv/bin/pip install -e './python[dev]'" },
+      "osx": { "command": "python3 -m venv .venv && .venv/bin/pip install -e './python[dev]'" },
+      "windows": { "command": "py -3 -m venv .venv; .venv\\Scripts\\pip install -e './python[dev]'" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Python: Tests",
+      "type": "shell",
+      "linux": { "command": ".venv/bin/pytest python/tests" },
+      "osx": { "command": ".venv/bin/pytest python/tests" },
+      "windows": { "command": ".venv\\Scripts\\pytest python/tests" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Python: Lint (ruff)",
+      "type": "shell",
+      "linux": { "command": ".venv/bin/ruff check python" },
+      "osx": { "command": ".venv/bin/ruff check python" },
+      "windows": { "command": ".venv\\Scripts\\ruff check python" },
+      "problemMatcher": []
+    },
+    {
+      "label": "C++: Bauen und testen (Debug)",
+      "type": "shell",
+      "command": "cmake --preset debug && cmake --build --preset debug && ctest --preset debug",
+      "windows": { "command": "cmake --preset debug-msvc; cmake --build --preset debug-msvc; ctest --preset debug-msvc" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$gcc", "$msCompile"]
+    }
+  ]
+}

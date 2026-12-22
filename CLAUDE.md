@@ -1,0 +1,118 @@
+# CLAUDE.md – Raumakustik-Simulation für Veranstaltungssäle
+
+Kontext für Claude Code in diesem Repository. Das vollständige Pflichtenheft liegt in
+[`docs/pflichtenheft.md`](docs/pflichtenheft.md); bei Widersprüchen gilt diese Datei für
+Entscheidungen, das Pflichtenheft für Details.
+
+## Projekt in einem Satz
+
+Open-Source-Desktop-Applikation, die Lautsprecher in Veranstaltungssälen simuliert (Direktschall,
+Reflexionen, Nachhall, Bassbereich wellenbasiert) und Kennwerte wie T30, C80 und STI liefert; dazu
+eine Web-Plattform zum Austausch und Betrachten von Projekten.
+
+## Team und Arbeitsweise
+
+- Philemon programmiert zusammen mit Claude. Ein Team von Veranstaltungstechnikern testet jede
+  Ausbaustufe an realen Sälen (Praxistest, Abnahme).
+- Philemon entwickelt unter **Windows und Linux mit NVIDIA-GPU**. Das Team nutzt Windows, Linux und
+  macOS mit NVIDIA-, AMD- und Apple-GPUs.
+- Kommunikation, Kommentare und Dokumentation auf **Deutsch**. Bezeichner im Code deutsch und ASCII
+  (ae/oe/ue/ss statt Umlauten), z. B. `nachhallzeit_sabine`, `Flaeche`.
+
+## Festgelegte Entscheidungen (nicht ohne Rückfrage ändern)
+
+| Thema | Entscheidung |
+| --- | --- |
+| Zielräume | 200 bis 20.000 m³; größter betreuter Saal rund 12.000 m³ |
+| Produktform | Desktop-Applikation (Modellieren, Rechnen) + Web-Plattform (nur Austausch und Anzeige) |
+| Rechenkern | **Eigener Kern** in C++20 mit Python-Anbindung (pybind11). Fremde Simulatoren (pyroomacoustics, PFFDTD, openCFS, edg-acoustics, I-Simpa, Pachyderm) nur als Vergleich in Tests, nie als Abhängigkeit |
+| Verfahren | 1 Direktschall (komplexe Summation), 2 Spiegelquellen (Ordnung 2–3), 3 Ray/Cone-Tracing für Nachhall, 4 FDTD im Zeitbereich für den Bassbereich |
+| Wellenbasierter Teil | Pflicht ab Version 1, Obergrenze **250 Hz** (rund 5 Mio. Zellen für 12.000 m³, CPU reicht) |
+| Frequenzauflösung | **Terzbänder** (IEC 61260, 20 Hz–10 kHz), Anzeige wahlweise Terz oder Oktave |
+| Plattformen | Desktop auf **Windows, macOS (inkl. Apple Silicon) und Linux** als Muss; Web: aktuelle Browser |
+| Parallelisierung | **oneTBB**, nicht OpenMP (fehlt im Standard-Compiler unter macOS) |
+| GPU | Optional, herstellerunabhängig über **Vulkan Compute** (macOS über MoltenVK). **Kein CUDA**. CPU-Pfad muss immer funktionieren |
+| Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC**, nichts davon entschlüsseln oder nachbauen |
+| Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs (SketchUp nur über OBJ/glTF-Export) |
+| Web-Plattform | Eigener Server, Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, Backups |
+| Projektformat | Offen und versioniert: JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten |
+
+## Geplanter Technologie-Stack
+
+- Prototyp und Tests: Python ≥ 3.11 mit NumPy/SciPy, pytest, ruff
+- Kern: C++20, CMake ≥ 3.25 mit Presets, Ninja; Intel Embree (Strahl-Geometrie-Schnitte), Eigen,
+  oneTBB, pybind11
+- Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF)
+- SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser
+- Desktop-Oberfläche: Qt 6 mit VTK oder Qt 3D
+- Web: TypeScript, React, Three.js; Backend Python (FastAPI) + PostgreSQL; CHORAS (TU Eindhoven)
+  als Vorbild
+
+Externe Bibliotheken erst einbinden, wenn eine Ausbaustufe sie braucht, und vorher die Lizenz
+prüfen (siehe Tabelle „Lizenz des Projekts“ im Pflichtenheft).
+
+## Ausbaustufen und aktueller Stand
+
+1. **Prototyp in Python** (aktuell): Direktschall, Spiegelquellen, Ray Tracing, FDTD bis 250 Hz,
+   Kennwerte; Validierung an analytischen Fällen, BRAS und im Vergleich mit pyroomacoustics/PFFDTD.
+2. Portierung des Kerns nach C++20 (Embree, oneTBB), Python-API bleibt; Kombination von
+   wellenbasiertem und geometrischem Teil zu einer Breitband-Impulsantwort.
+3. Datenbanken für Lautsprecher (CLF, SOFA) und Materialien (Terz), mit Importern.
+4. Desktop-Oberfläche (Qt): 3D-Ansicht, Lautsprecherplatzierung, Mappings, Report-Export.
+5. Web-Plattform zum Austausch und Betrachten.
+6. Ausbau: GPU-Beschleunigung, Line-Arrays, Auralisation.
+
+Bereits vorhanden: Projektgerüst; `raumakustik.statistik` (Sabine, Eyring, Schröder-Frequenz) und
+`raumakustik.baender` (Terzbänder) in Python, dieselben Formeln in `cpp/src/statistik.cpp`, jeweils
+mit Tests.
+
+## Aufbau des Repositories
+
+```
+python/                 Prototyp, Paket "raumakustik" (src-Layout), Tests in python/tests
+cpp/                    Eigener Rechenkern (Bibliothek raumakustik_kern), Tests in cpp/tests
+docs/pflichtenheft.md   Pflichtenheft
+.vscode/                Einstellungen, Aufgaben, Debug-Konfigurationen
+.github/workflows/      CI auf Windows, macOS, Linux (ohne GPU)
+```
+
+## Befehle
+
+Python (aus dem Repository-Wurzelordner):
+
+```
+python -m venv .venv
+.venv\Scripts\pip install -e "./python[dev]"      # Windows
+.venv/bin/pip install -e "./python[dev]"          # Linux/macOS
+pytest python/tests
+ruff check python
+```
+
+C++:
+
+```
+cmake --preset debug-msvc && cmake --build --preset debug-msvc && ctest --preset debug-msvc   # Windows, aus der Developer PowerShell for VS 2022
+cmake --preset debug && cmake --build --preset debug && ctest --preset debug                  # Linux/macOS
+```
+
+## Regeln für Code und Beiträge
+
+- Jede Quelldatei beginnt mit `SPDX-License-Identifier: GPL-3.0-or-later` als Kommentar.
+- Commits mit `git commit -s` (Developer Certificate of Origin).
+- Jede neue Berechnung bekommt einen Test mit analytisch bekanntem Ergebnis. Python-Prototyp und
+  C++-Kern werden gegen **dieselben Testwerte** geprüft; wer eine Formel ändert, ändert beide Seiten.
+- Einheiten: SI (m, s, Hz, Pa); Pegel in dB mit angegebener Bezugsgröße. Einheit im Namen oder
+  Docstring nennen (`volumen_m3`, `nachhallzeit_s`).
+- Normen als Referenz: ISO 3382-1/-2 (Kennwerte), IEC 60268-16 (STI), IEC 61260 (Bänder),
+  ISO 354 (Absorption), ISO 17497-1 (Streuung), ISO 9613-1 (Luftdämpfung).
+- Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag; Herstellerdaten nur mit
+  Zustimmung des Herstellers. Startdatenbank: PTB-Absorptionsgrad-Datenbank und pyroomacoustics.
+- Große Simulationsergebnisse (`*.h5`) nicht ins Repository.
+- Plattformneutral bleiben: keine Windows- oder Linux-only-APIs im Kern, Pfade über
+  `std::filesystem` bzw. `pathlib`.
+
+## Validierung
+
+Referenzen: analytische Fälle, BRAS (TU Berlin/RWTH Aachen, frei lizenziert), GRAP (CC BY-NC-SA,
+nur für Tests), Vergleichsrechnungen, eine eigene Messung nach ISO 3382, Praxistest durch das
+Technikerteam. Zielgenauigkeit: T30 innerhalb 5 %, C80 innerhalb 1 dB, STI innerhalb 0,03.
