@@ -19,6 +19,7 @@ dev = [
   "ruff>=0.5",
   "matplotlib>=3.8",
   "jupyter",
+  "pyroomacoustics>=0.11",  # nur Vergleichsrechnungen in den Tests (MIT)
 ]
 
 [tool.setuptools.packages.find]
