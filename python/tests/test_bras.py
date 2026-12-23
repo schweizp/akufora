@@ -63,3 +63,13 @@ def test_simulation():
     np.testing.assert_allclose(t_sim, t_mess, rtol=0.15)
     c_sim, c_mess = (k.c80_db[:, baender].mean(axis=0) for k in (s, m))
     np.testing.assert_allclose(c_sim, c_mess, atol=1.5)
+
+
+def test_gegenrechnung_mit_pyroomacoustics():
+    # Gleiche Geometrie und Materialien in CR2: beide Programme liegen gemeinsam ueber Eyring
+    pytest.importorskip("pyroomacoustics")
+    import gegenrechnung
+
+    wir, fremd, eyring = gegenrechnung.vergleiche(ordner, bras.CR2, "fitted", 2000)
+    assert wir == pytest.approx(fremd, rel=0.03)
+    assert wir > 1.03 * eyring

@@ -54,15 +54,34 @@ Mittlere Abweichung von 500 Hz bis 8 kHz (alle Terzen), Ziel laut Pflichtenheft:
 ### Einordnung
 
 - CR2 erreicht mit „fitted“ das Ziel für T20 im Mittel, einzelne Terzen weichen bis 10 % ab.
-- **Offen:** Mit „fitted“ ist der Nachhall in allen drei Räumen zu lang, in CR3 und CR4 deutlich.
-  BRAS hat diese Daten so angepasst, dass die Eyring-Formel die Messung trifft; unsere Simulation
-  liegt also systematisch über Eyring. Mögliche Ursachen: Das Schallfeld ist nicht diffus
-  (Dachraum in CR3, Reflektoren in CR4, flach modellierte Bestuhlung) oder ein Fehler im
-  Ray Tracing. Der Streugrad allein erklärt es nicht (CR4 bei 1 kHz und voller Streuung: 2,48 s
-  statt gemessener 2,15 s, gerechnet mit der früheren Materialzuordnung).
+- Mit „fitted“ ist der Nachhall in allen drei Räumen zu lang, in CR3 und CR4 deutlich. Das liegt
+  **nicht am Ray Tracing**: pyroomacoustics kommt zum selben Ergebnis (siehe Gegenrechnung). BRAS hat
+  die Daten so angepasst, dass die Eyring-Formel die Messung trifft. Eyring setzt ein diffuses
+  Schallfeld voraus und liefert in diesen Räumen zu kurze Zeiten. Für Ray Tracing sind die
+  angepassten Absorptionsgrade daher zu niedrig.
+- T20 schwankt in CR3 bei 2.000 bis 3.000 Strahlen um einige Prozent je Lauf.
 - Mit „initial“ klingen CR2 und CR4 in den Höhen zu kurz. Hier überwiegt die Unsicherheit der
   Materialdaten.
 - Unter 250 Hz ist die geometrische Akustik in CR2 nicht gültig; der Vergleich mit FDTD steht aus.
+
+### Gegenrechnung mit pyroomacoustics
+
+Gleiche Geometrie, gleiche Absorptions- und Streugrade (1 kHz), ohne Luftdämpfung, Quelle 1, Mittel
+über 5 Punkte (`validierung/gegenrechnung.py`). CR3 fitted ist das Mittel aus drei Läufen.
+
+| Raum | Materialsatz | Streugrad | T20 wir | T20 pyroomacoustics | Eyring |
+| --- | --- | --- | --- | --- | --- |
+| CR2 | initial | BRAS | 1,91 s | 1,90 s | 1,77 s |
+| CR2 | fitted | BRAS | 2,19 s | 2,18 s | 2,04 s |
+| CR2 | fitted | 1,0 | 2,11 s | 2,11 s | 2,04 s |
+| CR3 | initial | BRAS | 1,46 s | 1,54 s | 1,21 s |
+| CR3 | fitted | BRAS | 1,70 s | 1,76 s | 1,39 s |
+| CR3 | fitted | 1,0 | 1,57 s | 1,57 s | 1,39 s |
+| CR4 | initial | BRAS | 2,14 s | 2,17 s | 1,67 s |
+| CR4 | fitted | BRAS | 2,73 s | 2,80 s | 2,28 s |
+| CR4 | fitted | 1,0 | 2,67 s | 2,76 s | 2,28 s |
+
+Beide Programme stimmen auf 5 % überein und liegen gemeinsam 3 bis 30 % über Eyring.
 
 ### Auswertung der Messungen
 
