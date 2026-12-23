@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Gemessene Impulsantworten in Energie-Zeit-Kurven je Terzband umrechnen (ISO 3382-1)."""
+
+from collections.abc import Sequence
+
+import numpy as np
+from scipy.signal import butter, sosfiltfilt
+
+from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
+from raumakustik.raytracing import EnergieZeitKurve
+
+BEGINN_DB = -20.0  # erste Ankunft: Pegel relativ zur Spitze (ISO 3382-1)
+RAUSCHABSTAND_DB = 5.0  # Kurve endet, wo sie dem Rauschen so nahe kommt
+
+
+def kurve_aus_impulsantworten(
+    impulsantworten: Sequence[np.ndarray], abtastrate_hz: float, aufloesung_s: float = 1e-3
+) -> EnergieZeitKurve:
+    """Terzgefilterte Energie je Zeitschritt fuer gleich lange Impulsantworten in Pa.
+
+    Das Grundrauschen (letzte 10 % der Messung) wird je Band abgezogen und die Kurve dort
+    beendet, wo sie im Rauschen verschwindet. Baender oberhalb der halben Abtastrate sind 0.
+    """
+    h = np.atleast_2d(np.asarray(impulsantworten, dtype=float))
+    mitten = exakte_mittenfrequenzen()
+    raender = np.arange(int(h.shape[1] / abtastrate_hz / aufloesung_s) + 1) * aufloesung_s
+    grenzen = np.round(raender * abtastrate_hz).astype(int)
+    energie = np.zeros((len(h), len(grenzen) - 1, len(mitten)))
+    for b, (unten, oben) in enumerate(zip(*bandgrenzen(mitten), strict=True)):
+        if oben >= abtastrate_hz / 2:
+            continue
+        # Vorwaerts und rueckwaerts gefiltert: keine Laufzeit, die C80 und D50 verfaelscht
+        filter_ = butter(2, [unten, oben], btype="bandpass", fs=abtastrate_hz, output="sos")
+        summe = np.cumsum(sosfiltfilt(filter_, h, axis=1) ** 2, axis=1) / abtastrate_hz
+        summe = np.pad(summe, ((0, 0), (1, 0)))
+        energie[:, :, b] = np.diff(summe[:, grenzen], axis=1)
+        for zeile in energie[:, :, b]:
+            _entferne_rauschen(zeile, max(1, round(0.03 / aufloesung_s)))
+    schwelle = np.abs(h).max(axis=1, keepdims=True) * 10 ** (BEGINN_DB / 20)
+    beginn = np.argmax(np.abs(h) >= schwelle, axis=1) / abtastrate_hz
+    return EnergieZeitKurve(energie, aufloesung_s, beginn, 0.0)
+
+
+def _entferne_rauschen(energie: np.ndarray, fenster: int):
+    """Zieht das Rauschen ab und setzt die Kurve hinter dem Schnittpunkt auf 0 (in place)."""
+    rauschen = energie[-max(1, len(energie) // 10) :].mean()
+    glatt = np.convolve(energie, np.ones(fenster) / fenster, mode="same")
+    spitze = int(np.argmax(glatt))
+    darunter = np.flatnonzero(glatt[spitze:] < rauschen * 10 ** (RAUSCHABSTAND_DB / 10))
+    ende = spitze + darunter[0] if len(darunter) else len(energie)
+    energie[ende:] = 0
+    np.maximum(energie - rauschen, 0, out=energie)

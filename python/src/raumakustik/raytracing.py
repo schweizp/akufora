@@ -180,6 +180,7 @@ def energie_zeit_kurve(
     aufloesung_s: float = 1e-3,
     luft: Luft | None = None,
     seed: int = 0,
+    baender: Sequence[int] | None = None,
 ) -> EnergieZeitKurve:
     """Energie-Zeit-Kurven aus Spiegelquellen und Ray Tracing.
 
@@ -188,6 +189,8 @@ def energie_zeit_kurve(
     spiegelordnung: Bis zu dieser Ordnung kommen spiegelnde Wege aus den Spiegelquellen,
         -1 rechnet alles einschliesslich Direktschall mit Strahlen.
     radius_m: Radius der Empfangskugeln; sie duerfen keine Flaeche schneiden.
+    baender: Indizes der zu rechnenden Terzbaender (0 bis 27), ohne Angabe alle; die uebrigen
+        bleiben ohne Energie.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -208,16 +211,20 @@ def energie_zeit_kurve(
         )
 
     alpha, streu = je_band("absorptionsgrad"), je_band("streugrad")
+    auswahl = np.arange(anzahl_baender) if baender is None else np.unique(baender)
+    if len(auswahl) == 0 or auswahl[0] < 0 or auswahl[-1] >= anzahl_baender:
+        raise ValueError("Terzbaender muessen zwischen 0 und 27 liegen")
     if min(q.verzoegerung_s for q in quellen) < 0:
         raise ValueError("Negative Verzoegerungen sind hier nicht moeglich")
     if dauer_s is None:
-        dauer_s = _dauer(raum, alpha, daempfung) + max(q.verzoegerung_s for q in quellen)
+        dauer_s = _dauer(raum, alpha[:, auswahl], daempfung[auswahl])
+        dauer_s += max(q.verzoegerung_s for q in quellen)
     schritte = int(np.ceil(dauer_s / aufloesung_s))
     kurve = np.zeros((len(punkte), schritte, anzahl_baender))
     beginn = np.full(len(punkte), np.inf)
 
     # Baender mit gleichen Streugraden teilen sich die Strahlwege.
-    streugruppen, zuordnung = np.unique(streu, axis=1, return_inverse=True)
+    streugruppen, zuordnung = np.unique(streu[:, auswahl], axis=1, return_inverse=True)
     zuordnung = zuordnung.ravel()
     rng = np.random.default_rng(seed)
     block = max(1, STRAHL_PUNKT_PAARE // max(len(punkte), len(raum.flaechen)))
@@ -226,7 +233,7 @@ def energie_zeit_kurve(
         pegel = np.broadcast_to(quelle.pegel_1m_db, anzahl_baender) + quelle.verstaerkung_db
         p1_quadrat = P_BEZUG_PA**2 * 10 ** (pegel / 10)
         for gruppe in range(streugruppen.shape[1]):
-            baender = np.flatnonzero(zuordnung == gruppe)
+            teil = auswahl[zuordnung == gruppe]
             richtungen = _startrichtungen(strahlen, rng)
             for start in range(0, strahlen, block):
                 richtung = richtungen[start : start + block]
@@ -234,9 +241,9 @@ def energie_zeit_kurve(
                 energie = 4 * np.pi / strahlen * p1_quadrat * np.abs(faktor) ** 2
                 ort = np.tile(np.asarray(quelle.position_m, dtype=float), (len(richtung), 1))
                 verloren += _verfolge(
-                    ort, richtung, energie[:, baender], alpha[:, baender],
-                    streugruppen[:, gruppe], daempfung[baender], punkte, radius_m, raum, c,
-                    quelle.verzoegerung_s, aufloesung_s, kurve, baender, spiegelordnung, rng,
+                    ort, richtung, energie[:, teil], alpha[:, teil],
+                    streugruppen[:, gruppe], daempfung[teil], punkte, radius_m, raum, c,
+                    quelle.verzoegerung_s, aufloesung_s, kurve, teil, spiegelordnung, rng,
                 )  # fmt: skip
 
         if spiegelordnung >= 0:
@@ -245,7 +252,8 @@ def energie_zeit_kurve(
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
                 ok = schritt < schritte
-                kurve[hoerbar[ok], schritt[ok]] += np.abs(amplitude[hoerbar[ok]]) ** 2
+                energie = np.abs(amplitude[np.ix_(hoerbar[ok], auswahl)]) ** 2
+                kurve[hoerbar[ok, None], schritt[ok, None], auswahl] += energie
 
     # Ohne hoerbare Spiegelquelle zaehlt der erste Zeitschritt mit Energie.
     belegt = np.any(kurve > 0, axis=2)

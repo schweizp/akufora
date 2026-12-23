@@ -88,6 +88,17 @@ def test_streugrad_je_terzband():
     np.testing.assert_allclose(pegel[:, 0], pegel[:, 14], atol=0.5)
 
 
+def test_auswahl_der_terzbaender():
+    # Gleiche Streuung in allen Baendern: Auswahl liefert exakt den Ausschnitt des Ganzen
+    raum = wuerfel(np.linspace(0.2, 0.5, 28), 0.3)
+    alle = energie_zeit_kurve([QUELLE], PUNKTE, raum, 500, dauer_s=0.3).energie_pa2
+    teil = energie_zeit_kurve([QUELLE], PUNKTE, raum, 500, dauer_s=0.3, baender=[17, 5])
+    np.testing.assert_allclose(teil.energie_pa2[:, :, [5, 17]], alle[:, :, [5, 17]])
+    assert np.count_nonzero(teil.energie_pa2.sum(axis=(0, 1))) == 2
+    with pytest.raises(ValueError, match="Terzbaender"):
+        energie_zeit_kurve([QUELLE], PUNKTE, raum, 500, baender=[28])
+
+
 def test_verzoegerung_und_mehrere_quellen():
     raum = wuerfel(0.3, 0.5)
     spaet = Quelle(QUELLE.position_m, verzoegerung_s=0.05)
