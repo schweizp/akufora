@@ -90,8 +90,9 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
   Punkten je Wellenlänge gleich, ist also kein Gitterfehler. Bei 8 bis 10 Punkten kommen bis zu 1 %
   dazu. Für den Vergleich einzelner Moden sind deshalb mindestens 14 Punkte nötig.
 - Ungeklärt sind die Ursache dieser Verschiebung und die Abweichungen bei 80, 100 und 200 Hz.
-  Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Noch nicht
-  geprüft: Maße des Raummodells und der Übergang vom Subwoofer zum Mitteltöner bei 177 Hz.
+  Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Zu
+  Maßen und Positionen siehe „Maße und Positionen in CR2“. Noch nicht geprüft: der Übergang vom
+  Subwoofer zum Mitteltöner bei 177 Hz.
 
 ### Mitschwingende Decke und Fenster in CR2
 
@@ -117,6 +118,43 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 - Leichte Decken (bis 10 kg/m²) verschlechtern die gut getroffenen Moden unter 75 Hz deutlich.
   Für CR2 bleiben die Wände deshalb starr. Ausgeschlossen ist ein kleinerer Beitrag von Fenstern
   oder einer schweren Decke nicht.
+
+### Maße und Positionen in CR2
+
+`validierung/bras_masse.py`. Unsere Positionen und das Volumen entsprechen den Angaben von BRAS.
+
+**Direktschall**, gemessener Weg minus Abstand im Modell:
+
+| | MP1 | MP2 | MP3 | MP4 | MP5 |
+| --- | --- | --- | --- | --- | --- |
+| Quelle 1 | 9 cm | **−12 cm** | −5 cm | 7 cm | 8 cm |
+| Quelle 2 | 16 cm | **32 cm** | −4 cm | 12 cm | 9 cm |
+
+- Ein gemeinsamer Versatz von rund 10 cm ist unkritisch (Größe der Quelle, Ablesung der Ankunft).
+- MP2 passt nicht zur angegebenen Position. Es stand der Messung nach rund 25 cm näher an Quelle 1
+  (kleineres y); das Schallfeld von 70 bis 175 Hz weist in dieselbe Richtung. MP3 ist auffällig,
+  aus zwei Quellen aber nicht sicher zu orten.
+
+**Raummaße**, FDTD mit verkleinertem Raum (Versatz und r wie oben, r nach / ohne Ausgleich):
+
+| Raum | 40–75 Hz | 70–115 Hz | 110–175 Hz |
+| --- | --- | --- | --- |
+| wie BRAS | 1,25 %, 0,89 / 0,85 | 1,25 %, 0,58 / 0,45 | 1,00 %, 0,42 / 0,34 |
+| nur x −1,2 % | 1,00 %, 0,90 / 0,88 | 0,50 %, 0,55 / 0,52 | 0,50 %, 0,38 / 0,35 |
+| nur y −1,2 % | 0,75 %, 0,88 / 0,86 | 1,00 %, 0,57 / 0,52 | 0,25 %, 0,46 / 0,43 |
+| nur z −1,2 % | 0,75 %, 0,87 / 0,86 | 1,00 %, 0,60 / 0,49 | 0,50 %, 0,40 / 0,37 |
+| alle −1,2 % | 0,00 %, 0,90 / 0,90 | 0,00 %, 0,60 / 0,60 | −0,25 %, 0,45 / 0,43 |
+
+- Kein einzelnes falsches Maß erklärt den Versatz, erst eine Verkleinerung in allen drei Richtungen.
+- Resonanzen hängen nur von Maß durch Schallgeschwindigkeit ab. 1,2 % kleinere Maße (3,5 cm in der
+  Höhe, 10 cm in der Länge) und 7 °C wärmere Luft sind deshalb nicht zu unterscheiden. Beides
+  widerspricht den Angaben von BRAS (Laservermessung auf Millimeter, 19,5 °C). Die Ursache bleibt offen.
+- Die FDTD scheidet aus: Eine getrennte Eigenwertrechnung mit harten Wänden ergab dieselben
+  Resonanzen auf 0,5 % (40,1 / 57,5 / 61,4 / 65,6 Hz gegen 40,3 / 57,8 / 61,5 / 65,8 Hz).
+- Auch im verkleinerten Raum bleibt die Pegelverteilung bei 80 Hz schlecht (Korrelation 0,5).
+
+Modell und Positionen bleiben unverändert wie von BRAS angegeben, sonst wäre der Vergleich nicht
+mehr unabhängig.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -176,11 +214,13 @@ $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
-Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5 Minuten:
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5
+und die Maßprüfung 1,5 Minuten:
 
 ```
 python validierung/bras_bass.py fitted 14
 python validierung/bras_wand.py
+python validierung/bras_masse.py
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.

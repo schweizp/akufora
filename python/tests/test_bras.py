@@ -94,3 +94,16 @@ def test_fdtd_im_bass():
     for i in range(len(baender)):
         assert np.corrcoef(mess[:, i], sim[:, i])[0, 1] > 0.85
     np.testing.assert_allclose(t_sim.mean(axis=0), t_mess.mean(axis=0), rtol=0.35)
+
+
+def test_direktschallweg():
+    # Bekannte Ankunft mit staerkerer Reflexion 1 ms danach
+    import bras_masse
+
+    fs, c, wege = 44100, 343.0, np.array([2.0, 4.4])
+    h = np.zeros((2, 8192))
+    for zeile, weg in zip(h, wege, strict=True):
+        zeile[round(weg / c * fs)] = 1.0
+        zeile[round((weg / c + 1e-3) * fs)] = 1.5
+    ist = bras_masse.direktschallweg_m(h, fs, wege + [0.2, -0.2], c)
+    np.testing.assert_allclose(ist, wege, atol=0.01)
