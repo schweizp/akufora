@@ -116,7 +116,7 @@ Akustische Modelle sind bewusst grob: einige hundert bis wenige tausend ebene Fl
 | OBJ | offen | fast jedes 3D-Programm | Muss: einfachster Austauschweg, Layer über Gruppen/Materialnamen |
 | DXF (3DFACE, Polyface) | dokumentiert | AutoCAD, CAD-Pläne | Soll |
 | glTF 2.0 | offen | moderne 3D-Werkzeuge | Soll: auch für die Darstellung nützlich |
-| SketchUp (SKP) | proprietär, SDK frei | Veranstaltungstechnik, Planer | Soll: in der Branche sehr verbreitet |
+| SketchUp (SKP) | proprietär, SDK frei | Veranstaltungstechnik, Planer | Soll: in der Branche sehr verbreitet; optional direkt über openskp, sonst über OBJ/glTF |
 | Rhino (3DM) | openNURBS frei | Akustikberater | Kann |
 | Punktwolke (E57, LAS) | offen | Laserscan, Photogrammetrie | Kann: nur als Referenz zum Nachmodellieren |
 
@@ -224,7 +224,7 @@ Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rec
 | --- | --- | --- | --- |
 | Prototyp und Tests | Python mit NumPy/SciPy, pyroomacoustics als Vergleich | Julia, MATLAB | BSD, MIT |
 | Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), Eigen, oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), MPL 2.0 (Eigen), BSD (pybind11) |
-| Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export | Open CASCADE | LGPL, BSD |
+| Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export, optional direkt über openskp | Open CASCADE | LGPL, BSD |
 | Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python, eigener CLF-Parser | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
 | Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später über Vulkan Compute (Vorschlag): NVIDIA und AMD nativ unter Windows und Linux, Apple-GPUs unter macOS über MoltenVK; kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
 | Oberfläche Desktop | Qt 6 mit VTK oder Qt 3D; alternativ PySide6 | Tauri + Three.js | LGPL, BSD |
@@ -263,7 +263,8 @@ Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freiz�
 | Eigen | MPL 2.0 | keine Einschränkung |
 | pybind11, Assimp | BSD | keine Einschränkung |
 | Qt 6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
-| SketchUp SDK | proprietär | nicht vorgesehen; Import über OBJ/glTF |
+| SketchUp SDK | proprietär | nicht vorgesehen; Import über OBJ/glTF oder openskp |
+| openskp | MIT | optional für SKP-Dateien, feste Version. Junges Projekt, Format per Reverse Engineering erschlossen: Rechtslage vor einer Veröffentlichung klären |
 | Vergleichswerkzeuge (pyroomacoustics, PFFDTD, edg-acoustics) | MIT bzw. GPL-3.0 | nur in Tests genutzt, nicht ausgeliefert: keine Auswirkung |
 
 Folgen der GPL-3.0-or-later: Weiterentwicklungen und abgeleitete Programme müssen ebenfalls unter der GPL offen bleiben; künftige GPL-Versionen können ohne Zustimmung aller Beitragenden übernommen werden; kommerzielle Nutzung bleibt erlaubt. Bausteine, die nur unter GPL-2.0-only stehen, dürfen nicht eingebunden werden. Jede Quelldatei bekommt einen Lizenzkopf (SPDX-Kennung), Beiträge Dritter werden über ein Developer Certificate of Origin (DCO) angenommen.

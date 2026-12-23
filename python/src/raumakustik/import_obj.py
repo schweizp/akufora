@@ -36,13 +36,29 @@ def lade_obj(
     y_oben: Datei hat die y-Achse nach oben statt der z-Achse.
     """
     punkte, flaechen, stoffe, namen = _lies(Path(pfad))
-    fehlend = sorted(set(stoffe) - set(materialien))
-    if fehlend:
-        raise ValueError(f"Materialien ohne Zuordnung: {', '.join(map(repr, fehlend))}")
     punkte = punkte * einheit_m
     if y_oben:
-        punkte = punkte[:, [0, 2, 1]] * [1, -1, 1]
+        punkte = y_nach_z(punkte)
+    return baue_raum(punkte, flaechen, [(s, s) for s in stoffe], namen, materialien)
 
+
+def y_nach_z(punkte: np.ndarray) -> np.ndarray:
+    """Dreht Koordinaten mit y nach oben so, dass z nach oben zeigt."""
+    return punkte[:, [0, 2, 1]] * [1, -1, 1]
+
+
+def baue_raum(
+    punkte: np.ndarray,
+    flaechen: list[list[int]],
+    stoffe: list[tuple[str, str]],
+    namen: list[str],
+    materialien: Mapping[str, Material],
+) -> Raum:
+    """Raum aus Flaechen (Punktnummern, Punkte in m, z nach oben), siehe Modulbeschreibung.
+
+    stoffe: je Flaeche das Material der Vorderseite (Ecken gegen den Uhrzeigersinn) und der
+    Rueckseite. Es gilt die Seite, die nach dem Ausrichten zur Luft zeigt.
+    """
     ecken = gleiche_punkte(punkte, FANG_IMPORT_M).tolist()
     netz, herkunft = [], []
     for nr, flaeche in enumerate(flaechen):
@@ -53,13 +69,21 @@ def lade_obj(
             herkunft.append(nr)
 
     netz = _teile_kanten(netz, punkte)
+    vorher = [_flaechenvektor(folge, punkte) for folge in netz]
     _richte_aus(netz, punkte)
-    stoff = [stoffe[nr] for nr in herkunft]
-    polygone = [
-        Polygon(punkte[folge], materialien[stoff[start]], namen[herkunft[start]])
-        for start, folge in _fasse_zusammen(netz, stoff, punkte)
+    gedreht = [
+        bool(_flaechenvektor(f, punkte) @ v < 0) for f, v in zip(netz, vorher, strict=True)
     ]
-    return Raum(polygone)
+    stoff = [stoffe[nr][seite] for nr, seite in zip(herkunft, gedreht, strict=True)]
+    fehlend = sorted(set(stoff) - set(materialien))
+    if fehlend:
+        raise ValueError(f"Materialien ohne Zuordnung: {', '.join(map(repr, fehlend))}")
+    return Raum(
+        [
+            Polygon(punkte[folge], materialien[stoff[start]], namen[herkunft[start]])
+            for start, folge in _fasse_zusammen(netz, stoff, punkte)
+        ]
+    )
 
 
 def _lies(pfad: Path) -> tuple[np.ndarray, list[list[int]], list[str], list[str]]:

@@ -1,4 +1,4 @@
-# Raummodelle als OBJ importieren
+# Raummodelle importieren
 
 ```python
 from raumakustik import Material, lade_obj
@@ -10,7 +10,28 @@ print(raum.pruefe())  # leere Liste: Hülle ist geschlossen
 Die Namen links sind die Materialnamen aus dem 3D-Programm. Fehlt eine Zuordnung, nennt die
 Fehlermeldung alle fehlenden Namen.
 
-## Export aus SketchUp
+## SketchUp-Dateien direkt lesen (optional)
+
+```
+pip install -e "./python[skp]"
+```
+
+```python
+from raumakustik import lade_skp
+
+raum = lade_skp("saal.skp", {"Putz": Material("Putz", 0.03), "Boden": Material("Boden", 0.1)})
+```
+
+- Das Lesen übernimmt [openskp](https://pypi.org/project/openskp/) (MIT), SketchUp wird nicht gebraucht.
+- Haben Vorder- und Rückseite verschiedene Materialien, gilt die Seite, die zur Luft zeigt. Flächen
+  ohne Material brauchen eine Zuordnung unter dem Namen `""`.
+- Ausgeblendete Flächen und Gruppen sowie Gruppen auf einem ausgeblendeten Tag werden ausgelassen.
+  Nicht berücksichtigt wird ein ausgeblendetes Tag, das nur an einer einzelnen Fläche oder an einer
+  übergeordneten Gruppe hängt.
+- Geprüft an den drei BRAS-Räumen (SketchUp 2015): Jede Materialfläche stimmt auf 0,01 m². Mit echten
+  Dateien ab SketchUp 2021 fehlt die Prüfung noch. Im Zweifel über OBJ gegenprüfen.
+
+## Export aus SketchUp als OBJ
 
 Datei > Exportieren > 3D-Modell > OBJ, dann unter „Optionen“:
 

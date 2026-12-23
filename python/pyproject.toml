@@ -14,11 +14,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# SketchUp-Import (MIT). Junges Projekt, daher feste Version: vor jedem Wechsel test_bras.py mit
+# den Referenzdaten ausfuehren.
+skp = ["openskp==1.11.0"]
 dev = [
   "pytest>=8",
   "ruff>=0.5",
   "matplotlib>=3.8",
   "jupyter",
+  "openskp==1.11.0",  # wie Extra "skp"
   "pyroomacoustics>=0.11",  # nur Vergleichsrechnungen in den Tests (MIT)
 ]
 

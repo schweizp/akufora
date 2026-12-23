@@ -33,7 +33,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 | Parallelisierung | **oneTBB**, nicht OpenMP (fehlt im Standard-Compiler unter macOS) |
 | GPU | Optional, herstellerunabhängig über **Vulkan Compute** (macOS über MoltenVK). **Kein CUDA**. CPU-Pfad muss immer funktionieren |
 | Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC**, nichts davon entschlüsseln oder nachbauen |
-| Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs (SketchUp nur über OBJ/glTF-Export) |
+| Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs. SketchUp: OBJ/glTF-Export als abgesicherter Weg, SKP direkt nur **optional** über openskp (MIT, feste Version) |
 | Web-Plattform | Eigener Server, Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, Backups |
 | Projektformat | Offen und versioniert: JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten |
 
@@ -42,7 +42,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 - Prototyp und Tests: Python ≥ 3.11 mit NumPy/SciPy, pytest, ruff
 - Kern: C++20, CMake ≥ 3.25 mit Presets, Ninja; Intel Embree (Strahl-Geometrie-Schnitte), Eigen,
   oneTBB, pybind11
-- Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF)
+- Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF), optional openskp (SKP)
 - SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser
 - Desktop-Oberfläche: Qt 6 mit VTK oder Qt 3D
 - Web: TypeScript, React, Three.js; Backend Python (FastAPI) + PostgreSQL; CHORAS (TU Eindhoven)

@@ -6,6 +6,7 @@ from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpe
 from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.import_obj import lade_obj
+from raumakustik.import_skp import lade_skp
 from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.luft import Luft
 from raumakustik.messung import kurve_aus_impulsantworten
@@ -40,6 +41,7 @@ __all__ = [
     "kugel",
     "kurve_aus_impulsantworten",
     "lade_obj",
+    "lade_skp",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",

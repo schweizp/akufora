@@ -7,6 +7,8 @@ import bras
 import numpy as np
 import pytest
 
+from raumakustik import lade_skp
+
 ordner = bras.datenordner()
 pytestmark = pytest.mark.skipif(
     ordner is None or not all(bras.modellpfad(ordner, s).exists() for s in bras.SZENEN.values()),
@@ -25,8 +27,13 @@ def messung(szene):
     return bras.messung(ordner, szene)
 
 
-def test_modell(szene):
+@pytest.mark.parametrize("format_", ["obj", "skp"])
+def test_modell(szene, format_):
     raum = bras.raum(ordner, szene, "initial")
+    if format_ == "skp":
+        pytest.importorskip("openskp")
+        pfad = ordner / "konvertierung" / "skp" / f"{szene.name}.skp"
+        raum = lade_skp(pfad, {f.material.name: f.material for f in raum.flaechen})
     assert raum.volumen_m3 == pytest.approx(VOLUMEN_M3[szene.name], rel=5e-4)
     if szene is bras.CR2:  # CR3 und CR4 haben im Original einzelne Splitter mit offenen Kanten
         assert raum.pruefe() == []
@@ -66,10 +73,11 @@ def test_simulation():
 
 
 def test_gegenrechnung_mit_pyroomacoustics():
-    # Gleiche Geometrie und Materialien in CR2: beide Programme liegen gemeinsam ueber Eyring
+    # Gleiche Geometrie und Materialien in CR2: beide Programme liegen gemeinsam ueber Eyring.
+    # pyroomacoustics ist nicht reproduzierbar, erst ab 8000 Strahlen streut es unter 1 %.
     pytest.importorskip("pyroomacoustics")
     import gegenrechnung
 
-    wir, fremd, eyring = gegenrechnung.vergleiche(ordner, bras.CR2, "fitted", 2000)
+    wir, fremd, eyring = gegenrechnung.vergleiche(ordner, bras.CR2, "fitted", 8000)
     assert wir == pytest.approx(fremd, rel=0.03)
     assert wir > 1.03 * eyring
