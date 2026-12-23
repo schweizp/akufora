@@ -115,6 +115,9 @@ class Raum:
             raise ValueError("Raum braucht mindestens eine Flaeche")
         self._normalen = np.array([f.normale for f in self.flaechen])
         self._versatz = np.array([f.normale @ f.ecken_m[0] for f in self.flaechen])
+        # Achsparallele Huellquader je Flaeche, mit Zugabe fuer Ebenheit und Rundung
+        self._unten = np.array([f.ecken_m.min(axis=0) for f in self.flaechen]) - 2 * EBENHEIT_M
+        self._oben = np.array([f.ecken_m.max(axis=0) for f in self.flaechen]) + 2 * EBENHEIT_M
 
     @property
     def volumen_m3(self) -> float:

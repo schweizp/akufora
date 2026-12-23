@@ -44,7 +44,10 @@ def _kandidaten(position_m, raum: Raum, ordnung: int):
     """Liste (Folge, Positionen aller Spiegelungen, Matrix) aller denkbaren Spiegelquellen."""
     flaechen = raum.flaechen
     # vor[i][j]: Flaeche j liegt zumindest teilweise auf der Innenseite von Flaeche i
-    vor = [[np.any(i.abstand_m(j.ecken_m) > EPS_EBENE_M) for j in flaechen] for i in flaechen]
+    ecken = np.concatenate([f.ecken_m for f in flaechen])
+    erste = np.cumsum([0] + [len(f.ecken_m) for f in flaechen[:-1]])
+    hoehe = ecken @ raum._normalen.T - raum._versatz
+    vor = np.maximum.reduceat(hoehe, erste, axis=0).T > EPS_EBENE_M
     ebene = [((), [np.asarray(position_m, dtype=float)], np.eye(3))]
     alle = list(ebene)
     for _ in range(ordnung):
@@ -52,7 +55,7 @@ def _kandidaten(position_m, raum: Raum, ordnung: int):
         for folge, positionen, matrix in ebene:
             for nr, flaeche in enumerate(flaechen):
                 abstand = flaeche.abstand_m(positionen[-1])
-                if abstand <= EPS_EBENE_M or (folge and not vor[folge[-1]][nr]):
+                if abstand <= EPS_EBENE_M or (folge and not vor[folge[-1], nr]):
                     continue
                 n = flaeche.normale
                 bild = positionen[-1] - 2 * abstand * n

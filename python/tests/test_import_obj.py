@@ -187,3 +187,15 @@ def test_viele_loecher(tmp_path):
     mitten = [(x + 0.5, y + 0.4, 0) for x in range(6) for y in range(6)]
     soll = [(x, y) not in loecher for x in range(6) for y in range(6)]
     assert platte.enthaelt(np.array(mitten)).tolist() == soll
+
+
+def test_ecke_auf_fremder_kante(tmp_path):
+    """Eine geteilte Wand stoesst an ungeteilten Boden und ungeteilte Decke."""
+    folgen = [f.tolist() for f in kasten((0, 0, 0), (10, 8, 4))]
+    wand = next(i for i, f in enumerate(folgen) if all(p[1] == 0 for p in f))
+    folgen[wand] = [[0, 0, 0], [5, 0, 0], [5, 0, 4], [0, 0, 4]]
+    folgen.append([[5, 0, 0], [10, 0, 0], [10, 0, 4], [5, 0, 4]])
+    pfad = schreibe(tmp_path / "t.obj", folgen, "", np.random.default_rng(4))
+    raum = lade_obj(pfad, {"": M})
+    assert raum.pruefe() == []
+    assert raum.volumen_m3 == pytest.approx(320)

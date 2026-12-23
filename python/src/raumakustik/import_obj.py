@@ -11,7 +11,7 @@ Koerper im Raum. Einzelne Platten ohne Dicke behalten ihre Normale; ihre Rueckse
 Luecken werden nicht repariert, `Raum.pruefe` meldet sie.
 """
 
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -52,6 +52,7 @@ def lade_obj(
             netz.append(teil)
             herkunft.append(nr)
 
+    netz = _teile_kanten(netz, punkte)
     _richte_aus(netz, punkte)
     stoff = [stoffe[nr] for nr in herkunft]
     polygone = [
@@ -114,6 +115,32 @@ def _ebene_teile(folge: list[int], punkte: np.ndarray) -> list[list[int]]:
         a, b, c, d = folge
         return [[a, b, c], [a, c, d]]
     raise ValueError("Unebene Flaeche mit mehr als 4 Ecken, bitte trianguliert exportieren")
+
+
+def _teile_kanten(netz: list[list[int]], punkte: np.ndarray) -> list[list[int]]:
+    """Fuegt Ecken, die mitten auf der offenen Kante einer Flaeche liegen, dort als Ecke ein."""
+    anzahl = Counter(
+        (min(k), max(k)) for f in netz for k in zip(f, f[1:] + f[:1], strict=True)
+    )
+    offen = [k for k, n in anzahl.items() if n == 1]
+    ecken = np.unique([e for k in offen for e in k]).astype(int)
+    einschub = {}
+    for a, b in offen:
+        strecke = punkte[b] - punkte[a]
+        laenge = np.linalg.norm(strecke)
+        rel = punkte[ecken] - punkte[a]
+        t = rel @ strecke / laenge
+        quer = np.linalg.norm(rel - np.outer(t / laenge, strecke), axis=1)
+        drauf = (t > FANG_IMPORT_M) & (t < laenge - FANG_IMPORT_M) & (quer < FANG_IMPORT_M)
+        if drauf.any():
+            folge = ecken[drauf][np.argsort(t[drauf])].tolist()
+            einschub[a, b], einschub[b, a] = folge, folge[::-1]
+    if not einschub:
+        return netz
+    return [
+        [e for a, b in zip(f, f[1:] + f[:1], strict=True) for e in (a, *einschub.get((a, b), ()))]
+        for f in netz
+    ]
 
 
 def _nachbarn(netz: list[list[int]]) -> list[list[tuple[int, bool]]]:

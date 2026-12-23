@@ -69,6 +69,10 @@ def _naechste_flaeche(ort, richtung, raum: Raum) -> tuple[np.ndarray, np.ndarray
         t = np.where(vorne, np.maximum(abstand, 0) / -steigung, np.inf)
         # Bei deckungsgleichen Flaechen gewinnt durch den Zuschlag die Vorderseite.
         t = np.where(hinten, -abstand / steigung + EPS_EBENE_M, t)
+        # Vorauswahl: Der Punkt auf der Ebene muss im Huellquader der Flaeche liegen
+        for achse in range(3):
+            x = ort[:, achse, None] + t * richtung[:, achse, None]
+            t[(x < raum._unten[:, achse]) | (x > raum._oben[:, achse])] = np.inf
 
     nummer = np.full(len(ort), -1)
     weite = np.full(len(ort), np.inf)

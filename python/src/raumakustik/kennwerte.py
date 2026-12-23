@@ -78,8 +78,8 @@ def kennwerte(kurve: EnergieZeitKurve) -> Kennwerte:
             kumuliert = np.concatenate([[0], np.cumsum(energie)])
             frueh50, frueh80 = np.interp(beginn + np.array([0.05, 0.08]), raender, kumuliert)
             with np.errstate(divide="ignore"):
-                werte[3, p, b] = 10 * np.log10(np.divide(frueh50, gesamt - frueh50))
-                werte[4, p, b] = 10 * np.log10(np.divide(frueh80, gesamt - frueh80))
+                werte[3, p, b] = 10 * np.log10(np.divide(frueh50, max(gesamt - frueh50, 0.0)))
+                werte[4, p, b] = 10 * np.log10(np.divide(frueh80, max(gesamt - frueh80, 0.0)))
             werte[5, p, b] = frueh50 / gesamt
             schwerpunkt = energie @ (raender[:-1] + dt / 2) / gesamt - beginn
             werte[6, p, b] = max(schwerpunkt, 0.0)

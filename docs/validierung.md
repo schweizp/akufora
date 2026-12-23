@@ -3,56 +3,104 @@
 Stand: 23.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
 unter `python/tests`.
 
-## BRAS CR2: Seminarraum, 145 m³
+## Räume aus BRAS
 
 Quelle: Aspöck et al., [BRAS – Benchmark for Room Acoustical Simulation](https://doi.org/10.14279/depositonce-6726.3),
-Version 3, 2020, CC BY-SA 4.0. Mittel über 2 Quellen- und 5 Mikrofonpositionen, 3.000 Strahlen je
-Terzband. „Initial“ sind unabhängig bestimmte Materialdaten, „fitted“ wurden von BRAS an die
-gemessene Nachhallzeit angepasst und belegen deshalb keine eigenständige Vorhersage.
+Version 3, 2020, CC BY-SA 4.0. Mittel über 2 Quellen- und 5 Mikrofonpositionen. „Initial“ sind
+unabhängig bestimmte Materialdaten, „fitted“ wurden von BRAS mit der Eyring-Formel an die gemessene
+Nachhallzeit angepasst und belegen deshalb keine eigenständige Vorhersage.
+
+Mittlere Abweichung von 500 Hz bis 8 kHz (alle Terzen), Ziel laut Pflichtenheft: T30 5 %, C80 1 dB:
+
+| Raum | Materialsatz | T20 | EDT | C80 |
+| --- | --- | --- | --- | --- |
+| CR2 | initial | 14,6 % (zu kurz) | 16,3 % | 1,3 dB |
+| CR2 | fitted | **4,9 %** (zu lang) | 3,8 % | 0,4 dB |
+| CR3 | initial | 14,8 % (tief zu lang, hoch zu kurz) | 13,9 % | 1,1 dB |
+| CR3 | fitted | 16,7 % (zu lang) | 12,0 % | 0,7 dB |
+| CR4 | initial | 16,8 % (meist zu kurz) | 20,2 % | 2,2 dB |
+| CR4 | fitted | 13,6 % (zu lang) | 11,5 % | 0,8 dB |
+
+### CR2: Seminarraum, 146 m³ (3.000 Strahlen je Terzband)
 
 | Terz | T20 Messung | T20 initial | T20 fitted | C80 Messung | C80 initial | C80 fitted |
 | --- | --- | --- | --- | --- | --- | --- |
-| 500 Hz | 2,01 s | 2,02 s | 2,34 s | −1,9 dB | −1,0 dB | −1,9 dB |
-| 1 kHz | 1,94 s | 1,91 s | 2,18 s | −0,3 dB | −0,7 dB | −1,5 dB |
-| 2 kHz | 1,72 s | 1,54 s | 1,77 s | −0,3 dB | 0,5 dB | −0,4 dB |
-| 4 kHz | 1,60 s | 1,24 s | 1,71 s | 0,2 dB | 1,9 dB | −0,1 dB |
-| 8 kHz | 0,93 s | 0,69 s | 0,96 s | 3,8 dB | 6,3 dB | 3,7 dB |
+| 500 Hz | 2,01 s | 1,89 s | 2,20 s | −1,9 dB | −0,7 dB | −1,5 dB |
+| 1 kHz | 1,94 s | 1,82 s | 2,07 s | −0,2 dB | −0,4 dB | −1,2 dB |
+| 2 kHz | 1,72 s | 1,56 s | 1,79 s | −0,3 dB | 0,4 dB | −0,5 dB |
+| 4 kHz | 1,60 s | 1,19 s | 1,64 s | 0,2 dB | 2,1 dB | 0,1 dB |
+| 8 kHz | 0,93 s | 0,68 s | 0,94 s | 3,8 dB | 6,5 dB | 3,8 dB |
 
-Mittlere Abweichung von 500 Hz bis 8 kHz (alle Terzen):
+### CR3: Kleiner Saal, Konzerthaus Berlin, 2.350 m³, mit Dachraum 3.331 m³ (2.000 Strahlen)
 
-| Materialsatz | T20 | EDT | C80 | Ziel (Pflichtenheft) |
-| --- | --- | --- | --- | --- |
-| initial | 12,8 % (meist zu kurz) | 13,7 % | 1,2 dB | T30 5 %, C80 1 dB |
-| fitted | 8,4 % (zu lang) | 6,9 % | 0,4 dB | T30 5 %, C80 1 dB |
+| Terz | T20 Messung | T20 initial | T20 fitted | C80 Messung | C80 initial | C80 fitted |
+| --- | --- | --- | --- | --- | --- | --- |
+| 500 Hz | 1,26 s | 1,86 s | 1,59 s | 1,7 dB | −0,3 dB | 0,9 dB |
+| 1 kHz | 1,34 s | 1,45 s | 1,64 s | 1,9 dB | 1,3 dB | 0,6 dB |
+| 2 kHz | 1,32 s | 1,15 s | 1,52 s | 1,4 dB | 2,9 dB | 0,8 dB |
+| 4 kHz | 1,05 s | 1,04 s | 1,14 s | 2,8 dB | 3,3 dB | 2,6 dB |
+| 8 kHz | 0,72 s | 0,61 s | 0,75 s | 6,5 dB | 7,6 dB | 5,9 dB |
 
-**Einordnung**
+### CR4: Audimax der TU Berlin, 8.657 m³ (2.000 Strahlen je Terzband)
 
-- Die Auswertung der Messung trifft die von BRAS veröffentlichten Kennwerte (T20 und EDT innerhalb
-  2,5 %, C80 innerhalb 0,4 dB).
-- Das Ziel für die Nachhallzeit ist noch nicht erreicht. Mit „initial“ überwiegt in den Höhen die
-  Unsicherheit der Materialdaten.
-- Mit „fitted“ fehlen dem Modell rund 12 m² Oberfläche (188 statt etwa 200 m²): Die Geometrie ist
-  aus dem Raumplan rekonstruiert, Fensternischen und Heizkörperverkleidungen fehlen. Um 500 Hz
-  verlängert zusätzlich der niedrige Streugrad (0,05) den Nachhall.
-- Unter 250 Hz ist die geometrische Akustik in diesem Raum nicht gültig; der Vergleich mit FDTD
-  steht aus.
+| Terz | T20 Messung | T20 initial | T20 fitted | C80 Messung | C80 initial | C80 fitted |
+| --- | --- | --- | --- | --- | --- | --- |
+| 500 Hz | 2,05 s | 2,25 s | 2,41 s | 0,8 dB | −0,8 dB | −1,1 dB |
+| 1 kHz | 2,15 s | 2,13 s | 2,63 s | −1,2 dB | 0,1 dB | −1,5 dB |
+| 2 kHz | 1,89 s | 1,28 s | 2,14 s | −0,5 dB | 2,7 dB | −0,4 dB |
+| 4 kHz | 1,41 s | 1,10 s | 1,53 s | 1,7 dB | 4,3 dB | 1,1 dB |
+| 8 kHz | 0,82 s | 0,65 s | 0,90 s | 5,4 dB | 9,2 dB | 5,4 dB |
+
+### Einordnung
+
+- CR2 erreicht mit „fitted“ das Ziel für T20 im Mittel, einzelne Terzen weichen bis 10 % ab.
+- **Offen:** Mit „fitted“ ist der Nachhall in allen drei Räumen zu lang, in CR3 und CR4 deutlich.
+  BRAS hat diese Daten so angepasst, dass die Eyring-Formel die Messung trifft; unsere Simulation
+  liegt also systematisch über Eyring. Mögliche Ursachen: Das Schallfeld ist nicht diffus
+  (Dachraum in CR3, Reflektoren in CR4, flach modellierte Bestuhlung) oder ein Fehler im
+  Ray Tracing. Der Streugrad allein erklärt es nicht (CR4 bei 1 kHz und voller Streuung: 2,48 s
+  statt gemessener 2,15 s, gerechnet mit der früheren Materialzuordnung).
+- Mit „initial“ klingen CR2 und CR4 in den Höhen zu kurz. Hier überwiegt die Unsicherheit der
+  Materialdaten.
+- Unter 250 Hz ist die geometrische Akustik in CR2 nicht gültig; der Vergleich mit FDTD steht aus.
+
+### Auswertung der Messungen
+
+T20 und EDT treffen die von BRAS veröffentlichten Kennwerte innerhalb 2,5 %. C80 liegt in CR2 im
+Mittel 0,1 dB und in CR4 0,4 dB höher (einzelne Terzen in CR3 bis 0,7 dB, in CR4 bis 1,1 dB). An einem synthetischen Fall mit
+bekanntem C80 ist unsere Auswertung richtig. Schneidet man dagegen das gefilterte Signal am Beginn
+ab, geht die halbe Energie des Direktschalls verloren und C80 fällt rund 1 dB zu niedrig aus
+(`test_direktschall_zaehlt_ganz`). Das erklärt den Unterschied vermutlich.
+
+## Raummodelle
+
+BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):
+
+- Die Fläche jedes Materials stimmt in allen drei Räumen auf 0,01 m² mit der Angabe von BRAS überein,
+  das Volumen auf 0,03 %.
+- Die Laufzeiten der Messungen passen auf 0,3 m zu den Abständen der Quellen und Mikrofone.
+- CR3 und CR4 enthalten im Original einzelne Splitter mit offenen Kanten oder Doppelflächen, die
+  `Raum.pruefe` meldet. Verloren ging dadurch höchstens 1 von 120.000 Strahltreffern.
 
 ## Vergleich selbst rechnen
 
-Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien gebraucht:
+Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien gebraucht
+(CRx: CR2 bis CR4):
 
 | Ziel unter `$RAUMAKUSTIK_DATEN/referenzdaten/bras/` | Herkunft |
 | --- | --- |
-| `CR2/RIRs/CR2_RIR_*_Dodecahedron.wav` | `1_scene_descriptions-CR2.zip`, `RIRs/wav` |
-| `CR2/kennwerte/Evaluation_CR2_*.txt` | `4_additional_data.zip`, `Room acoustic parameters/data` |
-| `materialien/initial/mat_CR2_*.csv` | `3_surface_descriptions.zip`, `_csv/initial_estimates` |
-| `materialien/fitted/mat_CR2_*.csv` | `3_surface_descriptions.zip`, `_csv/fitted_estimates` |
+| `CRx/RIRs/CRx_RIR_*_Dodecahedron.wav` | `1_scene_descriptions-CRx.zip`, `RIRs/wav` |
+| `CRx/kennwerte/Evaluation_CRx_*.txt` | `4_additional_data.zip`, `Room acoustic parameters/data` |
+| `materialien/initial/mat_CRx_*.csv` | `3_surface_descriptions.zip`, `_csv/initial_estimates` |
+| `materialien/fitted/mat_CRx_*.csv` | `3_surface_descriptions.zip`, `_csv/fitted_estimates` |
+| `materialien/beschreibung/mat_CRx.txt` | `3_surface_descriptions.zip`, `_descr` |
+| `konvertierung/obj/CRx.obj` | `1_scene_descriptions-CRx.zip`, `Geometry/CRx.skp`, als OBJ mit Materialnamen, m, y oben |
 
-Danach im Ordner `python` (Beispiel für PowerShell):
+Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 
 ```
 $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
-python validierung/bras_cr2.py initial 3000
+python validierung/bras.py CR4 initial 2000
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
