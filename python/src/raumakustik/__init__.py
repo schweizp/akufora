@@ -3,6 +3,7 @@
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
+from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.luft import Luft
@@ -42,6 +43,7 @@ __all__ = [
     "reflektogramm",
     "schalldruck",
     "schalldruck_mit_reflexionen",
+    "schalldruck_wellen",
     "schroeder_frequenz",
     "spiegelquellen",
     "sprachpegel_terz_db",
@@ -49,5 +51,7 @@ __all__ = [
     "summenpegel",
     "terzpegel",
     "terzpegel_mit_reflexionen",
+    "terzpegel_wellen",
+    "wellenantwort",
 ]
 __version__ = "0.1.0"

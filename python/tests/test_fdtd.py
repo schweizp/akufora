@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+from itertools import product
+
+import numpy as np
+import pytest
+
+from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
+from raumakustik.fdtd import (
+    Gitter,
+    admittanz_aus_absorption,
+    schalldruck_wellen,
+    terzpegel_wellen,
+    wellenantwort,
+)
+from raumakustik.geometrie import Material, extrusion, quader
+from raumakustik.luft import Luft
+
+C = Luft().schallgeschwindigkeit_m_s
+HART = Material("hart", 0.0)
+L_FORM = [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)]
+
+
+def gedreht(laenge, breite, winkel_grad):
+    w = np.radians(winkel_grad)
+    ecken = np.array([(0, 0), (laenge, 0), (laenge, breite), (0, breite)])
+    return ecken @ np.array([[np.cos(w), np.sin(w)], [-np.sin(w), np.cos(w)]])
+
+
+def test_admittanz():
+    assert admittanz_aus_absorption(0) == 0
+    # Kleine Admittanz: alpha = 8 * y; Maximum 0,951 bei Impedanz 1,567
+    assert admittanz_aus_absorption(1e-4) == pytest.approx(1e-4 / 8, rel=1e-3)
+    assert admittanz_aus_absorption(1.0) == pytest.approx(1 / 1.567)
+    # Paris-Formel numerisch: Integral von alpha(theta) * sin(2*theta)
+    y = admittanz_aus_absorption(0.4)
+    theta = (np.arange(20000) + 0.5) * np.pi / 2 / 20000
+    alpha = 1 - ((np.cos(theta) - y) / (np.cos(theta) + y)) ** 2
+    assert np.mean(alpha * np.sin(2 * theta)) * np.pi / 2 == pytest.approx(0.4, abs=1e-6)
+
+
+def test_gitter_volumen_und_wandflaeche():
+    for raum, toleranz in (
+        (quader(5, 4, 3, HART), 1e-9),
+        (extrusion(L_FORM, 5, HART), 1e-9),
+        (extrusion(gedreht(10, 8, 30), 5, HART), 0.01),
+    ):
+        gitter = Gitter(raum, 0.2, 250)
+        assert gitter.volumen_m3 == pytest.approx(raum.volumen_m3, rel=toleranz)
+        # Treppenflaeche = Summe von A * (|nx| + |ny| + |nz|)
+        h = gitter.h_m
+        ist = sum(len(z) * np.prod(h) / h[achse] for achse, z, _ in gitter.waende)
+        soll = sum(f.flaeche_m2 * np.abs(f.normale).sum() for f in raum.flaechen)
+        assert ist == pytest.approx(soll, rel=max(toleranz, 1e-9) * 2)
+
+
+def test_gitter_ordnet_materialien_zu():
+    # Reihenfolge der Quaderflaechen: y=0, x=L, y=B, x=0, Boden, Decke
+    alpha = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
+    gitter = Gitter(quader(5, 4, 3, [Material("", a) for a in alpha]), 0.5, 100)
+    # Wandseiten in der Reihenfolge x=0, x=L, y=0, y=B, Boden, Decke
+    for (_, _, wert), a in zip(gitter.waende, [0.4, 0.2, 0.1, 0.3, 0.5, 0.6], strict=True):
+        np.testing.assert_allclose(wert, admittanz_aus_absorption(a))
+
+
+def test_zeitverlauf_gegen_spiegelquellen():
+    # Harter Quader: exakte Loesung ist die Summe S(t - r/c) / r aller Spiegelquellen
+    masse = np.array([10.0, 8.0, 6.0])
+    q, punkte = np.array([3.1, 2.7, 2.2]), np.array([[6.3, 5.1, 3.9], [1.2, 6.6, 0.7]])
+    f_max, dauer = 100.0, 0.09
+    ist = wellenantwort(q, punkte, quader(*masse, HART), dauer, f_max, 20)
+    zeit = np.arange(len(ist.anregung)) * ist.zeitschritt_s
+
+    def puls(t):
+        a = (np.pi * f_max / 2 * (t - 3 / f_max)) ** 2
+        return (1 - 2 * a) * np.exp(-a)
+
+    for p, verlauf in zip(punkte, ist.druck, strict=True):
+        soll = np.zeros_like(zeit)
+        for n in product(range(-3, 4), repeat=3):
+            for s in product((1, -1), repeat=3):
+                r = np.linalg.norm(np.array(s) * q + 2 * np.array(n) * masse - p)
+                soll += puls(zeit - r / C) / r
+        assert np.max(np.abs(verlauf - soll)) < 0.03 * np.max(np.abs(soll))
+
+
+def test_raummoden_harter_quader():
+    masse = np.array([5.0, 4.0, 3.0])
+    antwort = wellenantwort([0.1] * 3, [[4.9, 3.9, 2.9]], quader(*masse, HART), 3.0, 125)
+    moden = sorted(
+        C / 2 * np.linalg.norm(np.array(n) / masse) for n in product(range(4), repeat=3) if any(n)
+    )
+    for i, soll in enumerate(moden[:8]):
+        # Suchbereich bis zur halben Entfernung der Nachbarmoden
+        links = (moden[i - 1] + soll) / 2 if i else soll - 5
+        f = np.linspace(links, (soll + moden[i + 1]) / 2, 400)
+        ist = f[np.argmax(np.abs(antwort.uebertragung(f)[0]))]
+        assert ist == pytest.approx(soll, rel=0.004)
+
+
+@pytest.mark.parametrize(("alpha", "dauer"), [(0.5, 3.0), (0.9, 1.0)])
+def test_rohr_mit_absorbierendem_ende(alpha, dauer):
+    # Unterhalb der ersten Quermode nur ebene Wellen: G'' + k^2 G = -4*pi/A * delta(x - x0),
+    # G'(0) = 0, G'(L) = -j*k*y*G(L)
+    laenge, breite, x0 = 20.0, 0.6, 6.0
+    raum = quader(laenge, breite, breite, [HART, Material("", alpha), HART, HART, HART, HART])
+    x = np.array([1.5, 12.0, 17.0])
+    punkte = np.column_stack([x, np.full((3, 2), breite / 2)])
+    f = np.linspace(25, 180, 60)
+    antwort = wellenantwort([x0, breite / 2, breite / 2], punkte, raum, dauer, 200, 12)
+
+    # Wellenzahl des Gitters laengs x: sin(omega*dt/2) = c*dt/h * sin(k*h/2)
+    dt, h = antwort.zeitschritt_s, Gitter(raum, C / 2400, 200).h_m[0]
+    k = 2 / h * np.arcsin(h / (C * dt) * np.sin(np.pi * f * dt))
+    np.testing.assert_allclose(k, 2 * np.pi * f / C, rtol=0.01)  # Dispersion unter 1 %
+    y = admittanz_aus_absorption(alpha)
+    r = (1 - y) / (1 + y)
+    links, rechts = np.minimum(x, x0)[:, None], np.maximum(x, x0)[:, None]
+    v = np.exp(-1j * k * (rechts - laenge)) + r * np.exp(1j * k * (rechts - laenge))
+    wronski = -1j * k * (np.exp(1j * k * laenge) - r * np.exp(-1j * k * laenge))
+    soll = -4 * np.pi / breite**2 * np.cos(k * links) * v / wronski
+    assert np.max(np.abs(antwort.uebertragung(f) - soll)) < 0.03 * np.max(np.abs(soll))
+
+
+def test_gedrehter_raum_gleicht_achsparallelem():
+    # Treppenwaende: Pegel und Daempfung der Mode bleiben gleich, die Frequenz sinkt etwas;
+    # diese Abweichung halbiert sich mit der Maschenweite.
+    f = np.linspace(26, 31, 500)
+
+    def mode(winkel, aufloesung):
+        ecken = gedreht(6, 4, winkel)
+        achsen = (ecken[1] / 6, ecken[3] / 4)
+        punkte = [[*(a * achsen[0] + b * achsen[1]), 1.5] for a, b in ((0.5, 2), (5.5, 2))]
+        raum = extrusion(ecken, 3, Material("", 0.1))
+        antwort = wellenantwort(punkte[0], punkte[1:], raum, 1.5, 150, aufloesung)
+        betrag = np.abs(antwort.uebertragung(f)[0])
+        breite = np.count_nonzero(betrag > betrag.max() / np.sqrt(2)) * (f[1] - f[0])
+        return f[betrag.argmax()], betrag.max(), breite
+
+    gerade, grob, fein = mode(0, 10), mode(30, 10), mode(30, 20)
+    assert gerade[0] == pytest.approx(C / 12, rel=0.003)
+    for ist in (grob, fein):
+        np.testing.assert_allclose(ist[1:], gerade[1:], rtol=0.05)
+    abweichung = [1 - ist[0] / (C / 12) for ist in (grob, fein)]
+    assert 0 < abweichung[0] < 0.025
+    assert abweichung[1] < 0.6 * abweichung[0]
+
+
+def test_reziprozitaet_und_threads():
+    raum = extrusion(L_FORM, 5, Material("", 0.2))
+    a, b = [8.1, 2.3, 1.4], [2.2, 7.9, 3.1]
+    f = np.linspace(20, 100, 30)
+    hin = wellenantwort(a, b, raum, 0.5, 100, kerne=1)
+    zurueck = wellenantwort(b, a, raum, 0.5, 100, kerne=4)
+    np.testing.assert_allclose(hin.uebertragung(f), zurueck.uebertragung(f), rtol=1e-6)
+    assert np.array_equal(hin.druck, wellenantwort(a, b, raum, 0.5, 100, kerne=4).druck)
+
+
+def test_quellenparameter():
+    raum, punkt = quader(5, 4, 3, Material("", 0.3)), [4, 3, 1]
+    option = {"f_max_hz": 100, "dauer_s": 0.5}
+    f = np.array([30.0, 60.0, 90.0])
+    ort = (1.0, 1.0, 1.0)
+    p = schalldruck_wellen([Quelle(ort)], punkt, f, raum, **option)
+    q = Quelle(ort, verstaerkung_db=-6, verzoegerung_s=5e-3, invertiert=True)
+    faktor = -(10 ** (-6 / 20)) * np.exp(-2j * np.pi * f * 5e-3)
+    np.testing.assert_allclose(schalldruck_wellen([q], punkt, f, raum, **option), p * faktor)
+    aus = schalldruck_wellen([Quelle(ort), Quelle(ort, invertiert=True)], punkt, f, raum, **option)
+    assert np.all(np.abs(aus) < 1e-12)
+
+    pegel = terzpegel_wellen([Quelle(ort)], punkt, raum, **option)
+    assert np.isfinite(pegel[0, :8]).all() and np.isnan(pegel[0, 8:]).all()
+    fein = np.linspace(89.125, 112.2, 2000)
+    soll = np.mean(np.abs(schalldruck_wellen([Quelle(ort)], punkt, fein, raum, **option)) ** 2)
+    assert pegel[0, 7] == pytest.approx(10 * np.log10(soll / P_BEZUG_PA**2), abs=0.05)
+
+
+def test_ungueltige_eingaben():
+    raum = extrusion(L_FORM, 5, HART)
+    with pytest.raises(ValueError, match="nicht im Raum"):
+        wellenantwort([8, 8, 1], [1, 1, 1], raum, 0.1, 100)
+    with pytest.raises(ValueError):
+        schalldruck_wellen([Quelle((1, 1, 1))], [2, 2, 2], [500], raum)
+    with pytest.warns(UserWarning, match="ungerichtet"):
+        schalldruck_wellen(
+            [Quelle((1, 1, 1), richtcharakteristik=niere)], [2, 2, 2], [50], raum,
+            f_max_hz=100, dauer_s=0.05,
+        )  # fmt: skip
