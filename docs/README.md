@@ -1,6 +1,6 @@
 # Dokumentation
 
-- [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 22.12.2026)
+- [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 23.12.2026)
 - [Validierung mit gemessenen Räumen](validierung.md)
 - [Raummodelle importieren: OBJ und SketchUp](import-raummodelle.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

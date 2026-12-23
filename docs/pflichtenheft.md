@@ -1,6 +1,6 @@
 # Pflichtenheft: Raumakustik-Simulation für Veranstaltungssäle
 
-Stand: 22.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+Stand: 23.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
 
 ## Zielsetzung und Abgrenzung
 
@@ -186,6 +186,47 @@ Die Applikation liefert Mappings über Publikumsflächen, Detailauswertungen je 
 | Auralisation (Mono, binaural) | – | WAV-Export, Abhören | Kann |
 
 **Exporte:** PDF-Report, Mappings als PNG, Rohdaten als CSV, Impulsantworten als WAV oder SOFA (Konvention SingleRoomSRIR bzw. SimpleFreeFieldHRIR).
+
+### Darstellungsformen
+
+Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D zum genauen Ablesen und für Reports. Alle Ansichten greifen auf dieselben Ergebnisdaten zu und bleiben synchron (Auswahl eines Hörplatzes markiert ihn überall).
+
+| Darstellung | Inhalt | Wofür | Priorität |
+| --- | --- | --- | --- |
+| 3D-Raummodell mit überlagertem Mapping | Kennwert als Farbe direkt auf den Publikumsflächen im Raummodell, dazu Lautsprecher mit Ausrichtung | Überblick, Abstimmung mit Technikern und Betreibern | Muss |
+| 2D-Mapping je Publikumsfläche | Draufsicht bzw. abgewickelte Ansicht von Parkett, Rängen und Balkonen, maßstäblich mit Raster und Bemaßung | Genaues Ablesen, Report | Muss |
+| Diagramme je Hörplatz | Frequenzgang, Impulsantwort, Energie-Zeit-Kurve, Reflektogramm, Nachhallzeit über Terzband | Detailanalyse einzelner Plätze | Muss |
+| Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz) | Bassplanung, Moden sichtbar machen | Muss |
+| Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel | Ursachen von Echos und Klangverfärbung finden | Soll |
+| Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband | Auswahl und Ausrichtung prüfen | Soll |
+| Animation der Wellenausbreitung | Schalldruck des wellenbasierten Teils über die Zeit in einer Schnittebene, als Video exportierbar | Erklären und Präsentieren | Kann |
+
+### Mappings im Detail
+
+- **Größe:** wählbar aus SPL (Direkt- oder Gesamtschall), STI, C50, C80, D50, T30, EDT, G und Ankunftszeit des Direktschalls (für Delay-Abgleich).
+- **Frequenz:** einzelnes Terzband, frei gewählter Bandbereich oder breitbandig, A- oder Z-bewertet.
+- **Auflösung:** Rasterweite in Stufen wählbar: 2 m, 1 m, 0,5 m, 0,25 m und 0,1 m als feinste Stufe. Grobe Stufen dienen als schnelle Vorschau beim Verschieben von Lautsprechern (dafür gilt die 1-s-Vorgabe), feine Stufen für Detailbereiche und den Report. Bei feinen Stufen rechnen Reflexionen und Nachhall entsprechend länger; der Fortschritt wird angezeigt.
+- **Farbskala:** fest oder automatisch skaliert, stufig (z. B. 3-dB-Stufen) oder stufenlos; Farbschema auch für Menschen mit Farbsehschwäche lesbar; Legende immer mit Einheit und Frequenzangabe.
+- **Isolinien und Zielbereiche:** Isolinien zuschaltbar; Zielwerte markieren, z. B. Abdeckung innerhalb ±3 dB vom Ziel-SPL oder STI unter 0,5 schraffiert.
+- **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm.
+- **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten.
+- **Varianten:** Differenz-Mapping zwischen zwei Varianten (z. B. mit und ohne Vorhang) mit eigener, symmetrischer Farbskala.
+- **Anteile:** einzelne Lautsprecher oder Gruppen ein- und ausschalten (Solo/Stumm), um ihren Beitrag zu sehen.
+
+### Bedienung der 3D-Ansicht
+
+- **Navigation:** Drehen, Verschieben und Zoomen; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
+- **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen.
+- **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
+- **Abfrage:** Klick auf eine Fläche zeigt Material und Kennwerte; Abstände im Modell messen.
+- **Aktualität:** Direktschall wird sofort neu gerechnet; Reflexionen, Nachhall und Bassbereich nur auf Anforderung. Ergebnisse, die nach einer Änderung nicht mehr zum Modell passen, werden sichtbar als veraltet gekennzeichnet.
+
+### Report, Bild- und 3D-Export
+
+- **Report:** Vorlage mit Projekt- und Raumdaten, Lautsprecherliste (Typ, Position, Ausrichtung, Pegel, Delay, EQ), Materialliste mit Quellen, Mappings mit Legende, Kennwerte-Tabelle je Hörplatz sowie den Annahmen und Grenzen der Simulation; Deutsch oder Englisch.
+- **Bilder:** Mappings, Diagramme und 3D-Ansichten als PNG oder SVG in wählbarer Auflösung.
+- **3D-Modell:** Export als glTF mit dem Mapping als Farbtextur; dieses Format nutzt auch die Web-Plattform.
+- **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen.
 
 ## Nichtfunktionale Anforderungen
 
