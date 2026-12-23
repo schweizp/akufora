@@ -80,6 +80,16 @@ class Polygon:
 
     def enthaelt(self, punkte_m: np.ndarray) -> np.ndarray:
         """Ob Punkte der Ebene, Form (P, 3), im Polygon oder auf seinem Rand liegen."""
+        innen, randabstand = self._lage(punkte_m)
+        return innen | (randabstand <= EPS_RAND_M)
+
+    def entfernung_m(self, punkte_m: np.ndarray) -> np.ndarray:
+        """Kuerzeste Entfernung der Punkte (P, 3) zum Polygon selbst (nicht zur Ebene)."""
+        innen, randabstand = self._lage(punkte_m)
+        return np.hypot(self.abstand_m(punkte_m), np.where(innen, 0.0, randabstand))
+
+    def _lage(self, punkte_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """Ob die Projektion auf die Ebene im Polygon liegt, und ihr Abstand zum Rand in m."""
         x = ((punkte_m - self.ecken_m[0]) @ self._achsen)[:, None, :]
         a = (self.ecken_m - self.ecken_m[0]) @ self._achsen
         kante = np.roll(a, -1, axis=0) - a
@@ -93,8 +103,7 @@ class Polygon:
 
         laenge2 = np.maximum(np.sum(kante**2, axis=1), 1e-30)
         t = np.clip(np.sum(rel * kante, axis=2) / laenge2, 0, 1)
-        randabstand = np.linalg.norm(rel - t[..., None] * kante, axis=2)
-        return innen | np.any(randabstand <= EPS_RAND_M, axis=1)
+        return innen, np.linalg.norm(rel - t[..., None] * kante, axis=2).min(axis=1)
 
 
 class Raum:

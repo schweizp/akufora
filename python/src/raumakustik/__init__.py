@@ -4,7 +4,9 @@
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
+from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.luft import Luft
+from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.spiegelquellen import (
     reflektogramm,
     schalldruck_mit_reflexionen,
@@ -19,6 +21,8 @@ from raumakustik.statistik import (
 )
 
 __all__ = [
+    "EnergieZeitKurve",
+    "Kennwerte",
     "Luft",
     "Material",
     "Polygon",
@@ -26,7 +30,9 @@ __all__ = [
     "Raum",
     "TERZ_MITTENFREQUENZEN",
     "absorptionsflaeche",
+    "energie_zeit_kurve",
     "extrusion",
+    "kennwerte",
     "kugel",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
