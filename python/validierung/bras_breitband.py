@@ -3,9 +3,7 @@
 
 Aufruf: python validierung/bras_breitband.py [initial|fitted] [Strahlen] [Ordner fuer WAV-Dateien]
 
-Daten wie in bras.py. Die FDTD rechnet hier einmal mit dem Mittel der Absorptionsgrade bis
-250 Hz, anders als bras_bass.py (eine Rechnung je Terz). Quelle ist durchgehend die
-Mitteltoneinheit.
+Daten wie in bras.py. Quelle ist durchgehend die Mitteltoneinheit.
 """
 
 import sys

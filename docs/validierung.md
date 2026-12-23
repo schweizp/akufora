@@ -204,10 +204,53 @@ mehr unabhängig.
   FDTD-Rechnung je Terz ab. Der Fehler gegenüber der Messung ist dort derselbe wie im Abschnitt
   „Bassbereich“. Dass „initial“ mit dem früheren, über alle Terzen gemittelten Absorptionsgrad näher
   an der Messung lag (91 %), war Zufall: Die Mittelung hob die zu niedrigen Bass-Werte an.
-- Bei 250 Hz gilt überwiegend die Geometrie. Sie liefert mit „fitted“ 1,72 s, die FDTD 1,42 s,
-  gemessen sind 1,35 s.
+- Bei 250 Hz gilt überwiegend die Geometrie, siehe „Übergangsfrequenz in CR2“.
 - Der Nachhall über 250 Hz ist Rauschen mit der berechneten Energie. Einzelne späte Reflexionen
   stimmen deshalb nicht mit der Messung überein, nur Pegel und Abklingen je Terz.
+
+### Übergangsfrequenz in CR2
+
+Lohnt es sich, die FDTD über 250 Hz hinaus zu nutzen? `validierung/bras_uebergang.py` rechnet
+50 bis 500 Hz einmal nur mit FDTD (10 Punkte je Wellenlänge bei 500 Hz) und einmal nur mit
+Spiegelquellen und Ray Tracing (2.000 Strahlen je Terz). T20 und C80 als Mittel der 10 Positionen:
+
+| Terz | T20 Messung | fitted: FDTD / Geometrie | initial: FDTD / Geometrie | C80 Messung | fitted: FDTD / Geometrie |
+| --- | --- | --- | --- | --- | --- |
+| 125 Hz | 1,47 s | 1,70 / 1,59 s | 2,97 / 2,74 s | 1,2 dB | 0,0 / 0,1 dB |
+| 160 Hz | 1,24 s | 1,52 / 1,46 s | 2,48 / 2,47 s | 2,2 dB | 0,3 / 1,7 dB |
+| 200 Hz | 1,36 s | 1,42 / 1,62 s | 1,76 / 2,15 s | 1,3 dB | 0,6 / −1,1 dB |
+| 250 Hz | 1,35 s | 1,59 / 1,75 s | 1,61 / 1,84 s | 1,1 dB | 0,2 / 0,5 dB |
+| 315 Hz | 1,88 s | 1,89 / 2,17 s | 1,35 / 1,52 s | 0,5 dB | −1,2 / −1,7 dB |
+| 400 Hz | 1,95 s | 2,11 / 2,19 s | 1,49 / 1,62 s | −0,4 dB | −1,5 / −1,5 dB |
+| 500 Hz | 2,01 s | 2,16 / 2,21 s | 1,80 / 1,94 s | −1,9 dB | −2,3 / −2,3 dB |
+
+- **Die Grenze von 250 Hz bleibt.** Von 250 bis 400 Hz läge T20 mit FDTD und „fitted“ näher an der
+  Messung (im Mittel 9 statt 19 % Abweichung), mit „initial“ gleich weit weg (je 24 %). C80 ändert
+  sich in beiden Fällen kaum. Den Ausschlag geben die Materialdaten, nicht das Verfahren.
+- Über 250 Hz trifft auch die FDTD die Pegelverteilung im Raum nicht (Korrelation mit der Messung
+  ab 315 Hz null oder negativ). Ihr Vorteil, die echten Moden, ist nur bei 50 und 63 Hz deutlich
+  (0,93 und 0,95 gegen 0,47 und 0,36 der Geometrie).
+- Doppelte Grenzfrequenz heißt bei gleicher Auflösung rund 16-facher Aufwand.
+- Der Vergleich gilt für einen kleinen Raum mit einer Schröder-Frequenz um 230 Hz. In großen Sälen
+  liegt sie viel tiefer (12.000 m³, 2 s: 26 Hz).
+
+**Streuung der FDTD:** Einzelne Terzwerte hängen stärker vom Gitter ab als bisher angenommen. T20 mit
+„fitted“, Mittel der 5 Positionen je Quelle, nach Division durch das Spektrum der Anregung:
+
+| Quelle, Terz | 14 Punkte | 19,8 Punkte | 20 Punkte |
+| --- | --- | --- | --- |
+| Quelle 1, 125 Hz | 1,64 s | 1,89 s | 1,75 s |
+| Quelle 2, 125 Hz | 1,56 s | 1,71 s | 1,67 s |
+| Quelle 2, 250 Hz | 1,49 s | 1,42 s | 1,59 s |
+
+- Schon 1 % andere Maschenweite ändert einen Terzwert um bis zu 11 %. Volumen und Wandfläche der
+  Gitter unterscheiden sich dabei um weniger als 1 %. Vermutlich reagieren einzelne Moden auf die
+  Treppen an schrägen Flächen; geprüft ist das nicht.
+- Unterschiede von wenigen Prozent zwischen zwei FDTD-Rechnungen in CR2, auch oben zwischen „je Terz“
+  und „gemeinsam“, sind deshalb nicht aussagekräftig. Die Abweichung von rund 16 % zur Messung geht
+  dagegen in allen Terzen in dieselbe Richtung.
+- Bei 250 Hz drückt außerdem das abfallende Spektrum der Anregung T20 in der Tabelle „Bassbereich“
+  um rund 4 %.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -268,7 +311,7 @@ python validierung/bras.py CR4 initial 2000
 ```
 
 Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, mit `gemeinsam` und die Wandvarianten 2,5,
-Maßprüfung und Breitband-Antwort je 1,5 Minuten:
+Maßprüfung und Breitband-Antwort je 1,5 Minuten, der Vergleich der Übergangsfrequenz bis zu 17:
 
 ```
 python validierung/bras_bass.py fitted 14
@@ -276,6 +319,7 @@ python validierung/bras_bass.py fitted 14 gemeinsam
 python validierung/bras_wand.py
 python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000
+python validierung/bras_uebergang.py fitted
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
