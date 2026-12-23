@@ -13,6 +13,7 @@ from raumakustik.spiegelquellen import (
     spiegelquellen,
     terzpegel_mit_reflexionen,
 )
+from raumakustik.sprache import sprachpegel_terz_db, sti
 from raumakustik.statistik import (
     absorptionsflaeche,
     nachhallzeit_eyring,
@@ -43,6 +44,8 @@ __all__ = [
     "schalldruck_mit_reflexionen",
     "schroeder_frequenz",
     "spiegelquellen",
+    "sprachpegel_terz_db",
+    "sti",
     "summenpegel",
     "terzpegel",
     "terzpegel_mit_reflexionen",
