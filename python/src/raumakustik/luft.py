@@ -31,6 +31,12 @@ class Luft:
         """Schallgeschwindigkeit in m/s."""
         return 343.2 * float(np.sqrt((self.temperatur_c + 273.15) / T0_K))
 
+    @property
+    def kennimpedanz_pa_s_m(self) -> float:
+        """Kennimpedanz rho * c trockener Luft in Pa*s/m."""
+        dichte = self.druck_kpa * 1000 / (287.05 * (self.temperatur_c + 273.15))
+        return dichte * self.schallgeschwindigkeit_m_s
+
     def daempfung_db_m(self, frequenz_hz) -> np.ndarray:
         """Daempfungskoeffizient reiner Toene in dB/m (ISO 9613-1, Gl. 3 bis 5)."""
         f2 = np.asarray(frequenz_hz, dtype=float) ** 2

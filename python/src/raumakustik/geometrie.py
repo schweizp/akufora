@@ -27,12 +27,39 @@ def gleiche_punkte(punkte_m: np.ndarray, toleranz_m: float) -> np.ndarray:
 
 
 @dataclass(frozen=True)
+class Schwinger:
+    """Mitschwingende Wand (Platte, Fenster, abgehaengte Decke) als Masse, Feder und Daempfer.
+
+    resonanz_hz: Resonanz mit der Feder dahinter (Luftpolster, Einspannung); 0 fuer eine freie
+        Masse. reibung_pa_s_m: Realteil der Wandimpedanz.
+    """
+
+    masse_kg_m2: float
+    resonanz_hz: float = 0.0
+    reibung_pa_s_m: float = 0.0
+
+    def __post_init__(self):
+        if self.masse_kg_m2 <= 0 or self.resonanz_hz < 0 or self.reibung_pa_s_m < 0:
+            raise ValueError("Masse muss groesser 0 sein, Resonanz und Reibung nicht negativ")
+
+    def impedanz_pa_s_m(self, frequenz_hz) -> np.ndarray:
+        """Wandimpedanz (Druck durch Schnelle in die Wand, Zeitfaktor exp(+j*omega*t))."""
+        f = np.asarray(frequenz_hz, dtype=float)
+        blind = 2 * np.pi * self.masse_kg_m2 * (f - self.resonanz_hz**2 / f)
+        return self.reibung_pa_s_m + 1j * blind
+
+
+@dataclass(frozen=True)
 class Material:
-    """Absorptions- und Streugrad (0..1), als Zahl oder als ein Wert je Terzband (28)."""
+    """Absorptions- und Streugrad (0..1), als Zahl oder als ein Wert je Terzband (28).
+
+    schwinger: nur in der FDTD wirksam; der Absorptionsgrad gilt fuer die Wand als Ganzes.
+    """
 
     name: str
     absorptionsgrad: float | Sequence[float]
     streugrad: float | Sequence[float] = 0.0
+    schwinger: Schwinger | None = None
 
     def __post_init__(self):
         for wert in (self.absorptionsgrad, self.streugrad):

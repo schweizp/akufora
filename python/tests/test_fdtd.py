@@ -4,15 +4,18 @@ from itertools import product
 import numpy as np
 import pytest
 
+from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
 from raumakustik.fdtd import (
     Gitter,
+    absorption_diffus,
     admittanz_aus_absorption,
+    restadmittanz,
     schalldruck_wellen,
     terzpegel_wellen,
     wellenantwort,
 )
-from raumakustik.geometrie import Material, extrusion, quader
+from raumakustik.geometrie import Material, Schwinger, extrusion, quader
 from raumakustik.luft import Luft
 
 C = Luft().schallgeschwindigkeit_m_s
@@ -185,3 +188,52 @@ def test_ungueltige_eingaben():
             [Quelle((1, 1, 1), richtcharakteristik=niere)], [2, 2, 2], [50], raum,
             f_max_hz=100, dauer_s=0.05,
         )  # fmt: skip
+
+
+def test_restadmittanz_erhaelt_absorptionsgrad():
+    np.testing.assert_allclose(absorption_diffus(admittanz_aus_absorption(0.3)), 0.3, atol=1e-6)
+    luft, f = Luft(), np.array([50.0, 63.0, 80.0, 100.0])
+    platte = Schwinger(12.0, 40.0, 200.0)
+    rest = restadmittanz(Material("", 0.3, schwinger=platte), f, luft)
+    y = rest + luft.kennimpedanz_pa_s_m / platte.impedanz_pa_s_m(f)
+    assert 0 < rest < admittanz_aus_absorption(0.3)
+    assert np.mean(absorption_diffus(y)) == pytest.approx(0.3, abs=1e-6)
+    with pytest.warns(UserWarning, match="absorbiert mehr"):
+        assert restadmittanz(Material("", 0.0, schwinger=platte), f, luft) == 0
+
+
+@pytest.mark.parametrize(
+    "platte", [Schwinger(5.0), Schwinger(10.0, 60.0, 100.0), Schwinger(20.0, 200.0, 50.0)]
+)
+def test_moden_mit_schwingender_wand(platte):
+    # Rohr mit schwingendem Ende: Reflexionsfaktor aus der komplexen Admittanz, sonst wie oben
+    laenge, breite, x0 = 10.0, 0.6, 3.0
+    ende = Material("", 0.3, schwinger=platte)
+    raum = quader(laenge, breite, breite, [HART, ende, HART, HART, HART, HART])
+    x = np.array([1.5, 6.0, 8.5])
+    punkte = np.column_stack([x, np.full((3, 2), breite / 2)])
+    f = np.linspace(25, 180, 200)
+    antwort = wellenantwort([x0, breite / 2, breite / 2], punkte, raum, 4.0, 200, 16)
+
+    luft, dt, h = Luft(), antwort.zeitschritt_s, Gitter(raum, C / 3200, 200).h_m[0]
+    mitten = TERZ_MITTENFREQUENZEN[:11]
+    k = 2 / h * np.arcsin(h / (C * dt) * np.sin(np.pi * f * dt))
+    y = restadmittanz(ende, mitten, luft) + luft.kennimpedanz_pa_s_m / platte.impedanz_pa_s_m(f)
+    r = (1 - y) / (1 + y)
+    links, rechts = np.minimum(x, x0)[:, None], np.maximum(x, x0)[:, None]
+    v = np.exp(-1j * k * (rechts - laenge)) + r * np.exp(1j * k * (rechts - laenge))
+    wronski = -1j * k * (np.exp(1j * k * laenge) - r * np.exp(-1j * k * laenge))
+    soll = -4 * np.pi / breite**2 * np.cos(k * links) * v / wronski
+    assert np.max(np.abs(antwort.uebertragung(f) - soll)) < 0.03 * np.max(np.abs(soll))
+
+
+def test_schwinger_bleibt_stabil():
+    # Alle Flaechen leicht und ohne Verlust: die Energie darf auch nach langer Zeit nicht wachsen
+    masse = 2.001 * 1.21 * C / (200 * 5)
+    raum = extrusion(gedreht(5, 4, 30), 3, Material("", 0.0, schwinger=Schwinger(masse, 50)))
+    druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
+    viertel = len(druck) // 4
+    assert np.std(druck[-viertel:]) < 1.5 * np.std(druck[viertel : 2 * viertel])
+    with pytest.raises(ValueError, match="zu leicht"):
+        zu_leicht = Material("", 0.5, schwinger=Schwinger(0.01))
+        wellenantwort([1, 1, 1], [2, 2, 2], quader(5, 4, 3, zu_leicht), 0.1, 200)

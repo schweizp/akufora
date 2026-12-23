@@ -90,8 +90,33 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
   Punkten je Wellenlänge gleich, ist also kein Gitterfehler. Bei 8 bis 10 Punkten kommen bis zu 1 %
   dazu. Für den Vergleich einzelner Moden sind deshalb mindestens 14 Punkte nötig.
 - Ungeklärt sind die Ursache dieser Verschiebung und die Abweichungen bei 80, 100 und 200 Hz.
-  Mögliche, nicht geprüfte Gründe: Wände mit rein reeller Impedanz (keine mitschwingenden Fenster und
-  Decken), vereinfachte Geometrie und der Übergang vom Subwoofer zum Mitteltöner bei 177 Hz.
+  Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Noch nicht
+  geprüft: Maße des Raummodells und der Übergang vom Subwoofer zum Mitteltöner bei 177 Hz.
+
+### Mitschwingende Decke und Fenster in CR2
+
+Die FDTD kann Wände als Masse, Feder und Dämpfer rechnen (`Schwinger` am Material); der angegebene
+Absorptionsgrad bleibt dabei erhalten. BRAS nennt für CR2 weder Masse noch Aufbau der Decke, die
+Fälle sind deshalb **Annahmen** (`validierung/bras_wand.py`, „fitted“, 14 Punkte je Wellenlänge).
+„Versatz“ gibt an, um wie viel die berechneten Moden zu tief liegen, r die Korrelation der Spektren
+mit der Messung nach / ohne Ausgleich des Versatzes.
+
+| Fall | 40–75 Hz: Versatz, r | 70–115 Hz: Versatz, r | 110–175 Hz: Versatz, r |
+| --- | --- | --- | --- |
+| starr | 1,25 %, 0,89 / 0,85 | 1,25 %, 0,58 / 0,45 | 1,00 %, 0,42 / 0,34 |
+| Fenster 20 kg/m², 20 Hz | 0,75 %, 0,88 / 0,86 | 1,00 %, 0,59 / 0,49 | 0,75 %, 0,42 / 0,36 |
+| Decke 20 kg/m², 30 Hz | −0,25 %, 0,86 / 0,85 | 0,75 %, 0,60 / 0,55 | 0,50 %, 0,42 / 0,38 |
+| Decke 10 kg/m², 30 Hz | −1,50 %, 0,79 / 0,75 | 0,25 %, 0,59 / 0,59 | 0,25 %, 0,42 / 0,41 |
+| Decke 10 kg/m², 80 Hz | 4,00 %, 0,82 / 0,60 | −1,00 %, 0,39 / 0,35 | −0,25 %, 0,40 / 0,40 |
+
+- Eine Masse verschiebt tiefe Moden viel stärker als hohe. Der beobachtete Versatz ist dagegen in
+  allen Bereichen fast gleich. Keine der Decken passt überall.
+- Eine gleichmäßige Stauchung um gut 1 % passt mindestens gleich gut (r nach Ausgleich, Zeile
+  „starr“). Das deutet eher auf Maße oder Schallgeschwindigkeit hin. Für diese allein müsste die Luft
+  rund 6 °C wärmer gewesen sein als die gemessenen 19,5 °C.
+- Leichte Decken (bis 10 kg/m²) verschlechtern die gut getroffenen Moden unter 75 Hz deutlich.
+  Für CR2 bleiben die Wände deshalb starr. Ausgeschlossen ist ein kleinerer Beitrag von Fenstern
+  oder einer schweren Decke nicht.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -151,10 +176,11 @@ $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
-Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz:
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5 Minuten:
 
 ```
 python validierung/bras_bass.py fitted 14
+python validierung/bras_wand.py
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.

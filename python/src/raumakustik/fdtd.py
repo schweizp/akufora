@@ -9,7 +9,9 @@ Raummoden zwischen schraegen Waenden liegen dabei etwas zu tief: rund 2 % bei 6 
 0,14 m Maschenweite, proportional zur Maschenweite.
 
 Annahmen: Waende lokal reagierend mit reeller, frequenzunabhaengiger Admittanz, bestimmt aus dem
-mittleren Absorptionsgrad der Terzbaender bis zur Grenzfrequenz. Quellen strahlen ungerichtet.
+mittleren Absorptionsgrad der Terzbaender bis zur Grenzfrequenz. Hat das Material einen Schwinger,
+liegt dessen Admittanz parallel dazu und der reelle Anteil sinkt so, dass der mittlere
+Absorptionsgrad erhalten bleibt. Quellen strahlen ungerichtet.
 Luftdaempfung wird vernachlaessigt (bis 250 Hz etwa 1 dB/km). Hindernisse, die duenner als eine
 Zelle sind, koennen verschwinden.
 """
@@ -25,7 +27,7 @@ from scipy.optimize import brentq
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe, kugel
-from raumakustik.geometrie import Raum
+from raumakustik.geometrie import Material, Raum
 from raumakustik.luft import Luft
 from raumakustik.statistik import SABINE_KONSTANTE
 
@@ -54,10 +56,49 @@ def admittanz_aus_absorption(alpha: float) -> float:
     return 1 / brentq(lambda z: _alpha_diffus(z) - alpha, IMPEDANZ_MIN, 1e8)
 
 
-class Gitter:
-    """Raum als Zellen: `innen` (X, Y, Z), Zellmasse `h_m` (3,) und Wandverluste."""
+def absorption_diffus(admittanz) -> np.ndarray:
+    """Diffusfeld-Absorptionsgrad (Paris-Formel) zu komplexen, bezogenen Wandadmittanzen."""
+    knoten, gewicht = np.polynomial.legendre.leggauss(200)
+    mu, y = (knoten + 1) / 2, np.asarray(admittanz, dtype=complex)[..., None]
+    return (4 * y.real * mu**2 / np.abs(mu + y) ** 2) @ gewicht
 
-    def __init__(self, raum: Raum, maschenweite_m: float, f_max_hz: float):
+
+def restadmittanz(material: Material, mitten_hz, luft: Luft) -> float:
+    """Reelle Admittanz neben dem Schwinger, die den mittleren Absorptionsgrad einhaelt."""
+    alpha = float(np.mean(terzwerte_bei(material.absorptionsgrad, mitten_hz)))
+    if material.schwinger is None:
+        return admittanz_aus_absorption(alpha)
+    y = luft.kennimpedanz_pa_s_m / material.schwinger.impedanz_pa_s_m(mitten_hz)
+
+    def abweichung(rest):
+        return float(np.mean(absorption_diffus(rest + y))) - alpha
+
+    if abweichung(0.0) >= 0:
+        if abweichung(0.0) > 0.01:
+            warnings.warn(
+                f"Schwinger von '{material.name}' absorbiert mehr als der Absorptionsgrad angibt",
+                stacklevel=2,
+            )
+        return 0.0
+    if abweichung(1 / IMPEDANZ_MIN) <= 0:
+        return 1 / IMPEDANZ_MIN
+    return brentq(abweichung, 0.0, 1 / IMPEDANZ_MIN)
+
+
+class Gitter:
+    """Raum als Zellen: `innen` (X, Y, Z), Zellmasse `h_m` (3,) und Wandverluste.
+
+    mittelung_hz: Terzbaender mit Mittenfrequenz in diesem Bereich bestimmen die Absorption.
+    """
+
+    def __init__(
+        self,
+        raum: Raum,
+        maschenweite_m: float,
+        f_max_hz: float,
+        luft: Luft | None = None,
+        mittelung_hz: tuple[float, float] | None = None,
+    ):
         fehler = raum.pruefe()
         if fehler:
             raise ValueError("FDTD braucht eine geschlossene Huelle: " + "; ".join(fehler))
@@ -67,7 +108,7 @@ class Gitter:
         self.form = np.maximum(np.ceil(masse / maschenweite_m - 1e-9).astype(int), 1)
         self.h_m = masse / self.form
         self.innen = self._fuelle(raum)
-        self._wandadmittanz(raum, f_max_hz)
+        self._wandadmittanz(raum, mittelung_hz or (0.0, f_max_hz), luft or Luft())
 
     @property
     def volumen_m3(self) -> float:
@@ -92,22 +133,22 @@ class Gitter:
             kreuzungen[nahe[treffer]] += hoehe[treffer, None] > z
         return (kreuzungen % 2 == 1).reshape(self.form)
 
-    def _wandadmittanz(self, raum: Raum, f_max_hz: float):
+    def _wandadmittanz(self, raum: Raum, bereich_hz: tuple[float, float], luft: Luft):
         """Je Wandseite einer Randzelle die Admittanz der naechsten Flaeche."""
         mitten = exakte_mittenfrequenzen()
-        mitten = mitten[mitten <= f_max_hz * 1.01]
-        admittanz = np.array(
-            [
-                admittanz_aus_absorption(
-                    float(np.mean(terzwerte_bei(f.material.absorptionsgrad, mitten)))
-                )
-                / np.abs(f.normale).sum()  # Treppenflaeche / wahre Flaeche
-                for f in raum.flaechen
-            ]
-        )
+        mitten = mitten[(mitten >= bereich_hz[0] / 1.01) & (mitten <= bereich_hz[1] * 1.01)]
+        if not len(mitten):
+            raise ValueError("mittelung_hz enthaelt keine Terzmittenfrequenz")
+        stoffe = {id(f.material): f.material for f in raum.flaechen}
+        rest = {i: restadmittanz(m, mitten, luft) for i, m in stoffe.items()}
+        # Treppenflaeche / wahre Flaeche
+        treppe = np.array([np.abs(f.normale).sum() for f in raum.flaechen])
+        admittanz = np.array([rest[id(f.material)] for f in raum.flaechen]) / treppe
         rand = np.pad(self.innen, 1)
         #: Liste (Achse, Zellindizes (W, 3), Admittanz (W,)) aller Wandseiten
         self.waende = []
+        #: Je Schwinger und Wandrichtung (Achse, Zellindizes (W, 3), 1 / Treppenfaktor, Schwinger)
+        self.schwinger = []
         for achse in range(3):
             for seite in (-1, 1):
                 nachbar = np.roll(rand, -seite, axis=achse)[1:-1, 1:-1, 1:-1]
@@ -115,14 +156,22 @@ class Gitter:
                 punkte = self.ursprung_m + (zellen + 0.5) * self.h_m
                 punkte[:, achse] += seite * self.h_m[achse] / 2
                 bester = np.full(len(zellen), np.inf)
-                wert = np.zeros(len(zellen))
-                for flaeche, y in zip(raum.flaechen, admittanz, strict=True):
+                nummer = np.full(len(zellen), -1)
+                for nr, flaeche in enumerate(raum.flaechen):
                     if flaeche.normale[achse] * seite > -1e-9:
                         continue  # Flaeche zeigt nicht zu dieser Zellseite
                     entfernung = flaeche.entfernung_m(punkte)
                     naeher = entfernung < bester
-                    bester[naeher], wert[naeher] = entfernung[naeher], y
-                self.waende.append((achse, zellen, wert))
+                    bester[naeher], nummer[naeher] = entfernung[naeher], nr
+                # Zellen ohne passende Flaeche (-1) bekommen eine harte Wand
+                self.waende.append((achse, zellen, np.append(admittanz, 0.0)[nummer]))
+                stoff = np.array([id(f.material) for f in raum.flaechen] + [0])[nummer]
+                for i, material in stoffe.items():
+                    if material.schwinger is not None and np.any(stoff == i):
+                        w = stoff == i
+                        self.schwinger.append(
+                            (achse, zellen[w], 1 / treppe[nummer[w]], material.schwinger)
+                        )
 
     def gewichte(self, punkt_m) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
         """Interpolation am Punkt: Zellindizes und Gewichte (kubisch, an Waenden linear)."""
@@ -180,6 +229,7 @@ def wellenantwort(
     punkte_je_wellenlaenge: float = 10.0,
     luft: Luft | None = None,
     kerne: int | None = None,
+    mittelung_hz: tuple[float, float] | None = None,
 ) -> WellenAntwort:
     """FDTD-Rechnung fuer eine Punktquelle; das Ergebnis gilt von 20 Hz bis f_max_hz.
 
@@ -188,12 +238,15 @@ def wellenantwort(
     punkte_je_wellenlaenge: bei f_max_hz; mit 10 ist die Welle bei f_max_hz bis zu 1,1 % zu
         langsam, der Fehler sinkt quadratisch mit der Frequenz und der Punktzahl.
     kerne: Zahl der Threads, aendert das Ergebnis nicht.
+    mittelung_hz: Bereich der Terzmittenfrequenzen, ueber die der Absorptionsgrad gemittelt wird;
+        ohne Angabe alle bis f_max_hz.
     """
     if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
         raise ValueError("f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge")
     punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
-    c = (luft or Luft()).schallgeschwindigkeit_m_s
-    gitter = Gitter(raum, c / (f_max_hz * punkte_je_wellenlaenge), f_max_hz)
+    luft = luft or Luft()
+    c = luft.schallgeschwindigkeit_m_s
+    gitter = Gitter(raum, c / (f_max_hz * punkte_je_wellenlaenge), f_max_hz, luft, mittelung_hz)
     dt = SICHERHEIT / (c * np.sqrt(np.sum(1 / gitter.h_m**2)))
     if dauer_s is None:
         dauer_s = _dauer(raum, f_max_hz)
@@ -206,6 +259,7 @@ def wellenantwort(
 
     courant = c * dt / gitter.h_m
     alt, neu, rechne = _schrittfunktion(gitter, courant)
+    schwinger = _schwingerfunktion(gitter, courant, dt, luft)
     quell_zellen, quell_gewicht = gitter.gewichte(position_m)
     verlust = _verlust(gitter, courant)[quell_zellen]
     # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
@@ -221,6 +275,7 @@ def wellenantwort(
             for p, (index, gewicht) in enumerate(empfang):
                 druck[p, n] = neu[index] @ gewicht
             rechne(pool, neu, alt)
+            schwinger(neu, alt)
             alt[quell_index] += quell_faktor * anregung[n]
             alt, neu = neu, alt
     return WellenAntwort(druck, anregung, dt, f_max_hz)
@@ -283,6 +338,50 @@ def _verlust(gitter: Gitter, courant: np.ndarray) -> np.ndarray:
     for achse, zellen, admittanz in gitter.waende:
         verlust[tuple(zellen.T)] += courant[achse] * admittanz / 2
     return verlust
+
+
+def _schwingerfunktion(gitter: Gitter, courant: np.ndarray, dt: float, luft: Luft):
+    """Zeitschritt der Schwinger: Schnelle zwischen, Auslenkung auf den Druckzeitpunkten.
+
+    M * (v+ - v-) / dt + R * (v+ + v-) / 2 + K * s = p(n), Druck in Pa und Schnelle mal rho*c.
+    Der Druck p(n+1) sinkt dadurch um courant * (v+ - v-) / (1 + g). p gilt in der Zellmitte; die
+    halbe Zelle Luft bis zur Wand schwingt als Zusatzmasse mit.
+    """
+    verlust = _verlust(gitter, courant)
+    dichte = luft.kennimpedanz_pa_s_m / luft.schallgeschwindigkeit_m_s
+    gruppen = []
+    for achse, zellen, anteil, s in gitter.schwinger:
+        # Leichter als die Luft einer Zelle: das explizite Schema waere instabil
+        luft_kg_m2 = gitter.h_m[achse] * dichte
+        if s.masse_kg_m2 < 2 * luft_kg_m2:
+            raise ValueError("Schwinger ist zu leicht fuer die Maschenweite")
+        if 2 * np.pi * s.resonanz_hz * dt > 0.5:
+            raise ValueError("Resonanz des Schwingers liegt zu hoch fuer den Zeitschritt")
+        wand = s.masse_kg_m2 / luft.kennimpedanz_pa_s_m / dt
+        masse = wand + anteil * luft_kg_m2 / 2 / luft.kennimpedanz_pa_s_m / dt
+        reibung = s.reibung_pa_s_m / luft.kennimpedanz_pa_s_m / 2
+        feder = wand * (2 * np.pi * s.resonanz_hz * dt) ** 2  # fuer Auslenkung in v * dt
+        index = tuple(zellen.T)
+        gruppen.append(
+            (
+                tuple(i + 1 for i in index),
+                courant[achse] * anteil / (1 + verlust[index]),
+                (masse - reibung) / (masse + reibung),
+                1 / (masse + reibung),
+                feder,
+                np.zeros((2, len(zellen))),
+            )
+        )
+
+    def rechne(p: np.ndarray, ziel: np.ndarray):
+        for index, faktor, k_alt, k_druck, feder, zustand in gruppen:
+            v, s = zustand
+            neu = k_alt * v + k_druck * (p[index] - feder * s)
+            ziel[index] -= faktor * (neu - v)
+            s += neu
+            v[:] = neu
+
+    return rechne
 
 
 def _schrittfunktion(gitter: Gitter, courant: np.ndarray):
