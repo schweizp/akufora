@@ -94,6 +94,33 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
   Maßen und Positionen siehe „Maße und Positionen in CR2“. Noch nicht geprüft: der Übergang vom
   Subwoofer zum Mitteltöner bei 177 Hz.
 
+### Frequenzabhängiger Absorptionsgrad in der FDTD
+
+Die Tabelle oben braucht je Terz eine eigene Rechnung. Ohne diesen Umweg folgen die Wände dem
+Absorptionsgrad über der Frequenz: ein reeller Leitwert und parallel dazu gedämpfte Resonanzkreise
+im Terzabstand (`wandadmittanz`). T20 in CR2, 14 Punkte je Wellenlänge
+(`validierung/bras_bass.py`, mit `gemeinsam`):
+
+| Terz | Messung | initial: je Terz / gemeinsam | fitted: je Terz / gemeinsam |
+| --- | --- | --- | --- |
+| 50 Hz | 1,57 s | 3,61 / 3,78 s | 1,98 / 2,12 s |
+| 63 Hz | 1,64 s | 3,57 / 3,48 s | 1,98 / 1,92 s |
+| 80 Hz | 1,26 s | 3,32 / 3,22 s | 1,61 / 1,63 s |
+| 100 Hz | 1,34 s | 3,26 / 3,23 s | 1,57 / 1,61 s |
+| 125 Hz | 1,47 s | 2,84 / 2,86 s | 1,64 / 1,62 s |
+| 160 Hz | 1,24 s | 2,52 / 2,53 s | 1,38 / 1,46 s |
+| 200 Hz | 1,36 s | 1,87 / 1,90 s | 1,48 / 1,48 s |
+| 250 Hz | 1,35 s | 1,50 / 1,55 s | 1,40 / 1,42 s |
+
+- Beide Wege stimmen auf höchstens 7 % überein. Der Abstand zur Messung ändert sich kaum („fitted“:
+  im Mittel 18 statt 16 % zu lang). Er liegt also nicht an der Art der Rechnung.
+- Der Absorptionsgrad der Wände wird auf wenige Prozent getroffen. Ausnahme ist die Decke: Er fällt
+  dort in einer Terz fast auf 0 (0,004 bzw. 0,007 bei 63 Hz), die Rechnung bleibt um bis zu 0,008 darüber.
+- Der Absorptionsgrad sagt nichts über die Phase der Reflexion. Die Rechnung wählt einen kleinen
+  Blindanteil; er kann Resonanzen leicht verschieben.
+- Eine Rechnung dauert in CR2 rund 2,5-mal so lang wie mit festem Absorptionsgrad, ersetzt aber acht.
+  In größeren Räumen ist der Aufschlag kleiner, weil es je Luftzelle weniger Wandzellen gibt.
+
 ### Mitschwingende Decke und Fenster in CR2
 
 Die FDTD kann Wände als Masse, Feder und Dämpfer rechnen (`Schwinger` am Material); der angegebene
@@ -164,8 +191,8 @@ mehr unabhängig.
 
 | Bereich | Materialsatz | T20 | EDT | C80 |
 | --- | --- | --- | --- | --- |
-| 50–250 Hz | initial | 91 % | 108 % | 4,3 dB |
-| 50–250 Hz | fitted | 22 % | 28 % | 1,4 dB |
+| 50–250 Hz | initial | 103 % | 122 % | 4,6 dB |
+| 50–250 Hz | fitted | 21 % | 29 % | 1,3 dB |
 | 315–400 Hz | initial | 19 % | 17 % | 0,9 dB |
 | 315–400 Hz | fitted | 11 % | 19 % | 1,7 dB |
 | 500 Hz–8 kHz | initial | 14 % | 16 % | 1,2 dB |
@@ -173,8 +200,12 @@ mehr unabhängig.
 
 - Ab 500 Hz stimmen die Werte mit dem reinen Ray Tracing überein (oben: 14,6 und 4,9 % für T20).
   Die Umrechnung in eine Impulsantwort verfälscht die Kennwerte also nicht nennenswert.
-- Unter 250 Hz ist T20 ungenauer als mit einer FDTD-Rechnung je Terz (dort 16 % mit „fitted“):
-  Die Breitbandrechnung nimmt für alle Terzen bis 250 Hz denselben, gemittelten Absorptionsgrad.
+- Von 50 bis 160 Hz weicht T20 im Mittel nur 3,5 % („fitted“) bzw. 2 % („initial“) von der
+  FDTD-Rechnung je Terz ab. Der Fehler gegenüber der Messung ist dort derselbe wie im Abschnitt
+  „Bassbereich“. Dass „initial“ mit dem früheren, über alle Terzen gemittelten Absorptionsgrad näher
+  an der Messung lag (91 %), war Zufall: Die Mittelung hob die zu niedrigen Bass-Werte an.
+- Bei 250 Hz gilt überwiegend die Geometrie. Sie liefert mit „fitted“ 1,72 s, die FDTD 1,42 s,
+  gemessen sind 1,35 s.
 - Der Nachhall über 250 Hz ist Rauschen mit der berechneten Energie. Einzelne späte Reflexionen
   stimmen deshalb nicht mit der Messung überein, nur Pegel und Abklingen je Terz.
 
@@ -236,11 +267,12 @@ $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
-Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5,
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, mit `gemeinsam` und die Wandvarianten 2,5,
 Maßprüfung und Breitband-Antwort je 1,5 Minuten:
 
 ```
 python validierung/bras_bass.py fitted 14
+python validierung/bras_bass.py fitted 14 gemeinsam
 python validierung/bras_wand.py
 python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000

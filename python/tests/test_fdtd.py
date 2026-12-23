@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+from dataclasses import replace
 from itertools import product
 
 import numpy as np
 import pytest
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN
+from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
 from raumakustik.fdtd import (
     Gitter,
@@ -13,6 +14,7 @@ from raumakustik.fdtd import (
     restadmittanz,
     schalldruck_wellen,
     terzpegel_wellen,
+    wandadmittanz,
     wellenantwort,
 )
 from raumakustik.geometrie import Material, Schwinger, extrusion, quader
@@ -213,7 +215,8 @@ def test_moden_mit_schwingender_wand(platte):
     x = np.array([1.5, 6.0, 8.5])
     punkte = np.column_stack([x, np.full((3, 2), breite / 2)])
     f = np.linspace(25, 180, 200)
-    antwort = wellenantwort([x0, breite / 2, breite / 2], punkte, raum, 4.0, 200, 16)
+    antwort = wellenantwort([x0, breite / 2, breite / 2], punkte, raum, 4.0, 200, 16,
+                            mittelung_hz=(0, 200))  # fmt: skip
 
     luft, dt, h = Luft(), antwort.zeitschritt_s, Gitter(raum, C / 3200, 200).h_m[0]
     mitten = TERZ_MITTENFREQUENZEN[:11]
@@ -237,3 +240,74 @@ def test_schwinger_bleibt_stabil():
     with pytest.raises(ValueError, match="zu leicht"):
         zu_leicht = Material("", 0.5, schwinger=Schwinger(0.01))
         wellenantwort([1, 1, 1], [2, 2, 2], quader(5, 4, 3, zu_leicht), 0.1, 200)
+
+
+def verlauf(werte):
+    """Absorptionsgrad je Terz: die ersten Werte wie angegeben, danach konstant."""
+    return np.concatenate([werte, np.full(28 - len(werte), werte[-1])])
+
+
+STEIGEND = verlauf(np.geomspace(0.12, 0.6, 12))
+FALLEND = verlauf(np.geomspace(0.6, 0.12, 12))
+HOECKER = verlauf([0.12, 0.12, 0.13, 0.15, 0.25, 0.4, 0.45, 0.35, 0.25, 0.18, 0.15, 0.12])
+
+
+@pytest.mark.parametrize(
+    ("alpha", "schwinger"),
+    [(STEIGEND, None), (FALLEND, None), (HOECKER, None), (FALLEND, Schwinger(60.0, 25.0, 6000.0))],
+)
+def test_wandadmittanz_trifft_jede_terz(alpha, schwinger):
+    luft, f = Luft(), exakte_mittenfrequenzen()[:12]
+    material = Material("", alpha, schwinger=schwinger)
+    y = wandadmittanz(material, 250, luft)
+    assert y.leitwert >= 0 and np.all(y.staerke >= 0)
+    gesamt = y(f)
+    if schwinger is not None:
+        gesamt = gesamt + luft.kennimpedanz_pa_s_m / schwinger.impedanz_pa_s_m(f)
+    np.testing.assert_allclose(absorption_diffus(gesamt), alpha[:12], rtol=0.05)
+
+
+def test_wandadmittanz_bei_festem_absorptionsgrad():
+    y = wandadmittanz(Material("", 0.3), 250, Luft())
+    assert y.leitwert == admittanz_aus_absorption(0.3) and not y.staerke.any()
+
+
+@pytest.mark.parametrize("alpha", [STEIGEND, FALLEND, HOECKER])
+def test_rohr_mit_frequenzabhaengigem_ende(alpha):
+    # Wie test_rohr_mit_absorbierendem_ende, mit komplexer Admittanz je Frequenz; kuerzer, damit
+    # der Schall auch bei kleinem Absorptionsgrad innerhalb der Rechendauer abklingt.
+    # Der Reflexionsfaktor gilt fuer das Gitter, sonst verdeckt dessen Fehler (6 % an den schmalen
+    # Resonanzen, 1,7 % bei halber Maschenweite) die Wirkung der Kreise.
+    laenge, breite, x0 = 10.0, 0.6, 3.0
+    ende = Material("", alpha)
+    raum = quader(laenge, breite, breite, [HART, ende, HART, HART, HART, HART])
+    x = np.array([1.5, 7.0, 8.5])
+    punkte = np.column_stack([x, np.full((3, 2), breite / 2)])
+    f = np.linspace(25, 180, 200)
+    antwort = wellenantwort([x0, breite / 2, breite / 2], punkte, raum, 12.0, 200, 12)
+
+    dt, h = antwort.zeitschritt_s, Gitter(raum, C / 2400, 200).h_m[0]
+    k = 2 / h * np.arcsin(h / (C * dt) * np.sin(np.pi * f * dt))
+    y = wandadmittanz(ende, 200, Luft())
+    # Die bilineare Transformation ersetzt jede Frequenz f durch tan(pi*f*dt) / (pi*dt)
+    y = replace(y, resonanz_hz=np.tan(np.pi * y.resonanz_hz * dt))(np.tan(np.pi * f * dt))
+    # Druck hinter der Wand (Zelle, die das Schema ersetzt) durch Druck in der Randzelle
+    g = 1 - 1j * y * np.sin(2 * np.pi * f * dt) * h / (C * dt)
+    w = np.exp(0.5j * k * h)
+    r = (g * w - 1 / w) / (w - g / w)
+    links, rechts = np.minimum(x, x0)[:, None], np.maximum(x, x0)[:, None]
+    v = np.exp(-1j * k * (rechts - laenge)) + r * np.exp(1j * k * (rechts - laenge))
+    wronski = -1j * k * (np.exp(1j * k * laenge) - r * np.exp(-1j * k * laenge))
+    v = v * k * h / np.sin(k * h)  # Punktquelle im Gitter
+    soll = -4 * np.pi / breite**2 * np.cos(k * links) * v / wronski
+    assert np.max(np.abs(antwort.uebertragung(f) - soll)) < 0.01 * np.max(np.abs(soll))
+
+
+def test_kreise_bleiben_stabil():
+    # Treppenwaende, grobes Gitter, Absorption nur in einer Terz: die Energie muss sinken
+    alpha = np.zeros(28)
+    alpha[8] = 1.0
+    raum = extrusion(gedreht(5, 4, 30), 3, Material("", alpha))
+    druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
+    viertel = len(druck) // 4
+    assert np.std(druck[-viertel:]) < np.std(druck[viertel : 2 * viertel])
