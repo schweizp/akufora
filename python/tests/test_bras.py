@@ -81,3 +81,16 @@ def test_gegenrechnung_mit_pyroomacoustics():
     wir, fremd, eyring = gegenrechnung.vergleiche(ordner, bras.CR2, "fitted", 8000)
     assert wir == pytest.approx(fremd, rel=0.03)
     assert wir > 1.03 * eyring
+
+
+def test_fdtd_im_bass():
+    # Regressionstest bei 50 und 63 Hz: Die Pegelverteilung im Raum folgt den gemessenen Moden
+    import bras_bass
+
+    baender = range(4, 6)
+    t_mess, h_mess = bras_bass.messung(ordner, baender)
+    t_sim, h_sim = bras_bass.simulation(ordner, "fitted", 10, baender, prozesse=4)
+    mess, sim = (bras_bass.pegelabweichung_db(h) for h in (h_mess, h_sim))
+    for i in range(len(baender)):
+        assert np.corrcoef(mess[:, i], sim[:, i])[0, 1] > 0.85
+    np.testing.assert_allclose(t_sim.mean(axis=0), t_mess.mean(axis=0), rtol=0.35)

@@ -108,8 +108,8 @@ def raum(ordner: Path, szene: Szene, satz: str) -> Raum:
     return lade_obj(modellpfad(ordner, szene), materialien, y_oben=True)
 
 
-def messung(ordner: Path, szene: Szene) -> Kennwerte:
-    """Kennwerte der 10 gemessenen Impulsantworten, erst Quelle 1, dann Quelle 2."""
+def impulsantworten(ordner: Path, szene: Szene) -> tuple[int, np.ndarray]:
+    """Abtastrate in Hz und die 10 Messungen (10, T), erst Quelle 1, dann Quelle 2."""
     antworten = []
     for quelle in (1, 2):
         for punkt in range(1, 6):
@@ -119,7 +119,13 @@ def messung(ordner: Path, szene: Szene) -> Kennwerte:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", wavfile.WavFileWarning)
                 abtastrate, h = wavfile.read(pfad)
-            antworten.append(h)
+            antworten.append(h.astype(float))
+    return abtastrate, np.array(antworten)
+
+
+def messung(ordner: Path, szene: Szene) -> Kennwerte:
+    """Kennwerte der gemessenen Impulsantworten in der Reihenfolge von `impulsantworten`."""
+    abtastrate, antworten = impulsantworten(ordner, szene)
     return kennwerte(kurve_aus_impulsantworten(antworten, abtastrate))
 
 

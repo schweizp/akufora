@@ -62,7 +62,36 @@ Mittlere Abweichung von 500 Hz bis 8 kHz (alle Terzen), Ziel laut Pflichtenheft:
 - T20 schwankt in CR3 bei 2.000 bis 3.000 Strahlen um einige Prozent je Lauf.
 - Mit „initial“ klingen CR2 und CR4 in den Höhen zu kurz. Hier überwiegt die Unsicherheit der
   Materialdaten.
-- Unter 250 Hz ist die geometrische Akustik in CR2 nicht gültig; der Vergleich mit FDTD steht aus.
+- Bis 250 Hz wird CR2 mit FDTD gerechnet, siehe „Bassbereich in CR2“.
+
+### Bassbereich in CR2 mit FDTD (50 bis 250 Hz)
+
+14 Gitterpunkte je Wellenlänge, Mittel über 2 Quellen- und 5 Mikrofonpositionen
+(`validierung/bras_bass.py`). Unter 50 Hz reicht der Störabstand der Messung nicht. „Pegel“
+vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Positionen (Satz „fitted“).
+
+| Terz | T20 Messung | T20 initial | T20 fitted | Pegelfehler | Korrelation |
+| --- | --- | --- | --- | --- | --- |
+| 50 Hz | 1,57 s | 3,61 s | 1,98 s | 1,8 dB | 0,96 |
+| 63 Hz | 1,64 s | 3,57 s | 1,98 s | 0,8 dB | 0,96 |
+| 80 Hz | 1,26 s | 3,32 s | 1,61 s | 3,5 dB | 0,50 |
+| 100 Hz | 1,34 s | 3,26 s | 1,57 s | 2,8 dB | 0,57 |
+| 125 Hz | 1,47 s | 2,84 s | 1,64 s | 1,6 dB | 0,55 |
+| 160 Hz | 1,24 s | 2,52 s | 1,38 s | 1,3 dB | 0,66 |
+| 200 Hz | 1,36 s | 1,87 s | 1,48 s | 2,6 dB | −0,01 |
+| 250 Hz | 1,35 s | 1,50 s | 1,40 s | 1,2 dB | 0,60 |
+
+- **Das Ziel von 5 % wird im Bass nicht erreicht.** T20 ist mit „fitted“ im Mittel 16 % zu lang
+  (4 bis 28 %), mit „initial“ rund doppelt so lang wie gemessen. Auch Eyring ergibt mit „initial“
+  bis 160 Hz viel zu lange Zeiten: Diese Absorptionsgrade sind im Bass zu niedrig.
+- Bei 50 und 63 Hz folgt die Pegelverteilung im Raum der Messung gut, darüber nur mäßig, bei 200 Hz
+  gar nicht.
+- Die berechneten Resonanzen liegen rund 1 % zu tief (40 bis 175 Hz). Das bleibt bei 14 bis 20
+  Punkten je Wellenlänge gleich, ist also kein Gitterfehler. Bei 8 bis 10 Punkten kommen bis zu 1 %
+  dazu. Für den Vergleich einzelner Moden sind deshalb mindestens 14 Punkte nötig.
+- Ungeklärt sind die Ursache dieser Verschiebung und die Abweichungen bei 80, 100 und 200 Hz.
+  Mögliche, nicht geprüfte Gründe: Wände mit rein reeller Impedanz (keine mitschwingenden Fenster und
+  Decken), vereinfachte Geometrie und der Übergang vom Subwoofer zum Mitteltöner bei 177 Hz.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -120,6 +149,12 @@ Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund
 ```
 $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
+```
+
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz:
+
+```
+python validierung/bras_bass.py fitted 14
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
