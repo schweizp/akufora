@@ -185,6 +185,7 @@ def energie_zeit_kurve(
     luft: Luft | None = None,
     seed: int = 0,
     baender: Sequence[int] | None = None,
+    mit_spiegelquellen: bool = True,
 ) -> EnergieZeitKurve:
     """Energie-Zeit-Kurven aus Spiegelquellen und Ray Tracing.
 
@@ -195,6 +196,7 @@ def energie_zeit_kurve(
     radius_m: Radius der Empfangskugeln; sie duerfen keine Flaeche schneiden.
     baender: Indizes der zu rechnenden Terzbaender (0 bis 27), ohne Angabe alle; die uebrigen
         bleiben ohne Energie.
+    mit_spiegelquellen: False laesst die spiegelnden Wege bis spiegelordnung ganz weg.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -250,7 +252,7 @@ def energie_zeit_kurve(
                     quelle.verzoegerung_s, aufloesung_s, kurve, teil, spiegelordnung, rng,
                 )  # fmt: skip
 
-        if spiegelordnung >= 0:
+        if spiegelordnung >= 0 and mit_spiegelquellen:
             for sq, amplitude, zeit in _anteile(quelle, punkte, raum, spiegelordnung, mitten, luft):
                 hoerbar = np.flatnonzero(sq.sichtbar & np.any(amplitude != 0, axis=1))
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])

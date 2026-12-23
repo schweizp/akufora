@@ -156,6 +156,28 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 Modell und Positionen bleiben unverändert wie von BRAS angegeben, sonst wäre der Vergleich nicht
 mehr unabhängig.
 
+### Breitband-Impulsantwort in CR2
+
+`breitband_impulsantwort` verbindet FDTD (bis 198 Hz allein), Spiegelquellen und Ray Tracing (ab
+250 Hz allein) zu einer Impulsantwort. Ausgewertet wird sie wie eine Messung
+(`validierung/bras_breitband.py`, 1.000 Strahlen je Terz). Mittlere Abweichung:
+
+| Bereich | Materialsatz | T20 | EDT | C80 |
+| --- | --- | --- | --- | --- |
+| 50–250 Hz | initial | 91 % | 108 % | 4,3 dB |
+| 50–250 Hz | fitted | 22 % | 28 % | 1,4 dB |
+| 315–400 Hz | initial | 19 % | 17 % | 0,9 dB |
+| 315–400 Hz | fitted | 11 % | 19 % | 1,7 dB |
+| 500 Hz–8 kHz | initial | 14 % | 16 % | 1,2 dB |
+| 500 Hz–8 kHz | fitted | 5,5 % | 3,8 % | 0,5 dB |
+
+- Ab 500 Hz stimmen die Werte mit dem reinen Ray Tracing überein (oben: 14,6 und 4,9 % für T20).
+  Die Umrechnung in eine Impulsantwort verfälscht die Kennwerte also nicht nennenswert.
+- Unter 250 Hz ist T20 ungenauer als mit einer FDTD-Rechnung je Terz (dort 16 % mit „fitted“):
+  Die Breitbandrechnung nimmt für alle Terzen bis 250 Hz denselben, gemittelten Absorptionsgrad.
+- Der Nachhall über 250 Hz ist Rauschen mit der berechneten Energie. Einzelne späte Reflexionen
+  stimmen deshalb nicht mit der Messung überein, nur Pegel und Abklingen je Terz.
+
 ### Gegenrechnung mit pyroomacoustics
 
 Gleiche Geometrie, gleiche Absorptions- und Streugrade (1 kHz), ohne Luftdämpfung, Quelle 1, Mittel
@@ -214,13 +236,14 @@ $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
-Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5
-und die Maßprüfung 1,5 Minuten:
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, die Wandvarianten 2,5,
+Maßprüfung und Breitband-Antwort je 1,5 Minuten:
 
 ```
 python validierung/bras_bass.py fitted 14
 python validierung/bras_wand.py
 python validierung/bras_masse.py
+python validierung/bras_breitband.py fitted 1000
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
