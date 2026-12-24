@@ -23,7 +23,7 @@ projekt.zeichne_ansicht("reihe12.png", ["Parkett", "Rang"], von_platz="Reihe 12"
   sichtbar, auch hinter Einbauten, und in großen Räumen größer als echt gezeichnet. Stumme fehlen.
 - **`ziellinien=True`** verlängert die Achse jeder Box bis zur ersten Raumfläche; das Kreuz ist der
   Zielpunkt.
-- **`plaetze=True`** zeichnet die Hörplätze ein.
+- **`plaetze=True`** zeichnet die Hörplätze ein, `plaetze=["Reihe 12"]` nur die genannten.
 
 ## Blickrichtung
 
@@ -38,6 +38,34 @@ projekt.zeichne_ansicht("reihe12.png", ["Parkett", "Rang"], von_platz="Reihe 12"
 
 Beim Blick vom Platz ändert `blickziel_m=(0, 9, 2)` das Ziel und `oeffnung_grad` den Bildwinkel
 (voreingestellt 80°). Alle anderen Ansichten haben keine Perspektive, Längen bleiben vergleichbar.
+
+## Reflexionswege
+
+Zeigt, über welche Flächen der Schall zu einem Hörplatz kommt, etwa um ein Echo zu finden:
+
+```python
+suche = dict(quellen="Links", ab_ms=30, anzahl=3)   # die drei stärksten Reflexionen ab 30 ms
+projekt.zeichne_reflektogramm("Reihe 12", "r.png", **suche)
+wege = projekt.reflexionswege("Reihe 12", **suche)
+projekt.zeichne_ansicht("wege.png", wege=wege, plaetze=["Reihe 12"])
+```
+
+Mit denselben Angaben gehört eine Nummer im [Reflektogramm](diagramme.md#reflektogramm) und in der
+3D-Ansicht zum selben Weg. Rechts stehen je Nummer Flächen, Zeit nach der ersten Ankunft und Pegel.
+Farben wie im Reflektogramm: Direktschall schwarz, 1. Ordnung blau, 2. Ordnung orange.
+
+| Angabe | Wirkung |
+| --- | --- |
+| `ordnung=2` | höchstens so viele Reflexionen hintereinander |
+| `quellen="Links"` | nur diese Boxen, sonst alle aktiven |
+| `ab_ms`, `bis_ms` | Zeitbereich nach der ersten Ankunft; `ab_ms` gilt nur für die Nummern der Reflexionen |
+| `bereich_db=50` | lässt Wege weg, die weit unter dem lautesten liegen |
+| `anzahl=4` | so viele Reflexionen bekommen eine Nummer |
+| `band_hz=1000` | Pegel dieser Terz statt A-bewertet |
+
+Gezeichnet werden nur Wege mit Nummer. Die Linien sind auch hinter Einbauten zu sehen; die Nummer
+sitzt auf jedem Reflexionspunkt, beim Direktschall auf halbem Weg. Gleichzeitige und gleich laute
+Wege, etwa bei symmetrisch aufgestellten Boxen, teilen sich eine Nummer.
 
 ## Ins Innere sehen
 

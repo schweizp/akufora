@@ -13,7 +13,8 @@ projekt.exportiere_gltf(
 ```
 
 Ergebnisse, Farben, `ohne` und `ziellinien` funktionieren wie bei der [3D-Ansicht](ansicht.md).
-Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg.
+Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg. Mit `wege=…` kommen
+[Reflexionswege](ansicht.md#reflexionswege) hinzu.
 
 | Objekt in der Datei | Name | Inhalt |
 | --- | --- | --- |
@@ -22,6 +23,7 @@ Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg.
 | Karte | Publikumsfläche oder Schnittebene | jede Rasterzelle in der Farbe der 2D-Karte, unabhängig vom Licht |
 | Lautsprecher | wie im Projekt | helle Vorderseite, Pfeil in Abstrahlrichtung; in großen Räumen größer als echt |
 | Hörplatz | wie im Projekt | kleiner orangefarbener Körper |
+| Reflexionsweg | `Weg 2: Decke + Boden, 15,1 ms, 76,9 dB(A)` | dünne Stäbe, ein Objekt je Nummer, einzeln abschaltbar |
 | Legende | `Legende` | Tafel neben dem Raum, von beiden Seiten lesbar |
 
 - **Materialien ausblenden:** In Programmen mit Objektliste lässt sich jedes Material einzeln

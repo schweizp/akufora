@@ -51,8 +51,9 @@ from raumakustik.materialien import eintrag_als_json, eintrag_aus_json
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.schnitt import Schnittebene, Schnittraster
-from raumakustik.spiegelquellen import reflektogramm, terzpegel_mit_reflexionen
+from raumakustik.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
 from raumakustik.texte import uebersetze, zahlentext
+from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
 VERSION = 1
@@ -341,7 +342,7 @@ class Projekt:
         ergebnisse: str | Sequence[str] = (),
         groesse: Callable | None = None,
         von_platz: str | None = None,
-        plaetze: bool = False,
+        plaetze: bool | Sequence[str] = False,
         titel: str | None = None,
         farbskala: Farbskala | str | None = None,
         **angaben,
@@ -352,8 +353,9 @@ class Projekt:
             eine Farbskala. Uebrige Publikumsflaechen erscheinen als Umriss.
         groesse: wie bei `zeichne_differenz`, ohne Angabe der Summenpegel wie bei `zeichne_karte`.
         von_platz: Blick von diesem Hoerplatz, ohne blickziel_m zur Mitte der aktiven Quellen.
-        plaetze: Hoerplaetze einzeichnen. farbskala: wie bei `zeichne_karte`.
-        angaben: ansicht, ohne, ziellinien, stufe usw. wie bei `ansicht.zeichne_ansicht`.
+        plaetze: Hoerplaetze einzeichnen, alle oder die genannten.
+        farbskala: wie bei `zeichne_karte`.
+        angaben: ansicht, ohne, ziellinien, wege, stufe usw. wie bei `ansicht.zeichne_ansicht`.
         """
         if self.raum is None:
             raise ValueError("Eine 3D-Ansicht braucht einen Raum")
@@ -376,7 +378,7 @@ class Projekt:
             angaben["farbskala"] = self._farbskala(farbskala)
         zeichne_ansicht(
             self.raum, pfad, titel, flaechen, quellen,
-            {n: p for n, p in self.punkte_m.items() if n != von_platz} if plaetze else None,
+            {n: p for n, p in self._plaetze(plaetze).items() if n != von_platz},
             **angaben,
         )  # fmt: skip
 
@@ -385,7 +387,7 @@ class Projekt:
         pfad: str | Path,
         ergebnisse: str | Sequence[str] = (),
         groesse: Callable | None = None,
-        plaetze: bool = True,
+        plaetze: bool | Sequence[str] = True,
         titel: str | None = None,
         farbskala: Farbskala | str | None = None,
         **angaben,
@@ -393,7 +395,7 @@ class Projekt:
         """3D-Modell zum Drehen und Zoomen in anderen Programmen, als .glb-Datei.
 
         Inhalt und Parameter wie bei `zeichne_ansicht`, ohne Blickrichtung; angaben: ohne,
-        ziellinien, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
+        ziellinien, wege, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
         """
         if self.raum is None:
             raise ValueError("Ein 3D-Modell braucht einen Raum")
@@ -403,7 +405,7 @@ class Projekt:
             angaben["farbskala"] = self._farbskala(farbskala)
         speichere_gltf(
             self.raum, pfad, titel or self.name, flaechen, self.aktive_quellen(),
-            self.punkte_m if plaetze else None, namen=namen, **angaben,
+            self._plaetze(plaetze), namen=namen, **angaben,
         )  # fmt: skip
 
     def erstelle_report(self, pfad: str | Path, ergebnisse: Sequence[str] | None = None, **angaben):
@@ -576,23 +578,65 @@ class Projekt:
             raise ValueError("Mindestens ein Platz noetig")
         return nummern
 
-    def zeichne_reflektogramm(
-        self, platz: str, pfad: str | Path, ordnung: int = 2, titel: str | None = None, **angaben
-    ):
-        """Direktschall und Reflexionen aller aktiven Quellen am Hoerplatz, sofort berechnet.
+    def _plaetze(self, wahl: bool | Sequence[str]) -> dict[str, Sequence[float]]:
+        if isinstance(wahl, bool):
+            return dict(self.punkte_m) if wahl else {}
+        namen = [wahl] if isinstance(wahl, str) else wahl
+        if fehlt := [n for n in namen if n not in self.punkte_m]:
+            raise ValueError(f"Hoerplatz gibt es nicht: {', '.join(fehlt)}")
+        return {n: self.punkte_m[n] for n in namen}
 
-        ordnung: hoechste Ordnung der Spiegelquellen.
-        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`.
+    def reflexionswege(
+        self,
+        platz: str,
+        ordnung: int = 2,
+        quellen: str | Sequence[str] | None = None,
+        **angaben,
+    ) -> list[Weg]:
+        """Schallwege zu einem Hoerplatz fuer `zeichne_ansicht` und `exportiere_gltf`.
+
+        Sofort berechnet. Mit denselben Angaben stimmen die Nummern mit denen von
+        `zeichne_reflektogramm` ueberein.
+
+        quellen: nur diese Lautsprecher, ohne Angabe alle aktiven.
+        angaben: band_hz, bis_ms, bereich_db, anzahl und ab_ms wie bei `wege.waehle_wege`.
         """
+        ankuenfte = self._ankuenfte(platz, ordnung, quellen)
+        return waehle_wege(ankuenfte, self.raum, **angaben).wege
+
+    def _ankuenfte(self, platz: str, ordnung: int, quellen) -> dict[str, list[Ankunft]]:
         if self.raum is None:
-            raise ValueError("Ein Reflektogramm braucht einen Raum")
+            raise ValueError("Reflexionen brauchen einen Raum")
         if platz not in self.punkte_m:
             raise ValueError(f"Hoerplatz '{platz}' gibt es nicht")
+        aktive = self.aktive_quellen()
+        namen = [quellen] if isinstance(quellen, str) else quellen
+        if namen is not None:
+            self._pruefe_namen(namen)
+            if stumm := [n for n in namen if n not in aktive]:
+                raise ValueError(f"Quellen sind stumm: {', '.join(stumm)}")
+            aktive = {n: aktive[n] for n in namen}
+        return {
+            name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
+            for name, q in aktive.items()
+        }
+
+    def zeichne_reflektogramm(
+        self,
+        platz: str,
+        pfad: str | Path,
+        ordnung: int = 2,
+        titel: str | None = None,
+        quellen: str | Sequence[str] | None = None,
+        **angaben,
+    ):
+        """Direktschall und Reflexionen am Hoerplatz, sofort berechnet.
+
+        ordnung: hoechste Ordnung der Spiegelquellen. quellen: wie bei `reflexionswege`.
+        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`.
+        """
         zeichne_reflektogramm(
-            {
-                name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
-                for name, q in self.aktive_quellen().items()
-            },
+            self._ankuenfte(platz, ordnung, quellen),
             pfad,
             titel or uebersetze("Reflektogramm: {platz}", platz=platz),
             raum=self.raum,

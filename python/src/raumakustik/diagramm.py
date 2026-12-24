@@ -12,7 +12,6 @@ from pathlib import Path
 import numpy as np
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from raumakustik.direktschall import summenpegel
 from raumakustik.geometrie import Raum
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal
@@ -21,6 +20,14 @@ from raumakustik.messung import ankunft_s
 from raumakustik.raytracing import EnergieZeitKurve
 from raumakustik.spiegelquellen import Ankunft
 from raumakustik.texte import uebersetze, zahlentext
+from raumakustik.wege import (
+    BENANNTE_REFLEXIONEN,
+    Weg,
+    band,
+    beschrifte_wege,
+    pegelbereich,
+    waehle_wege,
+)
 
 # Reihenfolge so gewaehlt, dass Nachbarn auch bei Farbenfehlsichtigkeit unterscheidbar sind
 FARBEN = (
@@ -30,7 +37,6 @@ _ZEICHEN = "osD^vPX*"
 _STRICHE = ("-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1)), (0, (8, 3)))
 _FREQUENZEN = (31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000)
 VORLAUF_MS = 5.0
-BENANNTE_QUELLEN, BENANNTE_REFLEXIONEN = 4, 4  # im Reflektogramm
 
 
 def zeichne_frequenzgang(
@@ -50,7 +56,7 @@ def zeichne_frequenzgang(
     kurven = _frequenzkurven(kurven)
     werte = np.concatenate([w for _, w in kurven.values()])
     if grenzen_db is None:
-        unten, oben = _pegelbereich(werte[np.isfinite(werte)], 60)
+        unten, oben = pegelbereich(werte[np.isfinite(werte)], 60)
         grenzen_db = min(unten, oben - 30), oben
     _zeichne_ueber_frequenz(
         kurven, pfad, titel, unterzeile, uebersetze("Pegel in dB re 20 µPa"), grenzen_db
@@ -117,7 +123,7 @@ def zeichne_energie_zeit_kurve(
     bis_ms: Ende der Zeitachse; ohne Angabe dort, wo die Abklingkurve den Bereich verlaesst.
     """
     energie = kurve.energie_pa2[punkt]
-    energie = energie.sum(axis=1) if band_hz is None else energie[:, _band(band_hz)]
+    energie = energie.sum(axis=1) if band_hz is None else energie[:, band(band_hz)]
     if not energie.sum() > 0:
         raise ValueError("Die Energie-Zeit-Kurve ist in diesem Band leer")
     beginn = float(kurve.beginn_s[punkt])
@@ -171,46 +177,29 @@ def zeichne_reflektogramm(
     band_hz: float | None = None,
     bis_ms: float | None = None,
     bereich_db: float = 50.0,
+    anzahl: int = BENANNTE_REFLEXIONEN,
+    ab_ms: float = 0.0,
 ):
     """Direktschall und Reflexionen eines Platzes als einzelne Linien ueber der Zeit.
 
     ankuenfte: je Quelle das Ergebnis von `reflektogramm`. raum: fuer die Namen der Flaechen an den
         staerksten Reflexionen.
-    band_hz: Nennfrequenz einer Terz; ohne Angabe gilt der A-bewertete Summenpegel.
+    Uebrige Angaben wie bei `wege.waehle_wege`.
     """
-    alle = []  # (Zeit in s, Pegel, Ordnung, Name)
-    for quelle, liste in ankuenfte.items():
-        for a in liste:
-            pegel = summenpegel(a.pegel_db, "A") if band_hz is None else a.pegel_db[_band(band_hz)]
-            flaechen = [raum.flaechen[nr].name for nr in a.folge] if raum else []
-            name = " + ".join(filter(None, flaechen)) if a.folge else quelle
-            if a.folge and name and len(ankuenfte) > 1:
-                name += f" ({quelle})"
-            if np.isfinite(pegel):
-                alle.append((a.zeit_s, float(pegel), len(a.folge), name))
-    if not alle:
-        raise ValueError("Am Platz kommt weder Direktschall noch eine Reflexion an")
-    beginn = min(a[0] for a in alle)
-    spaeteste = (max(a[0] for a in alle) - beginn) * 1e3
-    if bis_ms is None:
-        bis_ms = max(spaeteste * 1.05, 10.0)
-    elif bis_ms <= 0:
-        raise ValueError("bis_ms muss groesser 0 sein")
-    alle = [((zeit - beginn) * 1e3, *rest) for zeit, *rest in alle]
-    unten, oben = _pegelbereich(np.array([a[1] for a in alle]), bereich_db)
-    sichtbar = [a for a in alle if a[0] <= bis_ms and a[1] >= unten]
+    auswahl = waehle_wege(ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms)
+    beginn, bis_ms, (unten, oben) = auswahl.beginn_s, auswahl.bis_ms, auswahl.grenzen_db
 
     unterzeile = uebersetze("Erste Ankunft nach {beginn} ms", beginn=_dezimal(beginn * 1e3, 1))
-    if not any(a[2] == 0 for a in alle):
+    if not auswahl.mit_direktschall:
         unterzeile += uebersetze("; kein Direktschall")
-    if fehlen := len(alle) - len(sichtbar):
+    if fehlen := auswahl.fehlen:
         unterzeile += uebersetze("; {anzahl} Ankünfte außerhalb des Bildes", anzahl=fehlen)
     bild, achse = _bild(titel, unterzeile)
     for ordnung in range(4):
-        gruppe = [a for a in sichtbar if min(a[2], 3) == ordnung]
+        gruppe = [w for w in auswahl.wege if min(w.ordnung, 3) == ordnung]
         if not gruppe:
             continue
-        zeit, pegel = np.array([a[:2] for a in gruppe]).T
+        zeit, pegel = np.array([(w.zeit_ms, w.pegel_db) for w in gruppe]).T
         farbe = _TEXT if ordnung == 0 else FARBEN[ordnung - 1]
         text = ("Direktschall", "1. Ordnung", "2. Ordnung", "ab 3. Ordnung")[ordnung]
         ebene = 6 - ordnung
@@ -227,21 +216,15 @@ def zeichne_reflektogramm(
         was = uebersetze("Pegel in dB, Terz {band}Hz", band=_hertz(band_hz))
     _beschrifte(achse, uebersetze("Zeit nach der ersten Ankunft in ms"), was)
     _legende(achse)
-    _benenne(achse, sichtbar)
+    _benenne(achse, auswahl.wege)
     bild.savefig(pfad, bbox_inches="tight")
 
 
-def _benenne(achse, ankuenfte):
+def _benenne(achse, wege: Sequence[Weg]):
     """Nummern am Direktschall und an den staerksten Reflexionen, dazu eine Liste rechts."""
-    gruppen: dict[tuple, dict] = {}  # gleichzeitige, gleich laute Ankuenfte teilen die Nummer
-    for zeit, pegel, ordnung, name in ankuenfte:
-        if name:
-            gruppen.setdefault((round(zeit, 1), round(pegel, 1), ordnung > 0), {})[name] = None
-    lauteste = sorted(gruppen, key=lambda g: -g[1])
-    wahl = [g for g in lauteste if not g[2]][:BENANNTE_QUELLEN]
-    wahl += [g for g in lauteste if g[2]][:BENANNTE_REFLEXIONEN]
-    zeilen, belegt = [], []
-    for nr, (zeit, pegel, reflexion) in enumerate(sorted(wahl), 1):
+    belegt = []
+    marken = {(round(w.zeit_ms, 1), round(w.pegel_db, 1)): w.nummer for w in wege if w.nummer}
+    for (zeit, pegel), nr in sorted(marken.items(), key=lambda m: m[1]):
         # Nummern dicht benachbarter Marken uebereinander; eine Ziffer ist rund 8 Punkt hoch
         x, y = achse.transData.transform((zeit, pegel)) * 72 / achse.figure.dpi + (0, 6)
         while any(abs(x - bx) < 9 and abs(y - by) < 9 for bx, by in belegt):
@@ -252,9 +235,7 @@ def _benenne(achse, ankuenfte):
             str(nr), (zeit, pegel), (0, versatz), textcoords="offset points", ha="center",
             color=_TEXT, fontsize=8, fontweight="bold", zorder=8,
         )  # fmt: skip
-        namen = list(gruppen[zeit, pegel, reflexion])
-        text = ", ".join(namen[:2]) + (uebersetze(" u. a.") if len(namen) > 2 else "")
-        zeilen.append(f"{nr}  {text}\n    {_dezimal(zeit, 1)} ms, {_dezimal(pegel, 1)} dB")
+    zeilen = [f"{nr}  {text}".replace("\n", "\n    ") for nr, text in beschrifte_wege(wege).items()]
     achse.annotate(
         "\n".join(zeilen), (1, 1), (8, -72), xycoords="axes fraction",
         textcoords="offset points", va="top", color=_TEXT, fontsize=8, linespacing=1.3,
@@ -342,18 +323,6 @@ def _zeit_ms(zeit_s: np.ndarray, beginn_s: float, bis_ms: float | None) -> np.nd
     if bis_ms is not None and bis_ms <= 0:
         raise ValueError("bis_ms muss groesser 0 sein")
     return (zeit_s - beginn_s) * 1e3
-
-
-def _pegelbereich(pegel: np.ndarray, hoechstens_db: float) -> tuple[float, float]:
-    """Auf 10 dB gerundet, mit etwas Platz ueber dem hoechsten Wert."""
-    oben = np.ceil((pegel.max() + 4) / 10) * 10
-    return max(np.floor((pegel.min() - 2) / 10) * 10, oben - hoechstens_db), oben
-
-
-def _band(band_hz: float) -> int:
-    if band_hz not in TERZ_MITTENFREQUENZEN:
-        raise ValueError(f"{band_hz} Hz ist keine Nennfrequenz einer Terz von 20 Hz bis 10 kHz")
-    return TERZ_MITTENFREQUENZEN.index(band_hz)
 
 
 def _hertz(f: float) -> str:

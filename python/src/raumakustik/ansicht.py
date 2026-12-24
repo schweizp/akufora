@@ -13,12 +13,14 @@ import numpy as np
 from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
+from raumakustik.diagramm import FARBEN
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
 from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, Einfaerbung
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import _naechste_flaeche
 from raumakustik.schnitt import Schnittraster
+from raumakustik.wege import Weg, beschrifte_wege
 
 #: Richtung vom Raum zur Kamera: Winkel im Grundriss ab der x-Achse und Hoehenwinkel, in Grad
 ANSICHTEN = {"schraeg": (-50, 35), "oben": (-90, 90), "vorne": (0, 0), "seite": (-90, 0)}
@@ -144,6 +146,7 @@ def zeichne_ansicht(
     ohne: Sequence[str] = (),
     ziellinien: bool = False,
     unterzeile: str = "",
+    wege: Sequence[Weg] = (),
     **farben,
 ):
     """Raum mit eingefaerbten Flaechen und Lautsprechern, als PNG, SVG oder PDF.
@@ -159,6 +162,7 @@ def zeichne_ansicht(
         Oeffnungswinkel oeffnung_grad.
     ohne: Namen von Raumflaechen oder Materialien, die nicht erscheinen sollen.
     ziellinien: verlaengert die Achse jedes Lautsprechers bis zur ersten Raumflaeche.
+    wege: Schallwege mit Nummer, siehe `Projekt.reflexionswege`; auch verdeckte Teile sind zu sehen.
     farben: einheit, stufe, grenzen, farbskala, stufenlos und toleranzband wie bei `zeichne_karte`.
     """
     try:
@@ -237,6 +241,7 @@ def zeichne_ansicht(
     if ziellinien:
         _zeichne_ziellinien(achse, kamera, quellen, raum)
     _zeichne_quellen(achse, kamera, quellen, groesse_m)
+    _zeichne_wege(achse, kamera, wege, 8 if skala is None else 80)
     for name, ort in plaetze_m.items():
         lage = kamera.bild(np.asarray(ort, dtype=float))[0]
         if np.isfinite(lage).all():
@@ -454,6 +459,44 @@ def _zeichne_ziellinien(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], r
         lage = kamera.bild(np.linspace(np.asarray(quelle.position_m, dtype=float), ziel, 201))[0]
         achse.plot(*lage.T, "--", color=_TEXT, linewidth=1, zorder=3.5)
         achse.plot(*lage[-1], "x", color=_TEXT, markersize=7, markeredgewidth=1.8, zorder=3.5)
+
+
+def _zeichne_wege(achse, kamera: _Kamera, wege: Sequence[Weg], abstand_pt: float):
+    """Linien mit Nummern an den Reflexionspunkten und Liste rechts vom Bild."""
+    kreis = dict(boxstyle="circle,pad=0.25", edgecolor="white", linewidth=0.8)
+    schrift = dict(ha="center", va="center", color="white", fontsize=8, fontweight="bold")
+    farben = {}
+    for w in sorted(wege, key=lambda w: w.pegel_db):  # die lautesten zuoberst
+        if not w.nummer:
+            continue
+        farbe = farben[w.nummer] = wegfarbe(w.ordnung)
+        for strecke in zip(w.punkte_m, w.punkte_m[1:], strict=False):
+            lage = kamera.bild(np.linspace(*strecke, 201))[0]
+            achse.plot(*lage.T, color="white", linewidth=3.6, zorder=3.7)  # Rand auf Karten
+            achse.plot(*lage.T, color=farbe, linewidth=1.6, zorder=3.7)
+        marken = w.punkte_m[1:-1] if w.ordnung else w.punkte_m.mean(axis=0, keepdims=True)
+        for lage in kamera.bild(marken)[0]:
+            if np.isfinite(lage).all():
+                achse.annotate(
+                    str(w.nummer), lage, bbox={**kreis, "facecolor": farbe}, zorder=5.5,
+                    annotation_clip=True, **schrift,
+                )  # fmt: skip
+    neben = dict(xycoords="axes fraction", textcoords="offset points")
+    for i, (nr, text) in enumerate(beschrifte_wege(wege, direktschall=True).items()):
+        y = -10 - 28 * i
+        achse.annotate(
+            str(nr), (1, 1), (abstand_pt + 6, y), bbox={**kreis, "facecolor": farben[nr]},
+            **neben, **schrift,
+        )  # fmt: skip
+        achse.annotate(
+            text, (1, 1), (abstand_pt + 18, y), va="center", color=_TEXT, fontsize=8,
+            linespacing=1.3, **neben,
+        )  # fmt: skip
+
+
+def wegfarbe(ordnung: int) -> str:
+    """Wie im Reflektogramm."""
+    return _TEXT if ordnung == 0 else FARBEN[min(ordnung, 3) - 1]
 
 
 def _beschrifte(achse, text: str, lage):

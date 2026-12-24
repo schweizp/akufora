@@ -17,13 +17,14 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from raumakustik.ansicht import _faerbe, _kanten, boxmasse_m, zielpunkt_m
+from raumakustik.ansicht import _faerbe, _kanten, boxmasse_m, wegfarbe, zielpunkt_m
 from raumakustik.benutzerdatenbank import _ersetze
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import Material, Polygon, Raum
 from raumakustik.karte import _NEBENTEXT, _TEXT, Einfaerbung
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.schnitt import Schnittraster
+from raumakustik.wege import Weg, beschrifte_wege
 
 #: Raumkoordinaten (z oben) nach glTF (y oben), als Matrix fuer Zeilenvektoren von rechts
 _NACH_GLTF = np.array([[1.0, 0, 0], [0, 0, -1], [0, 1, 0]])
@@ -44,6 +45,7 @@ def speichere_gltf(
     ziellinien: bool = False,
     unterzeile: str = "",
     namen: Sequence[str] | None = None,
+    wege: Sequence[Weg] = (),
     **farben,
 ):
     """Schreibt Raum, Karten, Lautsprecher und Hoerplaetze als .glb, Laengen in m.
@@ -75,6 +77,7 @@ def speichere_gltf(
             _schreibe_karte(datei, name, flaeche, farbe)
     _schreibe_quellen(datei, quellen or {}, raum, groesse_m, ziellinien)
     _schreibe_plaetze(datei, plaetze_m or {}, groesse_m)
+    _schreibe_wege(datei, wege, groesse_m)
     angaben = {"titel": titel, "unterzeile": unterzeile}
     if skala is not None:
         angaben |= {"einheit": skala.einheit, "grenzen": [float(g) for g in skala.grenzen]}
@@ -377,6 +380,29 @@ def _schreibe_plaetze(datei: _Datei, plaetze_m, groesse_m: float):
     netz = datei.netz("Hörplatz", [datei.teil(punkte, stoff, normalen=normalen)])
     for name, ort in plaetze_m.items():
         datei.objekt(name, netz, ort)
+
+
+def _schreibe_wege(datei: _Datei, wege: Sequence[Weg], groesse_m: float):
+    """Je Nummer ein Objekt aus duennen Staeben, Name mit Flaechen, Zeit und Pegel."""
+    dick = max(0.02, 0.0015 * groesse_m)
+    for nr, text in beschrifte_wege(wege, direktschall=True).items():
+        gruppe = [w for w in wege if w.nummer == nr]
+        ecken = []
+        for w in gruppe:
+            for a, b in zip(w.punkte_m, w.punkte_m[1:], strict=False):
+                laengs = b - a
+                if np.linalg.norm(laengs) < 1e-6:
+                    continue
+                quer = np.cross(laengs, np.eye(3)[np.argmin(np.abs(laengs))])
+                quer *= dick / 2 / np.linalg.norm(quer)
+                hoch = np.cross(laengs, quer) / np.linalg.norm(laengs)
+                rand = [quer, hoch, -quer, -hoch]
+                for r, s in zip(rand, rand[1:] + rand[:1], strict=True):
+                    ecken += [a + r, a + s, b + s, a + r, b + s, b + r]
+        ordnung = gruppe[0].ordnung
+        art = ("Direktschall", "1. Ordnung", "2. Ordnung", "ab 3. Ordnung")[min(ordnung, 3)]
+        stoff = datei.stoff(art, wegfarbe(ordnung), beidseitig=True)
+        datei.objekt(f"Weg {nr}: " + text.replace("\n", ", "), [datei.teil(np.array(ecken), stoff)])
 
 
 def _schreibe_legende(

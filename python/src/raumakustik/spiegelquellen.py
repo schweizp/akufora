@@ -34,11 +34,15 @@ class Spiegelquelle:
 
 @dataclass(frozen=True, eq=False)
 class Ankunft:
-    """Ein Schallanteil am Hoerplatz; Pegel je Terzband in dB re 20 uPa."""
+    """Ein Schallanteil am Hoerplatz; Pegel je Terzband in dB re 20 uPa.
+
+    weg_m: Quelle, Reflexionspunkte in der Reihenfolge von folge und Hoerplatz, (ordnung + 2, 3).
+    """
 
     zeit_s: float
     pegel_db: np.ndarray
     folge: tuple[int, ...]
+    weg_m: np.ndarray | None = None
 
 
 def _kandidaten(position_m, raum: Raum, ordnung: int):
@@ -83,6 +87,20 @@ def _gueltig(folge, positionen, punkte: np.ndarray, raum: Raum) -> np.ndarray:
     ergebnis = np.zeros(len(punkte), dtype=bool)
     ergebnis[aktiv] = raum.freie_sicht(ort, np.broadcast_to(positionen[0], ort.shape))
     return ergebnis
+
+
+def schallweg_m(folge: Sequence[int], position_m, punkt_m, raum: Raum) -> np.ndarray:
+    """Eckpunkte eines gueltigen Wegs ueber die Flaechen folge, ab der Quelle, (ordnung + 2, 3)."""
+    bilder = [np.asarray(position_m, dtype=float)]
+    for nr in folge:
+        f = raum.flaechen[nr]
+        bilder.append(bilder[-1] - 2 * f.abstand_m(bilder[-1]) * f.normale)
+    weg = [np.asarray(punkt_m, dtype=float).reshape(3)]
+    for nr, bild in zip(reversed(folge), reversed(bilder[1:]), strict=True):
+        f = raum.flaechen[nr]
+        vorne, hinten = max(f.abstand_m(weg[-1]), 0.0), f.abstand_m(bild)
+        weg.append(weg[-1] + vorne / (vorne - hinten) * (bild - weg[-1]))
+    return np.array([*weg, bilder[0]])[::-1]
 
 
 def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[Spiegelquelle]:
@@ -191,7 +209,10 @@ def reflektogramm(
     with np.errstate(divide="ignore"):
         ankuenfte = [
             Ankunft(
-                float(zeit[0]), 20 * np.log10(np.abs(amplitude[0]) * gang / P_BEZUG_PA), sq.folge
+                float(zeit[0]),
+                20 * np.log10(np.abs(amplitude[0]) * gang / P_BEZUG_PA),
+                sq.folge,
+                schallweg_m(sq.folge, quelle.position_m, punkte[0], raum),
             )
             for sq, amplitude, zeit in anteile
         ]

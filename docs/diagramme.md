@@ -47,6 +47,9 @@ Weg von der Box aus. Die Namen kommen aus dem Raummodell; sprechende Flächennam
 Die Pegel gelten für jeden Weg einzeln, A-bewertet oder mit `band_hz=1000` für eine Terz. Gestreuter
 Schall und der Nachhall fehlen.
 
+`ab_ms`, `bis_ms`, `anzahl` und `quellen` grenzen die nummerierten Wege ein. Dieselben Wege im Raum:
+[Reflexionswege in der 3D-Ansicht](ansicht.md#reflexionswege).
+
 ## Varianten vergleichen
 
 Die Zeichenfunktionen nehmen beliebige Kurven, auch aus mehreren Projekten:

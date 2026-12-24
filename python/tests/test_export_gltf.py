@@ -290,3 +290,21 @@ def test_offener_raum_mit_ziellinie(tmp_path):
         ziellinien=True,
     )  # fmt: skip
     assert "Ziellinie Q" not in Modell(tmp_path / "o.glb").objekte
+
+
+def test_schallwege(tmp_path):
+    projekt = saal()
+    platz = next(iter(projekt.punkte_m))
+    wege = projekt.reflexionswege(platz, ordnung=1, anzahl=2)
+    projekt.exportiere_gltf(tmp_path / "w.glb", plaetze=[platz], wege=wege)
+    modell = Modell(tmp_path / "w.glb")
+    objekte = {n: k for n, k in modell.objekte.items() if n.startswith("Weg ")}
+    nummern = {w.nummer for w in wege if w.nummer}
+    assert len(objekte) == len(nummern) >= 3
+    for nr in nummern:
+        (name,) = [n for n in objekte if n.startswith(f"Weg {nr}: ")]
+        punkte = modell.punkte(name)
+        for w in wege:
+            if w.nummer == nr:  # an jedem Wegpunkt liegen Ecken der Staebe
+                abstand = np.linalg.norm(punkte[:, None] - w.punkte_m, axis=2).min(axis=0)
+                assert abstand.max() < 0.03

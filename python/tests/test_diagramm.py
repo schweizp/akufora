@@ -189,7 +189,7 @@ def test_reflektogramm(achse, tmp_path):
     assert texte(achse())[-1].startswith("1  Links, Rechts\n")
     projekt.solo("Rechts")
     projekt.zeichne_reflektogramm("Mitte", tmp_path / "r.png")
-    assert texte(achse())[-1].startswith("1  Rechts\n    0,0 ms, 87,0 dB\n2  Boden, Decke\n")
+    assert texte(achse())[-1].startswith("1  Rechts\n    0,0 ms, 87,0 dB(A)\n2  Boden, Decke\n")
 
 
 def test_reflektogramm_ohne_direktschall(achse, tmp_path):
