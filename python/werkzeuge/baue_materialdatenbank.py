@@ -73,7 +73,7 @@ UNBEKANNT = "unbekannt"
 # dieselben Zahlen ebenfalls als unbesetzt
 FALSCH_BESCHRIFTET = {466, 467, 468}
 VORLAENDER = (
-    "M. Vorlaender, Auralization, Springer 2008, Anhang; ueber pyroomacoustics "
+    "M. Vorländer, Auralization, Springer 2008, Anhang; über pyroomacoustics "
     f"{pyroomacoustics.__version__} (MIT)"
 )
 
@@ -151,7 +151,7 @@ def aus_ptb(pfad: Path) -> tuple[list[Eintrag], Counter]:
                     kategorie=KATEGORIEN_PTB[int(float(art)) if art else 12],
                     absorptionsgrad={f: round(a, 4) for f, a in werte.items()},
                     herkunft="; ".join(h for h in herkunft if h)
-                    + f"; ueber PTB-Absorptionsgradtabelle Nr. {int(zeile[0])}",
+                    + f"; über PTB-Absorptionsgradtabelle Nr. {int(zeile[0])}",
                     bemerkung="; ".join(zusatz),
                     **importangaben,
                 )
