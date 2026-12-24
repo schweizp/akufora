@@ -5,7 +5,13 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.farbskala import Farbskala, Toleranzband
-from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
+from raumakustik.fdtd import (
+    Wellenfeld,
+    schalldruck_wellen,
+    terzpegel_wellen,
+    wellenantwort,
+    wellenfeld,
+)
 from raumakustik.filter import Glocke, Hochpass, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
@@ -27,6 +33,7 @@ from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
 from raumakustik.publikum import Flaechenstatistik, Publikumsflaeche, flaechenstatistik
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from raumakustik.schnitt import Schnittebene
 from raumakustik.spiegelquellen import (
     reflektogramm,
     schalldruck_mit_reflexionen,
@@ -61,9 +68,11 @@ __all__ = [
     "Publikumsflaeche",
     "Quelle",
     "Raum",
+    "Schnittebene",
     "TERZ_MITTENFREQUENZEN",
     "Tiefpass",
     "Toleranzband",
+    "Wellenfeld",
     "absorptionsflaeche",
     "breitband_impulsantwort",
     "energie_zeit_kurve",
@@ -96,6 +105,7 @@ __all__ = [
     "terzpegel_mit_reflexionen",
     "terzpegel_wellen",
     "wellenantwort",
+    "wellenfeld",
     "zeichne_differenz",
     "zeichne_karte",
 ]

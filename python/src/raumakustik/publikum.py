@@ -66,6 +66,12 @@ class Publikumsflaeche:
         ):
             object.__setattr__(self, name, wert)
 
+    achsennamen = ("x in m", "y in m")
+
+    def lage_m(self, punkte_m) -> np.ndarray:
+        """Zeichenkoordinaten (..., 2) von Raumpunkten (..., 3): Draufsicht."""
+        return np.asarray(punkte_m, dtype=float)[..., :2]
+
 
 @dataclass(frozen=True)
 class Flaechenstatistik:

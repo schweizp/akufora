@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.optimize import brentq, least_squares
+from scipy.sparse import csr_array
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
@@ -617,10 +618,14 @@ class WellenAntwort:
         f = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
         zeit = np.arange(len(self.anregung)) * self.zeitschritt_s
         zaehler = np.empty((len(self.druck), len(f)), dtype=complex)
+        bloecke = [slice(p, p + 1000) for p in range(0, len(self.druck), 1000)]
         nenner = np.empty(len(f), dtype=complex)
         for i in range(0, len(f), 256):
             dreher = np.exp(-2j * np.pi * np.outer(zeit, f[i : i + 256]))
-            zaehler[:, i : i + 256] = self.druck @ dreher
+            for p in bloecke:  # spart Speicher bei vielen Punkten
+                druck = self.druck[p].astype(float)
+                zaehler.real[p, i : i + 256] = druck @ dreher.real
+                zaehler.imag[p, i : i + 256] = druck @ dreher.imag
             nenner[i : i + 256] = self.anregung @ dreher
         return zaehler / nenner
 
@@ -649,52 +654,107 @@ def wellenantwort(
     multipol: statt der Punktquelle ein Dipol (3 Werte) oder Quadrupol (5 Werte, Reihenfolge wie in
         `_multipole`). Sein Fernfeld ist (-j*k)^l * q(Richtung) mal dem der Punktquelle.
     """
-    if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
-        raise ValueError("f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge")
-    punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
-    luft = luft or Luft()
-    c = luft.schallgeschwindigkeit_m_s
-    gitter = Gitter(raum, c / (f_max_hz * punkte_je_wellenlaenge), f_max_hz, luft, mittelung_hz)
-    dt = SICHERHEIT / (c * np.sqrt(np.sum(1 / gitter.h_m**2)))
-    if dauer_s is None:
-        dauer_s = _dauer(raum, f_max_hz)
-    schritte = int(np.ceil(dauer_s / dt))
+    rechnung = _Wellenrechnung(
+        raum, punkte_m, dauer_s, f_max_hz, punkte_je_wellenlaenge, luft, mittelung_hz
+    )
+    return rechnung.antwort(position_m, multipol, kerne)
 
-    # Ricker-Puls: kein Gleichanteil, sonst bliebe im Raum ein Ueberdruck zurueck
-    f_mitte = f_max_hz / 2
-    a = (np.pi * f_mitte * (np.arange(schritte) * dt - 1.5 / f_mitte)) ** 2
-    anregung = (1 - 2 * a) * np.exp(-a)
 
-    courant = c * dt / gitter.h_m
-    kreise = _Kreise(gitter, courant, dt)
-    wandverlust = _verlust(gitter, courant) + kreise.verlust
-    alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust)
-    schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
-    if multipol is None:
-        quell_zellen, quell_gewicht = gitter.gewichte(position_m)
-    else:
-        quell_zellen, quell_gewicht = gitter.multipolgewichte(position_m, multipol)
-    verlust = wandverlust[quell_zellen]
-    verlust = (1 + verlust) * gitter.volumen[quell_zellen]
-    # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
-    quell_faktor = 4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * quell_gewicht / verlust
-    quell_index = tuple(i + 1 for i in quell_zellen)
-    empfang = [gitter.gewichte(p) for p in punkte]
-    empfang = [(tuple(i + 1 for i in zellen), g) for zellen, g in empfang]
+class _Wellenrechnung:
+    """Gitter und Empfangspunkte, gemeinsam fuer mehrere Quellen; Angaben wie `wellenantwort`.
 
-    druck = np.zeros((len(punkte), schritte))
-    kerne = kerne or min(8, os.cpu_count() or 1)
-    with ThreadPoolExecutor(kerne) as pool:
-        for n in range(schritte):
-            for p, (index, gewicht) in enumerate(empfang):
-                druck[p, n] = neu[index] @ gewicht
-            kreise.vor_schritt(pool, neu, alt)
-            rechne(pool, neu, alt)
-            kreise.nach_schritt(alt, wandverlust)
-            schwinger(neu, alt)
-            alt[quell_index] += quell_faktor * anregung[n]
-            alt, neu = neu, alt
-    return WellenAntwort(druck, anregung, dt, f_max_hz)
+    abtastrate_hz: Druck und Anregung nur so dicht speichern, dass mindestens diese Rate bleibt;
+        ohne Angabe jeden Zeitschritt.
+    luecken: Punkte ausserhalb der Gitterzellen bekommen nan statt eines Fehlers.
+    """
+
+    def __init__(
+        self, raum, punkte_m, dauer_s=None, f_max_hz=250.0, punkte_je_wellenlaenge=10.0,
+        luft=None, mittelung_hz=None, abtastrate_hz=None, luecken=False,
+    ):  # fmt: skip
+        if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
+            raise ValueError(
+                "f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge"
+            )
+        punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
+        self.luft = luft or Luft()
+        self.f_max_hz = f_max_hz
+        c = self.luft.schallgeschwindigkeit_m_s
+        self.gitter = Gitter(
+            raum, c / (f_max_hz * punkte_je_wellenlaenge), f_max_hz, self.luft, mittelung_hz
+        )
+        self.dt = SICHERHEIT / (c * np.sqrt(np.sum(1 / self.gitter.h_m**2)))
+        if dauer_s is None:
+            dauer_s = _dauer(raum, f_max_hz)
+        self.schritte = int(np.ceil(dauer_s / self.dt))
+        self.jeder = 1
+        if abtastrate_hz is not None:
+            self.jeder = max(1, int(1 / (abtastrate_hz * self.dt)))
+        self._empfang(punkte, luecken)
+
+    def _empfang(self, punkte: np.ndarray, luecken: bool):
+        """Interpolation an allen Punkten als duenn besetzte Matrix ueber die belegten Zellen."""
+        zeilen, zellen, gewichte = [], [], []
+        self.fehlt = np.zeros(len(punkte), dtype=bool)
+        for nr, punkt in enumerate(punkte):
+            try:
+                index, gewicht = self.gitter.gewichte(punkt)
+            except ValueError:
+                if not luecken:
+                    raise
+                self.fehlt[nr] = True
+                continue
+            zeilen.append(np.full(len(gewicht), nr))
+            zellen.append(np.ravel_multi_index([i + 1 for i in index], self.gitter.form + 2))
+            gewichte.append(gewicht)
+        if not zeilen:
+            raise ValueError("Kein Punkt liegt im Raum")
+        self.empfangszellen, spalten = np.unique(np.concatenate(zellen), return_inverse=True)
+        self.empfang = csr_array(
+            (np.concatenate(gewichte), (np.concatenate(zeilen), spalten)),
+            shape=(len(punkte), len(self.empfangszellen)),
+        )
+
+    def antwort(self, position_m, multipol=None, kerne: int | None = None) -> WellenAntwort:
+        gitter, dt, luft = self.gitter, self.dt, self.luft
+        c = luft.schallgeschwindigkeit_m_s
+        # Ricker-Puls: kein Gleichanteil, sonst bliebe im Raum ein Ueberdruck zurueck
+        f_mitte = self.f_max_hz / 2
+        a = (np.pi * f_mitte * (np.arange(self.schritte) * dt - 1.5 / f_mitte)) ** 2
+        anregung = (1 - 2 * a) * np.exp(-a)
+
+        courant = c * dt / gitter.h_m
+        kreise = _Kreise(gitter, courant, dt)
+        wandverlust = _verlust(gitter, courant) + kreise.verlust
+        alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust)
+        schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
+        if multipol is None:
+            quell_zellen, quell_gewicht = gitter.gewichte(position_m)
+        else:
+            quell_zellen, quell_gewicht = gitter.multipolgewichte(position_m, multipol)
+        verlust = wandverlust[quell_zellen]
+        verlust = (1 + verlust) * gitter.volumen[quell_zellen]
+        # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
+        quell_faktor = 4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * quell_gewicht / verlust
+        quell_index = tuple(i + 1 for i in quell_zellen)
+
+        gespeichert = anregung[:: self.jeder]
+        # Wenige Zeilen (je Zeitpunkt eine) sind schneller beschrieben als viele Spalten
+        art = float if self.jeder == 1 else np.float32
+        druck = np.zeros((len(gespeichert), len(self.fehlt)), dtype=art)
+        kerne = kerne or min(8, os.cpu_count() or 1)
+        with ThreadPoolExecutor(kerne) as pool:
+            for n in range(self.schritte):
+                if n % self.jeder == 0:
+                    druck[n // self.jeder] = self.empfang @ neu.take(self.empfangszellen)
+                kreise.vor_schritt(pool, neu, alt)
+                rechne(pool, neu, alt)
+                kreise.nach_schritt(alt, wandverlust)
+                schwinger(neu, alt)
+                alt[quell_index] += quell_faktor * anregung[n]
+                alt, neu = neu, alt
+        druck[:, self.fehlt] = np.nan
+        return WellenAntwort(druck.T, gespeichert, dt * self.jeder, self.f_max_hz)
 
 
 def schalldruck_wellen(
@@ -703,11 +763,12 @@ def schalldruck_wellen(
     """Komplexer Schalldruck (Effektivwert, Pa), Form (P, F).
 
     Je Quellenort eine FDTD-Rechnung je unabhaengigem Multipol: Kugel 1, Niere 2, hoechstens 9.
-    optionen: siehe `wellenantwort`.
+    optionen: siehe `wellenantwort`; mit luecken=True bekommen Punkte ausserhalb des Raums nan
+    statt eines Fehlers.
     """
     punkte = _pruefe(quellen, punkte_m)
     f = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
-    f_max = optionen.get("f_max_hz", 250.0)
+    f_max = optionen.setdefault("f_max_hz", 250.0)
     if np.any(f <= 0) or np.any(f > 1.13 * f_max):  # obere Grenze des hoechsten Terzbands
         raise ValueError("Frequenzen muessen zwischen 0 und f_max_hz liegen")
     orte: dict[tuple, list[np.ndarray]] = {}
@@ -730,8 +791,11 @@ def schalldruck_wellen(
         for s, a in zip(summe, anteile, strict=True):
             s += a * signal
 
-    luft = optionen.get("luft") or Luft()
-    k = 2 * np.pi * f / luft.schallgeschwindigkeit_m_s
+    kerne = optionen.pop("kerne", None)
+    # Oberhalb von 2,5 * f_max_hz enthaelt der Puls praktisch nichts mehr (unter 1e-9), Spiegelungen
+    # der Abtastung landen deshalb erst ausserhalb des ausgewerteten Bereichs
+    rechnung = _Wellenrechnung(raum, punkte, abtastrate_hz=4 * f_max, **optionen)
+    k = 2 * np.pi * f / rechnung.luft.schallgeschwindigkeit_m_s
     ergebnis = np.zeros((len(punkte), len(f)), dtype=complex)
     for ort, anteile in orte.items():
         betrag = np.sqrt(sum(np.sum(np.abs(a) ** 2, axis=0) for a in anteile))
@@ -743,9 +807,7 @@ def schalldruck_wellen(
                 np.hstack([bezogen.real, bezogen.imag]), full_matrices=False
             )
             for multipol in richtungen.T[staerke > MULTIPOL_MIN * np.sqrt(len(f))]:
-                antwort = wellenantwort(
-                    ort, punkte, raum, multipol=multipol if grad else None, **optionen
-                )
+                antwort = rechnung.antwort(ort, multipol if grad else None, kerne)
                 mischung = multipol @ anteil if grad else anteil[0]
                 faktor = (1j / k) ** grad * mischung
                 ergebnis += antwort.uebertragung(f) * faktor
@@ -754,17 +816,68 @@ def schalldruck_wellen(
 
 def terzpegel_wellen(quellen: Sequence[Quelle], punkte_m, raum: Raum, **optionen) -> np.ndarray:
     """Terzpegel in dB, Form (P, 28); nan fuer Baender oberhalb von f_max_hz."""
+    return wellenfeld(quellen, punkte_m, raum, luecken=False, **optionen).pegel_db
+
+
+@dataclass(frozen=True, eq=False)
+class Wellenfeld:
+    """Pegel aus der FDTD in dB re 20 uPa; nan an Punkten ausserhalb des Raums.
+
+    pegel_db: je Terzband (P, 28), nan fuer Baender oberhalb der Grenzfrequenz.
+    einzelpegel_db: fuer Sinustoene der Frequenzen frequenz_hz (F,), Form (P, F). Jeder Ton hat den
+        Pegel, den die Quelle in seinem Terzband hat.
+    """
+
+    pegel_db: np.ndarray
+    frequenz_hz: np.ndarray
+    einzelpegel_db: np.ndarray
+
+    def terzpegel_db(self) -> np.ndarray:
+        """Wie `EnergieZeitKurve.terzpegel_db`."""
+        return self.pegel_db
+
+    def basspegel_db(self) -> np.ndarray:
+        """Unbewerteter Summenpegel (P,) aller gerechneten Terzbaender."""
+        gerechnet = ~np.all(np.isnan(self.pegel_db), axis=0)
+        with np.errstate(divide="ignore"):
+            return 10 * np.log10(np.sum(10 ** (self.pegel_db[:, gerechnet] / 10), axis=1))
+
+
+def wellenfeld(
+    quellen: Sequence[Quelle],
+    punkte_m,
+    raum: Raum,
+    frequenz_hz: Sequence[float] = (),
+    dauer_s: float | None = None,
+    f_max_hz: float = 250.0,
+    punkte_je_wellenlaenge: float = 10.0,
+    luft: Luft | None = None,
+    kerne: int | None = None,
+    mittelung_hz: tuple[float, float] | None = None,
+    luecken: bool = True,
+) -> Wellenfeld:
+    """Terzpegel und Pegel einzelner Frequenzen an vielen Punkten, etwa einer Schnittebene.
+
+    frequenz_hz: zusaetzliche Einzelfrequenzen, etwa von Raummoden. Uebrige Angaben wie bei
+    `wellenantwort` und `schalldruck_wellen`.
+    """
+    einzeln = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
     mitten = exakte_mittenfrequenzen()
-    anzahl = np.count_nonzero(mitten <= optionen.get("f_max_hz", 250.0) * 1.01)
+    anzahl = np.count_nonzero(mitten <= f_max_hz * 1.01)
     unten, oben = bandgrenzen(mitten[:anzahl])
     # Je Band 64 Stuetzstellen (Mittelpunktsregel), Abstand 0,07 Hz bei 20 Hz bis 0,9 Hz bei 250 Hz
     raster = unten[:, None] + (oben - unten)[:, None] * (np.arange(64) + 0.5) / 64
-    p = schalldruck_wellen(quellen, punkte_m, raster.ravel(), raum, **optionen)
+    p = schalldruck_wellen(
+        quellen, punkte_m, np.append(raster, einzeln), raum, dauer_s=dauer_s, f_max_hz=f_max_hz,
+        punkte_je_wellenlaenge=punkte_je_wellenlaenge, luft=luft, kerne=kerne,
+        mittelung_hz=mittelung_hz, luecken=luecken,
+    )  # fmt: skip
+    p, ton = p[:, : raster.size], p[:, raster.size :]
     energie = np.mean(np.abs(p.reshape(len(p), anzahl, 64)) ** 2, axis=2)
     ergebnis = np.full((len(p), len(mitten)), np.nan)
     with np.errstate(divide="ignore"):
         ergebnis[:, :anzahl] = 10 * np.log10(energie / P_BEZUG_PA**2)
-    return ergebnis
+        return Wellenfeld(ergebnis, einzeln, 20 * np.log10(np.abs(ton) / P_BEZUG_PA))
 
 
 def _dauer(raum: Raum, f_max_hz: float) -> float:

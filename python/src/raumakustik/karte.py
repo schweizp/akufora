@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Karte eines Kennwerts ueber einer Publikumsflaeche als Bild (Pflichtenheft, "Mappings").
+"""Karte eines Kennwerts auf Publikumsflaeche oder Schnittebene (Pflichtenheft, "Mappings").
 
 Braucht matplotlib (freie, PSF-aehnliche Lizenz), Extra "karte".
 """
@@ -19,8 +19,10 @@ from raumakustik.farbskala import (
 )
 from raumakustik.geometrie import Raum
 from raumakustik.publikum import Publikumsflaeche, flaechenstatistik
+from raumakustik.schnitt import Schnittraster
 
 MAX_STUFEN = 8
+ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
 
 
@@ -28,15 +30,16 @@ def _dezimal(wert: float, stellen: int) -> str:
     return f"{wert:.{stellen}f}".replace(".", ",").replace("-", "\N{MINUS SIGN}")
 
 
-def _grenzen(werte: np.ndarray, stufe: float) -> np.ndarray:
+def _grenzen(werte: np.ndarray, stufe: float, hoechster: float | None = None):
     """Stufengrenzen von oben her: Einzelne Ausloeschungen sollen die Skala nicht dehnen."""
-    oben = np.floor(werte.max() / stufe + 1e-9) + 1
+    hoechster = werte.max() if hoechster is None else hoechster
+    oben = np.floor(hoechster / stufe + 1e-9) + 1
     unten = max(np.floor(werte.min() / stufe + 1e-9), oben - MAX_STUFEN)
     return np.arange(unten, oben + 1) * stufe
 
 
 def zeichne_karte(
-    flaeche: Publikumsflaeche,
+    flaeche: Publikumsflaeche | Schnittraster,
     werte,
     pfad: str | Path,
     titel: str,
@@ -52,8 +55,11 @@ def zeichne_karte(
     ziel: Sequence[float] | None = None,
     toleranzband: Toleranzband | None = None,
 ):
-    """Draufsicht mit einer Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
+    """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
+    flaeche: Publikumsflaeche in der Draufsicht oder Schnittebene (`Schnittebene.raster`). In
+        Schnittebenen endet die Skala oben am 98-%-Wert, sonst bestimmten sie die hohen Pegel
+        dicht vor den Lautsprechern. Quellen abseits der Ebene sind Kreise statt Punkte.
     werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
     stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens 8 Stufen nach
         unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
@@ -93,7 +99,10 @@ def zeichne_karte(
     if grenzen is None:
         if stufe <= 0:
             raise ValueError("Stufe muss groesser 0 sein")
-        grenzen = _grenzen(werte[np.isfinite(werte)], stufe)
+        endlich = werte[np.isfinite(werte)]
+        im_schnitt = isinstance(flaeche, Schnittraster)
+        hoechster = np.percentile(endlich, 98) if im_schnitt else endlich.max()
+        grenzen = _grenzen(endlich, stufe, hoechster)
     else:
         grenzen = np.asarray(grenzen, dtype=float)
         if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
@@ -121,10 +130,12 @@ def zeichne_karte(
     )
 
     # Ausschnitt in m, danach die Bildgroesse; Rand fuer Achsen, Titel und Legende
+    lage = flaeche.lage_m
+    zellecken = lage(flaeche.zellen_m)
     orte = [flaeche.zellen_m.reshape(-1, 3)]
     orte += [np.array([q.position_m for q in quellen.values()], dtype=float)] if quellen else []
     orte += [f.ecken_m for f in raum.flaechen] if raum else []
-    orte = np.concatenate(orte)[:, :2]
+    orte = lage(np.concatenate(orte))
     mitte, spanne = (orte.min(axis=0) + orte.max(axis=0)) / 2, np.ptp(orte, axis=0)
     spanne = np.maximum(spanne * 1.08, spanne.max() * 0.25)
     breite, hoehe = spanne * min(8 / spanne[0], 7 / spanne[1])
@@ -136,17 +147,17 @@ def zeichne_karte(
     )  # fmt: skip
 
     if raum:
-        kanten = [np.vstack([f.ecken_m, f.ecken_m[:1]])[:, :2] for f in raum.flaechen]
+        kanten = [lage(np.vstack([f.ecken_m, f.ecken_m[:1]])) for f in raum.flaechen]
         achse.add_collection(LineCollection(kanten, colors=_LINIE, linewidths=0.8, zorder=1))
     zellen = PolyCollection(
-        flaeche.zellen_m[:, :, :2],
+        zellecken,
         array=np.ma.masked_invalid(np.where(np.isneginf(werte), -1e300, werte)),
         cmap=farben, norm=norm, edgecolors="face", linewidths=0.3, zorder=2,
     )  # fmt: skip
     achse.add_collection(zellen)
     flaechig = [
         PolyCollection(
-            flaeche.zellen_m[auswahl][:, :, :2],
+            zellecken[auswahl],
             facecolors=farbe, edgecolors="face", linewidths=0.3, zorder=2.2,
         )
         for auswahl, farbe, _ in einfarbig
@@ -156,7 +167,7 @@ def zeichne_karte(
         muster.append(((werte < ziel[0]) | (werte > ziel[1]), _TEXT, "////"))
     schraffuren = [
         PolyCollection(
-            flaeche.zellen_m[auswahl][:, :, :2],
+            zellecken[auswahl],
             facecolors="none", edgecolors=farbe, linewidths=0, hatch=strich, zorder=2.5,
         )
         for auswahl, farbe, strich in muster
@@ -165,21 +176,36 @@ def zeichne_karte(
         achse.add_collection(sammlung)
     if isolinien is not False:
         _zeichne_isolinien(achse, flaeche, werte, grenzen if isolinien is True else isolinien)
-    umriss = Umriss(flaeche.ecken_m[:, :2], fill=False, edgecolor=_NEBENTEXT, linewidth=1, zorder=3)
-    achse.add_patch(umriss)
-    for sammlung in (zellen, *flaechig, *schraffuren):
-        sammlung.set_clip_path(umriss)
+    if isinstance(flaeche, Schnittraster):
+        schnitt = lage(flaeche.kanten_m)
+        achse.add_collection(LineCollection(schnitt, colors=_NEBENTEXT, linewidths=1.4, zorder=3))
+    else:
+        umriss = Umriss(
+            lage(flaeche.ecken_m), fill=False, edgecolor=_NEBENTEXT, linewidth=1, zorder=3
+        )
+        achse.add_patch(umriss)
+        for sammlung in (zellen, *flaechig, *schraffuren):
+            sammlung.set_clip_path(umriss)
+    namen = {}  # Quellen am selben Ort im Bild teilen sich eine Beschriftung
     for name, quelle in (quellen or {}).items():
-        ort, vorne = np.asarray(quelle.position_m, dtype=float), quelle.drehmatrix()[:2, 0]
-        achse.plot(*ort[:2], "o", color=_TEXT, markeredgecolor="white", markersize=8, zorder=5)
+        ort_m = np.asarray(quelle.position_m, dtype=float)
+        ort = lage(ort_m)
+        vorne = lage(ort_m + quelle.drehmatrix()[:, 0]) - ort
+        abseits = isinstance(flaeche, Schnittraster) and flaeche.abstand_m(ort_m) > ABSEITS_M
+        farbe, rand = ("white", _TEXT) if abseits else (_TEXT, "white")
+        achse.plot(
+            *ort, "o", color=farbe, markeredgecolor=rand, markersize=8, zorder=5 - 0.1 * abseits
+        )
+        namen.setdefault(tuple(np.round(ort, 2) + 0.0), []).append(name)
         if np.linalg.norm(vorne) > 0.1:
-            spitze = ort[:2] + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
+            spitze = ort + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
             achse.annotate(
-                "", spitze, ort[:2], arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
+                "", spitze, ort, arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
             )
+    for ort, gleiche in namen.items():
         achse.annotate(
-            name, ort[:2], (0, 8), textcoords="offset points", ha="center", color=_TEXT, zorder=6,
-            fontsize=9, bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1),
+            ", ".join(gleiche), ort, (0, 8), textcoords="offset points", ha="center", color=_TEXT,
+            zorder=6, fontsize=9, bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1),
         )  # fmt: skip
 
     achse.set_aspect("equal")
@@ -190,8 +216,8 @@ def zeichne_karte(
     for eine in (achse.xaxis, achse.yaxis):
         eine.set_major_locator(MultipleLocator(teilung[1] - teilung[0]))
         eine.set_major_formatter(lambda x, _: f"{x:g}".replace(".", ","))
-    achse.set_xlabel("x in m", color=_NEBENTEXT)
-    achse.set_ylabel("y in m", color=_NEBENTEXT)
+    achse.set_xlabel(flaeche.achsennamen[0], color=_NEBENTEXT)
+    achse.set_ylabel(flaeche.achsennamen[1], color=_NEBENTEXT)
     achse.tick_params(colors=_NEBENTEXT, labelsize=8)
     for seite in achse.spines.values():
         seite.set_visible(False)
@@ -240,7 +266,7 @@ def zeichne_karte(
 
 
 def zeichne_differenz(
-    flaeche: Publikumsflaeche,
+    flaeche: Publikumsflaeche | Schnittraster,
     werte,
     vergleich,
     pfad: str | Path,
@@ -263,13 +289,13 @@ def zeichne_differenz(
     zeichne_karte(flaeche, differenz, pfad, titel, stufe=stufe, **angaben)
 
 
-def _zeichne_isolinien(achse, flaeche: Publikumsflaeche, werte: np.ndarray, linien):
+def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
     from matplotlib.patheffects import withStroke
     from matplotlib.tri import Triangulation
 
     linien = np.unique(np.asarray(linien, dtype=float))
     gueltig = np.isfinite(werte)
-    orte = flaeche.punkte_m[gueltig, :2]
+    orte = flaeche.lage_m(flaeche.punkte_m[gueltig])
     werte = werte[gueltig]
     linien = linien[(linien > werte.min()) & (linien < werte.max())]
     # Eine einzelne Reihe von Plaetzen spannt keine Flaeche auf
@@ -279,7 +305,7 @@ def _zeichne_isolinien(achse, flaeche: Publikumsflaeche, werte: np.ndarray, lini
     # Dreiecke ueber Luecken und Einbuchtungen hinweg weglassen: laenger als eine Zelldiagonale
     ecken = orte[netz.triangles]
     laengste = np.linalg.norm(ecken - np.roll(ecken, 1, axis=1), axis=2).max(axis=1)
-    zelle = flaeche.zellen_m[0, :, :2]
+    zelle = flaeche.lage_m(flaeche.zellen_m[0])
     diagonale = max(np.linalg.norm(zelle[2] - zelle[0]), np.linalg.norm(zelle[3] - zelle[1]))
     netz.set_mask(laengste > 1.01 * diagonale)
     if netz.mask.all():

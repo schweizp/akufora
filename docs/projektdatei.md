@@ -1,7 +1,7 @@
 # Projektdatei
 
 Eine Projektdatei (`.raumakustik`) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
-Lautsprecher, Hörplätze, Publikumsflächen, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
+Lautsprecher, Hörplätze, Publikumsflächen, Schnittebenen, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
 stehen als Kopie darin. Das Projekt lässt sich deshalb auf jedem Rechner öffnen und nachrechnen, auch
 ohne die Benutzerdatenbank und nach Änderungen daran.
 
@@ -24,9 +24,10 @@ projekt = lade_projekt("stadthalle.raumakustik")
 projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe geändert hat
 ```
 
-- Verfahren: `berechne(name, "direktschall")`, `"reflexionen"` (Terzpegel), `"energie_zeit_kurve"`
-  (Standard) und `"impulsantwort"`. Mit `flaeche="Parkett"` gilt die Rechnung den Plätzen einer
-  [Publikumsfläche](publikum.md).
+- Verfahren: `berechne(name, "direktschall")`, `"reflexionen"` (Terzpegel), `"wellen"` (Bassbereich),
+  `"energie_zeit_kurve"` (Standard) und `"impulsantwort"`. Mit `flaeche="Parkett"` gilt die Rechnung den
+  Plätzen einer [Publikumsfläche](publikum.md), mit `schnitt="Mitte"` einer
+  [Schnittebene](schnittebene.md).
 - Zu jedem Ergebnis sind alle Parameter einschließlich Startwert, Datum und Programmversion
   gespeichert. Nachrechnen: `projekt.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)`.
 - Auch das Umbenennen von Quellen, Hörplätzen oder Flächen macht ein Ergebnis veraltet, Name und
@@ -61,13 +62,15 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das 
 | `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert`, wahlweise `filter` (Liste, siehe [EQ](eq.md)) und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | je Name der Ort des Hörplatzes |
 | `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
+| `schnitte` | je Name `raster_m` und entweder `hoehe_m` oder `von_m` und `bis_m` der Schnittebene; darf fehlen |
 | `stumm` | Namen der ausgeschalteten Quellen; darf fehlen |
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
-| `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
+| `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |
 | --- | --- |
 | `direktschall`, `reflexionen` | `pegel_db` (Punkte × 28), in dB re 20 µPa |
+| `wellen` | `pegel_db` (Punkte × 28, ohne Wert oberhalb der Grenzfrequenz), `frequenz_hz`, `einzelpegel_db` (Punkte × Frequenzen) |
 | `energie_zeit_kurve` | `energie_pa2` (Punkte × Zeit × 28), `aufloesung_s`, `beginn_s` (Punkte), `verlorener_anteil` |
 | `impulsantwort` | `druck_pa` (Punkte × Zeit), `abtastrate_hz`, `f_max_wellen_hz` |
 

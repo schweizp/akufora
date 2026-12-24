@@ -9,4 +9,5 @@
 - [Benutzerdatenbank für importierte Daten](benutzerdatenbank.md)
 - [Projektdatei](projektdatei.md)
 - [Publikumsflächen und Karten](publikum.md)
+- [Schnittebenen und Bassbereich](schnittebene.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

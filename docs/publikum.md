@@ -42,6 +42,7 @@ projekt.zeichne_karte("Nachhall", "c80.png", c80, "Parkett: C80, Terz 1 kHz", st
 | `direktschall` | Terzpegel ohne Reflexionen | Auch ohne Raum. Balkone und Säulen werfen keinen Schatten |
 | `reflexionen` | Terzpegel mit frühen Reflexionen | Berücksichtigt Verdeckung; `ordnung=0`: nur Direktschall mit Verdeckung |
 | `energie_zeit_kurve` | Kurven für alle Kennwerte | Die Empfangskugeln dürfen keine Wand berühren: `radius_m` kleiner als der Abstand der Plätze zur Wand |
+| `wellen` | Terzpegel bis 250 Hz mit Raummoden und Beugung | Siehe [Schnittebenen](schnittebene.md#verfahren-wellen) |
 | `impulsantwort` | Impulsantwort je Platz | Viel Speicher, nur für kleine Flächen |
 
 Kurven brauchen Speicher: rund 0,7 MB je Platz bei 3 s Dauer. Für 500 Plätze sind das etwa 0,35 GB.

@@ -190,6 +190,27 @@ class Raum:
             fehler.append("Normalen zeigen nach aussen")
         return fehler
 
+    def enthaelt(self, punkte_m: np.ndarray) -> np.ndarray:
+        """Ob Punkte (P, 3) im Raum liegen; nur fuer geschlossene Huellen gueltig.
+
+        Zaehlt die Flaechen senkrecht ueber jedem Punkt. Punkte direkt auf einer Flaeche gelten
+        als darueber liegend.
+        """
+        punkte_m = np.asarray(punkte_m, dtype=float)
+        # Kleiner Versatz, damit keine Linie genau durch eine gemeinsame Kante zweier Flaechen geht
+        xy = punkte_m[:, :2] + [1.234e-6, 2.718e-6]
+        innen = np.zeros(len(punkte_m), dtype=bool)
+        for f in self.flaechen:
+            if abs(f.normale[2]) < 1e-9:
+                continue
+            unten, oben = f.ecken_m[:, :2].min(axis=0), f.ecken_m[:, :2].max(axis=0)
+            nahe = np.flatnonzero(np.all((xy >= unten) & (xy <= oben), axis=1))
+            z = f.ecken_m[0, 2] - (xy[nahe] - f.ecken_m[0, :2]) @ f.normale[:2] / f.normale[2]
+            darueber = z > punkte_m[nahe, 2] + EPS_EBENE_M
+            treffer = np.column_stack([xy[nahe], z])[darueber]
+            innen[nahe[darueber][f.enthaelt(treffer)]] ^= True
+        return innen
+
     def freie_sicht(self, von_m: np.ndarray, nach_m: np.ndarray) -> np.ndarray:
         """Ob die Strecken von (P, 3) nach (P, 3) keine Flaeche durchstossen.
 
