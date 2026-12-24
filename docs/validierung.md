@@ -72,23 +72,23 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
 
 | Terz | T20 Messung | T20 initial | T20 fitted | Pegelfehler | Korrelation |
 | --- | --- | --- | --- | --- | --- |
-| 50 Hz | 1,57 s | 3,61 s | 1,98 s | 1,8 dB | 0,96 |
-| 63 Hz | 1,64 s | 3,57 s | 1,98 s | 0,8 dB | 0,96 |
-| 80 Hz | 1,26 s | 3,32 s | 1,61 s | 3,5 dB | 0,50 |
-| 100 Hz | 1,34 s | 3,26 s | 1,57 s | 2,8 dB | 0,57 |
-| 125 Hz | 1,47 s | 2,84 s | 1,64 s | 1,6 dB | 0,55 |
-| 160 Hz | 1,24 s | 2,52 s | 1,38 s | 1,3 dB | 0,66 |
-| 200 Hz | 1,36 s | 1,87 s | 1,48 s | 2,6 dB | −0,01 |
-| 250 Hz | 1,35 s | 1,50 s | 1,40 s | 1,2 dB | 0,60 |
+| 50 Hz | 1,57 s | 3,83 s | 2,07 s | 1,9 dB | 0,94 |
+| 63 Hz | 1,64 s | 3,73 s | 2,03 s | 0,8 dB | 0,96 |
+| 80 Hz | 1,26 s | 3,66 s | 1,59 s | 3,7 dB | 0,44 |
+| 100 Hz | 1,34 s | 3,40 s | 1,62 s | 2,9 dB | 0,49 |
+| 125 Hz | 1,47 s | 2,95 s | 1,79 s | 1,3 dB | 0,74 |
+| 160 Hz | 1,24 s | 2,58 s | 1,53 s | 1,4 dB | 0,56 |
+| 200 Hz | 1,36 s | 1,94 s | 1,50 s | 2,8 dB | −0,04 |
+| 250 Hz | 1,35 s | 1,54 s | 1,42 s | 1,2 dB | 0,51 |
 
-- **Das Ziel von 5 % wird im Bass nicht erreicht.** T20 ist mit „fitted“ im Mittel 16 % zu lang
-  (4 bis 28 %), mit „initial“ rund doppelt so lang wie gemessen. Auch Eyring ergibt mit „initial“
+- **Das Ziel von 5 % wird im Bass nicht erreicht.** T20 ist mit „fitted“ im Mittel 20 % zu lang
+  (5 bis 32 %), mit „initial“ rund doppelt so lang wie gemessen. Auch Eyring ergibt mit „initial“
   bis 160 Hz viel zu lange Zeiten: Diese Absorptionsgrade sind im Bass zu niedrig.
 - Bei 50 und 63 Hz folgt die Pegelverteilung im Raum der Messung gut, darüber nur mäßig, bei 200 Hz
   gar nicht.
-- Die berechneten Resonanzen liegen rund 1 % zu tief (40 bis 175 Hz). Das bleibt bei 14 bis 20
-  Punkten je Wellenlänge gleich, ist also kein Gitterfehler. Bei 8 bis 10 Punkten kommen bis zu 1 %
-  dazu. Für den Vergleich einzelner Moden sind deshalb mindestens 14 Punkte nötig.
+- Die berechneten Resonanzen liegen rund 1 % zu tief (40 bis 175 Hz). Mit den früheren
+  Treppenstufen war das bei 14 bis 20 Punkten je Wellenlänge gleich, und mit geschnittenen
+  Randzellen bleibt es bei 0,75 bis 1,25 %. Ein Gitterfehler ist also unwahrscheinlich.
 - Ungeklärt sind die Ursache dieser Verschiebung und die Abweichungen bei 80, 100 und 200 Hz.
   Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Zu
   Maßen und Positionen siehe „Maße und Positionen in CR2“. Noch nicht geprüft: der Übergang vom
@@ -103,17 +103,17 @@ im Terzabstand (`wandadmittanz`). T20 in CR2, 14 Punkte je Wellenlänge
 
 | Terz | Messung | initial: je Terz / gemeinsam | fitted: je Terz / gemeinsam |
 | --- | --- | --- | --- |
-| 50 Hz | 1,57 s | 3,61 / 3,78 s | 1,98 / 2,12 s |
-| 63 Hz | 1,64 s | 3,57 / 3,48 s | 1,98 / 1,92 s |
-| 80 Hz | 1,26 s | 3,32 / 3,22 s | 1,61 / 1,63 s |
-| 100 Hz | 1,34 s | 3,26 / 3,23 s | 1,57 / 1,61 s |
-| 125 Hz | 1,47 s | 2,84 / 2,86 s | 1,64 / 1,62 s |
-| 160 Hz | 1,24 s | 2,52 / 2,53 s | 1,38 / 1,46 s |
-| 200 Hz | 1,36 s | 1,87 / 1,90 s | 1,48 / 1,48 s |
-| 250 Hz | 1,35 s | 1,50 / 1,55 s | 1,40 / 1,42 s |
+| 50 Hz | 1,57 s | 3,83 / 4,02 s | 2,07 / 2,21 s |
+| 63 Hz | 1,64 s | 3,73 / 3,65 s | 2,03 / 1,95 s |
+| 80 Hz | 1,26 s | 3,66 / 3,56 s | 1,59 / 1,62 s |
+| 100 Hz | 1,34 s | 3,40 / 3,40 s | 1,62 / 1,68 s |
+| 125 Hz | 1,47 s | 2,95 / 2,97 s | 1,79 / 1,77 s |
+| 160 Hz | 1,24 s | 2,58 / 2,61 s | 1,53 / 1,58 s |
+| 200 Hz | 1,36 s | 1,94 / 2,03 s | 1,50 / 1,51 s |
+| 250 Hz | 1,35 s | 1,54 / 1,60 s | 1,42 / 1,42 s |
 
 - Beide Wege stimmen auf höchstens 7 % überein. Der Abstand zur Messung ändert sich kaum („fitted“:
-  im Mittel 18 statt 16 % zu lang). Er liegt also nicht an der Art der Rechnung.
+  im Mittel 22 statt 20 % zu lang). Er liegt also nicht an der Art der Rechnung.
 - Der Absorptionsgrad der Wände wird auf wenige Prozent getroffen. Ausnahme ist die Decke: Er fällt
   dort in einer Terz fast auf 0 (0,004 bzw. 0,007 bei 63 Hz), die Rechnung bleibt um bis zu 0,008 darüber.
 - Der Absorptionsgrad sagt nichts über die Phase der Reflexion. Die Rechnung wählt einen kleinen
@@ -131,15 +131,15 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 
 | Fall | 40–75 Hz: Versatz, r | 70–115 Hz: Versatz, r | 110–175 Hz: Versatz, r |
 | --- | --- | --- | --- |
-| starr | 1,25 %, 0,89 / 0,85 | 1,25 %, 0,58 / 0,45 | 1,00 %, 0,42 / 0,34 |
-| Fenster 20 kg/m², 20 Hz | 0,75 %, 0,88 / 0,86 | 1,00 %, 0,59 / 0,49 | 0,75 %, 0,42 / 0,36 |
-| Decke 20 kg/m², 30 Hz | −0,25 %, 0,86 / 0,85 | 0,75 %, 0,60 / 0,55 | 0,50 %, 0,42 / 0,38 |
-| Decke 10 kg/m², 30 Hz | −1,50 %, 0,79 / 0,75 | 0,25 %, 0,59 / 0,59 | 0,25 %, 0,42 / 0,41 |
-| Decke 10 kg/m², 80 Hz | 4,00 %, 0,82 / 0,60 | −1,00 %, 0,39 / 0,35 | −0,25 %, 0,40 / 0,40 |
+| starr | 1,00 %, 0,89 / 0,86 | 1,25 %, 0,56 / 0,46 | 0,75 %, 0,44 / 0,37 |
+| Fenster 20 kg/m², 20 Hz | 0,75 %, 0,88 / 0,87 | 1,00 %, 0,56 / 0,49 | 0,50 %, 0,45 / 0,39 |
+| Decke 20 kg/m², 30 Hz | −0,50 %, 0,86 / 0,85 | 0,50 %, 0,57 / 0,54 | 0,25 %, 0,45 / 0,43 |
+| Decke 10 kg/m², 30 Hz | −1,75 %, 0,80 / 0,75 | 0,25 %, 0,58 / 0,58 | 0,00 %, 0,44 / 0,44 |
+| Decke 10 kg/m², 80 Hz | 4,00 %, 0,81 / 0,60 | −1,25 %, 0,39 / 0,33 | −0,25 %, 0,42 / 0,40 |
 
 - Eine Masse verschiebt tiefe Moden viel stärker als hohe. Der beobachtete Versatz ist dagegen in
   allen Bereichen fast gleich. Keine der Decken passt überall.
-- Eine gleichmäßige Stauchung um gut 1 % passt mindestens gleich gut (r nach Ausgleich, Zeile
+- Eine gleichmäßige Stauchung um rund 1 % passt mindestens gleich gut (r nach Ausgleich, Zeile
   „starr“). Das deutet eher auf Maße oder Schallgeschwindigkeit hin. Für diese allein müsste die Luft
   rund 6 °C wärmer gewesen sein als die gemessenen 19,5 °C.
 - Leichte Decken (bis 10 kg/m²) verschlechtern die gut getroffenen Moden unter 75 Hz deutlich.
@@ -166,11 +166,11 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 
 | Raum | 40–75 Hz | 70–115 Hz | 110–175 Hz |
 | --- | --- | --- | --- |
-| wie BRAS | 1,25 %, 0,89 / 0,85 | 1,25 %, 0,58 / 0,45 | 1,00 %, 0,42 / 0,34 |
-| nur x −1,2 % | 1,00 %, 0,90 / 0,88 | 0,50 %, 0,55 / 0,52 | 0,50 %, 0,38 / 0,35 |
-| nur y −1,2 % | 0,75 %, 0,88 / 0,86 | 1,00 %, 0,57 / 0,52 | 0,25 %, 0,46 / 0,43 |
-| nur z −1,2 % | 0,75 %, 0,87 / 0,86 | 1,00 %, 0,60 / 0,49 | 0,50 %, 0,40 / 0,37 |
-| alle −1,2 % | 0,00 %, 0,90 / 0,90 | 0,00 %, 0,60 / 0,60 | −0,25 %, 0,45 / 0,43 |
+| wie BRAS | 1,00 %, 0,89 / 0,86 | 1,25 %, 0,56 / 0,46 | 0,75 %, 0,44 / 0,37 |
+| nur x −1,2 % | 0,75 %, 0,91 / 0,89 | 0,50 %, 0,52 / 0,50 | 0,50 %, 0,43 / 0,40 |
+| nur y −1,2 % | 0,75 %, 0,87 / 0,86 | 0,75 %, 0,56 / 0,53 | 0,25 %, 0,41 / 0,40 |
+| nur z −1,2 % | 0,50 %, 0,88 / 0,87 | 1,00 %, 0,57 / 0,49 | 0,25 %, 0,41 / 0,40 |
+| alle −1,2 % | −0,25 %, 0,89 / 0,89 | −0,25 %, 0,58 / 0,58 | −0,50 %, 0,46 / 0,41 |
 
 - Kein einzelnes falsches Maß erklärt den Versatz, erst eine Verkleinerung in allen drei Richtungen.
 - Resonanzen hängen nur von Maß durch Schallgeschwindigkeit ab. 1,2 % kleinere Maße (3,5 cm in der
@@ -191,8 +191,8 @@ mehr unabhängig.
 
 | Bereich | Materialsatz | T20 | EDT | C80 |
 | --- | --- | --- | --- | --- |
-| 50–250 Hz | initial | 103 % | 122 % | 4,6 dB |
-| 50–250 Hz | fitted | 21 % | 29 % | 1,3 dB |
+| 50–250 Hz | initial | 113 % | 130 % | 4,9 dB |
+| 50–250 Hz | fitted | 24 % | 32 % | 1,6 dB |
 | 315–400 Hz | initial | 19 % | 17 % | 0,9 dB |
 | 315–400 Hz | fitted | 11 % | 19 % | 1,7 dB |
 | 500 Hz–8 kHz | initial | 14 % | 16 % | 1,2 dB |
@@ -200,7 +200,7 @@ mehr unabhängig.
 
 - Ab 500 Hz stimmen die Werte mit dem reinen Ray Tracing überein (oben: 14,6 und 4,9 % für T20).
   Die Umrechnung in eine Impulsantwort verfälscht die Kennwerte also nicht nennenswert.
-- Von 50 bis 160 Hz weicht T20 im Mittel nur 3,5 % („fitted“) bzw. 2 % („initial“) von der
+- Von 50 bis 160 Hz weicht T20 im Mittel nur 3 % („fitted“) bzw. 2 % („initial“) von der
   FDTD-Rechnung je Terz ab. Der Fehler gegenüber der Messung ist dort derselbe wie im Abschnitt
   „Bassbereich“. Dass „initial“ mit dem früheren, über alle Terzen gemittelten Absorptionsgrad näher
   an der Messung lag (91 %), war Zufall: Die Mittelung hob die zu niedrigen Bass-Werte an.
@@ -216,41 +216,55 @@ Spiegelquellen und Ray Tracing (2.000 Strahlen je Terz). T20 und C80 als Mittel 
 
 | Terz | T20 Messung | fitted: FDTD / Geometrie | initial: FDTD / Geometrie | C80 Messung | fitted: FDTD / Geometrie |
 | --- | --- | --- | --- | --- | --- |
-| 125 Hz | 1,47 s | 1,70 / 1,59 s | 2,97 / 2,74 s | 1,2 dB | 0,0 / 0,1 dB |
-| 160 Hz | 1,24 s | 1,52 / 1,46 s | 2,48 / 2,47 s | 2,2 dB | 0,3 / 1,7 dB |
-| 200 Hz | 1,36 s | 1,42 / 1,62 s | 1,76 / 2,15 s | 1,3 dB | 0,6 / −1,1 dB |
-| 250 Hz | 1,35 s | 1,59 / 1,75 s | 1,61 / 1,84 s | 1,1 dB | 0,2 / 0,5 dB |
-| 315 Hz | 1,88 s | 1,89 / 2,17 s | 1,35 / 1,52 s | 0,5 dB | −1,2 / −1,7 dB |
-| 400 Hz | 1,95 s | 2,11 / 2,19 s | 1,49 / 1,62 s | −0,4 dB | −1,5 / −1,5 dB |
-| 500 Hz | 2,01 s | 2,16 / 2,21 s | 1,80 / 1,94 s | −1,9 dB | −2,3 / −2,3 dB |
+| 125 Hz | 1,47 s | 1,75 / 1,59 s | 2,98 / 2,74 s | 1,2 dB | −0,1 / 0,1 dB |
+| 160 Hz | 1,24 s | 1,58 / 1,46 s | 2,57 / 2,47 s | 2,2 dB | −0,2 / 1,7 dB |
+| 200 Hz | 1,36 s | 1,50 / 1,62 s | 1,96 / 2,15 s | 1,3 dB | 0,0 / −1,1 dB |
+| 250 Hz | 1,35 s | 1,48 / 1,75 s | 1,55 / 1,84 s | 1,1 dB | 0,1 / 0,5 dB |
+| 315 Hz | 1,88 s | 1,91 / 2,17 s | 1,34 / 1,52 s | 0,5 dB | −0,3 / −1,7 dB |
+| 400 Hz | 1,95 s | 2,03 / 2,19 s | 1,40 / 1,62 s | −0,4 dB | −1,9 / −1,5 dB |
+| 500 Hz | 2,01 s | 2,21 / 2,21 s | 1,83 / 1,94 s | −1,9 dB | −2,3 / −2,3 dB |
 
 - **Die Grenze von 250 Hz bleibt.** Von 250 bis 400 Hz läge T20 mit FDTD und „fitted“ näher an der
-  Messung (im Mittel 9 statt 19 % Abweichung), mit „initial“ gleich weit weg (je 24 %). C80 ändert
+  Messung (im Mittel 5 statt 19 % Abweichung), mit „initial“ gleich weit weg (je 24 %). C80 ändert
   sich in beiden Fällen kaum. Den Ausschlag geben die Materialdaten, nicht das Verfahren.
 - Über 250 Hz trifft auch die FDTD die Pegelverteilung im Raum nicht (Korrelation mit der Messung
   ab 315 Hz null oder negativ). Ihr Vorteil, die echten Moden, ist nur bei 50 und 63 Hz deutlich
-  (0,93 und 0,95 gegen 0,47 und 0,36 der Geometrie).
+  (0,94 und 0,95 gegen 0,47 und 0,37 der Geometrie).
 - Doppelte Grenzfrequenz heißt bei gleicher Auflösung rund 16-facher Aufwand.
 - Der Vergleich gilt für einen kleinen Raum mit einer Schröder-Frequenz um 230 Hz. In großen Sälen
   liegt sie viel tiefer (12.000 m³, 2 s: 26 Hz).
 
-**Streuung der FDTD:** Einzelne Terzwerte hängen stärker vom Gitter ab als bisher angenommen. T20 mit
-„fitted“, Mittel der 5 Positionen je Quelle, nach Division durch das Spektrum der Anregung:
+### Gitterstreuung der FDTD und schräge Wände
 
-| Quelle, Terz | 14 Punkte | 19,8 Punkte | 20 Punkte |
+Früher bildete die FDTD schräge Flächen als Treppen aus ganzen Zellen ab. Schon 1 % andere
+Maschenweite änderte T20 in CR2 dadurch in einzelnen Terzen um bis zu 11 %. Jetzt rechnen Zellen an
+schrägen Flächen mit ihrem Volumenanteil im Raum und dem offenen Anteil ihrer Seiten.
+
+**Testraum** (`validierung/gitterstreuung.py`): derselbe Quader, 8 × 6 × 3 m, einmal gerade und
+einmal um 10 oder 30° gegen das Gitter gedreht. Die Drehung ändert physikalisch nichts. Größte Werte
+über alle Terzen von 50 bis 250 Hz bei 11,7 bis 12,45 Punkten je Wellenlänge:
+
+| T20 | gerade | gedreht, Treppen | gedreht, geschnittene Zellen |
 | --- | --- | --- | --- |
-| Quelle 1, 125 Hz | 1,64 s | 1,89 s | 1,75 s |
-| Quelle 2, 125 Hz | 1,56 s | 1,71 s | 1,67 s |
-| Quelle 2, 250 Hz | 1,49 s | 1,42 s | 1,59 s |
+| Spanne bei veränderter Maschenweite | 1,1 % | 10 % | 2,0 % |
+| Abweichung vom geraden Quader | – | −14 % | −6 % |
 
-- Schon 1 % andere Maschenweite ändert einen Terzwert um bis zu 11 %. Volumen und Wandfläche der
-  Gitter unterscheiden sich dabei um weniger als 1 %. Vermutlich reagieren einzelne Moden auf die
-  Treppen an schrägen Flächen; geprüft ist das nicht.
-- Unterschiede von wenigen Prozent zwischen zwei FDTD-Rechnungen in CR2, auch oben zwischen „je Terz“
-  und „gemeinsam“, sind deshalb nicht aussagekräftig. Die Abweichung von rund 16 % zur Messung geht
-  dagegen in allen Terzen in dieselbe Richtung.
-- Bei 250 Hz drückt außerdem das abfallende Spektrum der Anregung T20 in der Tabelle „Bassbereich“
-  um rund 4 %.
+**CR2** („fitted“, Mittel der 5 Positionen je Quelle, 125 bis 250 Hz, größter Unterschied):
+
+| Vergleich | Treppen | geschnittene Zellen |
+| --- | --- | --- |
+| 19,8 gegen 20 Punkte je Wellenlänge | 11 % | 6 % |
+| 14 gegen 20 Punkte je Wellenlänge | 9 % | 5 % |
+| 14 gegen 19,8 Punkte je Wellenlänge | 15 % | 7 % |
+
+- Die Treppen verkürzten den Nachhall und verdeckten so einen Teil der Abweichung zur Messung. T20
+  im Bass ist mit „fitted“ jetzt 20 statt 16 % zu lang. Die Rechnung ist verlässlicher geworden, der
+  Abstand zur Messung größer.
+- Unterschiede unter etwa 7 % zwischen zwei FDTD-Rechnungen in CR2 sind weiterhin nicht
+  aussagekräftig. Woher der Rest der Streuung kommt, ist nicht geprüft.
+- Hindernisse, die dünner als eine Zelle sind (10 cm bei 14 Punkten), können durchlässig werden.
+- Das abfallende Spektrum der Anregung verfälscht T20 bei 250 Hz in der Tabelle „Bassbereich“ um
+  einige Prozent.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -310,8 +324,9 @@ $env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
-Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, mit `gemeinsam` und die Wandvarianten 2,5,
-Maßprüfung und Breitband-Antwort je 1,5 Minuten, der Vergleich der Übergangsfrequenz bis zu 17:
+Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, mit `gemeinsam`, die Wandvarianten,
+die Maßprüfung, die Breitband-Antwort und die Gitterstreuung je 2 bis 4, die Übergangsfrequenz
+rund 15:
 
 ```
 python validierung/bras_bass.py fitted 14
@@ -320,6 +335,7 @@ python validierung/bras_wand.py
 python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000
 python validierung/bras_uebergang.py fitted
+python validierung/gitterstreuung.py
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.

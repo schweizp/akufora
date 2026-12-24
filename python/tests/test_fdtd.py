@@ -47,15 +47,16 @@ def test_gitter_volumen_und_wandflaeche():
     for raum, toleranz in (
         (quader(5, 4, 3, HART), 1e-9),
         (extrusion(L_FORM, 5, HART), 1e-9),
-        (extrusion(gedreht(10, 8, 30), 5, HART), 0.01),
+        (extrusion(gedreht(10, 8, 30), 5, HART), 0.003),
+        (extrusion(gedreht(10, 8, 7), 5, HART), 0.003),
     ):
         gitter = Gitter(raum, 0.2, 250)
         assert gitter.volumen_m3 == pytest.approx(raum.volumen_m3, rel=toleranz)
         # Treppenflaeche = Summe von A * (|nx| + |ny| + |nz|)
         h = gitter.h_m
-        ist = sum(len(z) * np.prod(h) / h[achse] for achse, z, _ in gitter.waende)
+        ist = sum(a.sum() * np.prod(h) / h[achse] for achse, _, _, a in gitter.waende)
         soll = sum(f.flaeche_m2 * np.abs(f.normale).sum() for f in raum.flaechen)
-        assert ist == pytest.approx(soll, rel=max(toleranz, 1e-9) * 2)
+        assert ist == pytest.approx(soll, rel=max(toleranz, 1e-9) * 3)
 
 
 def test_gitter_ordnet_materialien_zu():
@@ -63,7 +64,7 @@ def test_gitter_ordnet_materialien_zu():
     alpha = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]
     gitter = Gitter(quader(5, 4, 3, [Material("", a) for a in alpha]), 0.5, 100)
     # Wandseiten in der Reihenfolge x=0, x=L, y=0, y=B, Boden, Decke
-    for (_, _, wert), a in zip(gitter.waende, [0.4, 0.2, 0.1, 0.3, 0.5, 0.6], strict=True):
+    for (_, _, wert, _), a in zip(gitter.waende, [0.4, 0.2, 0.1, 0.3, 0.5, 0.6], strict=True):
         np.testing.assert_allclose(wert, admittanz_aus_absorption(a))
 
 
@@ -127,8 +128,8 @@ def test_rohr_mit_absorbierendem_ende(alpha, dauer):
 
 
 def test_gedrehter_raum_gleicht_achsparallelem():
-    # Treppenwaende: Pegel und Daempfung der Mode bleiben gleich, die Frequenz sinkt etwas;
-    # diese Abweichung halbiert sich mit der Maschenweite.
+    # Geschnittene Randzellen: Pegel und Daempfung der Mode bleiben gleich, die Frequenz sinkt
+    # wenig; diese Abweichung halbiert sich mit der Maschenweite.
     f = np.linspace(26, 31, 500)
 
     def mode(winkel, aufloesung):
@@ -145,8 +146,8 @@ def test_gedrehter_raum_gleicht_achsparallelem():
     assert gerade[0] == pytest.approx(C / 12, rel=0.003)
     for ist in (grob, fein):
         np.testing.assert_allclose(ist[1:], gerade[1:], rtol=0.05)
-    abweichung = [1 - ist[0] / (C / 12) for ist in (grob, fein)]
-    assert 0 < abweichung[0] < 0.025
+    abweichung = [1 - ist[0] / gerade[0] for ist in (grob, fein)]
+    assert 0 < abweichung[0] < 0.006
     assert abweichung[1] < 0.6 * abweichung[0]
 
 
@@ -304,10 +305,26 @@ def test_rohr_mit_frequenzabhaengigem_ende(alpha):
 
 
 def test_kreise_bleiben_stabil():
-    # Treppenwaende, grobes Gitter, Absorption nur in einer Terz: die Energie muss sinken
+    # Schraege Waende, grobes Gitter, Absorption nur in einer Terz: die Energie muss sinken
     alpha = np.zeros(28)
     alpha[8] = 1.0
     raum = extrusion(gedreht(5, 4, 30), 3, Material("", alpha))
     druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
     viertel = len(druck) // 4
     assert np.std(druck[-viertel:]) < np.std(druck[viertel : 2 * viertel])
+
+
+@pytest.mark.parametrize("winkel", [3, 10, 45])
+def test_geschnittene_zellen_bleiben_stabil(winkel):
+    # Harte Waende, kein Verlust: Energie bleibt erhalten
+    raum = extrusion(gedreht(5, 4, winkel), 3, HART)
+    druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
+    viertel = len(druck) // 4
+    assert np.std(druck[-viertel:]) == pytest.approx(np.std(druck[viertel : 2 * viertel]), rel=0.1)
+
+
+def test_wand_zwischen_gitterebenen():
+    # L-Form, deren innere Waende mitten durch Zellen gehen; abgetastet mit 1/8 Zelle
+    ecken = [(0, 0), (10, 0), (10, 4.13), (4.27, 4.13), (4.27, 10), (0, 10)]
+    raum = extrusion(ecken, 5, HART)
+    assert Gitter(raum, 0.5, 100).volumen_m3 == pytest.approx(raum.volumen_m3, rel=5e-3)

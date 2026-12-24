@@ -3,10 +3,10 @@
 
 Loest die Wellengleichung fuer den Schalldruck auf einem Quadergitter (7-Punkte-Schema). Die
 Zellen fuellen die umschliessende Box der Raumhuelle genau aus, achsparallele Aussenwaende
-liegen damit exakt. Schraege Flaechen werden zu Treppen; ihre Wandadmittanz wird durch das
-Verhaeltnis von Treppen- zu wahrer Flaeche geteilt, damit die Absorption stimmt.
-Raummoden zwischen schraegen Waenden liegen dabei etwas zu tief: rund 2 % bei 6 m Wandabstand und
-0,14 m Maschenweite, proportional zur Maschenweite.
+liegen damit exakt. Schraege Flaechen schneiden Zellen: Diese rechnen mit ihrem Volumen im Raum
+und dem offenen Anteil ihrer Seiten (Finite Volumen), Raumvolumen und Wandflaeche stimmen dadurch.
+Raummoden zwischen schraegen Waenden liegen etwas zu tief: rund 0,5 % bei 6 m Wandabstand und
+0,23 m Maschenweite, etwa proportional zur Maschenweite.
 
 Annahmen: Waende lokal reagierend. Ihre Admittanz folgt dem Absorptionsgrad je Terz: ein reeller
 Leitwert, parallel dazu gedaempfte Resonanzkreise im Terzabstand (`Wandadmittanz`). Der
@@ -14,7 +14,7 @@ Absorptionsgrad legt die Phase nicht fest; gewaehlt wird ein kleiner Blindanteil
 einen Schwinger, liegt dessen Admittanz ebenfalls parallel und die uebrigen Anteile sinken so, dass
 der Absorptionsgrad erhalten bleibt. Quellen strahlen ungerichtet.
 Luftdaempfung wird vernachlaessigt (bis 250 Hz etwa 1 dB/km). Hindernisse, die duenner als eine
-Zelle sind, koennen verschwinden.
+Zelle sind, koennen durchlaessig werden.
 """
 
 import os
@@ -35,6 +35,8 @@ from raumakustik.statistik import SABINE_KONSTANTE
 SICHERHEIT = 0.995  # Zeitschritt relativ zur Stabilitaetsgrenze
 WANDSEITEN_JE_BLOCK = 20_000  # dasselbe fuer die Resonanzkreise der Waende
 ZELLEN_JE_BLOCK = 100_000  # Bloecke passen in den Cache und werden parallel gerechnet
+UNTERTEILUNG = 8  # Abtastung geschnittener Zellen in x und y
+VOLUMEN_MIN = 0.02  # kleinere Zellreste entfallen
 GUETE = 3.0  # der Resonanzkreise; schmalere lassen den Absorptionsgrad zwischen Terzen wellen
 IMPEDANZ_MIN = 1.567  # groesster Diffusfeld-Absorptionsgrad reeller Impedanzen (0,951)
 
@@ -86,6 +88,10 @@ def restadmittanz(material: Material, mitten_hz, luft: Luft) -> float:
     if abweichung(1 / IMPEDANZ_MIN) <= 0:
         return 1 / IMPEDANZ_MIN
     return brentq(abweichung, 0.0, 1 / IMPEDANZ_MIN)
+
+
+def _stuetzen(zellen: int, je_zelle: int) -> np.ndarray:
+    return (np.arange(zellen * je_zelle) + 0.5) / je_zelle
 
 
 @dataclass(frozen=True, eq=False)
@@ -178,21 +184,80 @@ class Gitter:
         masse = ecken.max(axis=0) - self.ursprung_m
         self.form = np.maximum(np.ceil(masse / maschenweite_m - 1e-9).astype(int), 1)
         self.h_m = masse / self.form
-        self.innen = self._fuelle(raum)
+        self._schneide(raum)
         self._waende(raum, f_max_hz, mittelung_hz, luft or Luft())
 
     @property
     def volumen_m3(self) -> float:
-        return float(np.count_nonzero(self.innen) * np.prod(self.h_m))
+        return float(self.volumen.sum() * np.prod(self.h_m))
 
-    def _fuelle(self, raum: Raum) -> np.ndarray:
-        """Zellmitten im Raum: ungerade Zahl von Flaechen oberhalb der Zelle."""
-        x, y, z = (self.ursprung_m[i] + (np.arange(self.form[i]) + 0.5) * self.h_m[i]
-                   for i in range(3))  # fmt: skip
-        # Kleiner Versatz, damit keine Saeule genau durch eine Kante laeuft
+    def _schneide(self, raum: Raum):
+        """Volumenanteil jeder Zelle im Raum und offener Anteil jeder Zellflaeche.
+
+        Beides folgt aus senkrechten Linien: in z exakt, in x und y durch Abtastung.
+        """
+        nx, ny, _ = self.form
+        x, y = (_stuetzen(n, UNTERTEILUNG) for n in (nx, ny))
+        anteil, unterseite = self._linien(raum, x, y, (nx, ny))
+        self.volumen = np.where(anteil > VOLUMEN_MIN, anteil, 0.0)
+        #: Zellen, die ganz oder teilweise im Raum liegen
+        self.innen = self.volumen > 0
+        fein = 4 * UNTERTEILUNG
+        offen_x, _ = self._linien(raum, np.arange(1.0, nx), _stuetzen(ny, fein), (nx - 1, ny))
+        offen_y, _ = self._linien(raum, _stuetzen(nx, fein), np.arange(1.0, ny), (nx, ny - 1))
+        #: Je Achse der offene Anteil (n + 1 Flaechen laengs der Achse); am Rand der Box 0
+        self.offen = []
+        for achse, werte in enumerate((offen_x, offen_y, unterseite[:, :, 1:])):
+            rand = np.moveaxis(np.pad(self.innen, 1), achse, 0)[:, 1:-1, 1:-1]
+            offen = np.zeros(rand[1:].shape)
+            offen[1:-1] = np.moveaxis(werte, achse, 0)
+            offen *= rand[1:] & rand[:-1]
+            offen[offen > 1 - 1e-6] = 1.0
+            self.offen.append(np.moveaxis(offen, 0, achse))
+        self.volumen[self.volumen > 1 - 1e-6] = 1.0
+        self.kanal = self._begrenze()
+
+    def _begrenze(self) -> list[np.ndarray]:
+        """Offene Anteile fuer den Schallfluss, bei kleinen Zellresten verkleinert.
+
+        Das Schema ist stabil, wenn je Zelle Summe(courant^2 * offener Anteil) <= 2 * Volumen gilt.
+        Verkleinert werden nur die groessten Oeffnungen; Volumen und Wandflaeche bleiben exakt.
+        """
+        quadrat = (SICHERHEIT / self.h_m) ** 2 / np.sum(1 / self.h_m**2)
+        flaechen = [
+            np.moveaxis(np.moveaxis(offen, achse, 0)[teil], 0, achse)
+            for achse, offen in enumerate(self.offen)
+            for teil in (slice(None, -1), slice(1, None))
+        ]
+        gewicht = np.repeat(quadrat, 2)
+        summe = sum(g * f for g, f in zip(gewicht, flaechen, strict=True))
+        zu_klein = np.nonzero(summe > 2 * self.volumen * (1 + 1e-12))
+        werte = np.array([f[zu_klein] for f in flaechen])
+        ziel = 2 * self.volumen[zu_klein]
+        unten, oben = np.zeros(len(ziel)), np.ones(len(ziel))
+        for _ in range(40):  # Obergrenze je Zelle durch Halbieren
+            mitte = (unten + oben) / 2
+            passt = gewicht @ np.minimum(werte, mitte) <= ziel
+            unten, oben = np.where(passt, mitte, unten), np.where(passt, oben, mitte)
+        grenze = np.ones(self.form)
+        grenze[zu_klein] = unten
+        kanal = []
+        for achse, offen in enumerate(self.offen):
+            g = np.pad(np.moveaxis(grenze, achse, 0), ((1, 1), (0, 0), (0, 0)), constant_values=1)
+            kanal.append(np.minimum(offen, np.moveaxis(np.minimum(g[1:], g[:-1]), 0, achse)))
+        return kanal
+
+    def _linien(self, raum: Raum, x, y, form) -> tuple[np.ndarray, np.ndarray]:
+        """Mittel ueber senkrechte Linien an x, y (in Zellen), gleich viele je Zelle in `form`.
+
+        Rueckgabe: Anteil der Linien im Raum je Zelle und Anteil, der ihre Unterseite im Raum
+        durchstoesst.
+        """
+        nz = self.form[2]
+        # Kleiner Versatz, damit keine Linie genau durch eine Kante laeuft
         xy = np.stack(np.meshgrid(x, y, indexing="ij"), axis=-1).reshape(-1, 2)
-        xy = xy + self.h_m[:2] * [1.234e-4, 2.718e-4]
-        kreuzungen = np.zeros((len(xy), len(z)), dtype=np.int32)
+        xy = self.ursprung_m[:2] + (xy + [1.234e-5, 2.718e-5]) * self.h_m[:2]
+        linien, hoehen = [], []
         for flaeche in raum.flaechen:
             n = flaeche.normale
             if abs(n[2]) < 1e-9:
@@ -201,8 +266,26 @@ class Gitter:
             nahe = np.flatnonzero(np.all((xy >= unten) & (xy <= oben), axis=1))
             hoehe = flaeche.ecken_m[0, 2] - (xy[nahe] - flaeche.ecken_m[0, :2]) @ n[:2] / n[2]
             treffer = flaeche.enthaelt(np.column_stack([xy[nahe], hoehe]))
-            kreuzungen[nahe[treffer]] += hoehe[treffer, None] > z
-        return (kreuzungen % 2 == 1).reshape(self.form)
+            linien.append(nahe[treffer])
+            hoehen.append(hoehe[treffer])
+        linie, hoehe = np.concatenate(linien), np.concatenate(hoehen)
+        hoehe = (hoehe - self.ursprung_m[2]) / self.h_m[2]
+        reihenfolge = np.lexsort((-hoehe, linie))
+        linie, hoehe = linie[reihenfolge], hoehe[reihenfolge]
+        # Von oben gezaehlt beginnt mit jedem ungeraden Schnittpunkt der Raum und endet mit jedem
+        # geraden: Laenge im Raum = Summe von +- (Stueck der Zelle unterhalb des Schnittpunkts)
+        rang = np.arange(len(linie)) - np.searchsorted(linie, linie)
+        zeichen = np.where(rang % 2 == 0, 1.0, -1.0)
+        zelle = np.clip(np.floor(hoehe).astype(int), 0, nz - 1)
+        je_x, je_y = len(x) // form[0], len(y) // form[1]
+        saeule = linie // len(y) // je_x * form[1] + linie % len(y) // je_y
+        index, anzahl = saeule * nz + zelle, form[0] * form[1] * nz
+        zeichen /= je_x * je_y
+        stueck = np.bincount(index, zeichen * (hoehe - zelle), anzahl).reshape(*form, nz)
+        kante = np.bincount(index, zeichen, anzahl).reshape(*form, nz)
+        # Alle Zellen unter dem Schnittpunkt zaehlen ganz
+        unterseite = np.cumsum(kante[:, :, ::-1], axis=2)[:, :, ::-1]
+        return stueck + unterseite - kante, unterseite
 
     def _waende(self, raum: Raum, f_max_hz: float, bereich_hz, luft: Luft):
         """Je Wandseite einer Randzelle die Admittanz der naechsten Flaeche."""
@@ -225,17 +308,24 @@ class Gitter:
         staerke = np.column_stack([staerke, np.zeros(len(staerke))])
         #: Resonanzfrequenzen (K,) der Kreise aller Waende
         self.kreise_hz = next(iter(rest.values())).resonanz_hz
-        rand = np.pad(self.innen, 1)
-        #: Liste (Achse, Zellindizes (W, 3), Leitwert (W,)) aller Wandseiten
+        #: Liste (Achse, Zellindizes (W, 3), Leitwert (W,), Anteil der Zellflaeche (W,))
         self.waende = []
-        #: Je Wandrichtung mit Kreisen (Achse, Zellindizes (W, 3), Staerke (K, W))
+        #: Je Wandrichtung mit Kreisen (Achse, Zellindizes (W, 3), Staerke (K, W) mal Anteil)
         self.kreise = []
-        #: Je Schwinger und Wandrichtung (Achse, Zellindizes (W, 3), 1 / Treppenfaktor, Schwinger)
+        #: Je Schwinger und Wandrichtung (Achse, Zellindizes (W, 3), Anteil der Zellflaeche,
+        #: 1 / Treppenfaktor, Schwinger)
         self.schwinger = []
         for achse in range(3):
+            offen = np.moveaxis(self.offen[achse], achse, 0)
+            beide = {-1: np.moveaxis(offen[:-1], 0, achse), 1: np.moveaxis(offen[1:], 0, achse)}
+            quer = np.maximum(beide[-1], beide[1])
+            quer = np.where(quer > 0, quer, self.volumen)  # beidseitig geschlossen
             for seite in (-1, 1):
-                nachbar = np.roll(rand, -seite, axis=achse)[1:-1, 1:-1, 1:-1]
-                zellen = np.argwhere(self.innen & ~nachbar)
+                # Was der Querschnitt mehr hat als die offene Flaeche, ist Wand; ueber die Achsen
+                # summiert ergibt das |nx| + |ny| + |nz| mal der wahren Wandflaeche
+                wand = quer - beide[seite]
+                zellen = np.argwhere(wand > 1e-6)
+                flaechenanteil = wand[tuple(zellen.T)]
                 punkte = self.ursprung_m + (zellen + 0.5) * self.h_m
                 punkte[:, achse] += seite * self.h_m[achse] / 2
                 bester = np.full(len(zellen), np.inf)
@@ -247,16 +337,26 @@ class Gitter:
                     naeher = entfernung < bester
                     bester[naeher], nummer[naeher] = entfernung[naeher], nr
                 # Zellen ohne passende Flaeche (-1) bekommen eine harte Wand
-                self.waende.append((achse, zellen, np.append(admittanz, 0.0)[nummer]))
+                self.waende.append(
+                    (achse, zellen, np.append(admittanz, 0.0)[nummer], flaechenanteil)
+                )
                 kreis = np.any(staerke > 0, axis=0)[nummer]
                 if kreis.any():
-                    self.kreise.append((achse, zellen[kreis], staerke[:, nummer[kreis]]))
+                    self.kreise.append(
+                        (achse, zellen[kreis], staerke[:, nummer[kreis]] * flaechenanteil[kreis])
+                    )
                 stoff = np.array([id(f.material) for f in raum.flaechen] + [0])[nummer]
                 for i, material in stoffe.items():
                     if material.schwinger is not None and np.any(stoff == i):
                         w = stoff == i
                         self.schwinger.append(
-                            (achse, zellen[w], 1 / treppe[nummer[w]], material.schwinger)
+                            (
+                                achse,
+                                zellen[w],
+                                flaechenanteil[w],
+                                1 / treppe[nummer[w]],
+                                material.schwinger,
+                            )
                         )
 
     def gewichte(self, punkt_m) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
@@ -350,8 +450,9 @@ def wellenantwort(
     schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
     quell_zellen, quell_gewicht = gitter.gewichte(position_m)
     verlust = wandverlust[quell_zellen]
+    verlust = (1 + verlust) * gitter.volumen[quell_zellen]
     # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
-    quell_faktor = 4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * quell_gewicht / (1 + verlust)
+    quell_faktor = 4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * quell_gewicht / verlust
     quell_index = tuple(i + 1 for i in quell_zellen)
     empfang = [gitter.gewichte(p) for p in punkte]
     empfang = [(tuple(i + 1 for i in zellen), g) for zellen, g in empfang]
@@ -425,8 +526,9 @@ def _dauer(raum: Raum, f_max_hz: float) -> float:
 def _verlust(gitter: Gitter, courant: np.ndarray) -> np.ndarray:
     """Verlustterm je Zelle: Summe ueber ihre Wandseiten von courant * Leitwert / 2."""
     verlust = np.zeros(gitter.form)
-    for achse, zellen, admittanz in gitter.waende:
-        verlust[tuple(zellen.T)] += courant[achse] * admittanz / 2
+    for achse, zellen, admittanz, anteil in gitter.waende:
+        index = tuple(zellen.T)
+        verlust[index] += courant[achse] * admittanz * anteil / 2 / gitter.volumen[index]
     return verlust
 
 
@@ -448,7 +550,9 @@ class _Kreise:
             return
         t = 2 * np.tan(np.pi * gitter.kreise_hz * dt)
         beta = 1 / (GUETE / t + 0.5 + GUETE * t / 4)
-        staerke = np.concatenate([s for _, _, s in gitter.kreise], axis=1)
+        staerke = np.concatenate(
+            [s / gitter.volumen[tuple(z.T)] for _, z, s in gitter.kreise], axis=1
+        )
         belegt = np.any(staerke > 0, axis=1)
         self.b = (staerke * beta[:, None] / 2)[belegt]
         self.a1 = ((GUETE * t / 2 - 2 * GUETE / t) * beta)[belegt, None]
@@ -513,7 +617,7 @@ def _schwingerfunktion(
     """
     dichte = luft.kennimpedanz_pa_s_m / luft.schallgeschwindigkeit_m_s
     gruppen = []
-    for achse, zellen, anteil, s in gitter.schwinger:
+    for achse, zellen, flaeche, anteil, s in gitter.schwinger:
         # Leichter als die Luft einer Zelle: das explizite Schema waere instabil
         luft_kg_m2 = gitter.h_m[achse] * dichte
         if s.masse_kg_m2 < 2 * luft_kg_m2:
@@ -522,13 +626,18 @@ def _schwingerfunktion(
             raise ValueError("Resonanz des Schwingers liegt zu hoch fuer den Zeitschritt")
         wand = s.masse_kg_m2 / luft.kennimpedanz_pa_s_m / dt
         masse = wand + anteil * luft_kg_m2 / 2 / luft.kennimpedanz_pa_s_m / dt
+        index = tuple(zellen.T)
+        # Kleine Zellreste enthalten wenig Luft und viel Wand; dort haelt eine groessere Masse das
+        # Schema stabil. Ihre Wandflaeche ist klein.
+        faktor = flaeche / gitter.volumen[index]
+        mindestens = 2 * luft_kg_m2 / luft.kennimpedanz_pa_s_m / dt * anteil * faktor
+        masse = np.maximum(masse, mindestens)
         reibung = s.reibung_pa_s_m / luft.kennimpedanz_pa_s_m / 2
         feder = wand * (2 * np.pi * s.resonanz_hz * dt) ** 2  # fuer Auslenkung in v * dt
-        index = tuple(zellen.T)
         gruppen.append(
             (
                 tuple(i + 1 for i in index),
-                courant[achse] * anteil / (1 + verlust[index]),
+                courant[achse] * anteil * faktor / (1 + verlust[index]),
                 (masse - reibung) / (masse + reibung),
                 1 / (masse + reibung),
                 feder,
@@ -551,17 +660,36 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray):
     """Zwei Druckfelder mit Randzelle und die Funktion fuer einen Zeitschritt.
 
     Aussenzellen bleiben immer 0; harte Waende entstehen, indem ihr Nachbarbeitrag entfaellt:
-    p(n+1) * (1 + g) = 2 p(n) + Summe_Nachbarn(courant^2 * (p_nb - p)) - (1 - g) * p(n-1)
+    p(n+1) * (1 + g) = 2 p(n) + Summe_Nachbarn(C * (p_nb - p)) - (1 - g) * p(n-1)
+    mit C = courant^2 * offener Anteil der Zellflaeche / Volumenanteil der Zelle
     """
     quadrat = courant**2
     innen = np.pad(gitter.innen, 1)
     nachbarn = np.zeros(gitter.form)
-    for achse in range(3):
-        for seite in (-1, 1):
-            nachbarn += quadrat[achse] * np.roll(innen, seite, axis=achse)[1:-1, 1:-1, 1:-1]
+    # Geschnittene Zellen: Volumen oder Verbindung zu einer Nachbarzelle nur teilweise vorhanden
+    volumen = np.where(gitter.innen, gitter.volumen, 1.0)
+    geschnitten = volumen != 1
+    kopplung = []
+    for achse, offen in enumerate(gitter.kanal):
+        offen = np.moveaxis(offen, achse, 0)
+        for seite, werte in ((-1, offen[:-1]), (1, offen[1:])):
+            werte = np.moveaxis(werte, 0, achse)
+            geschnitten |= (werte > 0) & (werte < 1)
+            faktor = quadrat[achse] * werte / volumen
+            nachbarn += faktor
+            kopplung.append((achse, seite, faktor))
     k_nachbar = gitter.innen / (1 + g)
     k_mitte = (2 - nachbarn) * k_nachbar
     k_alt = (1 - g) * k_nachbar
+    # Ihre Nachbarn haben verschiedene Gewichte und werden einzeln addiert
+    zellen = np.nonzero(geschnitten)
+    ziel_index = np.ravel_multi_index([i + 1 for i in zellen], innen.shape)
+    schritt = np.array([innen.shape[1] * innen.shape[2], innen.shape[2], 1])
+    paare = [
+        (ziel_index + seite * schritt[achse], faktor[zellen] * k_nachbar[zellen])
+        for achse, seite, faktor in kopplung
+    ]
+    k_nachbar[zellen] = 0
 
     m = slice(1, -1)
     dicke = max(1, ZELLEN_JE_BLOCK // int(gitter.form[1] * gitter.form[2]))
@@ -593,5 +721,7 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray):
             block(0, p, ziel)
         else:
             list(pool.map(lambda nr: block(nr, p, ziel), range(len(bloecke))))
+        if len(ziel_index):
+            ziel.reshape(-1)[ziel_index] += sum(p.take(i) * k for i, k in paare)
 
     return np.zeros(innen.shape), np.zeros(innen.shape), rechne
