@@ -217,7 +217,8 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Größe:** wählbar aus SPL (Direkt- oder Gesamtschall), STI, C50, C80, D50, T30, EDT, G und Ankunftszeit des Direktschalls (für Delay-Abgleich).
 - **Frequenz:** einzelnes Terzband, frei gewählter Bandbereich oder breitbandig, A- oder Z-bewertet.
 - **Auflösung:** Rasterweite in Stufen wählbar: 2 m, 1 m, 0,5 m, 0,25 m und 0,1 m als feinste Stufe. Grobe Stufen dienen als schnelle Vorschau beim Verschieben von Lautsprechern (dafür gilt die 1-s-Vorgabe), feine Stufen für Detailbereiche und den Report. Bei feinen Stufen rechnen Reflexionen und Nachhall entsprechend länger; der Fortschritt wird angezeigt.
-- **Farbskala:** fest oder automatisch skaliert, stufig (z. B. 3-dB-Stufen) oder stufenlos; Farbschema auch für Menschen mit Farbsehschwäche lesbar; Legende immer mit Einheit und Frequenzangabe.
+- **Farbskala:** fest oder automatisch skaliert, stufig (z. B. 3-dB-Stufen) oder stufenlos; Legende immer mit Einheit und Frequenzangabe.
+- **Farbschemata:** vordefinierte Skalen zur Auswahl, darunter kontrastreiche Regenbogenskalen (z. B. Jet, Turbo), die feine Pegelunterschiede gut trennen, und Skalen, die auch bei Farbsehschwäche lesbar sind (z. B. Viridis, Cividis). Eigene Skalen lassen sich definieren, als Farben an frei wählbaren Werten oder Stufen; sie werden je Benutzer gespeichert und im Projekt mitgespeichert, damit Reports gleich aussehen. Die Standardskala ist in den Einstellungen wählbar.
 - **Isolinien und Zielbereiche:** Isolinien zuschaltbar; Zielwerte markieren, z. B. Abdeckung innerhalb ±3 dB vom Ziel-SPL oder STI unter 0,5 schraffiert.
 - **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm.
 - **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten.
