@@ -25,10 +25,12 @@ from weakref import WeakKeyDictionary
 import h5py
 import numpy as np
 
+from raumakustik.abstrahlung import BEREICH_DB
 from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import oktavenergie, oktavmitten
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
 from raumakustik.diagramm import (
+    _hertz,
     zeichne_energie_zeit_kurve,
     zeichne_frequenzgang,
     zeichne_impulsantwort,
@@ -43,13 +45,14 @@ from raumakustik.fdtd import Wellenfeld, wellenfeld
 from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
-from raumakustik.karte import zeichne_differenz, zeichne_karte
+from raumakustik.karte import _dezimal, zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import kennwerte
 from raumakustik.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import eintrag_als_json, eintrag_aus_json
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from raumakustik.richtbild import zeichne_ballon, zeichne_polar
 from raumakustik.schnitt import Schnittebene, Schnittraster
 from raumakustik.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
 from raumakustik.texte import uebersetze, zahlentext
@@ -355,7 +358,8 @@ class Projekt:
         von_platz: Blick von diesem Hoerplatz, ohne blickziel_m zur Mitte der aktiven Quellen.
         plaetze: Hoerplaetze einzeichnen, alle oder die genannten.
         farbskala: wie bei `zeichne_karte`.
-        angaben: ansicht, ohne, ziellinien, wege, stufe usw. wie bei `ansicht.zeichne_ansicht`.
+        angaben: ansicht, ohne, ziellinien, wege, ballon_hz, stufe usw. wie bei
+            `ansicht.zeichne_ansicht`.
         """
         if self.raum is None:
             raise ValueError("Eine 3D-Ansicht braucht einen Raum")
@@ -373,7 +377,7 @@ class Projekt:
             titel = self.name
             if von_platz is not None:
                 titel = uebersetze("{projekt}: Blick von {platz}", projekt=titel, platz=von_platz)
-        angaben = {"unterzeile": unterzeile, **angaben}
+        angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **angaben}
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
         zeichne_ansicht(
@@ -395,12 +399,12 @@ class Projekt:
         """3D-Modell zum Drehen und Zoomen in anderen Programmen, als .glb-Datei.
 
         Inhalt und Parameter wie bei `zeichne_ansicht`, ohne Blickrichtung; angaben: ohne,
-        ziellinien, wege, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
+        ziellinien, wege, ballon_hz, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
         """
         if self.raum is None:
             raise ValueError("Ein 3D-Modell braucht einen Raum")
         flaechen, namen, unterzeile = self._karten_im_raum(ergebnisse, groesse)
-        angaben = {"unterzeile": unterzeile, **angaben}
+        angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **angaben}
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
         speichere_gltf(
@@ -643,6 +647,32 @@ class Projekt:
             **angaben,
         )
 
+    def zeichne_ballon(
+        self, quelle: str, pfad: str | Path, titel: str | None = None,
+        farbskala: Farbskala | str | None = None, **angaben,
+    ):  # fmt: skip
+        """Abstrahlung eines Lautsprechers als 3D-Koerper je Terz.
+
+        angaben: baender_hz, bereich_db und ansicht wie bei `richtbild.zeichne_ballon`.
+        """
+        q, titel = self._richtquelle(quelle, titel)
+        zeichne_ballon(q, pfad, titel, farbskala=self._farbskala(farbskala), **angaben)
+
+    def zeichne_polar(self, quelle: str, pfad: str | Path, titel: str | None = None, **angaben):
+        """Polardiagramme eines Lautsprechers; angaben wie bei `richtbild.zeichne_polar`."""
+        q, titel = self._richtquelle(quelle, titel)
+        zeichne_polar(q, pfad, titel, **angaben)
+
+    def _richtquelle(self, name: str, titel: str | None) -> tuple[Quelle, str]:
+        self._pruefe_namen([name])
+        q = self.quellen[name]
+        if titel is None:
+            box = q.lautsprecher
+            titel = uebersetze("Richtcharakteristik: {name}", name=name)
+            if box is not None and q.richtcharakteristik is box.richtcharakteristik:
+                titel += f" ({box.name})"
+        return q, titel
+
     def _farbskala(self, wahl: Farbskala | str | None) -> Farbskala | str:
         if isinstance(wahl, Farbskala):
             self.farbskalen[wahl.name] = wahl
@@ -829,6 +859,16 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         stumm=set(daten.get("stumm", ())),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
     )
+
+
+def _mit_ballon(unterzeile: str, angaben: dict) -> str:
+    if angaben.get("ballon_hz") is None:
+        return unterzeile
+    text = uebersetze(
+        "Abstrahlung bei {band}Hz, Mitte der Körper {db} dB unter dem Achspegel",
+        band=_hertz(angaben["ballon_hz"]), db=_dezimal(BEREICH_DB, 0),
+    )  # fmt: skip
+    return f"{unterzeile}; {text}" if unterzeile else text
 
 
 def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:

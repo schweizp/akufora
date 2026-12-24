@@ -17,6 +17,7 @@ from raumakustik import (
     speichere_gltf,
     summenpegel,
 )
+from raumakustik.abstrahlung import ballonkoerper
 from raumakustik.export_gltf import dreiecke
 from raumakustik.geometrie import Polygon, Raum
 
@@ -308,3 +309,21 @@ def test_schallwege(tmp_path):
             if w.nummer == nr:  # an jedem Wegpunkt liegen Ecken der Staebe
                 abstand = np.linalg.norm(punkte[:, None] - w.punkte_m, axis=2).min(axis=0)
                 assert abstand.max() < 0.03
+
+
+def test_ballon(tmp_path):
+    projekt = saal()
+    projekt.exportiere_gltf(tmp_path / "b.glb", ballon_hz=1000)
+    modell = Modell(tmp_path / "b.glb")
+    namen = [n for n in modell.objekte if n.startswith("Ballon ")]
+    assert namen == [f"Ballon {n}" for n in projekt.aktive_quellen()]
+    name = namen[0]
+    quelle = projekt.quellen[name.removeprefix("Ballon ")]
+    k = modell.objekte[name]
+    soll = ballonkoerper(quelle, 1000, schritt_grad=5)
+    groesse = np.ptp(np.concatenate([f.ecken_m for f in projekt.raum.flaechen]), axis=0).max()
+    ecken = soll.vierecke.max(axis=(0, 1)) * 0.1 * groesse
+    np.testing.assert_allclose(modell.punkte(name).max(axis=0), ecken, atol=1e-5)
+    assert k["rotation"] == modell.objekte[name.removeprefix("Ballon ")]["rotation"]
+    normalen = modell.punkte(name, feld="NORMAL")
+    np.testing.assert_allclose(np.linalg.norm(normalen, axis=1), 1, atol=1e-5)

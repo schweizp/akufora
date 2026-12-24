@@ -265,4 +265,27 @@ ENGLISCH = {
         "frequency limit its reverberation is modelled statistically; individual peaks in it have "
         "no counterpart in the room. Diffraction is missing there."
     ),
+    # Richtcharakteristik
+    "Richtcharakteristik: {name}": "Directivity: {name}",
+    "Pegel relativ zur Achse; Mitte des Körpers = {db} dB": (
+        "Level relative to on-axis; centre of the balloon = {db} dB"
+    ),
+    "Pegel in dB relativ zur Achse; gepunktet: −6 dB": (
+        "Level in dB relative to on-axis; dotted: −6 dB"
+    ),
+    "Horizontal, von oben gesehen": "Horizontal, seen from above",
+    "Vertikal, von rechts gesehen": "Vertical, seen from the right",
+    "Öffnungswinkel bis −6 dB\nhorizontal × vertikal": (
+        "Coverage angle to −6 dB\nhorizontal × vertical"
+    ),
+    "−6 dB: {weite}": "−6 dB: {weite}",
+    "+{db} dB bei Azimut {azimut}°,\nElevation {elevation}°": (
+        "+{db} dB at azimuth {azimut}°,\nelevation {elevation}°"
+    ),
+    "vorne": "front",
+    "links": "left",
+    "oben": "up",
+    "Abstrahlung bei {band}Hz, Mitte der Körper {db} dB unter dem Achspegel": (
+        "Directivity at {band}Hz, centre of each balloon {db} dB below on-axis level"
+    ),
 }

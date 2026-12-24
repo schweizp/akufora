@@ -5,6 +5,7 @@
 - [Raummodelle importieren: OBJ und SketchUp](import-raummodelle.md)
 - [Materialdatenbank](materialien.md)
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
+- [Richtcharakteristik ansehen: Ballon und Polardiagramme](richtcharakteristik.md)
 - [EQ und Frequenzweichen](eq.md)
 - [Benutzerdatenbank für importierte Daten](benutzerdatenbank.md)
 - [Projektdatei](projektdatei.md)

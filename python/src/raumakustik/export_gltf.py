@@ -17,7 +17,16 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from raumakustik.ansicht import _faerbe, _kanten, boxmasse_m, wegfarbe, zielpunkt_m
+from raumakustik.abstrahlung import ballonkoerper
+from raumakustik.ansicht import (
+    BALLONFARBE,
+    _faerbe,
+    _kanten,
+    ballon_m,
+    boxmasse_m,
+    wegfarbe,
+    zielpunkt_m,
+)
 from raumakustik.benutzerdatenbank import _ersetze
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import Material, Polygon, Raum
@@ -46,6 +55,7 @@ def speichere_gltf(
     unterzeile: str = "",
     namen: Sequence[str] | None = None,
     wege: Sequence[Weg] = (),
+    ballon_hz: float | None = None,
     **farben,
 ):
     """Schreibt Raum, Karten, Lautsprecher und Hoerplaetze als .glb, Laengen in m.
@@ -78,6 +88,8 @@ def speichere_gltf(
     _schreibe_quellen(datei, quellen or {}, raum, groesse_m, ziellinien)
     _schreibe_plaetze(datei, plaetze_m or {}, groesse_m)
     _schreibe_wege(datei, wege, groesse_m)
+    if ballon_hz is not None:
+        _schreibe_ballons(datei, quellen or {}, ballon_hz, groesse_m)
     angaben = {"titel": titel, "unterzeile": unterzeile}
     if skala is not None:
         angaben |= {"einheit": skala.einheit, "grenzen": [float(g) for g in skala.grenzen]}
@@ -359,6 +371,20 @@ def _schreibe_quellen(datei: _Datei, quellen, raum: Raum, groesse_m: float, ziel
             linie = np.array([quelle.position_m, ziel], dtype=float)
             stoff = datei.stoff("Ziellinie", _TEXT)
             datei.objekt(f"Ziellinie {name}", [datei.teil(linie, stoff, _LINIEN)])
+
+
+def _schreibe_ballons(datei: _Datei, quellen, ballon_hz: float, groesse_m: float):
+    """Abstrahlung am Ort jedes Lautsprechers; gleiche Typen teilen sich ein Netz."""
+    netze = {}
+    stoff = datei.stoff("Ballon", BALLONFARBE, leuchtend=False)
+    for name, quelle in quellen.items():
+        muster = quelle.richtcharakteristik
+        if muster not in netze:
+            k = ballonkoerper(quelle, ballon_hz, schritt_grad=5)
+            ecken = ballon_m(groesse_m) * k.vierecke[:, [0, 1, 2, 0, 2, 3]].reshape(-1, 3)
+            teil = datei.teil(ecken, stoff, normalen=np.repeat(k.normalen, 6, axis=0))
+            netze[muster] = datei.netz("Ballon", [teil])
+        datei.objekt(f"Ballon {name}", netze[muster], quelle.position_m, quelle.drehmatrix())
 
 
 def _schreibe_plaetze(datei: _Datei, plaetze_m, groesse_m: float):

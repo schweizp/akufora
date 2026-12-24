@@ -34,7 +34,7 @@ Die Quelle funktioniert in allen Verfahren: Direktschall, Spiegelquellen, Ray Tr
 ### Fehlerhafte Dateien
 
 Beide bisher geprüften Dateien mit Messdaten hatten Fehler. Nach dem Import daher Pegel und
-Richtcharakteristik ansehen.
+[Richtcharakteristik ansehen](richtcharakteristik.md).
 
 | Datei | Fehler | Abhilfe |
 | --- | --- | --- |

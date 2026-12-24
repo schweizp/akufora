@@ -13,6 +13,7 @@ import numpy as np
 from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
+from raumakustik.abstrahlung import ballonkoerper
 from raumakustik.diagramm import FARBEN
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
@@ -28,6 +29,7 @@ BILDPUNKTE = 1600  # laengere Seite
 STRAHLEN_JE_BLOCK = 200_000
 NAH_M = 0.05  # was naeher an der Kamera liegt, ist nicht im Bild
 BOX_M = np.array([0.4, 0.5, 0.7])  # Tiefe, Breite, Hoehe des Lautsprechersymbols
+BALLONFARBE = "#f2a600"
 KNICK_COS = np.cos(np.radians(5))  # flachere Knicke zwischen Flaechen bekommen keine Linie
 
 
@@ -147,6 +149,7 @@ def zeichne_ansicht(
     ziellinien: bool = False,
     unterzeile: str = "",
     wege: Sequence[Weg] = (),
+    ballon_hz: float | None = None,
     **farben,
 ):
     """Raum mit eingefaerbten Flaechen und Lautsprechern, als PNG, SVG oder PDF.
@@ -163,6 +166,8 @@ def zeichne_ansicht(
     ohne: Namen von Raumflaechen oder Materialien, die nicht erscheinen sollen.
     ziellinien: verlaengert die Achse jedes Lautsprechers bis zur ersten Raumflaeche.
     wege: Schallwege mit Nummer, siehe `Projekt.reflexionswege`; auch verdeckte Teile sind zu sehen.
+    ballon_hz: zeigt statt der Lautsprechersymbole die Abstrahlung in dieser Terz, siehe
+        `abstrahlung.ballonkoerper`.
     farben: einheit, stufe, grenzen, farbskala, stufenlos und toleranzband wie bei `zeichne_karte`.
     """
     try:
@@ -240,7 +245,7 @@ def zeichne_ansicht(
         )
     if ziellinien:
         _zeichne_ziellinien(achse, kamera, quellen, raum)
-    _zeichne_quellen(achse, kamera, quellen, groesse_m)
+    _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz)
     _zeichne_wege(achse, kamera, wege, 8 if skala is None else 80)
     for name, ort in plaetze_m.items():
         lage = kamera.bild(np.asarray(ort, dtype=float))[0]
@@ -409,9 +414,27 @@ def zielpunkt_m(quelle: Quelle, raum: Raum) -> np.ndarray | None:
     return ort + weite * richtung if np.isfinite(weite) else None
 
 
-def _zeichne_quellen(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], groesse_m: float):
-    """Lautsprecher als Quader mit heller Front und Pfeil in Abstrahlrichtung, nie verdeckt."""
+def ballon_m(groesse_m: float) -> float:
+    """Laenge der Ballons auf Achse in einem Raum mit dieser laengsten Seite."""
+    return 0.1 * groesse_m
+
+
+def schattierung(normalen: np.ndarray, kamera: _Kamera) -> np.ndarray:
+    """Helligkeitsfaktor je Flaeche, Licht von links oben hinter der Kamera."""
+    licht = -kamera.blick - 0.5 * kamera.rechts + 0.6 * kamera.hoch
+    return 0.72 + 0.28 * np.clip(normalen @ licht / np.linalg.norm(licht), 0, 1)
+
+
+def _zeichne_quellen(
+    achse,
+    kamera: _Kamera,
+    quellen: Mapping[str, Quelle],
+    groesse_m: float,
+    ballon_hz: float | None = None,
+):
+    """Lautsprecher als Quader mit heller Front oder als Ballon, mit Pfeil, nie verdeckt."""
     from matplotlib.collections import PolyCollection
+    from matplotlib.colors import to_rgb
 
     vorzeichen = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
     masse = boxmasse_m(groesse_m)
@@ -425,8 +448,23 @@ def _zeichne_quellen(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], groe
         ecken = ort + (vorzeichen * masse / 2) @ drehung.T
         if not np.isfinite(kamera.bild(ecken)[0]).all():
             continue
-        flaechen, farben = [], []
-        for achsnummer in range(3):
+        vorderkante = masse[0] / 2
+        flaechen, farben, rand = [], [], _TEXT
+        if ballon_hz is not None:
+            vorderkante = ballon_m(groesse_m)
+            koerper = ballonkoerper(quelle, ballon_hz)
+            ecken = ort + vorderkante * koerper.vierecke @ drehung.T
+            lage, tiefe = kamera.bild(ecken)
+            if not np.isfinite(lage).all():
+                continue
+            normalen = koerper.normalen @ drehung.T
+            blick = kamera.blick if kamera.auge_m is None else ecken[:, 0] - kamera.auge_m
+            folge = np.argsort(-tiefe.mean(axis=1))
+            folge = folge[(np.sum(normalen * blick, axis=1) < 0)[folge]]
+            hell = schattierung(normalen[folge], kamera)[:, None]
+            flaechen, farben = lage[folge], hell * to_rgb(BALLONFARBE)
+            rand, ecken = farben, ecken.reshape(-1, 3)
+        for achsnummer in range(3 if ballon_hz is None else 0):
             for seite in (-1, 1):
                 normale = drehung[:, achsnummer] * seite
                 if not kamera.sieht(normale, ort + normale * masse[achsnummer] / 2):
@@ -435,10 +473,16 @@ def _zeichne_quellen(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], groe
                 flaechen.append(kamera.bild(vier)[0])
                 farben.append("#f5f5f5" if (achsnummer, seite) == (0, 1) else "#4a4a4a")
         achse.add_collection(
-            PolyCollection(flaechen, facecolors=farben, edgecolors=_TEXT, linewidths=0.8, zorder=4)
+            PolyCollection(
+                flaechen,
+                facecolors=farben,
+                edgecolors=rand,
+                zorder=4,
+                linewidths=0.8 if ballon_hz is None else 0.3,
+            )  # fmt: skip
         )
-        spitze = ort + drehung[:, 0] * (masse[0] / 2 + 0.07 * groesse_m)
-        von, nach = kamera.bild(np.stack([ort + drehung[:, 0] * masse[0] / 2, spitze]))[0]
+        spitze = ort + drehung[:, 0] * (vorderkante + 0.07 * groesse_m)
+        von, nach = kamera.bild(np.stack([ort + drehung[:, 0] * vorderkante, spitze]))[0]
         if np.isfinite([von, nach]).all():
             achse.annotate(
                 "", nach, von, arrowprops=dict(arrowstyle="-|>", color=_TEXT, shrinkA=0, shrinkB=0),

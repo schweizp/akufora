@@ -14,7 +14,8 @@ projekt.exportiere_gltf(
 
 Ergebnisse, Farben, `ohne` und `ziellinien` funktionieren wie bei der [3D-Ansicht](ansicht.md).
 Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg. Mit `wege=…` kommen
-[Reflexionswege](ansicht.md#reflexionswege) hinzu.
+[Reflexionswege](ansicht.md#reflexionswege) hinzu, mit `ballon_hz=4000` die
+[Abstrahlung der Boxen](richtcharakteristik.md#im-raum).
 
 | Objekt in der Datei | Name | Inhalt |
 | --- | --- | --- |
@@ -23,6 +24,7 @@ Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg. Mit `wege=�
 | Karte | Publikumsfläche oder Schnittebene | jede Rasterzelle in der Farbe der 2D-Karte, unabhängig vom Licht |
 | Lautsprecher | wie im Projekt | helle Vorderseite, Pfeil in Abstrahlrichtung; in großen Räumen größer als echt |
 | Hörplatz | wie im Projekt | kleiner orangefarbener Körper |
+| Ballon | `Ballon Links` | Abstrahlung in einer Terz, einfarbig |
 | Reflexionsweg | `Weg 2: Decke + Boden, 15,1 ms, 76,9 dB(A)` | dünne Stäbe, ein Objekt je Nummer, einzeln abschaltbar |
 | Legende | `Legende` | Tafel neben dem Raum, von beiden Seiten lesbar |
 

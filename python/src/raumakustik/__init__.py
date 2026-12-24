@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prototyp der Akustik-Simulation fuer Veranstaltungssaele (Ausbaustufe 1)."""
 
+from raumakustik.abstrahlung import oeffnungswinkel_grad
 from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
@@ -42,6 +43,7 @@ from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
 from raumakustik.publikum import Flaechenstatistik, Publikumsflaeche, flaechenstatistik
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from raumakustik.richtbild import zeichne_ballon, zeichne_polar
 from raumakustik.schnitt import Schnittebene
 from raumakustik.spiegelquellen import (
     reflektogramm,
@@ -101,6 +103,7 @@ __all__ = [
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",
+    "oeffnungswinkel_grad",
     "quader",
     "reflektogramm",
     "schalldruck",
@@ -119,12 +122,14 @@ __all__ = [
     "wellenantwort",
     "wellenfeld",
     "zeichne_ansicht",
+    "zeichne_ballon",
     "zeichne_differenz",
     "zeichne_energie_zeit_kurve",
     "zeichne_frequenzgang",
     "zeichne_impulsantwort",
     "zeichne_karte",
     "zeichne_nachhallzeit",
+    "zeichne_polar",
     "zeichne_reflektogramm",
 ]
 __version__ = "0.1.0"

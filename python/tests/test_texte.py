@@ -148,6 +148,10 @@ def test_report_auf_englisch(projekt, geschrieben, tmp_path):
     assert "Lautsprecher" == uebersetze("Lautsprecher")  # danach wieder deutsch
 
 
+def nach_oben(richtung, frequenz_hz):
+    return np.repeat(0.5 * (1 + richtung[:, 2:]), len(frequenz_hz), axis=1).astype(complex)
+
+
 def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
     projekt.berechne("Seats", strahlen=2000)
     andere = projekt.variante("Other")
@@ -164,8 +168,12 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         projekt.zeichne_diagramm("Direct", ziel, plaetze=[0, 3])
         projekt.zeichne_differenz("Direct", andere, ziel)
         projekt.zeichne_ansicht(ziel, "Direct", von_platz="Row 2")
+        projekt.zeichne_ansicht(ziel, "Direct", ballon_hz=1000)
         for grenzen in ((80, np.inf), (-np.inf, 90)):
             projekt.zeichne_karte("Direct", ziel, ziel=grenzen)
+        projekt.quellen["Turned"] = Quelle((1, 4, 3), richtcharakteristik=nach_oben)
+        projekt.zeichne_ballon("Turned", ziel)
+        projekt.zeichne_polar("Turned", ziel)
     pruefe_englisch(geschrieben)
     for text in ("Hall: view from Row 2", "Direct sound", "Time after first arrival in ms",
                  "Stalls, position 3", "Decay curve"):  # fmt: skip

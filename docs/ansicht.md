@@ -25,6 +25,9 @@ projekt.zeichne_ansicht("reihe12.png", ["Parkett", "Rang"], von_platz="Reihe 12"
   Zielpunkt.
 - **`plaetze=True`** zeichnet die Hörplätze ein, `plaetze=["Reihe 12"]` nur die genannten.
 
+- **`ballon_hz=4000`** zeigt statt der Boxen ihre Abstrahlung in dieser Terz, siehe
+  [Richtcharakteristik](richtcharakteristik.md#im-raum).
+
 ## Blickrichtung
 
 | Angabe | Blick |
