@@ -180,13 +180,14 @@ def breitband_impulsantwort(
     luft: Luft | None = None,
     kerne: int | None = None,
     seed: int = 0,
+    verbuende: Sequence[Sequence[int]] | None = None,
 ) -> Impulsantwort:
     """Impulsantworten je Punkt von 20 Hz bis zur halben Abtastrate (ueber 10 kHz Randwerte).
 
     dauer_s: ohne Angabe das 1,5-Fache der laengsten Nachhallzeit nach Sabine (0,5 bis 12 s).
     f_max_hz: bis eine Terz darunter gilt nur die FDTD, darueber nur die Geometrie. Sinnvoll ist
         ein Wert ueber der Schroeder-Frequenz des Raums.
-    strahlen, spiegelordnung, radius_m: siehe `energie_zeit_kurve`.
+    strahlen, spiegelordnung, radius_m, verbuende: siehe `energie_zeit_kurve`.
     punkte_je_wellenlaenge, kerne: siehe `wellenantwort`.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -211,6 +212,7 @@ def breitband_impulsantwort(
     kurve = energie_zeit_kurve(
         quellen, punkte, raum, strahlen, spiegelordnung, radius_m, dauer_s,
         luft=luft, seed=seed, baender=baender, mit_spiegelquellen=False,
+        verbuende=verbuende,
     )  # fmt: skip
 
     abtastwerte = int(np.ceil(dauer_s * abtastrate_hz))

@@ -21,6 +21,7 @@ from raumakustik.farbskala import (
 from raumakustik.geometrie import Raum
 from raumakustik.publikum import Publikumsflaeche, flaechenstatistik, haeufigkeit
 from raumakustik.schnitt import Schnittraster
+from raumakustik.symbol import Symbol, gemeinsame_namen
 from raumakustik.texte import uebersetze, zahlentext
 
 MAX_STUFEN = 8
@@ -185,6 +186,7 @@ def zeichne_karte(
     ziel: Sequence[float] | None = None,
     toleranzband: Toleranzband | None = None,
     histogramm: bool = False,
+    symbole: Mapping[str, Symbol] | None = None,
 ):
     """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
@@ -207,6 +209,7 @@ def zeichne_karte(
     toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
         dem Titel. Auch zusammen mit ziel moeglich.
     histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
+    symbole: gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
     """
     try:
         from matplotlib.collections import LineCollection, PolyCollection
@@ -291,7 +294,7 @@ def zeichne_karte(
         achse.add_patch(umriss)
         for sammlung in (zellen, *flaechig, *schraffuren):
             sammlung.set_clip_path(umriss)
-    namen = {}  # Quellen am selben Ort im Bild teilen sich eine Beschriftung
+    orte = []
     for name, quelle in (quellen or {}).items():
         ort_m = np.asarray(quelle.position_m, dtype=float)
         ort = lage(ort_m)
@@ -301,12 +304,15 @@ def zeichne_karte(
         achse.plot(
             *ort, "o", color=farbe, markeredgecolor=rand, markersize=8, zorder=5 - 0.1 * abseits
         )
-        namen.setdefault(tuple(np.round(ort, 2) + 0.0), []).append(name)
+        orte.append((name, tuple(np.round(ort, 2) + 0.0)))
         if np.linalg.norm(vorne) > 0.1:
             spitze = ort + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
             achse.annotate(
                 "", spitze, ort, arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
             )
+    namen = {}  # Quellen am selben Ort im Bild teilen sich eine Beschriftung
+    for name, ort in gemeinsame_namen(orte, symbole or {}):
+        namen.setdefault(ort, []).append(name)
     for ort, gleiche in namen.items():
         achse.annotate(
             ", ".join(gleiche), ort, (0, 8), textcoords="offset points", ha="center", color=_TEXT,

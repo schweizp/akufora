@@ -44,7 +44,7 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `raumakustik-projekt`, Version 1 oder, mit Gruppen, Version 2. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
@@ -64,7 +64,8 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das 
 | `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
 | `schnitte` | je Name `raster_m` und entweder `hoehe_m` oder `von_m` und `bis_m` der Schnittebene; darf fehlen |
 | `sprache` | `stoerpegel_db` (7 Oktavwerte oder `null`) und `sprachpegel_1m_dba` (Zahl oder `null`) für den [STI](publikum.md#sprachverständlichkeit-mit-störgeräusch); darf fehlen |
-| `stumm` | Namen der ausgeschalteten Quellen; darf fehlen |
+| `gruppen` | je Name `art` (`line_array` oder `gruppe`) und die Angaben wie in [Line-Arrays](line-arrays.md); `element` bzw. `quellen` sind aufgebaut wie `quellen`; darf fehlen |
+| `stumm` | Namen der ausgeschalteten Quellen und Gruppen; darf fehlen |
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 

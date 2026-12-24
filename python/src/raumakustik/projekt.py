@@ -13,6 +13,7 @@ import hashlib
 import inspect
 import io
 import json
+import re
 import warnings
 import zipfile
 from collections.abc import Callable, Sequence
@@ -47,6 +48,7 @@ from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
 from raumakustik.groessen import groesse as finde_groesse
+from raumakustik.gruppe import Gruppe, LineArray, fernfeld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import _dezimal, zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import kennwerte
@@ -60,11 +62,12 @@ from raumakustik.richtbild import zeichne_ballon, zeichne_polar
 from raumakustik.schnitt import Schnittebene, Schnittraster
 from raumakustik.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
 from raumakustik.sprache import Sprachsituation, sprachpegel_dba
+from raumakustik.symbol import Symbol
 from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
-VERSION = 1
+VERSION = 2  # 2: mit Gruppen; ohne Gruppen schreibt das Programm weiterhin Version 1
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -139,7 +142,9 @@ class Projekt:
 
     farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
         Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
-    stumm: Namen ausgeschalteter Quellen, siehe `schalte_stumm` und `solo`.
+    gruppen: Line-Arrays und andere Gruppen; ihre Elemente zaehlen wie Quellen, auch bei der
+        Energie-Zeit-Kurve phasenrichtig summiert. Aendern mit dataclasses.replace.
+    stumm: Namen ausgeschalteter Quellen und Gruppen, siehe `schalte_stumm` und `solo`.
     sprache: Sprachpegel und Stoergeraeusch fuer den STI in Karten, Tabellen und Report. Eine
         Aenderung braucht keine neue Rechnung.
     """
@@ -157,23 +162,51 @@ class Projekt:
     stumm: set[str] = field(default_factory=set)
     schnitte: dict[str, Schnittebene] = field(default_factory=dict)
     sprache: Sprachsituation = field(default_factory=Sprachsituation)
+    gruppen: dict[str, LineArray | Gruppe] = field(default_factory=dict)
+
+    def alle_quellen(self) -> dict[str, Quelle]:
+        """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
+        alle = dict(self.quellen)
+        for name in self.gruppen:
+            for element, q in self._elemente(name).items():
+                if element in alle or name in alle:
+                    raise ValueError(f"Den Namen '{element}' oder '{name}' gibt es zweimal")
+                alle[element] = q
+        return alle
+
+    def _elemente(self, gruppe: str) -> dict[str, Quelle]:
+        return {f"{gruppe} {nr}": q for nr, q in self.gruppen[gruppe].elemente().items()}
 
     def aktive_quellen(self) -> dict[str, Quelle]:
-        """Quellen, die nicht stumm geschaltet sind."""
-        return {name: q for name, q in self.quellen.items() if name not in self.stumm}
+        """Quellen und Elemente von Gruppen, die nicht stumm geschaltet sind."""
+        stumm = self.stumm | {
+            e for name in self.gruppen if name in self.stumm for e in self._elemente(name)
+        }
+        return {name: q for name, q in self.alle_quellen().items() if name not in stumm}
 
     def schalte_stumm(self, *namen: str):
-        """Schaltet zusaetzlich diese Quellen aus; ohne Namen sind wieder alle an."""
+        """Schaltet zusaetzlich diese Quellen oder Gruppen aus; ohne Namen sind alle wieder an."""
         self._pruefe_namen(namen)
         self.stumm = self.stumm | set(namen) if namen else set()
 
     def solo(self, *namen: str):
-        """Nur diese Quellen sind an."""
+        """Nur diese Quellen, Gruppen oder Elemente von Gruppen sind an."""
         self._pruefe_namen(namen)
         self.stumm = set(self.quellen) - set(namen) if namen else set()
+        for name in self.gruppen if namen else ():
+            elemente = set(self._elemente(name))
+            if name not in namen:  # ganz aus oder nur einzelne Elemente an
+                self.stumm |= elemente - set(namen) if elemente & set(namen) else {name}
+
+    def _verbuende(self) -> list[list[int]] | None:
+        """Nummern der aktiven Quellen je Gruppe: Sie wirken phasenrichtig zusammen."""
+        nummern = {name: i for i, name in enumerate(self.aktive_quellen())}
+        je_gruppe = [[nummern[e] for e in self._elemente(g) if e in nummern] for g in self.gruppen]
+        return [n for n in je_gruppe if len(n) > 1] or None
 
     def _pruefe_namen(self, namen):
-        if fehlt := [n for n in namen if n not in self.quellen]:
+        bekannt = {*self.alle_quellen(), *self.gruppen}
+        if fehlt := [n for n in namen if n not in bekannt]:
             raise ValueError(f"Quellen gibt es nicht: {', '.join(fehlt)}")
 
     def variante(self, name: str, **aenderungen) -> "Projekt":
@@ -219,6 +252,8 @@ class Projekt:
             "punkte_m": punkte,
             "luft": self.luft,
         }
+        if "verbuende" in signatur.parameters:
+            eingaben["verbuende"] = self._verbuende()
         if "raum" in signatur.parameters:
             eingaben["raum"] = self.raum
             if self.raum is None:
@@ -276,6 +311,8 @@ class Projekt:
         Hoerplaetze.
         """
         struktur, boxen = self._eingaben(self.aktive_quellen())
+        if verbuende := self._verbuende():
+            struktur["verbuende"] = verbuende
         for material in struktur["materialien"]:
             material.pop("eintrag", None)  # Herkunft, ohne Einfluss auf die Rechnung
         publikum, schnitte = struktur.pop("publikum"), struktur.pop("schnitte")
@@ -325,7 +362,12 @@ class Projekt:
             pfad,
             titel or f"{name}: {ergebnis}",
             farbskala=self._farbskala(farbskala),
-            **{"quellen": self.aktive_quellen(), "raum": self.raum, **angaben},
+            **{
+                "quellen": self.aktive_quellen(),
+                "raum": self.raum,
+                "symbole": self._symbole(),
+                **angaben,
+            },
         )
 
     def zeichne_differenz(
@@ -374,6 +416,7 @@ class Projekt:
             **{
                 "quellen": self.aktive_quellen(),
                 "raum": self.raum,
+                "symbole": self._symbole(),
                 **_mit_stellen(vorgaben),
                 **angaben,
             },
@@ -528,13 +571,13 @@ class Projekt:
         if not da.any():
             raise ValueError("An keinem Platz kommt Direktschall dieser Quellen an")
         if titel is None:
-            namen = ", ".join(self._gewaehlte(quellen))
+            namen = self._kurznamen(quellen)
             if bezug is None:
                 text = uebersetze("Ankunftszeit des Direktschalls ({quellen})", quellen=namen)
             else:
                 text = uebersetze(
                     "Direktschall von {quellen} nach {bezug}",
-                    quellen=namen, bezug=", ".join(self._gewaehlte(bezug)),
+                    quellen=namen, bezug=self._kurznamen(bezug),
                 )  # fmt: skip
             titel = f"{flaeche or schnitt}: {text}"
         spanne = np.ptp(werte[da])
@@ -544,7 +587,10 @@ class Projekt:
             vorgaben["isolinien"] = [0.0]
         zeichne_karte(
             ort, werte, pfad, titel, farbskala=self._farbskala(farbskala),
-            **{**vorgaben, "quellen": self.aktive_quellen(), "raum": self.raum, **angaben},
+            **{
+                **vorgaben, "quellen": self.aktive_quellen(), "raum": self.raum,
+                "symbole": self._symbole(), **angaben,
+            },
         )  # fmt: skip
 
     def zeichne_ansicht(
@@ -590,6 +636,7 @@ class Projekt:
             if von_platz is not None:
                 titel = uebersetze("{projekt}: Blick von {platz}", projekt=titel, platz=von_platz)
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
+        angaben.setdefault("symbole", self._symbole())
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
         zeichne_ansicht(
@@ -621,6 +668,7 @@ class Projekt:
             ergebnisse, groesse, band_hz, bewertung
         )
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
+        angaben.setdefault("symbole", self._symbole())
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
         speichere_gltf(
@@ -832,15 +880,31 @@ class Projekt:
         }
 
     def _gewaehlte(self, quellen: str | Sequence[str] | None) -> dict[str, Quelle]:
-        """Aktive Quellen, alle oder die genannten."""
+        """Aktive Quellen, alle oder die genannten; ein Gruppenname steht fuer alle Elemente."""
         aktive = self.aktive_quellen()
         if quellen is None:
             return aktive
         namen = [quellen] if isinstance(quellen, str) else quellen
         self._pruefe_namen(namen)
+        namen = [e for n in namen for e in (self._elemente(n) if n in self.gruppen else [n])]
         if stumm := [n for n in namen if n not in aktive]:
             raise ValueError(f"Quellen sind stumm: {', '.join(stumm)}")
         return {n: aktive[n] for n in namen}
+
+    def _kurznamen(self, quellen: str | Sequence[str] | None) -> str:
+        """Namen fuer Titel; Gruppen stehen fuer ihre Elemente."""
+        if quellen is not None:
+            return quellen if isinstance(quellen, str) else ", ".join(quellen)
+        zu_gruppe = {e: g for g in self.gruppen for e in self._elemente(g)}
+        return ", ".join(dict.fromkeys(zu_gruppe.get(n, n) for n in self.aktive_quellen()))
+
+    def _symbole(self) -> dict[str, Symbol]:
+        """Zeichenangaben fuer Elemente: Gruppen bekommen eine gemeinsame Beschriftung."""
+        return {
+            element: Symbol(name, getattr(gruppe, "hoehe_m", None))
+            for name, gruppe in self.gruppen.items()
+            for element in self._elemente(name)
+        }
 
     def zeichne_reflektogramm(
         self,
@@ -868,7 +932,7 @@ class Projekt:
         self, quelle: str, pfad: str | Path, titel: str | None = None,
         farbskala: Farbskala | str | None = None, **angaben,
     ):  # fmt: skip
-        """Abstrahlung eines Lautsprechers als 3D-Koerper je Terz.
+        """Abstrahlung eines Lautsprechers oder einer Gruppe (`fernfeld`) als 3D-Koerper je Terz.
 
         angaben: baender_hz, bereich_db und ansicht wie bei `richtbild.zeichne_ballon`.
         """
@@ -876,17 +940,21 @@ class Projekt:
         zeichne_ballon(q, pfad, titel, farbskala=self._farbskala(farbskala), **angaben)
 
     def zeichne_polar(self, quelle: str, pfad: str | Path, titel: str | None = None, **angaben):
-        """Polardiagramme eines Lautsprechers; angaben wie bei `richtbild.zeichne_polar`."""
+        """Polardiagramme, auch einer Gruppe; angaben wie bei `richtbild.zeichne_polar`."""
         q, titel = self._richtquelle(quelle, titel)
         zeichne_polar(q, pfad, titel, **angaben)
 
     def _richtquelle(self, name: str, titel: str | None) -> tuple[Quelle, str]:
         self._pruefe_namen([name])
-        q = self.quellen[name]
+        gruppe = self.gruppen.get(name)
+        if gruppe is not None:
+            q = fernfeld(list(gruppe.elemente().values()), self.luft)
+        else:
+            q = self.alle_quellen()[name]
         if titel is None:
-            box = q.lautsprecher
+            box = gruppe.element.lautsprecher if isinstance(gruppe, LineArray) else q.lautsprecher
             titel = uebersetze("Richtcharakteristik: {name}", name=name)
-            if box is not None and q.richtcharakteristik is box.richtcharakteristik:
+            if box is not None:
                 titel += f" ({box.name})"
         return q, titel
 
@@ -907,7 +975,7 @@ class Projekt:
     def importierte_daten(self) -> list[str]:
         """Lautsprecher und importierte Materialien, deren Daten in der Projektdatei stehen."""
         zeilen = []
-        for box in (q.lautsprecher for q in self.quellen.values()):
+        for box in (q.lautsprecher for q in self.alle_quellen().values()):
             if box is not None:
                 zeilen.append(
                     f"Lautsprecher {box.name} (Hersteller: {box.hersteller or 'unbekannt'}, "
@@ -932,6 +1000,11 @@ class Projekt:
     def speichere(self, pfad: str | Path):
         """Schreibt die Projektdatei; bei einem Fehler bleibt eine vorhandene unversehrt."""
         struktur, boxen = self._eingaben(self.quellen)
+        if self.gruppen:
+            self.alle_quellen()  # prueft die Namen
+            struktur["gruppen"] = {
+                name: _gruppe_als_json(name, g, boxen) for name, g in self.gruppen.items()
+            }
         angaben = {}
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
@@ -945,14 +1018,15 @@ class Projekt:
                         gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
                     else:
                         gruppe[feld] = wert
-        kopf = {"format": FORMAT, "version": VERSION, "programmversion": _programmversion()}
+        kopf = {"format": FORMAT, "version": VERSION if self.gruppen else 1}
+        kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}
         if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
             self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
         kopf["farbskala"] = self.farbskala
         if self.sprache.mit_pegel:
             kopf["sprache"] = asdict(self.sprache)
-        kopf["stumm"] = sorted(self.stumm & set(self.quellen))
+        kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
             {**kopf, **struktur, "ergebnisse": angaben},
@@ -990,26 +1064,7 @@ class Projekt:
                 }
             )
         for name, q in aktive.items():
-            daten = {"position_m": _zahlen(q.position_m), "pegel_1m_db": _zahlen(q.pegel_1m_db)}
-            daten |= {k: float(getattr(q, k)) for k in _QUELLENWERTE}
-            daten["invertiert"] = bool(q.invertiert)
-            if q.filter:  # sonst weglassen: Pruefsummen aelterer Projekte bleiben gueltig
-                daten["filter"] = [filter_als_json(f) for f in q.filter]
-            for richtung, funktion in _RICHTUNGEN.items():
-                if q.richtcharakteristik is funktion:
-                    daten["richtcharakteristik"] = richtung
-            box = q.lautsprecher
-            if box is not None and q.richtcharakteristik is box.richtcharakteristik:
-                inhalt = _boxdatei(box)
-                if inhalt not in boxen:
-                    boxen.append(inhalt)
-                daten["lautsprecher"] = boxen.index(inhalt)
-            elif "richtcharakteristik" not in daten:
-                raise ValueError(
-                    f"Quelle '{name}': eigene Richtcharakteristik laesst sich nicht speichern, "
-                    "Quelle mit Lautsprecher.quelle anlegen"
-                )
-            quellen[name] = daten
+            quellen[name] = _quelle_als_json(name, q, boxen)
         struktur = {
             "luft": {k: float(w) for k, w in asdict(self.luft).items()},
             "materialien": materialien,
@@ -1026,6 +1081,70 @@ class Projekt:
             },
         }
         return struktur, boxen
+
+
+def _quelle_als_json(name: str, q: Quelle, boxen: list[bytes]) -> dict:
+    """boxen: Dateien der Lautsprecher; eine neue kommt hinzu."""
+    daten = {"position_m": _zahlen(q.position_m), "pegel_1m_db": _zahlen(q.pegel_1m_db)}
+    daten |= {k: float(getattr(q, k)) for k in _QUELLENWERTE}
+    daten["invertiert"] = bool(q.invertiert)
+    if q.filter:  # sonst weglassen: Pruefsummen aelterer Projekte bleiben gueltig
+        daten["filter"] = [filter_als_json(f) for f in q.filter]
+    for richtung, funktion in _RICHTUNGEN.items():
+        if q.richtcharakteristik is funktion:
+            daten["richtcharakteristik"] = richtung
+    box = q.lautsprecher
+    if box is not None and q.richtcharakteristik is box.richtcharakteristik:
+        inhalt = _boxdatei(box)
+        if inhalt not in boxen:
+            boxen.append(inhalt)
+        daten["lautsprecher"] = boxen.index(inhalt)
+    elif "richtcharakteristik" not in daten:
+        raise ValueError(
+            f"Quelle '{name}': eigene Richtcharakteristik laesst sich nicht speichern, "
+            "Quelle mit Lautsprecher.quelle anlegen"
+        )
+    return daten
+
+
+def _quelle_aus_json(daten: dict, boxen: dict[int, Lautsprecher]) -> Quelle:
+    q = dict(daten)
+    if "lautsprecher" in q:
+        box = q["lautsprecher"] = boxen[q["lautsprecher"]]
+        q["richtcharakteristik"] = box.richtcharakteristik
+    else:
+        q["richtcharakteristik"] = _RICHTUNGEN[q["richtcharakteristik"]]
+    q["filter"] = [filter_aus_json(f) for f in q.get("filter", ())]
+    return Quelle(**q)
+
+
+def _gruppe_als_json(name: str, gruppe: LineArray | Gruppe, boxen: list[bytes]) -> dict:
+    daten = dict(vars(gruppe))
+    daten["filter"] = [filter_als_json(f) for f in gruppe.filter]
+    if isinstance(gruppe, LineArray):
+        daten["element"] = _quelle_als_json(name, gruppe.element, boxen)
+        je_element = [[filter_als_json(f) for f in kette] for kette in gruppe.filter_je_element]
+        return {"art": "line_array", **daten, "filter_je_element": je_element}
+    daten["quellen"] = {
+        n: _quelle_als_json(f"{name} {n}", q, boxen) for n, q in gruppe.quellen.items()
+    }
+    return {"art": "gruppe", **daten}
+
+
+def _gruppe_aus_json(daten: dict, boxen: dict[int, Lautsprecher]) -> LineArray | Gruppe:
+    daten = dict(daten)
+    art = daten.pop("art")
+    daten["filter"] = [filter_aus_json(f) for f in daten["filter"]]
+    if art == "line_array":
+        daten["element"] = _quelle_aus_json(daten["element"], boxen)
+        daten["filter_je_element"] = [
+            [filter_aus_json(f) for f in kette] for kette in daten["filter_je_element"]
+        ]
+        return LineArray(**daten)
+    if art != "gruppe":
+        raise ValueError(f"Unbekannte Art von Gruppe: {art}")
+    daten["quellen"] = {n: _quelle_aus_json(q, boxen) for n, q in daten["quellen"].items()}
+    return Gruppe(**daten)
 
 
 def lade_projekt(pfad: str | Path) -> Projekt:
@@ -1048,17 +1167,12 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
     flaechen = [
         Polygon(f["ecken_m"], materialien[f["material"]], f["name"]) for f in daten["flaechen"]
     ]
-    nummern = {q["lautsprecher"] for q in daten["quellen"].values() if "lautsprecher" in q}
-    boxen = {nr: _lies_box(archiv.read(f"lautsprecher/{nr}.h5")) for nr in nummern}
-    quellen = {}
-    for name, q in daten["quellen"].items():
-        if "lautsprecher" in q:
-            box = q["lautsprecher"] = boxen[q["lautsprecher"]]
-            q["richtcharakteristik"] = box.richtcharakteristik
-        else:
-            q["richtcharakteristik"] = _RICHTUNGEN[q["richtcharakteristik"]]
-        q["filter"] = [filter_aus_json(f) for f in q.get("filter", ())]
-        quellen[name] = Quelle(**q)
+    boxen = {
+        int(Path(datei).stem): _lies_box(archiv.read(datei))
+        for datei in archiv.namelist()
+        if re.fullmatch(r"lautsprecher/\d+\.h5", datei)
+    }
+    quellen = {name: _quelle_aus_json(q, boxen) for name, q in daten["quellen"].items()}
     ergebnisse = {}
     if daten["ergebnisse"]:
         with h5py.File(io.BytesIO(archiv.read("ergebnisse.h5")), "r") as datei:
@@ -1075,6 +1189,7 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
         schnitte={n: Schnittebene(**s) for n, s in daten.get("schnitte", {}).items()},
         farbskala=daten.get("farbskala"),
+        gruppen={n: _gruppe_aus_json(g, boxen) for n, g in daten.get("gruppen", {}).items()},
         stumm=set(daten.get("stumm", ())),
         sprache=Sprachsituation(**daten.get("sprache", {})),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},

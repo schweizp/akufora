@@ -90,6 +90,19 @@ ENGLISCH = {
     "Pegel dB(A)": "Level dB(A)",
     "Pegel unbewertet": "Level unweighted",
     "Anteil der Fläche": "Share of area",
+    "{name} (stumm: {elemente})": "{name} (muted: {elemente})",
+    "Gain je Element: {gains} dB": "Gain per element: {gains} dB",
+    "Element {nr}: {filter}": "Element {nr}: {filter}",
+    "{anzahl} × {typ}": "{anzahl} × {typ}",
+    "Unterkante {z} m": "Bottom edge {z} m",
+    "Line-Array": "Line array",
+    "Elemente": "Elements",
+    "Splay in °": "Splay in °",
+    "Ort: vordere Oberkante des obersten Elements, dessen Neigung ist angegeben. "
+    "Splay-Winkel von oben nach unten.": (
+        "Position: front top edge of the top element, whose tilt is given. "
+        "Splay angles from top to bottom."
+    ),
     "Standardabweichung\n{wert}": "Standard deviation\n{wert}",
     "ohne Wert": "no value",
     "Energie je Zeitschritt": "Energy per time step",
@@ -256,10 +269,12 @@ ENGLISCH = {
         "determine level and reverberation there; a few centimetres or percent in the room "
         "dimensions shift them."
     ),
-    "Spiegelquellen und Ray Tracing addieren Energien ohne Phase. Unterhalb der "
+    "Spiegelquellen und Ray Tracing addieren Energien ohne Phase, nur Elemente "
+    "eines Line-Arrays oder einer Gruppe wirken phasenrichtig zusammen. Unterhalb der "
     "Schröder-Frequenz des Raums gilt das nur eingeschränkt, Beugung fehlt.": (
-        "Image sources and ray tracing add energies without phase. Below the Schroeder frequency "
-        "of the room this is of limited validity; diffraction is missing."
+        "Image sources and ray tracing add energies without phase, only elements of a line "
+        "array or group combine with phase. Below the Schroeder "
+        "frequency of the room this is of limited validity; diffraction is missing."
     ),
     "Ray Tracing ist ein Zufallsverfahren. Je weniger Strahlen und je kleiner die "
     "Empfangskugeln, desto stärker streuen die Werte, am meisten Nachhallzeit und C80. Große "

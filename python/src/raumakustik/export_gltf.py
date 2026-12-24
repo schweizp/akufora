@@ -33,6 +33,7 @@ from raumakustik.geometrie import Material, Polygon, Raum
 from raumakustik.karte import _NEBENTEXT, _TEXT, Einfaerbung
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.schnitt import Schnittraster
+from raumakustik.symbol import Symbol
 from raumakustik.wege import Weg, beschrifte_wege
 
 #: Raumkoordinaten (z oben) nach glTF (y oben), als Matrix fuer Zeilenvektoren von rechts
@@ -56,6 +57,7 @@ def speichere_gltf(
     namen: Sequence[str] | None = None,
     wege: Sequence[Weg] = (),
     ballon_hz: float | None = None,
+    symbole: Mapping[str, Symbol] | None = None,
     **farben,
 ):
     """Schreibt Raum, Karten, Lautsprecher und Hoerplaetze als .glb, Laengen in m.
@@ -85,7 +87,7 @@ def speichere_gltf(
                 datei.objekt(name, [datei.teil(rand, datei.stoff("Umriss", _TEXT), _LINIEN)])
         else:
             _schreibe_karte(datei, name, flaeche, farbe)
-    _schreibe_quellen(datei, quellen or {}, raum, groesse_m, ziellinien)
+    _schreibe_quellen(datei, quellen or {}, raum, groesse_m, ziellinien, symbole or {})
     _schreibe_plaetze(datei, plaetze_m or {}, groesse_m)
     _schreibe_wege(datei, wege, groesse_m)
     if ballon_hz is not None:
@@ -325,10 +327,23 @@ def _quader(ecken: np.ndarray, seiten: Sequence[tuple[int, int]]) -> tuple[np.nd
     return np.array(punkte), np.array(normalen)
 
 
-def _schreibe_quellen(datei: _Datei, quellen, raum: Raum, groesse_m: float, ziellinien: bool):
-    if not quellen:
-        return
-    masse = boxmasse_m(groesse_m)
+def _schreibe_quellen(
+    datei: _Datei, quellen, raum: Raum, groesse_m: float, ziellinien: bool, symbole
+):
+    ueblich, netze = boxmasse_m(groesse_m), {}
+    for name, quelle in quellen.items():
+        masse = symbole[name].masse_m(ueblich) if name in symbole else ueblich
+        if tuple(masse) not in netze:
+            netze[tuple(masse)] = _boxnetz(datei, np.asarray(masse, dtype=float), groesse_m)
+        datei.objekt(name, netze[tuple(masse)], quelle.position_m, quelle.drehmatrix())
+        if ziellinien and (ziel := zielpunkt_m(quelle, raum)) is not None:
+            linie = np.array([quelle.position_m, ziel], dtype=float)
+            stoff = datei.stoff("Ziellinie", _TEXT)
+            datei.objekt(f"Ziellinie {name}", [datei.teil(linie, stoff, _LINIEN)])
+
+
+def _boxnetz(datei: _Datei, masse: np.ndarray, groesse_m: float):
+    """Gehaeuse mit heller Front und Pfeil in Abstrahlrichtung."""
     gehaeuse = _quader(_WUERFEL * masse, [(0, -1), (1, -1), (1, 1), (2, -1), (2, 1)])
     front = _quader(_WUERFEL * masse, [(0, 1)])
     # Pfeil nach vorne: Schaft und vierseitige Spitze
@@ -356,7 +371,7 @@ def _schreibe_quellen(datei: _Datei, quellen, raum: Raum, groesse_m: float, ziel
     dunkel = datei.stoff("Lautsprecher", "#4a4a4a", leuchtend=False)
     hell = datei.stoff("Lautsprecher Front", "#f5f5f5", leuchtend=False)
     schwarz = datei.stoff("Abstrahlrichtung", _TEXT, leuchtend=False)
-    netz = datei.netz(
+    return datei.netz(
         "Lautsprecher",
         [
             datei.teil(gehaeuse[0], dunkel, normalen=gehaeuse[1]),
@@ -365,12 +380,6 @@ def _schreibe_quellen(datei: _Datei, quellen, raum: Raum, groesse_m: float, ziel
             datei.teil(np.array(punkte), schwarz, normalen=np.array(normalen)),
         ],
     )
-    for name, quelle in quellen.items():
-        datei.objekt(name, netz, quelle.position_m, quelle.drehmatrix())
-        if ziellinien and (ziel := zielpunkt_m(quelle, raum)) is not None:
-            linie = np.array([quelle.position_m, ziel], dtype=float)
-            stoff = datei.stoff("Ziellinie", _TEXT)
-            datei.objekt(f"Ziellinie {name}", [datei.teil(linie, stoff, _LINIEN)])
 
 
 def _schreibe_ballons(datei: _Datei, quellen, ballon_hz: float, groesse_m: float):

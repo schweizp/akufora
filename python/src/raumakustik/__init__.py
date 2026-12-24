@@ -26,6 +26,7 @@ from raumakustik.fdtd import (
 from raumakustik.filter import Glocke, Hochpass, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.groessen import staerkemass_db
+from raumakustik.gruppe import Gruppe, LineArray, fernfeld
 from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
@@ -85,6 +86,9 @@ __all__ = [
     "Materialdatenbank",
     "Polygon",
     "Projekt",
+    "Gruppe",
+    "LineArray",
+    "fernfeld",
     "Publikumsflaeche",
     "Quelle",
     "Raum",

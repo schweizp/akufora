@@ -7,6 +7,7 @@
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
 - [Richtcharakteristik ansehen: Ballon und Polardiagramme](richtcharakteristik.md)
 - [EQ und Frequenzweichen](eq.md)
+- [Line-Arrays und Gruppen](line-arrays.md)
 - [Benutzerdatenbank für importierte Daten](benutzerdatenbank.md)
 - [Projektdatei](projektdatei.md)
 - [Publikumsflächen und Karten](publikum.md)

@@ -8,6 +8,7 @@ Braucht matplotlib, Extra "karte".
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 
 import numpy as np
 from scipy.ndimage import maximum_filter
@@ -21,6 +22,7 @@ from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, Einfaerbung
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import _naechste_flaeche
 from raumakustik.schnitt import Schnittraster
+from raumakustik.symbol import Symbol, gemeinsame_namen
 from raumakustik.wege import Weg, beschrifte_wege
 
 #: Richtung vom Raum zur Kamera: Winkel im Grundriss ab der x-Achse und Hoehenwinkel, in Grad
@@ -150,6 +152,7 @@ def zeichne_ansicht(
     unterzeile: str = "",
     wege: Sequence[Weg] = (),
     ballon_hz: float | None = None,
+    symbole: Mapping[str, Symbol] | None = None,
     **farben,
 ):
     """Raum mit eingefaerbten Flaechen und Lautsprechern, als PNG, SVG oder PDF.
@@ -168,6 +171,7 @@ def zeichne_ansicht(
     wege: Schallwege mit Nummer, siehe `Projekt.reflexionswege`; auch verdeckte Teile sind zu sehen.
     ballon_hz: zeigt statt der Lautsprechersymbole die Abstrahlung in dieser Terz, siehe
         `abstrahlung.ballonkoerper`.
+    symbole: Beschriftung und Gehaeusehoehe fuer Quellen einer Gruppe, nach Namen der Quellen.
     farben: einheit, stufe, grenzen, farbskala, stufenlos und toleranzband wie bei `zeichne_karte`.
     """
     try:
@@ -245,7 +249,7 @@ def zeichne_ansicht(
         )
     if ziellinien:
         _zeichne_ziellinien(achse, kamera, quellen, raum)
-    _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz)
+    _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz, symbole or {})
     _zeichne_wege(achse, kamera, wege, 8 if skala is None else 80)
     for name, ort in plaetze_m.items():
         lage = kamera.bild(np.asarray(ort, dtype=float))[0]
@@ -431,20 +435,22 @@ def _zeichne_quellen(
     quellen: Mapping[str, Quelle],
     groesse_m: float,
     ballon_hz: float | None = None,
+    symbole: Mapping[str, Symbol] = MappingProxyType({}),
 ):
     """Lautsprecher als Quader mit heller Front oder als Ballon, mit Pfeil, nie verdeckt."""
     from matplotlib.collections import PolyCollection
     from matplotlib.colors import to_rgb
 
     vorzeichen = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
-    masse = boxmasse_m(groesse_m)
-    namen: dict[tuple, list[str]] = {}
+    ueblich = boxmasse_m(groesse_m)
+    orte = []
     nach_tiefe = sorted(
         quellen.items(), key=lambda q: -kamera.bild(np.asarray(q[1].position_m, dtype=float))[1]
     )
     for name, quelle in nach_tiefe:
         ort = np.asarray(quelle.position_m, dtype=float)
         drehung = quelle.drehmatrix()
+        masse = symbole[name].masse_m(ueblich) if name in symbole else ueblich
         ecken = ort + (vorzeichen * masse / 2) @ drehung.T
         if not np.isfinite(kamera.bild(ecken)[0]).all():
             continue
@@ -490,7 +496,10 @@ def _zeichne_quellen(
             )  # fmt: skip
         oben = kamera.bild(ecken)[0]
         lage = (oben[:, 0].mean(), oben[:, 1].max())
-        namen.setdefault(tuple(np.round(lage, 3) + 0.0), []).append(name)
+        orte.append((name, tuple(np.round(lage, 3) + 0.0)))
+    namen: dict[tuple, list[str]] = {}
+    for name, lage in gemeinsame_namen(orte, symbole):
+        namen.setdefault(lage, []).append(name)
     for lage, gleiche in namen.items():
         _beschrifte(achse, ", ".join(gleiche), lage)
 

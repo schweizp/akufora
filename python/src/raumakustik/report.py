@@ -24,6 +24,7 @@ from raumakustik.fdtd import Wellenfeld
 from raumakustik.filter import Glocke, Hochpass, bandenergie
 from raumakustik.geometrie import Material, Raum
 from raumakustik.groessen import beschrifte_sti
+from raumakustik.gruppe import LineArray
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal, _grenzen
 from raumakustik.kennwerte import kennwerte
@@ -70,7 +71,8 @@ _GRENZEN = {
         "verschieben sie."
     ],
     "energie_zeit_kurve": [
-        "Spiegelquellen und Ray Tracing addieren Energien ohne Phase. Unterhalb der "
+        "Spiegelquellen und Ray Tracing addieren Energien ohne Phase, nur Elemente "
+        "eines Line-Arrays oder einer Gruppe wirken phasenrichtig zusammen. Unterhalb der "
         "Schröder-Frequenz des Raums gilt das nur eingeschränkt, Beugung fehlt.",
         "Ray Tracing ist ein Zufallsverfahren. Je weniger Strahlen und je kleiner die "
         "Empfangskugeln, desto stärker streuen die Werte, am meisten Nachhallzeit und C80. Große "
@@ -275,11 +277,18 @@ def _raumdaten(raum: Raum):
 
 
 def _lautsprecher(seiten, projekt):
-    if not projekt.quellen:
+    alle, aktive = projekt.alle_quellen(), projekt.aktive_quellen()
+    if not alle:
         return
     seiten.ueberschrift(_t("Lautsprecher"))
+    arrays = {n: g for n, g in projekt.gruppen.items() if isinstance(g, LineArray)}
+    if arrays:
+        _line_arrays(seiten, projekt, arrays, aktive)
+    in_arrays = {e for name in arrays for e in projekt._elemente(name)}
     zeilen = []
-    for name, q in projekt.quellen.items():
+    for name, q in alle.items():
+        if name in in_arrays:
+            continue
         ausrichtung = f"{_kurz(q.azimut_grad)}° / {_kurz(q.elevation_grad)}°"
         if q.rollen_grad:
             ausrichtung += _t(", gerollt {winkel}°", winkel=_kurz(q.rollen_grad))
@@ -288,7 +297,7 @@ def _lautsprecher(seiten, projekt):
         )
         zeilen.append(
             (
-                _t("{name} (stumm)", name=name) if name in projekt.stumm else name,
+                _t("{name} (stumm)", name=name) if name not in aktive else name,
                 _typ(q),
                 " / ".join(_dezimal(x, 2) for x in q.position_m),
                 ausrichtung,
@@ -298,17 +307,60 @@ def _lautsprecher(seiten, projekt):
                 "\n".join(eq) or "–",
             )
         )
-    seiten.tabelle(
-        [_t("Name"), _t("Typ"), _t("x / y / z in m"), _t("Azimut / Neigung"), _t("dB(A) in 1 m"),
-         _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
-        zeilen, [68, 72, 88, 62, 40, 35, 38, 102], rechts={4, 5, 6},
-    )  # fmt: skip
+    if zeilen:
+        seiten.tabelle(
+            [_t("Name"), _t("Typ"), _t("x / y / z in m"), _t("Azimut / Neigung"),
+             _t("dB(A) in 1 m"), _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
+            zeilen, [68, 72, 88, 62, 40, 35, 38, 102], rechts={4, 5, 6},
+        )  # fmt: skip
     seiten.text(
         _t(
             "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel "
             "gilt auf Achse im Freifeld einschließlich Gain und EQ."
         )
         + (_t(" Stumme Lautsprecher sind in keinem Ergebnis enthalten.") if projekt.stumm else ""),
+        groesse=7.5, farbe=_NEBENTEXT,
+    )  # fmt: skip
+
+
+def _line_arrays(seiten, projekt, arrays, aktive):
+    zeilen = []
+    for name, a in arrays.items():
+        elemente = projekt._elemente(name)
+        stumme = [e.removeprefix(f"{name} ") for e in elemente if e not in aktive]
+        text = _t("{name} (stumm)", name=name) if len(stumme) == len(elemente) else name
+        if 0 < len(stumme) < len(elemente):
+            text = _t("{name} (stumm: {elemente})", name=name, elemente=", ".join(stumme))
+        eq = [_filtertext(f) for f in (*a.element.filter, *a.filter)]
+        eq += [_t("Polarität gedreht")] if a.invertiert != a.element.invertiert else []
+        if any(a.gain_je_element_db):
+            gains = ", ".join(_kurz(g) for g in a.gain_je_element_db)
+            eq.append(_t("Gain je Element: {gains} dB", gains=gains))
+        for nr, kette in enumerate(a.filter_je_element, 1):
+            eq += [_t("Element {nr}: {filter}", nr=nr, filter=_filtertext(f)) for f in kette]
+        zeilen.append(
+            (
+                text,
+                _t("{anzahl} × {typ}", anzahl=a.anzahl, typ=_typ(a.element)),
+                " / ".join(_dezimal(x, 2) for x in a.position_m)
+                + "\n" + _t("Unterkante {z} m", z=_dezimal(a.unterkante_m, 2)),
+                f"{_kurz(a.azimut_grad)}° / {_kurz(a.neigung_grad)}°",
+                " / ".join(_kurz(w) for w in a.splay_grad) or "–",
+                _dezimal(a.verstaerkung_db + a.element.verstaerkung_db, 1),
+                _dezimal((a.verzoegerung_s + a.element.verzoegerung_s) * 1e3, 2),
+                "\n".join(eq) or "–",
+            )
+        )  # fmt: skip
+    seiten.tabelle(
+        [_t("Line-Array"), _t("Elemente"), _t("x / y / z in m"), _t("Azimut / Neigung"),
+         _t("Splay in °"), _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
+        zeilen, [68, 72, 88, 52, 72, 35, 38, 80], rechts={5, 6},
+    )  # fmt: skip
+    seiten.text(
+        _t(
+            "Ort: vordere Oberkante des obersten Elements, dessen Neigung ist angegeben. "
+            "Splay-Winkel von oben nach unten."
+        ),
         groesse=7.5, farbe=_NEBENTEXT,
     )  # fmt: skip
 
