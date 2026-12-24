@@ -4,6 +4,7 @@
 from raumakustik.abstrahlung import oeffnungswinkel_grad
 from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
+from raumakustik.baukasten import Dach, Saal, rechteck
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.diagramm import (
     zeichne_energie_zeit_kurve,
@@ -73,6 +74,7 @@ from raumakustik.texte import textsprache
 __all__ = [
     "Benutzerdatenbank",
     "Eintrag",
+    "Dach",
     "EnergieZeitKurve",
     "Ergebnis",
     "Farbskala",
@@ -93,6 +95,7 @@ __all__ = [
     "Publikumsflaeche",
     "Quelle",
     "Raum",
+    "Saal",
     "Schnittebene",
     "Sprachsituation",
     "TERZ_MITTENFREQUENZEN",
@@ -128,6 +131,7 @@ __all__ = [
     "oeffnungswinkel_grad",
     "quader",
     "reflektogramm",
+    "rechteck",
     "schalldruck",
     "schalldruck_mit_reflexionen",
     "schalldruck_wellen",
