@@ -298,6 +298,8 @@ ENGLISCH = {
     "D50": "D50",
     "Schwerpunktzeit Ts": "Centre time Ts",
     "Stärkemaß G": "Sound strength G",
+    "Echo-Kriterium Sprache, hörbar über 1,0": "Echo criterion speech, audible above 1.0",
+    "Echo-Kriterium Musik, hörbar über 1,8": "Echo criterion music, audible above 1.8",
     "Ankunftszeit des Direktschalls ({quellen})": "Arrival time of direct sound ({quellen})",
     "Direktschall von {quellen} nach {bezug}": "Direct sound of {quellen} after {bezug}",
 }

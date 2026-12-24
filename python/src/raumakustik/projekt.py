@@ -38,6 +38,7 @@ from raumakustik.diagramm import (
     zeichne_reflektogramm,
 )
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from raumakustik.echo import echo_kriterium, echoart, noetige_strahlen
 from raumakustik.export_gltf import speichere_gltf
 from raumakustik.farbskala import VORDEFINIERT, Farbskala
 from raumakustik.farbskala import als_json as farbskala_als_json
@@ -120,6 +121,15 @@ class Ergebnis:
     programmversion: str
     flaeche: str = ""
     schnitt: str = ""
+
+
+@dataclass(frozen=True)
+class Echo:
+    """wert: Echo-Kriterium; zeit_ms: Ankunft des Echos nach der ersten Ankunft am Platz."""
+
+    wert: float
+    zeit_ms: float
+    ort_m: tuple[float, float, float]
 
 
 @dataclass(eq=False)
@@ -299,6 +309,8 @@ class Projekt:
         if werte is None:
             werte, was, vorgaben = self._werte(e, groesse, band_hz)
             titel = titel or f"{name}: {ergebnis}, {was}"
+            if groesse and finde_groesse(groesse).hoechstens is not None:
+                vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
             angaben = {**vorgaben, **angaben}
         elif groesse is not None or band_hz is not None:
             raise ValueError("Entweder werte oder groesse und band_hz angeben")
@@ -360,8 +372,9 @@ class Projekt:
         """Eine Groesse je Platz eines Ergebnisses, Form (P,).
 
         groesse: "pegel", "t20", "t30", "edt" (s), "c50", "c80" (dB), "d50", "ts" (ms), "g" (dB,
-            nur mit einer aktiven Quelle) oder "sti". Alle ausser dem Pegel brauchen ein Ergebnis
-            mit "energie_zeit_kurve" oder "impulsantwort".
+            nur mit einer aktiven Quelle), "sti", "echo_sprache" oder "echo_musik" (siehe
+            `echo.echo_kriterium`, Karten schraffieren Plaetze mit hoerbarem Echo). Alle ausser dem
+            Pegel brauchen ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort".
         band_hz: Nennfrequenz einer Terz. Ohne Angabe das Mittel der Oktaven 500 Hz und 1 kHz,
             beim Pegel der Summenpegel.
         """
@@ -380,6 +393,10 @@ class Projekt:
             return *_summenpegel(e), {}
         if groesse == "pegel":
             werte = e.daten.terzpegel_db()[:, band(band_hz)]
+        elif art.echo:
+            if band_hz is not None:
+                raise ValueError("Das Echo-Kriterium hat ein festes Frequenzband, ohne band_hz")
+            werte = self._echos(e, art.echo)[0]
         else:
             alle = _energiekurve(e.daten, slice(None))
             werte = kurvenwerte(alle, groesse, band_hz, list(self.aktive_quellen().values()))
@@ -387,6 +404,40 @@ class Projekt:
         if not np.isfinite(werte).any():
             raise ValueError(f"{text}: an keinem Platz auswertbar")
         return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
+
+    def echos(self, ergebnis: str, art: str = "sprache") -> dict[str, Echo]:
+        """Plaetze mit hoerbarem Echo nach Dietsch und Kraak, das staerkste zuerst.
+
+        ergebnis: mit "energie_zeit_kurve" oder "impulsantwort". art: "sprache" oder "musik".
+        Woher das Echo kommt, zeigt `reflexionswege` mit ab_ms und bis_ms um zeit_ms.
+        """
+        self._pruefe_aktuell(ergebnis)
+        e = self.ergebnisse[ergebnis]
+        werte, zeiten = self._echos(e, art)
+        nummern = self._platznummern(e, None)
+        orte = list(self.punkte_m.values())
+        if e.flaeche or e.schnitt:
+            orte = self._ort(e.flaeche, e.schnitt).punkte_m
+        funde = {
+            platz: Echo(float(werte[i]), float(zeiten[i] * 1e3), tuple(map(float, orte[i])))
+            for platz, i in nummern.items()
+            if werte[i] > echoart(art).grenze
+        }
+        return dict(sorted(funde.items(), key=lambda f: -f[1].wert))
+
+    def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
+        if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+            raise ValueError(
+                'Echos brauchen ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
+            )
+        noetig = noetige_strahlen(self.raum.volumen_m3, e.angaben["radius_m"])
+        if e.angaben["strahlen"] < noetig:
+            warnings.warn(
+                "Zu wenige Strahlen: Luecken im Nachhall koennen Echos vortaeuschen. Mit "
+                f"mindestens {noetig} Strahlen oder groesserem radius_m neu berechnen",
+                stacklevel=3,
+            )
+        return echo_kriterium(e.daten, art)
 
     def ankunftszeiten_ms(
         self,

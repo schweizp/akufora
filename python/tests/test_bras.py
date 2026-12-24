@@ -7,7 +7,8 @@ import bras
 import numpy as np
 import pytest
 
-from raumakustik import lade_skp
+from raumakustik import Impulsantwort, echo_kriterium, lade_skp
+from raumakustik.echo import ARTEN
 
 ordner = bras.datenordner()
 pytestmark = pytest.mark.skipif(
@@ -58,6 +59,15 @@ def test_auswertung_der_messung(szene, messung):
     soll = bras.bras_auswertung(ordner, szene, "C80")[b]
     toleranz = {"CR2": 0.4, "CR3": 0.7, "CR4": 1.2}[szene.name]
     np.testing.assert_allclose(messung.c80_db[:, b].mean(axis=0), soll, atol=toleranz)
+
+
+def test_echo_kriterium(szene):
+    # In den gemessenen Saelen ist kein Echo zu erwarten: Das Kriterium darf nicht anschlagen
+    rate, h = bras.impulsantworten(ordner, szene)
+    antwort = Impulsantwort(h[:, : 3 * rate], rate, 250.0)
+    for art, a in ARTEN.items():
+        wert = echo_kriterium(antwort, art)[0]
+        assert np.all((wert > 0.4) & (wert < a.grenze))
 
 
 def test_simulation():

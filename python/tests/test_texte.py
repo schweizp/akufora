@@ -178,7 +178,7 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         projekt.zeichne_ankunftszeit(ziel, schnitt="Oblique", quellen="Sub", bezug="Left")
         projekt.solo("Left")
         projekt.berechne("Decay", flaeche="Stalls", strahlen=2000, radius_m=0.5)
-        for groesse in ("g", "ts", "sti"):
+        for groesse in ("g", "ts", "sti", "echo_sprache"):
             projekt.zeichne_karte("Decay", ziel, groesse=groesse)
         projekt.zeichne_ansicht(ziel, "Decay", "g", band_hz=1000)
         projekt.quellen["Turned"] = Quelle((1, 4, 3), richtcharakteristik=nach_oben)

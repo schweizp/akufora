@@ -376,6 +376,25 @@ bekanntem C80 ist unsere Auswertung richtig. Schneidet man dagegen das gefiltert
 ab, geht die halbe Energie des Direktschalls verloren und C80 fällt rund 1 dB zu niedrig aus
 (`test_direktschall_zaehlt_ganz`). Das erklärt den Unterschied vermutlich.
 
+### Echo-Kriterium
+
+Das Kriterium nach Dietsch und Kraak ist für Impulsantworten festgelegt. Das Ray Tracing liefert Energie je
+Millisekunde, daraus wird es hier näherungsweise berechnet. Exponenten, Zeiten und Grenzen stehen im
+[EASERA-Handbuch](https://www.afmg.eu/sites/default/files/2021-09/EASERAAppendix.pdf) (Abschnitte 3.6
+und 5.4); die Originalarbeit lag nicht vor.
+
+- **Messungen:** In CR2, CR3 und CR4 (30 Impulsantworten) liegt der Wert für Sprache zwischen 0,55 und 0,93,
+  für Musik zwischen 0,54 und 0,95. Kein Platz überschreitet die Grenze. Ob dort jemand Echos hört, ist
+  nicht dokumentiert. Räume mit bekanntem Echo fehlen in der Prüfung.
+- **Modellsäle** mit 5.400 und 10.800 m³, je 24 Plätze, gegen eine Impulsantwort mit genauer Phase der
+  frühen Reflexionen: Mit der vom Programm geforderten Strahlenzahl weicht der Wert im Mittel um höchstens
+  0,03 ab, einzelne Plätze um bis zu 0,33. Dadurch lagen bei Sprache 0 bis 3 der 24 Plätze fälschlich über der
+  Grenze.
+- **Zu wenige Strahlen** heben den Wert an: Mit 5.000 Strahlen und 0,4 m Radius waren es 21 bis 23 falsche
+  von 24. Das Programm warnt deshalb.
+
+Nachrechnen: `python validierung/echo_kriterium.py` (rund 1 Minute).
+
 ## Raummodelle
 
 BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):

@@ -13,6 +13,7 @@ from raumakustik.diagramm import (
     zeichne_reflektogramm,
 )
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
+from raumakustik.echo import echo_kriterium
 from raumakustik.export_gltf import speichere_gltf
 from raumakustik.farbskala import Farbskala, Toleranzband
 from raumakustik.fdtd import (
@@ -90,6 +91,7 @@ __all__ = [
     "absorptionsflaeche",
     "ankunftszeiten_s",
     "breitband_impulsantwort",
+    "echo_kriterium",
     "energie_zeit_kurve",
     "extrusion",
     "flaechenstatistik",

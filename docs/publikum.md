@@ -65,6 +65,7 @@ entfernt enden lassen und einen großen Radius wählen, sonst `strahlen` erhöhe
 | `"ts"` | Schwerpunktzeit | ms |
 | `"g"` | Stärkemaß: wie sehr der Raum die Quelle verstärkt | dB |
 | `"sti"` | Sprachverständlichkeit ohne Störgeräusch, ohne `band_hz` | – |
+| `"echo_sprache"`, `"echo_musik"` | [Echo-Kriterium](#echos-finden), ohne `band_hz` | – |
 
 Alle außer dem Pegel brauchen ein Ergebnis mit `energie_zeit_kurve` oder `impulsantwort`.
 
@@ -73,6 +74,44 @@ Freien erzeugt. Es hängt nicht davon ab, wie laut die Box eingestellt ist. Es g
 Quelle, also vorher `projekt.solo("Links")` und neu rechnen. Zum Vergleich mit Messungen oder
 Richtwerten eine ungerichtete Quelle nehmen, wie es die Norm verlangt: Eine Box, die aufs Publikum
 zielt, ergibt dort höhere Werte.
+
+## Echos finden
+
+Eine späte, laute Reflexion oder eine zweite Box kann als Echo hörbar werden. Das Echo-Kriterium nach
+Dietsch und Kraak (1986) bewertet, wie stark sich der Schall noch spät nach dem Direktschall aufbaut. Es
+berücksichtigt, dass Nachhall dazwischen ein Echo verdeckt.
+
+```python
+projekt.berechne("Nachhall", flaeche="Parkett", strahlen=50_000, radius_m=0.9)
+projekt.zeichne_karte("Nachhall", "echo.png", groesse="echo_sprache")   # Plätze mit Echo schraffiert
+
+funde = projekt.echos("Nachhall")                                       # stärkstes zuerst
+platz, echo = next(iter(funde.items()))
+print(platz, echo.wert, echo.zeit_ms, echo.ort_m)
+
+# Woher kommt es?
+projekt.punkte_m["Echo"] = echo.ort_m
+wege = projekt.reflexionswege("Echo", ab_ms=echo.zeit_ms - 5, bis_ms=echo.zeit_ms + 5)
+projekt.zeichne_ansicht("echoweg.png", wege=wege, plaetze=["Echo"])
+```
+
+| | Sprache | Musik |
+| --- | --- | --- |
+| Echo hörbar über | 1,0 | 1,8 |
+| Ausgewertet | 700 Hz bis 1,4 kHz | 700 Hz bis 2,8 kHz |
+
+- Die Grenzen sind Mittelwerte aus Hörversuchen, kein scharfer Übergang. Bei Werten knapp darunter lohnt
+  sich das Hinhören. Die Grenze für Musik gilt für schnelle, empfindliche Stücke; getragene Musik
+  verträgt mehr.
+- **Genug Strahlen:** Mit zu wenigen Strahlen entstehen Lücken im Nachhall, die Echos vortäuschen. Das
+  Programm warnt dann und nennt die nötige Zahl.
+- **Genauigkeit:** Einzelne Plätze streuen um rund 0,2, vereinzelt 0,3. Zwischen 0,8 und 1,2 (Sprache) ist
+  das Ergebnis also offen. Siehe [Validierung](validierung.md#echo-kriterium).
+- Gerechnet wird mit allen aktiven Boxen. Ein Echo durch eine falsch eingestellte Delay-Box wird also
+  gefunden, `reflexionswege` zeigt sie dann als Direktschall.
+- `reflexionswege` kennt nur spiegelnde Reflexionen bis zur gewählten `ordnung`. Bleibt die Liste leer,
+  kam das Echo über mehr Flächen oder gestreut.
+- Flatterechos zwischen parallelen Wänden meldet das Programm nicht gesondert.
 
 ## Ankunftszeit und Delay
 

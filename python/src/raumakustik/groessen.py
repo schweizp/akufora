@@ -13,6 +13,7 @@ from raumakustik.abstrahlung import freifeldpegel_10m_db
 from raumakustik.baender import oktavenergie
 from raumakustik.diagramm import _hertz
 from raumakustik.direktschall import Quelle
+from raumakustik.echo import ARTEN
 from raumakustik.kennwerte import kennwerte
 from raumakustik.raytracing import EnergieZeitKurve
 from raumakustik.sprache import mittelwerte, sti_ohne_stoerung
@@ -22,13 +23,18 @@ from raumakustik.wege import band
 
 @dataclass(frozen=True)
 class Groesse:
-    """stufe: Breite einer Farbstufe; feld: Name in `Kennwerte`; faktor: von dort zur Einheit."""
+    """stufe: Breite einer Farbstufe; feld: Name in `Kennwerte`; faktor: von dort zur Einheit.
+
+    hoechstens: Plaetze darueber sind in Karten schraffiert. echo: Art des Echo-Kriteriums.
+    """
 
     name: str
     einheit: str
     stufe: float
     feld: str = ""
     faktor: float = 1.0
+    hoechstens: float | None = None
+    echo: str = ""
 
 
 GROESSEN = {
@@ -42,6 +48,20 @@ GROESSEN = {
     "ts": Groesse("Schwerpunktzeit Ts", "ms", 10.0, "ts_s", 1e3),
     "g": Groesse("Stärkemaß G", "dB", 1.0),
     "sti": Groesse("STI ohne Störgeräusch", "", 0.05),
+    "echo_sprache": Groesse(
+        "Echo-Kriterium Sprache, hörbar über 1,0",
+        "",
+        0.1,
+        hoechstens=ARTEN["sprache"].grenze,
+        echo="sprache",
+    ),
+    "echo_musik": Groesse(
+        "Echo-Kriterium Musik, hörbar über 1,8",
+        "",
+        0.2,
+        hoechstens=ARTEN["musik"].grenze,
+        echo="musik",
+    ),
 }
 
 
@@ -56,7 +76,7 @@ def beschrifte(name: str, band_hz: float | None) -> str:
     text = uebersetze(groesse(name).name)
     if band_hz is not None:
         return f"{text}, " + uebersetze("Terz {band}Hz", band=_hertz(band_hz))
-    if name == "sti":
+    if name == "sti" or groesse(name).echo:
         return text
     return uebersetze("{groesse}, Mittel 500 Hz und 1 kHz", groesse=text)
 

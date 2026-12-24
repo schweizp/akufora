@@ -44,7 +44,8 @@ Beim Blick vom Platz ändert `blickziel_m=(0, 9, 2)` das Ziel und `oeffnung_grad
 
 ## Reflexionswege
 
-Zeigt, über welche Flächen der Schall zu einem Hörplatz kommt, etwa um ein Echo zu finden:
+Zeigt, über welche Flächen der Schall zu einem Hörplatz kommt, etwa um ein [Echo](publikum.md#echos-finden) zu
+verfolgen:
 
 ```python
 suche = dict(quellen="Links", ab_ms=30, anzahl=3)   # die drei stärksten Reflexionen ab 30 ms
