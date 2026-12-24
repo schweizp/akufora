@@ -58,7 +58,7 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das 
 | `luft` | `temperatur_c`, `feuchte_prozent`, `druck_kpa` |
 | `materialien` | Liste mit `name`, `absorptionsgrad` und `streugrad` (eine Zahl oder 28 Terzen), wahlweise `schwinger` und `eintrag` (Originalwerte und Herkunft wie in der [Materialdatenbank](materialien.md)) |
 | `flaechen` | Liste mit `name`, `material` (Nummer in `materialien`, ab 0) und `ecken_m`, von innen gesehen gegen den Uhrzeigersinn |
-| `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert` und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
+| `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert`, wahlweise `filter` (Liste, siehe [EQ](eq.md)) und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | je Name der Ort des Hörplatzes |
 | `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |

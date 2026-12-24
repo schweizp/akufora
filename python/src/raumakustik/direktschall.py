@@ -18,6 +18,7 @@ from raumakustik.baender import (
     exakte_mittenfrequenzen,
     terzwerte_bei,
 )
+from raumakustik.filter import Filter, frequenzgang, teilbaender
 from raumakustik.luft import Luft
 
 if TYPE_CHECKING:
@@ -50,6 +51,7 @@ class Quelle:
     azimut_grad: Drehung um z, positiv gegen den Uhrzeigersinn (90 = Richtung +y).
     elevation_grad: Neigung, positiv nach oben.
     rollen_grad: Drehung um die Hauptachse (Rechte-Hand-Regel).
+    filter: EQ und Weichen in Reihe, siehe `raumakustik.filter`; auch ein einzelner Filter.
     lautsprecher: Herkunft der Messdaten, setzt `Lautsprecher.quelle`; gerechnet wird nur mit
         pegel_1m_db und richtcharakteristik.
     """
@@ -63,6 +65,7 @@ class Quelle:
     verzoegerung_s: float = 0.0
     invertiert: bool = False
     richtcharakteristik: Richtcharakteristik = kugel
+    filter: Sequence[Filter] = ()
     lautsprecher: "Lautsprecher | None" = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
@@ -70,6 +73,8 @@ class Quelle:
             raise ValueError("Position braucht genau 3 Koordinaten")
         if np.shape(self.pegel_1m_db) not in ((), (len(TERZ_MITTENFREQUENZEN),)):
             raise ValueError("Pegel muss eine Zahl oder ein Wert je Terzband sein")
+        einzeln = hasattr(self.filter, "frequenzgang")
+        object.__setattr__(self, "filter", (self.filter,) if einzeln else tuple(self.filter))
 
     def drehmatrix(self) -> np.ndarray:
         """Matrix vom Quellen- ins Raumsystem; Spalten sind vorne, links, oben."""
@@ -91,6 +96,7 @@ def _anteil(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Komplexe Amplitude in Pa ohne Laufzeitphase, Form (P, F), und Ankunftszeit in s, (P,).
 
+    Ohne die Filter der Quelle: Sie aendern sich auch innerhalb eines Terzbands.
     Fuer Spiegelquellen ersetzt `position_m` den Ort, `spiegelung` spiegelt die Ausrichtung.
     """
     vektor = punkte - np.asarray(quelle.position_m if position_m is None else position_m)
@@ -131,6 +137,7 @@ def schalldruck(
     summe = np.zeros((len(punkte), len(f)), dtype=complex)
     for quelle in quellen:
         amplitude, zeit = _anteil(quelle, punkte, f, luft)
+        amplitude = amplitude * frequenzgang(quelle.filter, f)
         summe += amplitude * np.exp(-2j * np.pi * np.outer(zeit, f))
     return summe
 
@@ -142,25 +149,38 @@ def terzpegel(quellen: Sequence[Quelle], punkte_m, luft: Luft | None = None) -> 
     mit konstanter Leistungsdichte im Band; Amplitude und Richtungsfaktor sind im Band konstant
     (Wert der Mittenfrequenz). Fuer zwei Quellen mit Ankunftszeitdifferenz dt und Bandbreite B
     ergibt sich der Interferenzterm 2*Re(p1 * conj(p2) * exp(-j*2*pi*fm*dt)) * sinc(B*dt),
-    mit fm als arithmetischer Bandmitte. Der Aufwand waechst quadratisch mit der Quellenzahl.
+    mit fm als arithmetischer Bandmitte. Mit Filtern gilt das je Teilband (8 je Terz).
+    Der Aufwand waechst quadratisch mit der Quellenzahl.
     Bei vollstaendiger Ausloeschung ist das Ergebnis -inf oder sehr klein.
     """
     punkte = _pruefe(quellen, punkte_m)
     mitten = exakte_mittenfrequenzen()
-    return _bandpegel([_anteil(q, punkte, mitten, luft or Luft()) for q in quellen], len(punkte))
+    anteile = [(*_anteil(q, punkte, mitten, luft or Luft()), q.filter) for q in quellen]
+    return _bandpegel(anteile, len(punkte))
 
 
-def _bandpegel(anteile: list[tuple[np.ndarray, np.ndarray]], punktzahl: int) -> np.ndarray:
-    """Kohaerente Summe aus (Amplitude, Ankunftszeit) als Bandmittel, siehe `terzpegel`."""
+def _bandpegel(
+    anteile: list[tuple[np.ndarray, np.ndarray, tuple[Filter, ...]]], punktzahl: int
+) -> np.ndarray:
+    """Kohaerente Summe aus (Amplitude, Ankunftszeit, Filter) als Bandmittel, siehe `terzpegel`."""
     unten, oben = bandgrenzen(exakte_mittenfrequenzen())
     bandmitte, breite = (unten + oben) / 2, oben - unten
     energie = np.zeros((punktzahl, len(bandmitte)))
-    for i, (p_i, t_i) in enumerate(anteile):
-        energie += np.abs(p_i) ** 2
-        for p_j, t_j in anteile[:i]:
+    teilmitte, teilbreite = teilbaender()
+    gaenge = {f: frequenzgang(f, teilmitte) for f in {f for _, _, f in anteile}}
+    for i, (p_i, t_i, f_i) in enumerate(anteile):
+        energie += np.abs(p_i) ** 2 * np.mean(np.abs(gaenge[f_i]) ** 2, axis=1)
+        for p_j, t_j, f_j in anteile[:i]:
             dt = (t_i - t_j)[:, None]
-            kreuz = p_i * np.conj(p_j) * np.exp(-2j * np.pi * bandmitte * dt)
-            energie += 2 * kreuz.real * np.sinc(breite * dt)
+            if f_i or f_j:
+                gewicht = gaenge[f_i] * np.conj(gaenge[f_j])  # (28, Teilbaender)
+                kreuz = 0
+                for w, f_k in zip(gewicht.T, teilmitte.T, strict=True):
+                    kreuz = kreuz + w * np.exp(-2j * np.pi * f_k * dt)
+                kreuz = kreuz / gewicht.shape[1] * np.sinc(teilbreite * dt)
+            else:
+                kreuz = np.exp(-2j * np.pi * bandmitte * dt) * np.sinc(breite * dt)
+            energie += 2 * (p_i * np.conj(p_j) * kreuz).real
     with np.errstate(divide="ignore"):
         return 10 * np.log10(np.maximum(energie, 0) / P_BEZUG_PA**2)
 

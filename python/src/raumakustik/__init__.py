@@ -5,6 +5,7 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
+from raumakustik.filter import Glocke, Hochpass, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_obj import lade_obj
@@ -45,6 +46,8 @@ __all__ = [
     "EnergieZeitKurve",
     "Ergebnis",
     "Flaechenstatistik",
+    "Glocke",
+    "Hochpass",
     "Impulsantwort",
     "Kennwerte",
     "Lautsprecher",
@@ -57,6 +60,7 @@ __all__ = [
     "Quelle",
     "Raum",
     "TERZ_MITTENFREQUENZEN",
+    "Tiefpass",
     "absorptionsflaeche",
     "breitband_impulsantwort",
     "energie_zeit_kurve",

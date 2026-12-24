@@ -13,6 +13,7 @@ import numpy as np
 
 from raumakustik.baender import exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _anteil, _bandpegel, _pruefe
+from raumakustik.filter import bandenergie, frequenzgang
 from raumakustik.geometrie import EPS_EBENE_M, Raum, gleiche_punkte
 from raumakustik.luft import Luft
 
@@ -109,7 +110,10 @@ def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[S
 
 
 def _anteile(quelle: Quelle, punkte, raum: Raum, ordnung: int, f, luft: Luft):
-    """Liste (Spiegelquelle, Amplitude (P, F), Ankunftszeit (P,)); unsichtbar = Amplitude 0."""
+    """Liste (Spiegelquelle, Amplitude (P, F), Ankunftszeit (P,)); unsichtbar = Amplitude 0.
+
+    Wie bei `_anteil` ohne die Filter der Quelle.
+    """
     # Reflexionsfaktor des Schalldrucks je Flaeche und Frequenz
     faktor = np.array(
         [
@@ -147,8 +151,9 @@ def schalldruck_mit_reflexionen(
         raise ValueError("Frequenzen muessen groesser 0 sein")
     summe = np.zeros((len(punkte), len(f)), dtype=complex)
     for quelle in quellen:
+        gang = frequenzgang(quelle.filter, f)
         for _, amplitude, zeit in _anteile(quelle, punkte, raum, ordnung, f, luft or Luft()):
-            summe += amplitude * np.exp(-2j * np.pi * np.outer(zeit, f))
+            summe += amplitude * gang * np.exp(-2j * np.pi * np.outer(zeit, f))
     return summe
 
 
@@ -167,7 +172,7 @@ def terzpegel_mit_reflexionen(
     punkte = _pruefe(quellen, punkte_m)
     f = exakte_mittenfrequenzen()
     anteile = [
-        (amplitude, zeit)
+        (amplitude, zeit, quelle.filter)
         for quelle in quellen
         for _, amplitude, zeit in _anteile(quelle, punkte, raum, ordnung, f, luft or Luft())
     ]
@@ -182,9 +187,12 @@ def reflektogramm(
     if len(punkte) != 1:
         raise ValueError("Reflektogramm gilt fuer genau einen Punkt")
     anteile = _anteile(quelle, punkte, raum, ordnung, exakte_mittenfrequenzen(), luft or Luft())
+    gang = np.sqrt(bandenergie(quelle.filter))
     with np.errstate(divide="ignore"):
         ankuenfte = [
-            Ankunft(float(zeit[0]), 20 * np.log10(np.abs(amplitude[0]) / P_BEZUG_PA), sq.folge)
+            Ankunft(
+                float(zeit[0]), 20 * np.log10(np.abs(amplitude[0]) * gang / P_BEZUG_PA), sq.folge
+            )
             for sq, amplitude, zeit in anteile
         ]
     return sorted(ankuenfte, key=lambda a: a.zeit_s)

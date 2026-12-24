@@ -32,6 +32,7 @@ from scipy.optimize import brentq, least_squares
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
+from raumakustik.filter import frequenzgang
 from raumakustik.geometrie import Material, Raum
 from raumakustik.luft import Luft
 from raumakustik.statistik import SABINE_KONSTANTE
@@ -713,15 +714,16 @@ def schalldruck_wellen(
     for q in quellen:
         anteile, rest = multipolanteile(q, f)
         pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
+        signal = 10 ** (pegel / 20) * frequenzgang(q.filter, f)
         # Bezogen auf den hoechsten Pegel: Messrauschen in leisen Baendern stoert nicht
-        rest = np.max(rest * 10 ** ((pegel - pegel.max()) / 20))
+        rest = np.max(rest * np.abs(signal)) / max(np.abs(signal).max(), 1e-300)
         if rest > 0.1:
             warnings.warn(
                 f"Richtcharakteristik ist zu fein fuer die FDTD, Rest bis {100 * rest:.0f} % "
                 "entfaellt",
                 stacklevel=2,
             )
-        signal = P_BEZUG_PA * 10 ** (pegel / 20) * np.exp(-2j * np.pi * f * q.verzoegerung_s)
+        signal = signal * P_BEZUG_PA * np.exp(-2j * np.pi * f * q.verzoegerung_s)
         signal = -signal if q.invertiert else signal
         ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
         summe = orte.setdefault(ort, [np.zeros(a.shape, dtype=complex) for a in anteile])

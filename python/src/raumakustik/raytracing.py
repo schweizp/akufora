@@ -18,6 +18,7 @@ from scipy.spatial.transform import Rotation
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
+from raumakustik.filter import bandenergie
 from raumakustik.geometrie import EPS_EBENE_M, Raum
 from raumakustik.luft import Luft
 from raumakustik.spiegelquellen import _anteile
@@ -237,7 +238,8 @@ def energie_zeit_kurve(
     verloren = 0
     for quelle in quellen:
         pegel = np.broadcast_to(quelle.pegel_1m_db, anzahl_baender) + quelle.verstaerkung_db
-        p1_quadrat = P_BEZUG_PA**2 * 10 ** (pegel / 10)
+        gang = bandenergie(quelle.filter)
+        p1_quadrat = P_BEZUG_PA**2 * 10 ** (pegel / 10) * gang
         for gruppe in range(streugruppen.shape[1]):
             teil = auswahl[zuordnung == gruppe]
             richtungen = _startrichtungen(strahlen, rng)
@@ -258,7 +260,7 @@ def energie_zeit_kurve(
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
                 ok = schritt < schritte
-                energie = np.abs(amplitude[np.ix_(hoerbar[ok], auswahl)]) ** 2
+                energie = np.abs(amplitude[np.ix_(hoerbar[ok], auswahl)]) ** 2 * gang[auswahl]
                 kurve[hoerbar[ok, None], schritt[ok, None], auswahl] += energie
 
     # Ohne hoerbare Spiegelquelle zaehlt der erste Zeitschritt mit Energie.

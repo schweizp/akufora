@@ -26,6 +26,7 @@ from scipy.io import wavfile
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import Quelle, _pruefe
 from raumakustik.fdtd import schalldruck_wellen
+from raumakustik.filter import frequenzgang
 from raumakustik.geometrie import Raum
 from raumakustik.luft import Luft
 from raumakustik.raytracing import EnergieZeitKurve, _dauer, energie_zeit_kurve
@@ -104,12 +105,13 @@ def _spiegelschall(quellen, punkte, raum, ordnung, frequenz_hz, luft) -> np.ndar
     mitten = exakte_mittenfrequenzen()
     summe = np.zeros((len(punkte), len(frequenz_hz)), dtype=complex)
     for quelle in quellen:
+        gang = frequenzgang(quelle.filter, frequenz_hz)
         for sq, amplitude, zeit in _anteile(quelle, punkte, raum, ordnung, mitten, luft):
             for p in np.flatnonzero(sq.sichtbar):
                 verlauf = terzwerte_bei(amplitude[p].real, frequenz_hz).astype(complex)
                 if np.any(amplitude[p].imag):
                     verlauf += 1j * terzwerte_bei(amplitude[p].imag, frequenz_hz)
-                summe[p] += verlauf * np.exp(-2j * np.pi * frequenz_hz * zeit[p])
+                summe[p] += gang * verlauf * np.exp(-2j * np.pi * frequenz_hz * zeit[p])
     return summe
 
 

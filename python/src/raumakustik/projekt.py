@@ -27,6 +27,7 @@ import numpy as np
 
 from raumakustik.benutzerdatenbank import _ersetze
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import zeichne_karte
@@ -290,6 +291,8 @@ class Projekt:
             daten = {"position_m": _zahlen(q.position_m), "pegel_1m_db": _zahlen(q.pegel_1m_db)}
             daten |= {k: float(getattr(q, k)) for k in _QUELLENWERTE}
             daten["invertiert"] = bool(q.invertiert)
+            if q.filter:  # sonst weglassen: Pruefsummen aelterer Projekte bleiben gueltig
+                daten["filter"] = [filter_als_json(f) for f in q.filter]
             for richtung, funktion in _RICHTUNGEN.items():
                 if q.richtcharakteristik is funktion:
                     daten["richtcharakteristik"] = richtung
@@ -348,6 +351,7 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
             q["richtcharakteristik"] = box.richtcharakteristik
         else:
             q["richtcharakteristik"] = _RICHTUNGEN[q["richtcharakteristik"]]
+        q["filter"] = [filter_aus_json(f) for f in q.get("filter", ())]
         quellen[name] = Quelle(**q)
     ergebnisse = {}
     if daten["ergebnisse"]:
