@@ -91,6 +91,24 @@ class Flaechenstatistik:
     ohne_wert: int
 
 
+def haeufigkeit(werte, grenzen: Sequence[float]) -> np.ndarray:
+    """Histogramm: Anteil aller Plaetze (0..1) je Stufe, Form (len(grenzen) + 1,).
+
+    Erster und letzter Eintrag sind die Anteile unter der untersten und ueber der obersten Grenze.
+    Werte auf einer Grenze zaehlen zur Stufe darueber, auf der obersten zur letzten Stufe. Plaetze
+    ohne Wert oder ohne Schall fehlen, die Summe liegt dann unter 1.
+    """
+    werte, grenzen = np.asarray(werte, dtype=float), np.asarray(grenzen, dtype=float)
+    if werte.ndim != 1 or len(werte) == 0:
+        raise ValueError("Histogramm braucht genau einen Wert je Platz")
+    if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
+        raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
+    gueltig = werte[np.isfinite(werte)]
+    stufe = np.searchsorted(grenzen, gueltig, side="right")
+    stufe[gueltig == grenzen[-1]] = len(grenzen) - 1
+    return np.bincount(stufe, minlength=len(grenzen) + 1) / len(werte)
+
+
 def flaechenstatistik(werte, ziel: Sequence[float] | None = None) -> Flaechenstatistik:
     """Statistik der Werte (P,); ziel: untere und obere Grenze, beide eingeschlossen."""
     werte = np.asarray(werte, dtype=float)

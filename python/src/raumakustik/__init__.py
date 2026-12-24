@@ -44,7 +44,12 @@ from raumakustik.materialien import (
 )
 from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
-from raumakustik.publikum import Flaechenstatistik, Publikumsflaeche, flaechenstatistik
+from raumakustik.publikum import (
+    Flaechenstatistik,
+    Publikumsflaeche,
+    flaechenstatistik,
+    haeufigkeit,
+)
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.richtbild import zeichne_ballon, zeichne_polar
 from raumakustik.schnitt import Schnittebene
@@ -96,6 +101,7 @@ __all__ = [
     "energie_zeit_kurve",
     "extrusion",
     "flaechenstatistik",
+    "haeufigkeit",
     "kennwerte",
     "kugel",
     "kurve_aus_impulsantworten",

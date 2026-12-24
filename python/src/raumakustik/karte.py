@@ -5,6 +5,7 @@ Braucht matplotlib (freie, PSF-aehnliche Lizenz), Extra "karte".
 """
 
 from collections.abc import Mapping, Sequence
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -18,13 +19,15 @@ from raumakustik.farbskala import (
     farbzuordnung,
 )
 from raumakustik.geometrie import Raum
-from raumakustik.publikum import Publikumsflaeche, flaechenstatistik
+from raumakustik.publikum import Publikumsflaeche, flaechenstatistik, haeufigkeit
 from raumakustik.schnitt import Schnittraster
 from raumakustik.texte import uebersetze, zahlentext
 
 MAX_STUFEN = 8
 ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
+_BALKEN = "#8c8c8c"
+LEGENDE_INCH = 0.18  # Breite des Farbbalkens
 
 
 def _dezimal(wert: float, stellen: int) -> str:
@@ -128,6 +131,41 @@ class Einfaerbung:
                 loc="upper left", bbox_to_anchor=(0, band_y), ncols=spalten, frameon=False,
                 borderaxespad=0, fontsize=9, labelcolor=_NEBENTEXT, handlelength=1.2,
             )  # fmt: skip
+        return legende.ax
+
+
+def _zeichne_histogramm(achse, werte, grenzen: np.ndarray, streuung: str, legende_inch: float):
+    """Anteil der Plaetze je Farbstufe als Balken neben dem Farbbalken (Achse der Legende)."""
+    from matplotlib.patches import Rectangle
+
+    links, laenge = 1 + 0.55 / legende_inch, 0.8 / legende_inch  # Einheit: Breite der Legende
+    anteile = haeufigkeit(werte, grenzen)
+    hoehen = [(von, bis, achse.get_yaxis_transform()) for von, bis in pairwise(grenzen)]
+    # Werte ausserhalb der Skala stehen neben den Pfeilen des Farbbalkens
+    hoehen = [(-0.05, 0.0, achse.transAxes), *hoehen, (1.0, 1.05, achse.transAxes)]
+    for anteil, (von, bis, lage) in zip(anteile, hoehen, strict=True):
+        if anteil == 0:
+            continue
+        balken = anteil / anteile.max() * laenge
+        achse.add_patch(
+            Rectangle(
+                (links, von), balken, bis - von, transform=lage, clip_on=False,
+                facecolor=_BALKEN, edgecolor="white", linewidth=1.5,
+            )
+        )  # fmt: skip
+        prozent = _dezimal(100 * anteil, 0) if anteil >= 0.005 else "<1"
+        achse.annotate(
+            f"{prozent} %", (links + balken, (von + bis) / 2), (3, 0), xycoords=lage,
+            textcoords="offset points", va="center", fontsize=8, color=_NEBENTEXT,
+        )  # fmt: skip
+    for text, y, abstand, seite in (
+        (uebersetze("Anteil der Fläche"), 1.05 if anteile[-1] else 1, 6, "bottom"),
+        (uebersetze("Standardabweichung\n{wert}", wert=streuung), -0.05, -6, "top"),
+    ):
+        achse.annotate(
+            text, (links, y), (0, abstand), xycoords="axes fraction", va=seite,
+            textcoords="offset points", fontsize=9, color=_NEBENTEXT,
+        )  # fmt: skip
 
 
 def zeichne_karte(
@@ -146,6 +184,7 @@ def zeichne_karte(
     isolinien: bool | Sequence[float] = False,
     ziel: Sequence[float] | None = None,
     toleranzband: Toleranzband | None = None,
+    histogramm: bool = False,
 ):
     """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
@@ -167,6 +206,7 @@ def zeichne_karte(
         sind schraffiert, der Anteil im Ziel steht unter dem Titel.
     toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
         dem Titel. Auch zusammen mit ziel moeglich.
+    histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
     """
     try:
         from matplotlib.collections import LineCollection, PolyCollection
@@ -313,7 +353,10 @@ def zeichne_karte(
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
-    farben.zeichne_legende(achse, 0.18 / max(breite, 4), -0.55 / hoehe)
+    legende = farben.zeichne_legende(achse, LEGENDE_INCH / max(breite, 4), -0.55 / hoehe)
+    if histogramm:
+        streuung = _dezimal(zahlen.standardabweichung, stellen) + e
+        _zeichne_histogramm(legende, werte, grenzen, streuung, LEGENDE_INCH)
     bild.savefig(pfad, bbox_inches="tight")
 
 

@@ -53,13 +53,13 @@ entfernt enden lassen und einen großen Radius wählen, sonst `strahlen` erhöhe
 
 ## Größen
 
-`groesse` wählt den Kennwert, `band_hz` eine Terz. Ohne `band_hz` gilt das Mittel der Oktaven 500 Hz und
-1 kHz wie in ISO 3382-1. Beides gibt es auch in `zeichne_differenz`, `zeichne_ansicht` und
+`groesse` wählt den Kennwert, `band_hz` eine Terz oder einen [Bereich](#frequenzbereich-und-bewertung).
+Ohne `band_hz` gilt das Mittel der Oktaven 500 Hz und 1 kHz wie in ISO 3382-1. Beides gibt es auch in `zeichne_differenz`, `zeichne_ansicht` und
 `exportiere_gltf`; `kartenwerte` liefert die Zahlen.
 
 | `groesse` | Bedeutung | Einheit |
 | --- | --- | --- |
-| `"pegel"` | Pegel der Terz, ohne `band_hz` der Summenpegel in dB(A) | dB |
+| `"pegel"` | Pegel der Terz oder des Bereichs, ohne `band_hz` der Summenpegel in dB(A) | dB |
 | `"t20"`, `"t30"`, `"edt"` | Nachhallzeit, frühe Abklingzeit | s |
 | `"c50"`, `"c80"`, `"d50"` | Klarheit für Sprache und Musik, Deutlichkeit (0 bis 1) | dB, dB, – |
 | `"ts"` | Schwerpunktzeit | ms |
@@ -75,6 +75,23 @@ Freien erzeugt. Es hängt nicht davon ab, wie laut die Box eingestellt ist. Es g
 Quelle, also vorher `projekt.solo("Links")` und neu rechnen. Zum Vergleich mit Messungen oder
 Richtwerten eine ungerichtete Quelle nehmen, wie es die Norm verlangt: Eine Box, die aufs Publikum
 zielt, ergibt dort höhere Werte.
+
+### Frequenzbereich und Bewertung
+
+```python
+projekt.zeichne_karte("Direktschall", "sub.png", band_hz=(40, 100))       # Subwoofer, unbewertet
+projekt.zeichne_karte("Direktschall", "summe.png", bewertung="Z")         # alle Terzen, unbewertet
+projekt.zeichne_karte("Nachhall", "c80.png", groesse="c80", band_hz=(500, 4000))
+```
+
+- `band_hz=(40, 100)` nennt die unterste und die oberste Terz, beide zählen mit. Der Bereich reicht also
+  von der Untergrenze der 40-Hz-Terz bis zur Obergrenze der 100-Hz-Terz.
+- **Pegel:** Summe der Terzen. `bewertung="A"` oder `"Z"` (unbewertet) gilt nur für den Pegel. Ohne Angabe
+  ist der Summenpegel A-bewertet, mit `band_hz` und bei Wellenrechnungen unbewertet.
+- **Andere Kennwerte:** Mittel der Terzwerte. Alle Terzen zählen gleich, auch wenn die Box in einer
+  davon leiser ist.
+- Wellenrechnungen reichen nur bis zu ihrer höchsten Frequenz. Einen Bereich darüber hinaus lehnt das
+  Programm ab.
 
 ## Sprachverständlichkeit mit Störgeräusch
 
@@ -181,6 +198,9 @@ matplotlib: `pip install "raumakustik[karte]"`.
   Einseitig: `ziel=(0.5, float("inf"))`, zum Beispiel für STI ab 0,5.
 - `toleranzband=Toleranzband(92, unter=3, ueber=1)` färbt alle Plätze von 89 bis 93 dB einheitlich,
   siehe unten.
+- `histogramm=True` zeigt neben der Legende, wie viel der Fläche in jede Farbstufe fällt, darunter die
+  Standardabweichung. Was über oder unter der Skala liegt, steht am Pfeil. Als Zahlen:
+  `haeufigkeit(pegel, [81, 84, 87, 90])`.
 - Graue Plätze mit Kreuzen haben keinen Wert, etwa weil T30 nicht auswertbar ist.
 - Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
 - Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.

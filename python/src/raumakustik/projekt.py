@@ -45,7 +45,7 @@ from raumakustik.farbskala import als_json as farbskala_als_json
 from raumakustik.fdtd import Wellenfeld, wellenfeld
 from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
-from raumakustik.groessen import beschrifte, kurvenwerte
+from raumakustik.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
 from raumakustik.groessen import groesse as finde_groesse
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import _dezimal, zeichne_differenz, zeichne_karte
@@ -61,7 +61,7 @@ from raumakustik.schnitt import Schnittebene, Schnittraster
 from raumakustik.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
 from raumakustik.sprache import Sprachsituation, sprachpegel_dba
 from raumakustik.texte import uebersetze, zahlentext
-from raumakustik.wege import Weg, band, waehle_wege
+from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
 VERSION = 1
@@ -296,13 +296,14 @@ class Projekt:
         titel: str | None = None,
         farbskala: Farbskala | str | None = None,
         groesse: str | None = None,
-        band_hz: float | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
         **angaben,
     ):
         """Karte zu einem Ergebnis auf Publikumsflaeche oder Schnittebene, mit Raum und Quellen.
 
-        groesse, band_hz: wie bei `kartenwerte`; ohne Angabe der A-bewertete Summenpegel, beim
-        Verfahren "wellen" der unbewertete.
+        groesse, band_hz, bewertung: wie bei `kartenwerte`; ohne Angabe der A-bewertete
+        Summenpegel, beim Verfahren "wellen" der unbewertete.
         werte: stattdessen eigene Werte, einer je Platz.
         farbskala: eine Farbskala oder der Name einer vordefinierten oder eigenen,
         ohne Angabe die des Projekts. Eigene uebernimmt das Projekt, damit die Karte auf jedem
@@ -311,13 +312,13 @@ class Projekt:
         e = self._kartenergebnis(ergebnis)
         name = e.flaeche or e.schnitt
         if werte is None:
-            werte, was, vorgaben = self._werte(e, groesse, band_hz)
+            werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
             titel = titel or f"{name}: {ergebnis}, {was}"
             if groesse and finde_groesse(groesse).hoechstens is not None:
                 vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
             angaben = {**_mit_stellen(vorgaben), **angaben}
-        elif groesse is not None or band_hz is not None:
-            raise ValueError("Entweder werte oder groesse und band_hz angeben")
+        elif not (groesse is None and band_hz is None and bewertung is None):
+            raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
         zeichne_karte(
             self._ort(e.flaeche, e.schnitt),
             werte,
@@ -334,14 +335,15 @@ class Projekt:
         pfad: str | Path,
         groesse: Callable | str | None = None,
         titel: str | None = None,
-        band_hz: float | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
         **angaben,
     ):
         """Karte: Ergebnis dieses Projekts minus das gleichnamige einer Variante (`vergleich`).
 
         Beide muessen aktuell und fuer dieselben Plaetze gerechnet sein.
-        groesse, band_hz: wie bei `kartenwerte`; groesse auch als Funktion, die aus den Daten
-            eines Ergebnisses einen Wert je Platz macht. Ohne Angabe der Summenpegel.
+        groesse, band_hz, bewertung: wie bei `kartenwerte`; groesse auch als Funktion, die
+            aus den Daten eines Ergebnisses einen Wert je Platz macht. Ohne Angabe der Summenpegel.
         angaben: Stufe, Einheit usw. wie bei `karte.zeichne_differenz`.
         """
         e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
@@ -349,9 +351,9 @@ class Projekt:
         andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
         if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
             raise ValueError("Die Varianten haben verschiedene Plaetze")
-        werte, was, vorgaben = self._werte(e, groesse, band_hz)
-        gegen = vergleich._werte(anderes, groesse, band_hz)[0]
-        if groesse is None and band_hz is None:
+        werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+        gegen = vergleich._werte(anderes, groesse, band_hz, bewertung)[0]
+        if groesse is None and band_hz is None and bewertung is None:
             was = was.split(", ")[0]
         if groesse == "sti" and self.sprache != vergleich.sprache:
             was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
@@ -378,7 +380,11 @@ class Projekt:
         )
 
     def kartenwerte(
-        self, ergebnis: str, groesse: str = "pegel", band_hz: float | None = None
+        self,
+        ergebnis: str,
+        groesse: str = "pegel",
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
     ) -> np.ndarray:
         """Eine Groesse je Platz eines Ergebnisses, Form (P,).
 
@@ -387,33 +393,38 @@ class Projekt:
             "echo_sprache" oder "echo_musik" (siehe `echo.echo_kriterium`, Karten schraffieren
             Plaetze mit hoerbarem Echo). Alle ausser dem Pegel brauchen ein Ergebnis mit
             "energie_zeit_kurve" oder "impulsantwort".
-        band_hz: Nennfrequenz einer Terz. Ohne Angabe das Mittel der Oktaven 500 Hz und 1 kHz,
-            beim Pegel der Summenpegel.
+        band_hz: Nennfrequenz einer Terz oder unterste und oberste Terz eines Bereichs, etwa
+            (63, 125): beim Pegel die Energiesumme, sonst das Mittel der Terzwerte. Ohne Angabe das
+            Mittel der Oktaven 500 Hz und 1 kHz, beim Pegel der Summenpegel.
+        bewertung: "A" oder "Z" (unbewertet) fuer den Pegel. Ohne Angabe A beim Summenpegel und Z
+            mit band_hz oder beim Verfahren "wellen".
         """
         self._pruefe_aktuell(ergebnis)
-        return self._werte(self.ergebnisse[ergebnis], groesse, band_hz)[0]
+        return self._werte(self.ergebnisse[ergebnis], groesse, band_hz, bewertung)[0]
 
-    def _werte(self, e: Ergebnis, groesse, band_hz) -> tuple[np.ndarray, str, dict]:
+    def _werte(self, e: Ergebnis, groesse, band_hz, bewertung=None) -> tuple[np.ndarray, str, dict]:
         """Werte je Platz, ihre Beschriftung und Vorgaben fuer Einheit und Stufe."""
         if callable(groesse):
-            if band_hz is not None:
-                raise ValueError("band_hz gilt nicht fuer eine eigene Funktion")
+            if band_hz is not None or bewertung is not None:
+                raise ValueError("band_hz und bewertung gelten nicht fuer eine eigene Funktion")
             return groesse(e.daten), "", {}
         groesse = groesse or "pegel"
         art = finde_groesse(groesse)
-        if groesse == "pegel" and band_hz is None:
+        if bewertung is not None and groesse != "pegel":
+            raise ValueError("bewertung gilt nur fuer den Pegel")
+        if groesse == "pegel" and band_hz is None and bewertung is None:
             return *_summenpegel(e), {}
         if groesse == "pegel":
-            werte = e.daten.terzpegel_db()[:, band(band_hz)]
+            werte, text = pegel_im_bereich(e.daten.terzpegel_db(), band_hz, bewertung or "Z")
         elif art.echo:
             if band_hz is not None:
                 raise ValueError("Das Echo-Kriterium hat ein festes Frequenzband, ohne band_hz")
-            werte = self._echos(e, art.echo)[0]
+            werte, text = self._echos(e, art.echo)[0], beschrifte(groesse, None, self.sprache)
         else:
             alle = _energiekurve(e.daten, slice(None))
             quellen = list(self.aktive_quellen().values())
             werte = kurvenwerte(alle, groesse, band_hz, quellen, self.sprache)
-        text = beschrifte(groesse, band_hz, self.sprache)
+            text = beschrifte(groesse, band_hz, self.sprache)
         if not np.isfinite(werte).any():
             raise ValueError(f"{text}: an keinem Platz auswertbar")
         return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
@@ -545,14 +556,15 @@ class Projekt:
         plaetze: bool | Sequence[str] = False,
         titel: str | None = None,
         farbskala: Farbskala | str | None = None,
-        band_hz: float | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
         **angaben,
     ):
         """3D-Ansicht des Raums mit aktiven Quellen und Karten.
 
         ergebnisse: Namen von Ergebnissen auf Publikumsflaechen oder Schnittebenen; alle teilen
             eine Farbskala. Uebrige Publikumsflaechen erscheinen als Umriss.
-        groesse, band_hz: wie bei `zeichne_differenz`, ohne Angabe der Summenpegel.
+        groesse, band_hz, bewertung: wie bei `zeichne_differenz`, ohne Angabe der Summenpegel.
         von_platz: Blick von diesem Hoerplatz, ohne blickziel_m zur Mitte der aktiven Quellen.
         plaetze: Hoerplaetze einzeichnen, alle oder die genannten.
         farbskala: wie bei `zeichne_karte`.
@@ -562,7 +574,9 @@ class Projekt:
         if self.raum is None:
             raise ValueError("Eine 3D-Ansicht braucht einen Raum")
         quellen = self.aktive_quellen()
-        flaechen, _, unterzeile, vorgaben = self._karten_im_raum(ergebnisse, groesse, band_hz)
+        flaechen, _, unterzeile, vorgaben = self._karten_im_raum(
+            ergebnisse, groesse, band_hz, bewertung
+        )
         if von_platz is not None:
             if von_platz not in self.punkte_m:
                 raise ValueError(f"Hoerplatz '{von_platz}' gibt es nicht")
@@ -592,7 +606,8 @@ class Projekt:
         plaetze: bool | Sequence[str] = True,
         titel: str | None = None,
         farbskala: Farbskala | str | None = None,
-        band_hz: float | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
         **angaben,
     ):
         """3D-Modell zum Drehen und Zoomen in anderen Programmen, als .glb-Datei.
@@ -602,7 +617,9 @@ class Projekt:
         """
         if self.raum is None:
             raise ValueError("Ein 3D-Modell braucht einen Raum")
-        flaechen, namen, unterzeile, vorgaben = self._karten_im_raum(ergebnisse, groesse, band_hz)
+        flaechen, namen, unterzeile, vorgaben = self._karten_im_raum(
+            ergebnisse, groesse, band_hz, bewertung
+        )
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
@@ -650,7 +667,7 @@ class Projekt:
         exportiere_sofa(self, ergebnis, pfad, **angaben)
 
     def _karten_im_raum(
-        self, ergebnisse: str | Sequence[str], groesse: Callable | str | None, band_hz: float | None
+        self, ergebnisse: str | Sequence[str], groesse, band_hz, bewertung
     ) -> tuple[list[tuple], list[str], str, dict]:
         """Flaechen mit Werten (None ohne Ergebnis), ihre Namen, Beschriftung und Vorgaben."""
         ergebnisse = [ergebnisse] if isinstance(ergebnisse, str) else list(ergebnisse)
@@ -661,7 +678,7 @@ class Projekt:
             ort = (e.flaeche, e.schnitt)
             if ort in orte:
                 raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
-            werte, text, vorgaben = self._werte(e, groesse, band_hz)
+            werte, text, vorgaben = self._werte(e, groesse, band_hz, bewertung)
             was |= {text} if text else set()
             orte[ort] = (self._ort(*ort), werte)
         if len(was) > 1:

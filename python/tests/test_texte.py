@@ -53,6 +53,7 @@ def test_jeder_text_ist_uebersetzt():
         *(text for text, _ in report._ANGABEN.values()),
         *(text for liste in report._GRENZEN.values() for text in liste),
         *report._ALLGEMEIN,
+        *("Pegel dB(A)", "Pegel unbewertet"),
         *("Direktschall", "1. Ordnung", "2. Ordnung", "ab 3. Ordnung"),
         *("Kugel (ideal)", "Niere (ideal)", "eigene Richtcharakteristik"),
     ]
@@ -174,6 +175,7 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         for grenzen in ((80, np.inf), (-np.inf, 90)):
             projekt.zeichne_karte("Direct", ziel, ziel=grenzen)
         projekt.zeichne_karte("Direct", ziel, band_hz=1000)
+        projekt.zeichne_karte("Direct", ziel, band_hz=(63, 125), histogramm=True)
         projekt.zeichne_ankunftszeit(ziel, "Stalls")
         projekt.zeichne_ankunftszeit(ziel, schnitt="Oblique", quellen="Sub", bezug="Left")
         projekt.solo("Left")
@@ -181,6 +183,7 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         for groesse in ("g", "ts", "sti", "echo_sprache"):
             projekt.zeichne_karte("Decay", ziel, groesse=groesse)
         projekt.zeichne_ansicht(ziel, "Decay", "g", band_hz=1000)
+        projekt.zeichne_karte("Decay", ziel, groesse="c80", band_hz=(500, 2000))
         projekt.quellen["Turned"] = Quelle((1, 4, 3), richtcharakteristik=nach_oben)
         projekt.zeichne_ballon("Turned", ziel)
         projekt.zeichne_polar("Turned", ziel)

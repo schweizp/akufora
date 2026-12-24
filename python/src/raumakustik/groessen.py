@@ -10,9 +10,9 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from raumakustik.abstrahlung import freifeldpegel_10m_db
-from raumakustik.baender import oktavenergie
+from raumakustik.baender import TERZ_MITTENFREQUENZEN, oktavenergie
 from raumakustik.diagramm import _hertz
-from raumakustik.direktschall import Quelle
+from raumakustik.direktschall import Quelle, summenpegel
 from raumakustik.echo import ARTEN
 from raumakustik.kennwerte import kennwerte
 from raumakustik.raytracing import EnergieZeitKurve
@@ -66,6 +66,50 @@ GROESSEN = {
 }
 
 
+Frequenzwahl = float | Sequence[float]  # eine Terz oder unterste und oberste Terz
+
+
+def terzen(band_hz: Frequenzwahl) -> slice:
+    """Nummern der Terzen einer Nennfrequenz oder eines Bereichs (von, bis), beide inbegriffen."""
+    if np.ndim(band_hz) == 0:
+        return slice(band(band_hz), band(band_hz) + 1)
+    if len(band_hz) != 2 or band_hz[0] >= band_hz[1]:
+        raise ValueError("Ein Frequenzbereich braucht die unterste und die oberste Terz")
+    return slice(band(band_hz[0]), band(band_hz[1]) + 1)
+
+
+def beschrifte_terzen(band_hz: Frequenzwahl) -> str:
+    if np.ndim(band_hz) == 0:
+        return uebersetze("Terz {band}Hz", band=_hertz(band_hz))
+    von, bis = band_hz
+    return uebersetze("Terzen {von}Hz bis {bis}Hz", von=_hertz(von), bis=_hertz(bis))
+
+
+def pegel_im_bereich(
+    terzpegel_db, band_hz: Frequenzwahl | None, bewertung: str
+) -> tuple[np.ndarray, str]:
+    """Energiesumme (P,) der gewaehlten Terzen in dB, "A"- oder "Z"-bewertet, und Beschriftung.
+
+    Ohne band_hz zaehlen alle gerechneten Terzen. nan, wenn eine gewaehlte Terz nicht gerechnet ist.
+    """
+    if bewertung not in {"A", "Z"}:
+        raise ValueError("Bewertung muss 'A' oder 'Z' sein")
+    pegel = np.asarray(terzpegel_db, dtype=float)
+    if band_hz is None:
+        nummern = np.flatnonzero(~np.isnan(pegel).all(axis=0))
+        if len(nummern) == 0:
+            raise ValueError("Keine Terz ist gerechnet")
+        auswahl = slice(nummern[0], nummern[-1] + 1)
+        wo = beschrifte_terzen([TERZ_MITTENFREQUENZEN[nummern[i]] for i in (0, -1)])
+    else:
+        auswahl, wo = terzen(band_hz), beschrifte_terzen(band_hz)
+    ausserhalb = np.ones(pegel.shape[1], dtype=bool)
+    ausserhalb[auswahl] = False
+    werte = summenpegel(np.where(ausserhalb, -np.inf, pegel), bewertung)
+    name = "Pegel dB(A)" if bewertung == "A" else "Pegel unbewertet"
+    return werte, f"{uebersetze(name)}, {wo}"
+
+
 def groesse(name: str) -> Groesse:
     if name not in GROESSEN:
         raise ValueError(f"Groesse '{name}' gibt es nicht: {', '.join(GROESSEN)}")
@@ -86,13 +130,16 @@ def beschrifte_sti(situation: Sprachsituation) -> str:
     return text + uebersetze(", Störgeräusch {pegel} dB(A)", pegel=pegel)
 
 
-def beschrifte(name: str, band_hz: float | None, situation: Sprachsituation) -> str:
+def beschrifte(name: str, band_hz: Frequenzwahl | None, situation: Sprachsituation) -> str:
     """Name mit Frequenz, etwa "C80, Terz 1 kHz"."""
     if name == "sti":
         return beschrifte_sti(situation)
     text = uebersetze(groesse(name).name)
     if band_hz is not None:
-        return f"{text}, " + uebersetze("Terz {band}Hz", band=_hertz(band_hz))
+        wo = beschrifte_terzen(band_hz)
+        if np.ndim(band_hz):
+            return uebersetze("{groesse}, Mittel der {terzen}", groesse=text, terzen=wo)
+        return f"{text}, {wo}"
     if name == "sprachpegel" or groesse(name).echo:
         return text
     return uebersetze("{groesse}, Mittel 500 Hz und 1 kHz", groesse=text)
@@ -111,11 +158,14 @@ def staerkemass_db(terzpegel_db, quelle: Quelle) -> np.ndarray:
 def kurvenwerte(
     kurve: EnergieZeitKurve,
     name: str,
-    band_hz: float | None,
+    band_hz: Frequenzwahl | None,
     quellen: Sequence[Quelle],
     situation: Sprachsituation | None = None,
 ) -> np.ndarray:
-    """Werte je Platz (P,) aus Energie-Zeit-Kurven; nan, wo nicht auswertbar."""
+    """Werte je Platz (P,) aus Energie-Zeit-Kurven; nan, wo nicht auswertbar.
+
+    Bei einem Frequenzbereich das Mittel der Terzwerte, so wie ISO 3382-1 Oktavwerte mittelt.
+    """
     g = groesse(name)
     if name in {"sti", "sprachpegel"}:
         if band_hz is not None:
@@ -134,14 +184,13 @@ def kurvenwerte(
         raise ValueError(f"'{name}' ist kein Kennwert einer Energie-Zeit-Kurve")
     if band_hz is None:
         return g.faktor * mittelwerte(kurve)[g.feld]
-    nr = band(band_hz)
-    teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., nr : nr + 1])
-    return g.faktor * getattr(kennwerte(teil), g.feld)[:, 0]
+    teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., terzen(band_hz)])
+    return g.faktor * getattr(kennwerte(teil), g.feld).mean(axis=1)
 
 
-def _staerke(kurve: EnergieZeitKurve, quelle: Quelle, band_hz: float | None) -> np.ndarray:
+def _staerke(kurve: EnergieZeitKurve, quelle: Quelle, band_hz: Frequenzwahl | None) -> np.ndarray:
     if band_hz is not None:
-        werte = staerkemass_db(kurve.terzpegel_db(), quelle)[:, band(band_hz)]
+        werte = staerkemass_db(kurve.terzpegel_db(), quelle)[:, terzen(band_hz)].mean(axis=1)
     else:
         # Verhaeltnis je Oktave, danach Mittel der beiden dB-Werte
         platz = 10 ** (kurve.terzpegel_db() / 10)
