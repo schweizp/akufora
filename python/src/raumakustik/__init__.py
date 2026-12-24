@@ -11,6 +11,12 @@ from raumakustik.import_sofa import Lautsprecher, lade_sofa
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.luft import Luft
+from raumakustik.materialien import (
+    Eintrag,
+    Materialdatenbank,
+    lade_materialien,
+    lade_materialien_csv,
+)
 from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.spiegelquellen import (
@@ -28,12 +34,14 @@ from raumakustik.statistik import (
 )
 
 __all__ = [
+    "Eintrag",
     "EnergieZeitKurve",
     "Impulsantwort",
     "Kennwerte",
     "Lautsprecher",
     "Luft",
     "Material",
+    "Materialdatenbank",
     "Polygon",
     "Quelle",
     "Raum",
@@ -45,6 +53,8 @@ __all__ = [
     "kennwerte",
     "kugel",
     "kurve_aus_impulsantworten",
+    "lade_materialien",
+    "lade_materialien_csv",
     "lade_obj",
     "lade_skp",
     "lade_sofa",

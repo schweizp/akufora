@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Materialdatenbank mit Herkunft je Eintrag (Pflichtenheft F04).
+
+Mitgeliefert ist `daten/materialien.json`, nur aus offenen Quellen. Eigene Daten und Herstellerdaten
+importiert der Nutzer, im selben Format oder als CSV.
+Messwerte bleiben, wie sie in der Quelle stehen, in Terzen oder Oktaven und auch ueber 1 (im
+Hallraum nach ISO 354 moeglich). Erst `Eintrag.material` rechnet auf 28 Terzen um.
+"""
+
+import csv
+import json
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
+from importlib import resources
+from pathlib import Path
+
+import numpy as np
+
+from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
+from raumakustik.geometrie import Material
+
+FORMAT = "raumakustik-materialien"
+VERSION = 1
+# Frei haengende Platten absorbieren auf beiden Seiten und kommen, bezogen auf eine Seite, bis
+# knapp 2. Darueber ist es kein Absorptionsgrad, sondern ein Fehler oder eine Flaeche.
+ALPHA_MAX = 2.0
+
+#: Annahmen, wenn die Quelle keinen Streugrad nennt (Pflichtenheft, Abschnitt Materialien);
+#: Publikum nach Vorlaender, Auralization (2008), "Theatre Audience", Oktaven 125 Hz bis 8 kHz
+STREUGRAD_GLATT = 0.05
+STREUGRAD_PUBLIKUM = dict(
+    zip((125, 250, 500, 1000, 2000, 4000, 8000), (0.3, 0.5, 0.6, 0.6, 0.7, 0.7, 0.7), strict=True)
+)
+KATEGORIE_PUBLIKUM = "Publikum und Bestuhlung"
+
+_IMPORTANGABEN = ("hersteller", "originaldatei", "version", "importdatum")
+
+
+def _terzwerte(werte: Mapping[float, float]) -> np.ndarray:
+    """Umrechnung auf 28 Terzen, linear ueber log(f); ausserhalb gilt der Randwert."""
+    nenn = np.array(TERZ_MITTENFREQUENZEN)
+    # Nennfrequenz -> exakte Mittenfrequenz, damit Terzwerte unveraendert bleiben
+    f = [exakte_mittenfrequenzen()[np.argmin(np.abs(np.log(nenn / x)))] for x in sorted(werte)]
+    alpha = [werte[x] for x in sorted(werte)]
+    return np.interp(np.log(exakte_mittenfrequenzen()), np.log(f), alpha)
+
+
+@dataclass(frozen=True)
+class Eintrag:
+    """Ein Material mit Messwerten je Nennfrequenz und Quellenangabe.
+
+    hersteller, originaldatei, version, importdatum (JJJJ-MM-TT): Herkunft importierter Daten,
+        leer bei der mitgelieferten Datenbank.
+    """
+
+    kennung: str
+    name: str
+    kategorie: str
+    absorptionsgrad: Mapping[float, float]
+    herkunft: str
+    streugrad: Mapping[float, float] = field(default_factory=dict)
+    bemerkung: str = ""
+    hersteller: str = ""
+    originaldatei: str = ""
+    version: str = ""
+    importdatum: str = ""
+
+    def __post_init__(self):
+        for angabe in ("kennung", "name", "herkunft"):
+            if not str(getattr(self, angabe)).strip():
+                raise ValueError(f"Material '{self.kennung or self.name}': {angabe} fehlt")
+        if self.importdatum:
+            date.fromisoformat(self.importdatum)
+        if not self.absorptionsgrad:
+            raise ValueError(f"Material '{self.kennung}': Absorptionsgrad fehlt")
+        for werte, grenze in ((self.absorptionsgrad, ALPHA_MAX), (self.streugrad, 1.0)):
+            for frequenz, wert in werte.items():
+                if frequenz not in TERZ_MITTENFREQUENZEN:
+                    raise ValueError(f"Material '{self.kennung}': {frequenz} Hz ist keine Terz")
+                if not 0 <= wert <= grenze:
+                    raise ValueError(
+                        f"Material '{self.kennung}': Wert {wert} bei {frequenz} Hz ausserhalb "
+                        f"von 0 bis {grenze}"
+                    )
+
+    @property
+    def bereich_hz(self) -> tuple[float, float]:
+        """Gemessener Bereich; ausserhalb gilt in `material` der Randwert."""
+        return min(self.absorptionsgrad), max(self.absorptionsgrad)
+
+    def material(self, streugrad: float | Sequence[float] | None = None) -> Material:
+        """Material fuer die Rechnung, Absorptionsgrad auf 1 begrenzt.
+
+        streugrad: ohne Angabe der Wert der Quelle, sonst eine Annahme nach der Kategorie: 0,05,
+            fuer Publikum und Bestuhlung 0,3 bis 0,7.
+        """
+        if streugrad is None:
+            if self.streugrad:
+                streugrad = _terzwerte(self.streugrad)
+            elif self.kategorie == KATEGORIE_PUBLIKUM:
+                streugrad = _terzwerte(STREUGRAD_PUBLIKUM)
+            else:
+                streugrad = STREUGRAD_GLATT
+        return Material(self.name, np.minimum(_terzwerte(self.absorptionsgrad), 1.0), streugrad)
+
+
+class Materialdatenbank(Mapping[str, Eintrag]):
+    """Eintraege nach Kennung; zwei Datenbanken lassen sich mit `|` verbinden."""
+
+    def __init__(self, eintraege: Sequence[Eintrag]):
+        self._eintraege: dict[str, Eintrag] = {}
+        for e in eintraege:
+            if e.kennung in self._eintraege:
+                raise ValueError(f"Kennung '{e.kennung}' kommt mehrfach vor")
+            self._eintraege[e.kennung] = e
+
+    def __getitem__(self, kennung: str) -> Eintrag:
+        return self._eintraege[kennung]
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._eintraege)
+
+    def __len__(self) -> int:
+        return len(self._eintraege)
+
+    def __or__(self, andere: "Materialdatenbank") -> "Materialdatenbank":
+        return Materialdatenbank([*self.values(), *andere.values()])
+
+    def suche(self, text: str = "", kategorie: str | None = None) -> list[Eintrag]:
+        """Eintraege, deren Name, Hersteller, Bemerkung oder Kennung alle Woerter enthaelt."""
+        woerter = text.casefold().split()
+        return [
+            e
+            for e in self.values()
+            if (kategorie is None or e.kategorie == kategorie)
+            and all(
+                w in f"{e.name} {e.hersteller} {e.bemerkung} {e.kennung}".casefold()
+                for w in woerter
+            )
+        ]
+
+    def speichere(self, pfad: str | Path):
+        """Schreibt das eigene JSON-Format, ein Eintrag je Zeile."""
+
+        def bloecke(e: Eintrag) -> dict:
+            daten = {"kennung": e.kennung, "name": e.name, "kategorie": e.kategorie}
+            daten["absorptionsgrad"] = {f"{f:g}": a for f, a in sorted(e.absorptionsgrad.items())}
+            if e.streugrad:
+                daten["streugrad"] = {f"{f:g}": s for f, s in sorted(e.streugrad.items())}
+            daten["herkunft"] = e.herkunft
+            for angabe in ("bemerkung", *_IMPORTANGABEN):
+                if getattr(e, angabe):
+                    daten[angabe] = getattr(e, angabe)
+            return daten
+
+        zeilen = ",\n".join(json.dumps(bloecke(e), ensure_ascii=False) for e in self.values())
+        kopf = f'"format": "{FORMAT}", "version": {VERSION}'
+        text = f'{{{kopf}, "materialien": [\n{zeilen}\n]}}\n'
+        Path(pfad).write_text(text, encoding="utf-8", newline="\n")
+
+
+def lade_materialien(pfad: str | Path | None = None) -> Materialdatenbank:
+    """Liest eine Datenbank (JSON); ohne Angabe die mitgelieferte."""
+    if pfad is None:
+        quelle = resources.files("raumakustik") / "daten" / "materialien.json"
+    else:
+        quelle = Path(pfad)
+    daten = json.loads(quelle.read_text(encoding="utf-8"))
+    if not isinstance(daten, dict) or daten.get("format") != FORMAT:
+        raise ValueError(f"{quelle} ist keine Materialdatenbank")
+    if daten["version"] > VERSION:
+        raise ValueError(f"Format {daten['version']} ist neuer als dieses Programm ({VERSION})")
+    eintraege = []
+    for d in daten["materialien"]:
+        for grad in ("absorptionsgrad", "streugrad"):
+            if grad in d:
+                d[grad] = {float(f): float(w) for f, w in d[grad].items()}
+        eintraege.append(Eintrag(**d))
+    return Materialdatenbank(eintraege)
+
+
+_CSV_ANGABEN = ("kennung", "name", "kategorie", "herkunft", "bemerkung", "hersteller", "version")
+
+
+def lade_materialien_csv(pfad: str | Path) -> Materialdatenbank:
+    """Liest eigene Materialien aus einer Tabelle (CSV aus Excel oder LibreOffice).
+
+    Spalten: kennung, name, kategorie, herkunft, bemerkung, hersteller, version und je Frequenz eine
+    Spalte mit der Nennfrequenz in Hz (z. B. 125) fuer den Absorptionsgrad, "s125" fuer den
+    Streugrad. Trennzeichen Semikolon oder Komma; Dezimalkomma nur mit Semikolon. Leere Felder
+    zaehlen als nicht gemessen. Dateiname und heutiges Datum werden je Eintrag gespeichert.
+    """
+    text = Path(pfad).read_text(encoding="utf-8-sig")
+    trenner = ";" if ";" in text.split("\n", 1)[0] else ","
+    eintraege = []
+    for nr, zeile in enumerate(csv.DictReader(text.splitlines(), delimiter=trenner), start=2):
+        angaben, absorption, streuung = {}, {}, {}
+        for spalte, wert in zeile.items():
+            spalte, wert = (spalte or "").strip().lower(), (wert or "").strip()
+            if spalte in _CSV_ANGABEN:
+                angaben[spalte] = wert
+            elif wert:
+                ziel = streuung if spalte.startswith("s") else absorption
+                try:
+                    frequenz = float(spalte.removeprefix("s").replace(",", "."))
+                    ziel[frequenz] = float(wert.replace(",", "."))
+                except ValueError:
+                    raise ValueError(f"Zeile {nr}, Spalte '{spalte}': '{wert}' ungueltig") from None
+        if not any(angaben.values()) and not absorption:
+            continue
+        angaben = {"kennung": "", "name": "", "kategorie": "", "herkunft": "", **angaben}
+        angaben |= {"originaldatei": Path(pfad).name, "importdatum": date.today().isoformat()}
+        eintraege.append(Eintrag(absorptionsgrad=absorption, streugrad=streuung, **angaben))
+    return Materialdatenbank(eintraege)

@@ -26,11 +26,15 @@ dev = [
   "jupyter",
   "openskp==1.11.0",  # wie Extra "skp"
   "sofar>=1.3",  # wie Extra "sofa"
+  "xlrd>=2.0",  # nur werkzeuge/baue_materialdatenbank.py (BSD)
   "pyroomacoustics>=0.11",  # nur Vergleichsrechnungen in den Tests (MIT)
 ]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+raumakustik = ["daten/*.json"]
 
 [tool.ruff]
 line-length = 100
