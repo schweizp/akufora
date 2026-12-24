@@ -66,5 +66,7 @@ es `Impulsantwort.pegel_db(1/24)` liefert.
 
 `Impulsantwort.terzpegel_db()` liefert Terzpegel, `Impulsantwort.energie_zeit_kurve()` die Eingabe für
 `kennwerte` und `sti`. Unter etwa 200 Hz weichen die Werte von denen des Ray Tracings ab, weil dort die
-Wellenrechnung gilt und einzelne Raummoden Pegel und Nachhallzeit bestimmen. In sehr schmalen
+Wellenrechnung gilt und einzelne Raummoden Pegel und Nachhallzeit bestimmen. Längere
+Nachhallzeiten als nach Sabine oder Ray Tracing sind dort normal, siehe
+[Validierung](validierung.md#warum-der-nachhall-im-bass-länger-ist-als-nach-sabine). In sehr schmalen
 Bändern schwankt die Nachhallzeit einer einzelnen Impulsantwort zusätzlich, wie bei einer Messung.

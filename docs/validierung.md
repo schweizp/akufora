@@ -1,6 +1,6 @@
 # Validierung mit gemessenen Räumen
 
-Stand: 23.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
+Stand: 24.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
 unter `python/tests`.
 
 ## Räume aus BRAS
@@ -82,8 +82,8 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
 | 250 Hz | 1,35 s | 1,54 s | 1,42 s | 1,2 dB | 0,51 |
 
 - **Das Ziel von 5 % wird im Bass nicht erreicht.** T20 ist mit „fitted“ im Mittel 20 % zu lang
-  (5 bis 32 %), mit „initial“ rund doppelt so lang wie gemessen. Auch Eyring ergibt mit „initial“
-  bis 160 Hz viel zu lange Zeiten: Diese Absorptionsgrade sind im Bass zu niedrig.
+  (5 bis 32 %), mit „initial“ rund doppelt so lang wie gemessen. Die Ursache sind die
+  Absorptionsgrade, nicht die FDTD (nächster Abschnitt).
 - Bei 50 und 63 Hz folgt die Pegelverteilung im Raum der Messung gut, darüber nur mäßig, bei 200 Hz
   gar nicht.
 - Die berechneten Resonanzen liegen rund 1 % zu tief (40 bis 175 Hz). Mit den früheren
@@ -93,6 +93,41 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
   Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Zu
   Maßen und Positionen siehe „Maße und Positionen in CR2“. Noch nicht geprüft: der Übergang vom
   Subwoofer zum Mitteltöner bei 177 Hz.
+
+### Warum der Nachhall im Bass länger ist als nach Sabine
+
+Dämpft die FDTD zu wenig? Für einen Quader mit absorbierenden Wänden gibt es eine exakte Lösung über
+gedämpfte Raummoden, ohne Gitter (`validierung/quadermoden.py`). T20, Mittel über 5 Punkte, FDTD mit
+8 Punkten je Wellenlänge bei 250 Hz:
+
+| Raum, Absorptionsgrad | Sabine | Ray Tracing | Rechnung | 31,5 Hz | 50 Hz | 80 Hz | 125 Hz | 200 Hz |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8,4 × 6,7 × 2,6 m, überall 0,06 | 2,05 s | 2,11 s | exakt | 2,74 s | 2,82 s | 2,93 s | 3,07 s | 2,46 s |
+| | | | FDTD | 2,74 s | 2,82 s | 2,96 s | 3,00 s | 2,57 s |
+| 18 × 12 × 6 m, überall 0,12 | 2,20 s | 2,19 s | exakt | 2,84 s | 3,07 s | 2,68 s | 2,65 s | 2,34 s |
+| | | | FDTD | 2,84 s | 3,09 s | 2,64 s | 2,51 s | 2,33 s |
+| 18 × 12 × 6 m, Boden 0,5, sonst 0,06 | 1,46 s | 2,13 s | exakt | 1,91 s | 1,83 s | 1,90 s | 1,89 s | 2,35 s |
+| | | | FDTD | 1,91 s | 1,83 s | 1,89 s | 1,71 s | 2,10 s |
+
+- **Die FDTD dämpft richtig:** Bis 100 Hz weicht T20 höchstens 2 % von der exakten Lösung ab. Darüber
+  sind es bei diesem groben Gitter bis 11 %. `test_fdtd_mit_absorbierenden_waenden` prüft das
+  Schallfeld bis 100 Hz auf 4 %.
+- **Der Unterschied zu Sabine ist physikalisch.** Eine Mode, die an einem Wandpaar nur entlangläuft,
+  verliert dort halb so viel Energie wie eine, die darauf trifft. Bei wenigen Moden je Terz bestimmen
+  diese langsamen den Nachhall. In gleichmäßig absorbierenden Quadern sind es 7 bis 56 %.
+- In echten Sälen mit schrägen Wänden, Einbauten und Streuung fällt der Unterschied vermutlich kleiner
+  aus. Quader sind der ungünstigste Fall.
+
+**Folge für CR2:** Mit „fitted“ ergibt die Eyring-Formel in allen acht Terzen von 50 bis 250 Hz die
+gemessene T20 (Verhältnis 0,96 bis 1,02). BRAS hat die Absorptionsgrade genau so aus der Messung
+zurückgerechnet. Eine richtige Wellenrechnung muss mit ihnen länger nachhallen. Die unabhängigen Werte
+„initial“ sind dagegen zu niedrig: Schon Eyring liegt mit ihnen von 50 bis 160 Hz 75 bis 135 % über
+der Messung.
+
+- CR2 taugt deshalb nicht als Nachweis für die Nachhallzeit im Bass, weder für noch gegen die FDTD.
+  Dafür braucht es eine eigene Messung mit unabhängig bestimmten Absorptionsgraden.
+- Absorptionsgrade, die mit Sabine oder Eyring aus einer gemessenen Nachhallzeit stammen, sind für die
+  Wellenrechnung im Bass zu niedrig.
 
 ### Frequenzabhängiger Absorptionsgrad in der FDTD
 
@@ -374,7 +409,7 @@ python validierung/bras.py CR4 initial 2000
 
 Der Bassbereich von CR2 dauert rund 4 Minuten je Materialsatz, mit `gemeinsam`, die Wandvarianten,
 die Maßprüfung, die Breitband-Antwort und die Gitterstreuung je 2 bis 4, die Übergangsfrequenz
-rund 15:
+rund 15, die Quadermoden rund 1:
 
 ```
 python validierung/bras_bass.py fitted 14
@@ -384,6 +419,7 @@ python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000
 python validierung/bras_uebergang.py fitted
 python validierung/gitterstreuung.py
+python validierung/quadermoden.py
 python validierung/reflektor.py
 python validierung/cardioid.py
 ```
