@@ -41,6 +41,8 @@ gleichzeitig aus zwei Programmen importieren.
 
 - `materialien.json`: wie die [mitgelieferte Materialdatenbank](materialien.md).
 - `lautsprecher/<kennung>.h5`: HDF5, ein Lautsprecher je Datei, rund 2 MB.
+- `farbskalen.json`: eigene [Farbskalen](publikum.md) für Karten.
+- `einstellungen.json`: Name der Standardfarbskala.
 
 | Inhalt der HDF5-Datei | Bedeutung |
 | --- | --- |

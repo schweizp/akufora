@@ -6,8 +6,11 @@ Liegt je Benutzer ausserhalb des Programmordners und getrennt von der mitgeliefe
 
     materialien.json          Format wie die mitgelieferte Datenbank
     lautsprecher/<kennung>.h5 ein Lautsprecher je Datei, siehe `speichere_lautsprecher`
+    farbskalen.json           eigene Farbskalen fuer Karten
+    einstellungen.json        Standardfarbskala
 """
 
+import json
 import os
 import re
 import sys
@@ -17,6 +20,13 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
+from raumakustik.farbskala import (
+    STANDARD,
+    VORDEFINIERT,
+    Farbskala,
+    lade_farbskalen,
+    speichere_farbskalen,
+)
 from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_sofa import lade_sofa
 from raumakustik.lautsprecher import (
@@ -55,6 +65,8 @@ class Benutzerdatenbank:
     def __init__(self, ordner: str | Path | None = None):
         self.ordner = benutzerordner() if ordner is None else Path(ordner)
         self._materialdatei = self.ordner / "materialien.json"
+        self._farbdatei = self.ordner / "farbskalen.json"
+        self._einstellungen = self.ordner / "einstellungen.json"
 
     # Materialien
 
@@ -162,6 +174,41 @@ class Benutzerdatenbank:
         if not pfad.exists():
             raise KeyError(kennung)
         pfad.unlink()
+
+    # Farbskalen
+
+    def farbskalen(self) -> dict[str, Farbskala]:
+        """Eigene Farbskalen nach Namen."""
+        return lade_farbskalen(self._farbdatei) if self._farbdatei.exists() else {}
+
+    def speichere_farbskala(self, skala: Farbskala, ersetzen: bool = False):
+        eigene = self.farbskalen()
+        if skala.name in eigene and not ersetzen:
+            raise ValueError(f"Farbskala '{skala.name}' gibt es schon, ersetzen=True angeben")
+        eigene[skala.name] = skala
+        _ersetze(self._farbdatei, lambda datei: speichere_farbskalen(eigene, datei))
+
+    def entferne_farbskala(self, name: str):
+        """Loescht eine eigene Farbskala; war sie der Standard, gilt wieder "blau"."""
+        eigene = self.farbskalen()
+        del eigene[name]
+        if self.standardfarbskala == name:
+            self.standardfarbskala = STANDARD
+        _ersetze(self._farbdatei, lambda datei: speichere_farbskalen(eigene, datei))
+
+    @property
+    def standardfarbskala(self) -> str:
+        """Name der Farbskala fuer neue Projekte, vordefiniert oder eigen."""
+        if not self._einstellungen.exists():
+            return STANDARD
+        return json.loads(self._einstellungen.read_text(encoding="utf-8"))["farbskala"]
+
+    @standardfarbskala.setter
+    def standardfarbskala(self, name: str):
+        if name not in VORDEFINIERT and name not in self.farbskalen():
+            raise ValueError(f"Farbskala '{name}' gibt es nicht")
+        text = json.dumps({"farbskala": name}, ensure_ascii=False) + "\n"
+        _ersetze(self._einstellungen, lambda datei: datei.write_text(text, encoding="utf-8"))
 
     def _lautsprecherdatei(self, kennung: str) -> Path:
         # Die Kennung wird zum Dateinamen: nichts zulassen, was aus dem Ordner herausfuehrt

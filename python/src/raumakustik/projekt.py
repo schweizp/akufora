@@ -4,7 +4,7 @@
 Die Datei ist ein ZIP-Archiv und enthaelt Kopien aller verwendeten Daten:
 
     projekt.json         Raum, Materialien, Quellen, Hoerplaetze, Publikumsflaechen, Luft,
-                         Angaben zu Ergebnissen
+                         Farbskalen, Angaben zu Ergebnissen
     lautsprecher/<n>.h5  je Lautsprecher, siehe `speichere_lautsprecher`
     ergebnisse.h5        je Ergebnis eine Gruppe mit den berechneten Kurven
 """
@@ -25,8 +25,10 @@ from weakref import WeakKeyDictionary
 import h5py
 import numpy as np
 
-from raumakustik.benutzerdatenbank import _ersetze
+from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from raumakustik.farbskala import VORDEFINIERT, Farbskala
+from raumakustik.farbskala import als_json as farbskala_als_json
 from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
@@ -92,7 +94,11 @@ class Ergebnis:
 
 @dataclass(eq=False)
 class Projekt:
-    """Raum, benannte Quellen, Hoerplaetze (Ort in m) und Publikumsflaechen, Luft, Ergebnisse."""
+    """Raum, benannte Quellen, Hoerplaetze (Ort in m) und Publikumsflaechen, Luft, Ergebnisse.
+
+    farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
+        Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
+    """
 
     name: str
     raum: Raum | None = None
@@ -102,6 +108,8 @@ class Projekt:
     beschreibung: str = ""
     ergebnisse: dict[str, Ergebnis] = field(default_factory=dict)
     publikum: dict[str, Publikumsflaeche] = field(default_factory=dict)
+    farbskala: str | None = None
+    farbskalen: dict[str, Farbskala] = field(default_factory=dict)
 
     def berechne(
         self,
@@ -184,12 +192,20 @@ class Projekt:
         return summe.hexdigest()
 
     def zeichne_karte(
-        self, ergebnis: str, pfad: str | Path, werte=None, titel: str | None = None, **angaben
+        self,
+        ergebnis: str,
+        pfad: str | Path,
+        werte=None,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        **angaben,
     ):
         """Karte zu einem Ergebnis auf einer Publikumsflaeche, mit Raum und Quellen.
 
         werte: einer je Platz, etwa `kennwerte(daten).c80_db[:, 17]`; ohne Angabe der A-bewertete
-        Summenpegel. angaben: Farbskala und Einheit wie bei `karte.zeichne_karte`.
+        Summenpegel. farbskala: eine Farbskala oder der Name einer vordefinierten oder eigenen,
+        ohne Angabe die des Projekts. Eigene uebernimmt das Projekt, damit die Karte auf jedem
+        Rechner gleich aussieht. angaben: Stufen, Einheit usw. wie bei `karte.zeichne_karte`.
         """
         e = self.ergebnisse[ergebnis]
         if not e.flaeche:
@@ -206,8 +222,23 @@ class Projekt:
             werte,
             pfad,
             titel or f"{e.flaeche}: {ergebnis}",
+            farbskala=self._farbskala(farbskala),
             **{"quellen": self.quellen, "raum": self.raum, **angaben},
         )
+
+    def _farbskala(self, wahl: Farbskala | str | None) -> Farbskala | str:
+        if isinstance(wahl, Farbskala):
+            self.farbskalen[wahl.name] = wahl
+            return wahl
+        name = wahl or self.farbskala or Benutzerdatenbank().standardfarbskala
+        if name not in VORDEFINIERT and name not in self.farbskalen:
+            eigene = Benutzerdatenbank().farbskalen()
+            if name not in eigene:
+                raise ValueError(f"Farbskala '{name}' gibt es nicht")
+            self.farbskalen[name] = eigene[name]
+        if wahl is None:
+            self.farbskala = name
+        return self.farbskalen.get(name, name)
 
     def importierte_daten(self) -> list[str]:
         """Lautsprecher und importierte Materialien, deren Daten in der Projektdatei stehen."""
@@ -252,6 +283,10 @@ class Projekt:
                         gruppe[feld] = wert
         kopf = {"format": FORMAT, "version": VERSION, "programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}
+        if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
+            self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
+        kopf["farbskala"] = self.farbskala
+        kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
             {**kopf, **struktur, "ergebnisse": angaben},
             ensure_ascii=False,
@@ -367,6 +402,8 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         beschreibung=daten["beschreibung"],
         ergebnisse=ergebnisse,
         publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
+        farbskala=daten.get("farbskala"),
+        farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
     )
 
 

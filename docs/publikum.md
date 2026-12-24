@@ -57,11 +57,41 @@ Draufsicht mit Raumkanten und Lautsprechern, als PNG, SVG oder PDF je nach Datei
 matplotlib: `pip install "raumakustik[karte]"`.
 
 - Stufen von 3 dB, änderbar mit `stufe`. Die Skala reicht vom größten Wert höchstens 8 Stufen nach
-  unten, Kleineres bekommt die hellste Farbe (Pfeil an der Legende).
+  unten, Kleineres bekommt die unterste Farbe (Pfeil an der Legende). `stufenlos=True` zeichnet
+  fließende Übergänge.
 - `grenzen=[78, 81, 84, 87, 90]`: feste Skala, damit sich mehrere Karten vergleichen lassen.
-- Ein Farbton von hell nach dunkel, lesbar auch bei Farbsehschwäche und in Graustufen.
 - Graue Plätze haben keinen Wert, etwa weil T30 nicht auswertbar ist.
 - Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
 - Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.
+
+### Farbskalen
+
+| Name | Eigenschaft |
+| --- | --- |
+| `blau` (Standard), `viridis`, `cividis` | auch bei Farbsehschwäche und in Graustufen lesbar |
+| `turbo`, `jet` | Regenbogen, trennen feine Pegelunterschiede gut; bei Farbsehschwäche und in Graustufen kaum lesbar |
+
+```python
+from raumakustik import Benutzerdatenbank, Farbskala
+
+projekt.zeichne_karte("Direktschall", "karte.png", farbskala="turbo")
+
+db = Benutzerdatenbank()
+db.standardfarbskala = "turbo"                 # gilt für alle neuen Projekte
+
+# Farben an festen Werten, dazwischen fließend
+spl = Farbskala("SPL", ["#0e3d7e", "#0aac23", "#dc3c3d"], [80, 95, 105])
+# Feste Stufen: ein Wert mehr als Farben
+sti = Farbskala("STI", ["#dc3c3d", "#fbb315", "#0aac23"], [0, 0.45, 0.6, 1], stufig=True)
+db.speichere_farbskala(spl)
+projekt.zeichne_karte("Direktschall", "karte.png", farbskala="SPL")
+```
+
+- Eine eigene Skala mit Werten legt Bereich und Stufen der Karte selbst fest. Ohne Werte verteilen sich
+  ihre Farben gleichmäßig über den Bereich, wie bei den vordefinierten.
+- Eigene Skalen liegen in der [Benutzerdatenbank](benutzerdatenbank.md). Verwendet ein Projekt eine
+  davon, kommt eine Kopie in die Projektdatei. Reports sehen so auf jedem Rechner gleich aus.
+- Die erste Karte legt die Standardskala des Projekts fest (`projekt.farbskala`). Wer das Projekt mit
+  anderen Einstellungen öffnet, sieht trotzdem dieselben Farben.
 
 Mittelwert und Standardabweichung gelten den dB-Werten selbst, nicht der Schallenergie.

@@ -10,12 +10,11 @@ from pathlib import Path
 import numpy as np
 
 from raumakustik.direktschall import Quelle
+from raumakustik.farbskala import STANDARD, Farbskala, farbzuordnung
 from raumakustik.geometrie import Raum
 from raumakustik.publikum import Publikumsflaeche, flaechenstatistik
 
 MAX_STUFEN = 8
-# Ein Farbton von hell nach dunkel, damit auch bei Farbsehschwaeche und im Graudruck lesbar
-_FARBEN = ("#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e")
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
 
 
@@ -41,19 +40,23 @@ def zeichne_karte(
     stellen: int = 1,
     quellen: Mapping[str, Quelle] | None = None,
     raum: Raum | None = None,
+    farbskala: Farbskala | str = STANDARD,
+    stufenlos: bool = False,
 ):
     """Draufsicht mit einer Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
     werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
     stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens 8 Stufen nach
-        unten, kleinere Werte bekommen die hellste Farbe. grenzen: feste Skala als aufsteigende
+        unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
         Stufengrenzen, zum Vergleich mehrerer Karten.
     stellen: Nachkommastellen in Legende und Statistik.
     quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau.
+    farbskala: "blau", "viridis", "cividis", "turbo", "jet" oder eine eigene. Hat die eigene feste
+        Werte, bestimmt sie Bereich und Stufen; stufe, grenzen und stufenlos entfallen dann.
+    stufenlos: fliessende Farben zwischen der untersten und obersten Grenze.
     """
     try:
         from matplotlib.collections import LineCollection, PolyCollection
-        from matplotlib.colors import BoundaryNorm, LinearSegmentedColormap
         from matplotlib.figure import Figure
         from matplotlib.patches import Polygon as Umriss
         from matplotlib.ticker import MaxNLocator, MultipleLocator
@@ -77,12 +80,7 @@ def zeichne_karte(
         grenzen = np.asarray(grenzen, dtype=float)
         if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
             raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
-    unter, ueber = np.any(werte < grenzen[0]), np.any(werte > grenzen[-1])
-    ueberlauf = {(0, 0): "neither", (1, 0): "min", (0, 1): "max", (1, 1): "both"}[unter, ueber]
-    stufen = len(grenzen) - 1 + int(unter) + int(ueber)
-    farben = LinearSegmentedColormap.from_list("pegel", _FARBEN, N=max(stufen, 2))
-    farben = farben.with_extremes(bad=_OHNE_WERT)
-    norm = BoundaryNorm(grenzen, farben.N, extend=ueberlauf)
+    farben, norm, grenzen, pfeile = farbzuordnung(farbskala, grenzen, werte, stufenlos, _OHNE_WERT)
 
     # Ausschnitt in m, danach die Bildgroesse; Rand fuer Achsen, Titel und Legende
     orte = [flaeche.zellen_m.reshape(-1, 3)]
@@ -147,7 +145,7 @@ def zeichne_karte(
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
     kasten = achse.inset_axes([1.03, 0, 0.18 / max(breite, 4), 1])
-    legende = bild.colorbar(zellen, cax=kasten, ticks=grenzen)
+    legende = bild.colorbar(zellen, cax=kasten, ticks=grenzen, extend=pfeile)
     legende.outline.set_visible(False)
     legende.ax.set_title(einheit, color=_NEBENTEXT, fontsize=9, loc="left")
     legende.ax.set_yticklabels([_dezimal(g, _stellen(grenzen)) for g in grenzen])
