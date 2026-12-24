@@ -31,6 +31,57 @@ raum = lade_skp("saal.skp", {"Putz": Material("Putz", 0.03), "Boden": Material("
 - Geprüft an den drei BRAS-Räumen (SketchUp 2015): Jede Materialfläche stimmt auf 0,01 m². Mit echten
   Dateien ab SketchUp 2021 fehlt die Prüfung noch. Im Zweifel über OBJ gegenprüfen.
 
+## Gebäudemodelle im Format IFC lesen (optional)
+
+```
+pip install -e "./python[ifc]"
+```
+
+```python
+from raumakustik import Material, ifc_materialien, ifc_raeume, lade_ifc
+
+for r in ifc_raeume("theater.ifc"):          # der größte Raum zuerst
+    print(r.name, r.kennung, round(r.volumen_m3))
+print(ifc_materialien("theater.ifc", "Saal"))  # {"Plasterboard": 50.1, "IfcWindow": 11.7, ...} in m²
+
+stoffe = {
+    "Plasterboard": Material("Gipskarton", 0.08),
+    "IfcWindow": Material("Glas", 0.05),
+    "": Material("offen", 1.0),
+}
+raum = lade_ifc("theater.ifc", stoffe, "Saal")
+```
+
+Das Lesen übernimmt [IfcOpenShell](https://ifcopenshell.org/) (LGPL). Gelesen wird der Raumkörper
+(`IfcSpace`), nicht das Netz der Wände: Er ist das fertige Luftvolumen ohne Fugen und Wanddicken.
+**Im Architekturprogramm müssen deshalb Räume angelegt und mit exportiert sein.**
+
+- **Material:** Jede Fläche bekommt das Material des Bauteils, das höchstens `tiefe_m` (0,5 m) hinter
+  ihr liegt. Bei mehreren Schichten gilt die, die zum Raum zeigt. Bauteile ohne Material heißen wie
+  ihre Klasse, etwa `IfcDoor`. `""` steht für Flächen ohne Bauteil dahinter: Durchgänge zu
+  Nachbarräumen, aber auch Decken, die nur im Modell des Statikers stehen.
+- **Vereinfachung:** Türen, Fenster und andere Bauteile werden Rechtecke in der Wandebene. Leibungen
+  und Rahmen fallen weg, Kanten im Abstand bis 6 cm fallen zusammen.
+- **Koordinaten:** Es gelten die Weltkoordinaten der Datei in Metern, z nach oben. `ursprung_m`
+  legt den Nullpunkt fest, sinnvoll bei Landeskoordinaten. Die Eckpunkte stehen in `ifc_raeume`.
+
+Vor dem Rechnen prüfen:
+
+- **Bodenbeläge:** Ältere Exporte aus Revit (IFC 2x3) geben die Schichten von Böden verkehrt herum an.
+  Dann erscheint die unterste Schicht, etwa eine Dämmung. Die Liste aus `ifc_materialien` zeigt das;
+  dem Namen einfach das Material des Belags zuordnen.
+- **Bauteile im Raum:** Stützen, Treppen und Ränge werden nicht übernommen, sofern sie der Raumkörper
+  nicht schon ausspart. Eine Warnung nennt sie. Möbel und Bestuhlung werden ohne Warnung ausgelassen.
+- **Mehrere Räume:** Saal und Bühnenhaus als getrennte Räume lassen sich noch nicht verbinden. Sie
+  müssen im Modell ein Raum sein.
+
+Geprüft an zwei Modellen von
+[buildingSMART](https://github.com/buildingsmart-community/Community-Sample-Test-Files) (CC BY 4.0,
+beide aus Revit, IFC 2x3): Alle 290 Räume ergeben geschlossene Hüllen. Die Volumen stimmen bis auf eine
+Ausnahme auf 0,01 % mit den Angaben von Revit überein, bei einer Dachzentrale fehlen 1,4 %. Ein echter
+Saal und Dateien aus ArchiCAD oder in IFC 4 fehlen noch. Für den Test das Modell `Duplex_A` nach
+`ifc/Duplex_A.ifc` im Ordner von `RAUMAKUSTIK_DATEN` legen.
+
 ## Export aus SketchUp als OBJ
 
 Datei > Exportieren > 3D-Modell > OBJ, dann unter „Optionen“:

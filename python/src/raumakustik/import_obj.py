@@ -53,11 +53,13 @@ def baue_raum(
     stoffe: list[tuple[str, str]],
     namen: list[str],
     materialien: Mapping[str, Material],
+    kurz_m: float = 0.0,
 ) -> Raum:
     """Raum aus Flaechen (Punktnummern, Punkte in m, z nach oben), siehe Modulbeschreibung.
 
     stoffe: je Flaeche das Material der Vorderseite (Ecken gegen den Uhrzeigersinn) und der
     Rueckseite. Es gilt die Seite, die nach dem Ausrichten zur Luft zeigt.
+    kurz_m: Ecken in diesem Abstand fallen auf den zuerst genannten Punkt zusammen.
     """
     ecken = gleiche_punkte(punkte, FANG_IMPORT_M).tolist()
     netz, herkunft = [], []
@@ -69,6 +71,9 @@ def baue_raum(
             herkunft.append(nr)
 
     netz = _teile_kanten(netz, punkte)
+    if kurz_m > 0:  # erst nach dem Teilen, sonst reissen Ecken von fremden Kanten ab
+        netz, geblieben = _verschmelze(netz, punkte, kurz_m)
+        herkunft = [herkunft[nr] for nr in geblieben]
     vorher = [_flaechenvektor(folge, punkte) for folge in netz]
     _richte_aus(netz, punkte)
     gedreht = [
@@ -165,6 +170,31 @@ def _teile_kanten(netz: list[list[int]], punkte: np.ndarray) -> list[list[int]]:
         [e for a, b in zip(f, f[1:] + f[:1], strict=True) for e in (a, *einschub.get((a, b), ()))]
         for f in netz
     ]
+
+
+def _verschmelze(netz, punkte, abstand_m) -> tuple[list[list[int]], list[int]]:
+    """Flaechen mit zusammengefallenen Ecken und die Nummern derer, die dabei uebrig bleiben."""
+    ziel = gleiche_punkte(punkte, abstand_m)
+    while not np.array_equal(ziel, ziel[ziel]):
+        ziel = ziel[ziel]
+    neu, geblieben = [], []
+    for nr, flaeche in enumerate(netz):
+        folge: list[int] = []
+        for e in ziel[flaeche].tolist():
+            if folge and folge[-1] == e:
+                continue
+            if len(folge) > 1 and folge[-2] == e:  # hin und zurueck
+                folge.pop()
+            else:
+                folge.append(e)
+        while len(folge) > 1 and folge[0] == folge[-1]:
+            folge.pop()
+            if len(folge) > 2 and folge[1] == folge[-1]:
+                folge.pop(0)
+        if len(folge) > 2:
+            neu.append(folge)
+            geblieben.append(nr)
+    return neu, geblieben
 
 
 def _nachbarn(netz: list[list[int]]) -> list[list[tuple[int, bool]]]:

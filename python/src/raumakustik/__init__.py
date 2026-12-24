@@ -27,6 +27,7 @@ from raumakustik.filter import Glocke, Hochpass, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.groessen import staerkemass_db
 from raumakustik.gruppe import Gruppe, LineArray, fernfeld
+from raumakustik.import_ifc import IfcRaum, ifc_materialien, ifc_raeume, lade_ifc
 from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
@@ -114,6 +115,10 @@ __all__ = [
     "lade_projekt",
     "lade_materialien_csv",
     "lade_obj",
+    "IfcRaum",
+    "ifc_materialien",
+    "ifc_raeume",
+    "lade_ifc",
     "lade_skp",
     "lade_sofa",
     "nachhallzeit_eyring",

@@ -2,7 +2,7 @@
 
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Validierung mit gemessenen Räumen](validierung.md)
-- [Raummodelle importieren: OBJ und SketchUp](import-raummodelle.md)
+- [Raummodelle importieren: OBJ, SketchUp und IFC](import-raummodelle.md)
 - [Materialdatenbank](materialien.md)
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
 - [Richtcharakteristik ansehen: Ballon und Polardiagramme](richtcharakteristik.md)
