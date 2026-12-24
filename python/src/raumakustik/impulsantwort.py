@@ -12,7 +12,7 @@ Der Uebergang laeuft ueber eine Terz und endet bei f_max_hz. Bezug: Die Fouriert
 Impulsantwort ist der Schalldruck (Effektivwert, Pa) wie in `schalldruck`, je Frequenz. Ein
 kausaler Hochpass (`hochpass`) entfernt den Gleichanteil, den die FDTD unter 20 Hz liefert.
 
-Grenze: Die FDTD rechnet Quellen ungerichtet.
+Grenze: Die FDTD bildet Richtcharakteristiken bis zum Quadrupol ab, siehe `schalldruck_wellen`.
 """
 
 from collections.abc import Sequence

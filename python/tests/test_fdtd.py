@@ -9,8 +9,10 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
 from raumakustik.fdtd import (
     Gitter,
+    _multipole,
     absorption_diffus,
     admittanz_aus_absorption,
+    multipolanteile,
     restadmittanz,
     schalldruck_wellen,
     terzpegel_wellen,
@@ -23,6 +25,10 @@ from raumakustik.luft import Luft
 C = Luft().schallgeschwindigkeit_m_s
 HART = Material("hart", 0.0)
 L_FORM = [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)]
+
+
+def keule(richtung, frequenz_hz):
+    return np.repeat(np.maximum(richtung[:, :1], 0) ** 8, len(frequenz_hz), axis=1)
 
 
 def gedreht(laenge, breite, winkel_grad):
@@ -186,9 +192,9 @@ def test_ungueltige_eingaben():
         wellenantwort([8, 8, 1], [1, 1, 1], raum, 0.1, 100)
     with pytest.raises(ValueError):
         schalldruck_wellen([Quelle((1, 1, 1))], [2, 2, 2], [500], raum)
-    with pytest.warns(UserWarning, match="ungerichtet"):
+    with pytest.warns(UserWarning, match="zu fein"):
         schalldruck_wellen(
-            [Quelle((1, 1, 1), richtcharakteristik=niere)], [2, 2, 2], [50], raum,
+            [Quelle((1, 1, 1), richtcharakteristik=keule)], [2, 2, 2], [50], raum,
             f_max_hz=100, dauer_s=0.05,
         )  # fmt: skip
 
@@ -385,3 +391,65 @@ def test_reflektor_bleibt_stabil():
     druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
     viertel = len(druck) // 4
     assert np.std(druck[-viertel:]) == pytest.approx(np.std(druck[viertel : 2 * viertel]), rel=0.1)
+
+
+def test_multipolanteile():
+    f = np.array([50.0, 100.0])
+    q = Quelle((0, 0, 0), azimut_grad=30, elevation_grad=20, richtcharakteristik=niere)
+    anteile, rest = multipolanteile(q, f)
+    achse = q.drehmatrix()[:, 0]
+    np.testing.assert_allclose(anteile[0], 0.5)
+    np.testing.assert_allclose(anteile[1][:, 0], achse / 2 / np.sqrt(3))
+    assert np.all(np.abs(anteile[2]) < 1e-12) and np.all(rest < 1e-12)
+    # Komplexes, frequenzabhaengiges Muster vom Grad 2 kommt unveraendert zurueck
+    muster = Quelle(
+        (0, 0, 0), richtcharakteristik=lambda n, f: 1 + 1j * n[:, :1] * n[:, 1:2] * f / 50
+    )
+    anteile, rest = multipolanteile(muster, f)
+    n = np.array([[0.6, 0.8, 0.0], [0.0, 0.6, 0.8], [-0.48, 0.6, 0.64]])
+    ist = sum(b @ a for b, a in zip(_multipole(n), anteile, strict=True))
+    np.testing.assert_allclose(ist, muster.richtcharakteristik(n, f), atol=1e-12)
+    assert np.all(rest < 1e-12)
+
+
+@pytest.mark.parametrize(
+    ("grad", "hoehe"), [(1, 2.0), (1, 0.3), (1, 0.05), (2, 2.0), (2, 0.3), (2, 0.15)]
+)
+def test_multipolquelle_ueber_hartem_boden(grad, hoehe):
+    # Exakt: Kugelwelle vom Grad l, dazu die am Boden gespiegelte Quelle. Die Rechnung endet, wenn
+    # der Puls (30 ms) ganz angekommen ist, aber noch nichts von den anderen Flaechen.
+    multipol = np.array([0.5, -0.3, 0.8] if grad == 1 else [0.4, 0.5, -0.3, 0.6, 0.7])
+    q = np.array([8.03, 8.11, hoehe])
+    punkte = q * [1, 1, 0] + [[1.5, 0.4, 1.2], [-0.8, 1.3, 1.0], [0.3, -0.2, 3.2], [0.9, 1.2, 0.2]]
+    antwort = wellenantwort(q, punkte, quader(16, 16, 9, HART), 0.04, 200, 14, multipol=multipol)
+    f = np.linspace(30, 200, 35)
+    k = 2 * np.pi * f / C
+    soll = np.zeros((len(punkte), len(f)), dtype=complex)
+    for spiegel in (1, -1):
+        v = punkte - q * [1, 1, spiegel]
+        r = np.linalg.norm(v, axis=1)
+        winkel = _multipole(v / r[:, None] * [1, 1, spiegel])[grad] @ multipol
+        x = 1j * np.outer(r, k)
+        nah = 1 + 1 / x if grad == 1 else 1 + 3 / x + 3 / x**2
+        soll += (winkel / r)[:, None] * (-1j * k) ** grad * nah * np.exp(-x)
+    fehler = np.abs(antwort.uebertragung(f) - soll)
+    assert np.all(fehler < 0.06 * np.abs(soll).max(axis=0))
+
+
+def test_niere_gegen_monopolpaar():
+    # Niere = halber Monopol + halber Dipol; der Dipol entsteht auch aus der Ableitung nach dem
+    # Quellenort, hier aus zwei nahen Monopolen
+    raum = extrusion(L_FORM, 5, Material("", 0.3))
+    ort, punkte = np.array([2.1, 2.3, 1.2]), [[8.1, 2.3, 1.4], [2.2, 7.9, 3.1]]
+    option = {"f_max_hz": 120, "dauer_s": 0.6, "punkte_je_wellenlaenge": 14}
+    f = np.linspace(25, 120, 60)
+    q = Quelle(ort, azimut_grad=40, richtcharakteristik=niere)
+    ist = schalldruck_wellen([q], punkte, f, raum, **option)
+    achse, d = q.drehmatrix()[:, 0], 0.15
+    vorn, mitte, hinten = (
+        schalldruck_wellen([Quelle(ort + s * d * achse)], punkte, f, raum, **option)
+        for s in (1, 0, -1)
+    )
+    dipol = 1j * C / (2 * np.pi * f) * (hinten - vorn) / (2 * d)
+    soll = (mitte + dipol) / 2
+    assert np.max(np.abs(ist - soll)) < 0.03 * np.max(np.abs(soll))

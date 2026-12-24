@@ -12,7 +12,10 @@ Annahmen: Waende lokal reagierend. Ihre Admittanz folgt dem Absorptionsgrad je T
 Leitwert, parallel dazu gedaempfte Resonanzkreise im Terzabstand (`Wandadmittanz`). Der
 Absorptionsgrad legt die Phase nicht fest; gewaehlt wird ein kleiner Blindanteil. Hat das Material
 einen Schwinger, liegt dessen Admittanz ebenfalls parallel und die uebrigen Anteile sinken so, dass
-der Absorptionsgrad erhalten bleibt. Quellen strahlen ungerichtet.
+der Absorptionsgrad erhalten bleibt.
+Gerichtete Quellen sind Punktquellen aus Monopol, Dipolen und Quadrupolen, die im Fernfeld die
+Richtcharakteristik ergeben; feinere Strukturen entfallen mit Warnung. Nahe der Quelle (unter etwa
+einer Viertel Wellenlaenge) gilt das Nahfeld dieser Punktquelle, nicht das des Gehaeuses.
 Luftdaempfung wird vernachlaessigt (bis 250 Hz etwa 1 dB/km). Hindernisse, die duenner als eine
 Zelle sind, trennen die Zellen beidseits vollstaendig; ihre Raender und Oeffnungen darin sind nur
 auf etwa eine halbe Zelle genau.
@@ -28,7 +31,7 @@ import numpy as np
 from scipy.optimize import brentq, least_squares
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
-from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe, kugel
+from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from raumakustik.geometrie import Material, Raum
 from raumakustik.luft import Luft
 from raumakustik.statistik import SABINE_KONSTANTE
@@ -43,6 +46,22 @@ VERSATZ = np.array([1.234e-5, 2.718e-5, 3.142e-5])
 # Nur in Hindernissen, deren Dicke laengs einer Achse darunter liegt (in Zellen), kann eine Zelle
 # mit der Mitte im Hindernis auf beiden Seiten Luft enthalten
 DUENN = 3.0
+# Kugelfunktionen vom Grad 2 als symmetrische Matrizen Q: n^T * Q * n, in der Reihenfolge
+# xy, yz, zx, x^2 - y^2, 2*z^2 - x^2 - y^2
+QUADRUPOLE = (
+    np.sqrt(15)
+    / 2
+    * np.array(
+        [
+            [[0, 1, 0], [1, 0, 0], [0, 0, 0]],
+            [[0, 0, 0], [0, 0, 1], [0, 1, 0]],
+            [[0, 0, 1], [0, 0, 0], [1, 0, 0]],
+            [[1, 0, 0], [0, -1, 0], [0, 0, 0]],
+            np.diag([-1, -1, 2]) / np.sqrt(3),
+        ]
+    )
+)
+MULTIPOL_MIN = 1e-4  # schwaechere Anteile der Richtcharakteristik entfallen
 GUETE = 3.0  # der Resonanzkreise; schmalere lassen den Absorptionsgrad zwischen Terzen wellen
 IMPEDANZ_MIN = 1.567  # groesster Diffusfeld-Absorptionsgrad reeller Impedanzen (0,951)
 
@@ -94,6 +113,40 @@ def restadmittanz(material: Material, mitten_hz, luft: Luft) -> float:
     if abweichung(1 / IMPEDANZ_MIN) <= 0:
         return 1 / IMPEDANZ_MIN
     return brentq(abweichung, 0.0, 1 / IMPEDANZ_MIN)
+
+
+def _multipole(richtung: np.ndarray) -> list[np.ndarray]:
+    """Reelle Kugelfunktionen der Grade 0 bis 2 je Richtung (R, 3), quadratisches Mittel 1.
+
+    Es sind homogene Polynome; mit d/dx, d/dy, d/dz statt x, y, z beschreiben sie Multipolquellen.
+    """
+    return [
+        np.ones((len(richtung), 1)),
+        np.sqrt(3) * richtung,
+        np.einsum("ri,qij,rj->rq", richtung, QUADRUPOLE, richtung),
+    ]
+
+
+def multipolanteile(quelle: Quelle, frequenz_hz: np.ndarray) -> tuple[list[np.ndarray], np.ndarray]:
+    """Zerlegt die Richtcharakteristik im Raumsystem: Anteile (2*l+1, F) je Grad l.
+
+    Zweites Ergebnis: relativer Rest je Frequenz (Effektivwert ueber alle Richtungen).
+    """
+    # Integriert Polynome bis Grad 23 exakt
+    hoehe, gewicht = np.polynomial.legendre.leggauss(12)
+    winkel = 2 * np.pi * (np.arange(24) + 0.5) / 24
+    radius = np.sqrt(1 - hoehe**2)[:, None]
+    richtung = np.stack(
+        [radius * np.cos(winkel), radius * np.sin(winkel), np.repeat(hoehe[:, None], 24, axis=1)],
+        axis=-1,
+    ).reshape(-1, 3)
+    gewicht = np.repeat(gewicht, 24) / 48
+    muster = quelle.richtcharakteristik(richtung @ quelle.drehmatrix(), frequenz_hz)
+    basis = _multipole(richtung)
+    anteile = [(b * gewicht[:, None]).T @ muster for b in basis]
+    rest = muster - sum(b @ a for b, a in zip(basis, anteile, strict=True))
+    energie, rest = (gewicht @ np.abs(m) ** 2 for m in (muster, rest))
+    return anteile, np.sqrt(rest / np.maximum(energie, 1e-300))
 
 
 def _stuetzen(zellen: int, je_zelle: int) -> np.ndarray:
@@ -508,6 +561,40 @@ class Gitter:
             raise ValueError(f"Punkt {np.asarray(punkt_m).tolist()} liegt nicht im Raum")
         return tuple(zellen[gueltig].T), gewicht[gueltig] / summe
 
+    def multipolgewichte(self, punkt_m, multipol) -> tuple[tuple[np.ndarray, ...], np.ndarray]:
+        """Zellindizes und Quellstaerken eines Dipols (3 Werte) oder Quadrupols (5 Werte).
+
+        multipol: Anteile wie in `_multipole`. Die Staerken w erfuellen fuer jedes Polynom phi bis
+        Grad 3 (ganz in Ecken: Grad 2) Summe(w * phi) = (-1)^l * q(d/dx, d/dy, d/dz) phi(Punkt).
+        """
+        punkt, multipol = np.asarray(punkt_m, dtype=float), np.asarray(multipol, dtype=float)
+        lage = (punkt - self.ursprung_m) / self.h_m - 0.5
+        bereich = [np.arange(np.ceil(m - 3), np.floor(m + 3) + 1).astype(int) for m in lage]
+        zellen = np.stack(np.meshgrid(*bereich, indexing="ij"), axis=-1).reshape(-1, 3)
+        zellen = zellen[np.all((zellen >= 0) & (zellen < self.form), axis=1)]
+        zellen = zellen[self.innen[tuple(zellen.T)]]
+        zellen = zellen[self._erreichbar(punkt, zellen)]
+        u = zellen - lage
+        nah = np.exp(-np.sum(u**2, axis=1) / 2)  # haelt die Quelle klein
+        grad = {3: 1, 5: 2}[len(multipol)]
+        # Zweite Ableitungen von n^T * Q * n: 2 * Q
+        moment = np.sqrt(3) * multipol if grad == 1 else 2 * np.tensordot(multipol, QUADRUPOLE, 1)
+        for hoechster in (3, 2):
+            potenzen = np.array([p for p in np.ndindex(4, 4, 4) if sum(p) <= hoechster])
+            matrix = np.prod(u[:, None, :] ** potenzen, axis=2).T  # Monome u^p
+            ziel = np.zeros(len(potenzen))
+            for nr, p in enumerate(potenzen):
+                if p.sum() == grad:
+                    achsen = tuple(np.repeat(np.arange(3), p))
+                    ziel[nr] = (-1) ** grad * moment[achsen] / np.prod(self.h_m**p)
+            y = np.linalg.lstsq(matrix * nah, ziel, rcond=1e-10)[0]
+            gewicht = nah * y
+            if np.max(np.abs(matrix @ gewicht - ziel)) < 1e-6 * np.max(np.abs(ziel)):
+                return tuple(zellen.T), gewicht
+        raise ValueError(
+            f"Um die gerichtete Quelle bei {punkt.tolist()} ist zu wenig Platz fuer das Gitter"
+        )
+
     def _erreichbar(self, punkt_m, zellen: np.ndarray) -> np.ndarray:
         """Ob zwischen dem Punkt und den Zellmitten kein Hindernis steht."""
         mitten = self.ursprung_m + (zellen + 0.5 + VERSATZ) * self.h_m
@@ -547,6 +634,7 @@ def wellenantwort(
     luft: Luft | None = None,
     kerne: int | None = None,
     mittelung_hz: tuple[float, float] | None = None,
+    multipol: Sequence[float] | None = None,
 ) -> WellenAntwort:
     """FDTD-Rechnung fuer eine Punktquelle; das Ergebnis gilt von 20 Hz bis f_max_hz.
 
@@ -557,6 +645,8 @@ def wellenantwort(
     kerne: Zahl der Threads, aendert das Ergebnis nicht.
     mittelung_hz: ohne Angabe gilt der Absorptionsgrad je Terz; mit Angabe ein fester Wert,
         gemittelt ueber die Terzmittenfrequenzen in diesem Bereich.
+    multipol: statt der Punktquelle ein Dipol (3 Werte) oder Quadrupol (5 Werte, Reihenfolge wie in
+        `_multipole`). Sein Fernfeld ist (-j*k)^l * q(Richtung) mal dem der Punktquelle.
     """
     if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
         raise ValueError("f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge")
@@ -579,7 +669,10 @@ def wellenantwort(
     wandverlust = _verlust(gitter, courant) + kreise.verlust
     alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust)
     schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
-    quell_zellen, quell_gewicht = gitter.gewichte(position_m)
+    if multipol is None:
+        quell_zellen, quell_gewicht = gitter.gewichte(position_m)
+    else:
+        quell_zellen, quell_gewicht = gitter.multipolgewichte(position_m, multipol)
     verlust = wandverlust[quell_zellen]
     verlust = (1 + verlust) * gitter.volumen[quell_zellen]
     # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
@@ -606,8 +699,9 @@ def wellenantwort(
 def schalldruck_wellen(
     quellen: Sequence[Quelle], punkte_m, frequenz_hz, raum: Raum, **optionen
 ) -> np.ndarray:
-    """Komplexer Schalldruck (Effektivwert, Pa), Form (P, F); eine FDTD-Rechnung je Quellenort.
+    """Komplexer Schalldruck (Effektivwert, Pa), Form (P, F).
 
+    Je Quellenort eine FDTD-Rechnung je unabhaengigem Multipol: Kugel 1, Niere 2, hoechstens 9.
     optionen: siehe `wellenantwort`.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -615,18 +709,43 @@ def schalldruck_wellen(
     f_max = optionen.get("f_max_hz", 250.0)
     if np.any(f <= 0) or np.any(f > 1.13 * f_max):  # obere Grenze des hoechsten Terzbands
         raise ValueError("Frequenzen muessen zwischen 0 und f_max_hz liegen")
-    if any(q.richtcharakteristik is not kugel for q in quellen):
-        warnings.warn("FDTD rechnet alle Quellen ungerichtet", stacklevel=2)
-    orte: dict[tuple, np.ndarray] = {}
-    summe = np.zeros((len(punkte), len(f)), dtype=complex)
+    orte: dict[tuple, list[np.ndarray]] = {}
     for q in quellen:
-        ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
-        if ort not in orte:
-            orte[ort] = wellenantwort(ort, punkte, raum, **optionen).uebertragung(f)
+        anteile, rest = multipolanteile(q, f)
+        if rest.max() > 0.1:
+            warnings.warn(
+                "Richtcharakteristik ist zu fein fuer die FDTD, Rest bis "
+                f"{100 * rest.max():.0f} % entfaellt",
+                stacklevel=2,
+            )
         pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
         signal = P_BEZUG_PA * 10 ** (pegel / 20) * np.exp(-2j * np.pi * f * q.verzoegerung_s)
-        summe += orte[ort] * (-signal if q.invertiert else signal)
-    return summe
+        signal = -signal if q.invertiert else signal
+        ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
+        summe = orte.setdefault(ort, [np.zeros(a.shape, dtype=complex) for a in anteile])
+        for s, a in zip(summe, anteile, strict=True):
+            s += a * signal
+
+    luft = optionen.get("luft") or Luft()
+    k = 2 * np.pi * f / luft.schallgeschwindigkeit_m_s
+    ergebnis = np.zeros((len(punkte), len(f)), dtype=complex)
+    for ort, anteile in orte.items():
+        betrag = np.sqrt(sum(np.sum(np.abs(a) ** 2, axis=0) for a in anteile))
+        betrag = np.where(betrag > 0, betrag, 1.0)
+        for grad, anteil in enumerate(anteile):
+            # Wenige reelle Multipole, deren Mischung alle Frequenzen ergibt
+            bezogen = anteil / betrag
+            richtungen, staerke, _ = np.linalg.svd(
+                np.hstack([bezogen.real, bezogen.imag]), full_matrices=False
+            )
+            for multipol in richtungen.T[staerke > MULTIPOL_MIN * np.sqrt(len(f))]:
+                antwort = wellenantwort(
+                    ort, punkte, raum, multipol=multipol if grad else None, **optionen
+                )
+                mischung = multipol @ anteil if grad else anteil[0]
+                faktor = (1j / k) ** grad * mischung
+                ergebnis += antwort.uebertragung(f) * faktor
+    return ergebnis
 
 
 def terzpegel_wellen(quellen: Sequence[Quelle], punkte_m, raum: Raum, **optionen) -> np.ndarray:

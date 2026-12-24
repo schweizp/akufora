@@ -292,6 +292,27 @@ fast wirkungslos.
   20 statt 22 % zu lang). Das liegt unter der Streuung von 7 %. Alle anderen CR2-Tabellen auf dieser
   Seite sind noch ohne diese Änderung gerechnet.
 
+### Gerichtete Quellen in der FDTD
+
+Früher strahlte in der FDTD jede Quelle ungerichtet. Jetzt wird ihre Richtcharakteristik je Frequenz in
+Monopol, Dipole und Quadrupole zerlegt. Gegen die exakte Lösung über hartem Boden bleibt der Fehler
+unter 6 % (`test_multipolquelle_ueber_hartem_boden`).
+
+**Cardioid-Subwoofer** (`validierung/cardioid.py`): zwei Treiber im Abstand von 0,6 m, der hintere
+verpolt und verzögert, in einem Raum von 14 × 10 × 5 m. Pegelfehler gegen die Rechnung mit zwei
+einzelnen Treibern, Terzen von 31,5 bis 125 Hz, Mittel über je vier Punkte:
+
+| Rechnung mit einer Quelle | vor dem Subwoofer | dahinter |
+| --- | --- | --- |
+| gerichtet | bis 0,1 dB | unter 0,1 dB |
+| ungerichtet, gleicher Pegel auf Achse | 1,4 bis 5,0 dB | 7,1 bis 8,3 dB |
+
+- Der Vergleich prüft das Verfahren, nicht einen echten Lautsprecher: Beide Seiten sind gerechnet.
+- Der Aufwand steigt mit der Zahl der Anteile: Kugel 1 Rechnung je Quellenort, Niere 2, höchstens 9.
+- Feinere Richtcharakteristiken werden vereinfacht. Entfallen mehr als 10 %, erscheint eine Warnung.
+- Näher als etwa eine Viertel Wellenlänge gilt das Nahfeld einer Punktquelle, nicht das des Gehäuses.
+- Quadrupole weniger als eine halbe Zelle vor einer Wand sind ungenau (rund 20 % Fehler bei 5 cm).
+
 ### Gegenrechnung mit pyroomacoustics
 
 Gleiche Geometrie, gleiche Absorptions- und Streugrade (1 kHz), ohne Luftdämpfung, Quelle 1, Mittel
@@ -363,6 +384,7 @@ python validierung/bras_breitband.py fitted 1000
 python validierung/bras_uebergang.py fitted
 python validierung/gitterstreuung.py
 python validierung/reflektor.py
+python validierung/cardioid.py
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
