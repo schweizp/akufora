@@ -17,7 +17,7 @@ from raumakustik.fdtd import (
     wandadmittanz,
     wellenantwort,
 )
-from raumakustik.geometrie import Material, Schwinger, extrusion, quader
+from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
 from raumakustik.luft import Luft
 
 C = Luft().schallgeschwindigkeit_m_s
@@ -328,3 +328,60 @@ def test_wand_zwischen_gitterebenen():
     ecken = [(0, 0), (10, 0), (10, 4.13), (4.27, 4.13), (4.27, 10), (0, 10)]
     raum = extrusion(ecken, 5, HART)
     assert Gitter(raum, 0.5, 100).volumen_m3 == pytest.approx(raum.volumen_m3, rel=5e-3)
+
+
+def verschoben(raum, tausch=0, drehung=None, versatz=(0, 0, 0)):
+    """Raum mit zyklisch getauschten Achsen (Normalen bleiben richtig), gedreht, verschoben."""
+    drehung = np.eye(3) if drehung is None else drehung
+    return [
+        Polygon(np.roll(f.ecken_m, tausch, axis=1) @ drehung.T + versatz, f.material)
+        for f in raum.flaechen
+    ]
+
+
+@pytest.mark.parametrize("tausch", [0, 1, 2])
+@pytest.mark.parametrize(("dicke", "winkel"), [(0.002, 0), (0.05, 0), (0.002, 20), (0.1, 35)])
+def test_duenne_trennwand_ist_dicht(tausch, dicke, winkel):
+    # Zwei Kammern mit einer Wand dazwischen, duenner als eine Zelle (0,17 m)
+    schraeg = 3 * np.tan(np.radians(winkel))
+    a, b = 2.03, 2.03 + dicke / np.cos(np.radians(winkel))
+    links = extrusion([(0, 0), (a, 0), (a + schraeg, 3), (0, 3)], 2.5, HART)
+    rechts = extrusion([(b, 0), (6, 0), (6, 3), (b + schraeg, 3)], 2.5, HART)
+    flaechen = verschoben(links, tausch) + verschoben(rechts, tausch)
+    orte = [[0.5, 1, 1], [1.95, 0.05, 1], [b + 0.1, 0.05, 1], [5, 1, 1]]
+    quelle, *punkte = np.roll(orte, tausch, axis=1)
+    raum = Raum(flaechen)
+    druck = wellenantwort(quelle, punkte, raum, 0.3, 200).druck
+    assert np.max(np.abs(druck[0])) > 0.1
+    assert not druck[1:].any()
+
+    gitter = Gitter(raum, C / 2000, 200)
+    assert gitter.volumen_m3 == pytest.approx(raum.volumen_m3, rel=3e-3)
+    ist = sum(
+        w.sum() * np.prod(gitter.h_m) / gitter.h_m[achse] for achse, _, _, w in gitter.waende
+    )
+    soll = sum(f.flaeche_m2 * np.abs(f.normale).sum() for f in flaechen)
+    assert ist == pytest.approx(soll, rel=0.02)
+
+
+def test_mode_neben_duenner_trennwand():
+    # Die Kammer endet an der Wand, nicht an der naechsten Gitterebene: c / (2 * L)
+    for laenge in (3.0, 3.03, 3.06, 3.09):
+        rechts = verschoben(quader(4, 1, 1, HART), versatz=(laenge + 0.02, 0, 0))
+        raum = Raum(quader(laenge, 1, 1, HART).flaechen + tuple(rechts))
+        f = np.linspace(50, 64, 1000)
+        antwort = wellenantwort([0.1] * 3, [laenge - 0.15, 0.1, 0.1], raum, 2.0, 200)
+        ist = f[np.argmax(np.abs(antwort.uebertragung(f)))]
+        assert ist == pytest.approx(C / 2 / laenge, rel=0.01)
+
+
+def test_reflektor_bleibt_stabil():
+    # Frei haengende, schraege Platte: Energie bleibt erhalten
+    w = np.radians(25)
+    drehung = np.array([[np.cos(w), 0, np.sin(w)], [0, 1, 0], [-np.sin(w), 0, np.cos(w)]])
+    platte = verschoben(quader(2, 1.5, 0.03, HART), 0, drehung, (1.5, 1.2, 2.2))
+    platte = [Polygon(f.ecken_m[::-1], HART) for f in platte]  # Normalen zeigen in den Raum
+    raum = Raum(quader(5, 4, 3, HART).flaechen + tuple(platte))
+    druck = wellenantwort([1, 2.5, 1], [0.5, 3, 2], raum, 20.0, 200, 5).druck[0]
+    viertel = len(druck) // 4
+    assert np.std(druck[-viertel:]) == pytest.approx(np.std(druck[viertel : 2 * viertel]), rel=0.1)

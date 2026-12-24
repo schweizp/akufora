@@ -262,9 +262,35 @@ einmal um 10 oder 30° gegen das Gitter gedreht. Die Drehung ändert physikalisc
   Abstand zur Messung größer.
 - Unterschiede unter etwa 7 % zwischen zwei FDTD-Rechnungen in CR2 sind weiterhin nicht
   aussagekräftig. Woher der Rest der Streuung kommt, ist nicht geprüft.
-- Hindernisse, die dünner als eine Zelle sind (10 cm bei 14 Punkten), können durchlässig werden.
 - Das abfallende Spektrum der Anregung verfälscht T20 bei 250 Hz in der Tabelle „Bassbereich“ um
   einige Prozent.
+
+### Dünne Hindernisse in der FDTD
+
+Reflektoren, Brüstungen und Trennwände sind oft dünner als eine Zelle (10 cm bei 14 Punkten je
+Wellenlänge). Früher waren sie je nach Lage im Gitter fast ganz durchlässig: Hinter einer
+geschlossenen, 5 cm dicken Trennwand lag der Pegel meist nur rund 5 dB tiefer. Jetzt sind geschlossene
+Hindernisse jeder Dicke und Neigung dicht (`test_duenne_trennwand_ist_dicht`), auch das Volumen
+beiderseits stimmt.
+
+**Frei hängender Reflektor** (`validierung/reflektor.py`): harte Platte, 2 × 2 m, 3 cm dick. Mittlere
+Pegelabweichung von 60 bis 250 Hz gegen eine Rechnung mit 28 Punkten je Wellenlänge, größter Wert
+von vier Empfangspunkten:
+
+| Neigung | ohne Platte gerechnet | 10 Punkte | 14 Punkte | 20 Punkte |
+| --- | --- | --- | --- | --- |
+| 0° | 6,0 dB | 1,8 dB | 1,0 dB | 0,3 dB |
+| 15° | 5,8 dB | 0,9 dB | 0,4 dB | 0,4 dB |
+
+Mit den früheren Zellen lag der Fehler bei 15° Neigung und 14 Punkten bei 5,5 dB, die Platte war also
+fast wirkungslos.
+
+- Die Platten gelten als schalldicht; Schall, der durch ein leichtes Bauteil dringt, fehlt.
+- Freie Kanten sind nur auf etwa eine halbe Zelle genau. Schlitze, die schmaler als eine Zelle sind,
+  können ganz geschlossen oder zu weit offen sein.
+- In CR2 verkürzt die Änderung T20 von 50 bis 250 Hz um 1 bis 2,5 % („fitted“, `gemeinsam`: im Mittel
+  20 statt 22 % zu lang). Das liegt unter der Streuung von 7 %. Alle anderen CR2-Tabellen auf dieser
+  Seite sind noch ohne diese Änderung gerechnet.
 
 ### Gegenrechnung mit pyroomacoustics
 
@@ -336,6 +362,7 @@ python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000
 python validierung/bras_uebergang.py fitted
 python validierung/gitterstreuung.py
+python validierung/reflektor.py
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.

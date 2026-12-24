@@ -14,7 +14,8 @@ Absorptionsgrad legt die Phase nicht fest; gewaehlt wird ein kleiner Blindanteil
 einen Schwinger, liegt dessen Admittanz ebenfalls parallel und die uebrigen Anteile sinken so, dass
 der Absorptionsgrad erhalten bleibt. Quellen strahlen ungerichtet.
 Luftdaempfung wird vernachlaessigt (bis 250 Hz etwa 1 dB/km). Hindernisse, die duenner als eine
-Zelle sind, koennen durchlaessig werden.
+Zelle sind, trennen die Zellen beidseits vollstaendig; ihre Raender und Oeffnungen darin sind nur
+auf etwa eine halbe Zelle genau.
 """
 
 import os
@@ -37,6 +38,11 @@ WANDSEITEN_JE_BLOCK = 20_000  # dasselbe fuer die Resonanzkreise der Waende
 ZELLEN_JE_BLOCK = 100_000  # Bloecke passen in den Cache und werden parallel gerechnet
 UNTERTEILUNG = 8  # Abtastung geschnittener Zellen in x und y
 VOLUMEN_MIN = 0.02  # kleinere Zellreste entfallen
+# Kleiner Versatz in Zellen, damit keine Abtastlinie genau durch eine Kante laeuft
+VERSATZ = np.array([1.234e-5, 2.718e-5, 3.142e-5])
+# Nur in Hindernissen, deren Dicke laengs einer Achse darunter liegt (in Zellen), kann eine Zelle
+# mit der Mitte im Hindernis auf beiden Seiten Luft enthalten
+DUENN = 3.0
 GUETE = 3.0  # der Resonanzkreise; schmalere lassen den Absorptionsgrad zwischen Terzen wellen
 IMPEDANZ_MIN = 1.567  # groesster Diffusfeld-Absorptionsgrad reeller Impedanzen (0,951)
 
@@ -184,6 +190,7 @@ class Gitter:
         masse = ecken.max(axis=0) - self.ursprung_m
         self.form = np.maximum(np.ceil(masse / maschenweite_m - 1e-9).astype(int), 1)
         self.h_m = masse / self.form
+        self.raum = raum
         self._schneide(raum)
         self._waende(raum, f_max_hz, mittelung_hz, luft or Luft())
 
@@ -215,7 +222,109 @@ class Gitter:
             offen[offen > 1 - 1e-6] = 1.0
             self.offen.append(np.moveaxis(offen, 0, achse))
         self.volumen[self.volumen > 1 - 1e-6] = 1.0
+        self._trenne(raum)
         self.kanal = self._begrenze()
+
+    def _trenne(self, raum: Raum):
+        """Macht duenne Hindernisse dicht.
+
+        Offen bleiben nur Verbindungen, deren Strecke zwischen den Zellmitten kein Hindernis
+        kreuzt; Zellen, deren Mitte in einem duennen Hindernis liegt, entfallen. Damit fuehrt kein
+        Weg durch ein geschlossenes Hindernis. Luft, die von ihrer Zellmitte aus dahinter liegt,
+        geht samt den Oeffnungen laengs des Hindernisses an die Nachbarzelle ueber: Deren Volumen-
+        und Seitenanteile koennen dadurch ueber 1 liegen.
+        """
+        gesperrt = [np.zeros(o.shape, dtype=bool) for o in self.offen]
+        entfaellt = np.zeros(self.form, dtype=bool)
+        #: Zellen, deren Mitte im Raum liegt
+        self.mitte_frei = np.zeros(self.form, dtype=bool)
+        abgabe = np.zeros((3, 2, *self.form))  # Volumenanteil je Achse und Richtung (-, +)
+        for achse in range(3):
+            quer = [a for a in range(3) if a != achse]
+            stuetzen = [_stuetzen(self.form[a], 1) for a in quer]
+            linie, ort, anteil = self._schnitte(raum, achse, *stuetzen)
+            anteil = anteil**2  # verteilt schraege Hindernisse auf die Achsen
+            rang = np.arange(len(linie)) - np.searchsorted(linie, linie)
+            mitten = _stuetzen(self.form[achse], 1) + VERSATZ[achse]
+            if achse == 2:
+                zahl = np.zeros((self.form[0] * self.form[1], self.form[2] + 1), dtype=int)
+                np.add.at(zahl, (linie, np.searchsorted(mitten, ort)), 1)
+                self.mitte_frei[:] = (np.cumsum(zahl, axis=1)[:, :-1] % 2).reshape(self.form)
+            # Hindernis: vom Austritt aus dem Raum bis zum naechsten Eintritt auf derselben Linie
+            i = np.flatnonzero((rang[:-1] % 2 == 1) & (linie[1:] == linie[:-1]))
+            i = i[ort[i + 1] - ort[i] < DUENN]
+            von, bis, gewicht = ort[i], ort[i + 1], (anteil[i] + anteil[i + 1]) / 2
+            spalte = np.unravel_index(linie[i], self.form[quer])
+            erste, danach = np.searchsorted(mitten, von), np.searchsorted(mitten, bis)
+
+            def index(nr, w, achse=achse, spalte=spalte):
+                stelle = [s[w] for s in spalte]
+                stelle.insert(achse, nr)
+                return tuple(stelle)
+
+            # Hindernis zwischen zwei Zellmitten
+            w = np.flatnonzero((erste == danach) & (erste > 0) & (erste < self.form[achse]))
+            grenze = erste[w]
+            gesperrt[achse][index(grenze, w)] = True
+            hinten = np.clip(grenze - bis[w], 0, 1) * gewicht[w]
+            np.maximum.at(abgabe[achse, 1], index(grenze - 1, w), hinten)
+            vorn = np.clip(von[w] - grenze, 0, 1) * gewicht[w]
+            np.maximum.at(abgabe[achse, 0], index(grenze, w), vorn)
+            # Hindernis um eine oder mehrere Zellmitten
+            for k in range(int(np.max(danach - erste, initial=0))):
+                w = np.flatnonzero(erste + k < danach)
+                nr = erste[w] + k
+                stelle = index(nr, w)
+                entfaellt[stelle] = True
+                abgabe[achse, 0][stelle] = np.clip(von[w] - nr, 0, 1) * gewicht[w]
+                abgabe[achse, 1][stelle] = np.clip(nr + 1 - bis[w], 0, 1) * gewicht[w]
+        if not entfaellt.any() and not any(g.any() for g in gesperrt):
+            return
+
+        offen = [np.moveaxis(o, a, 0) for a, o in enumerate(self.offen)]
+        bleibt = self.innen & ~entfaellt
+        ersatz = np.zeros_like(abgabe)
+        for achse in range(3):
+            ziel = np.moveaxis(np.pad(bleibt, 1), achse, 0)[:, 1:-1, 1:-1]
+            for seite, nachbar, flaeche in (
+                (0, ziel[:-2], offen[achse][:-1]),
+                (1, ziel[2:], offen[achse][1:]),
+            ):
+                abgabe[achse, seite] *= np.moveaxis(nachbar, 0, achse)
+                ersatz[achse, seite] = np.moveaxis(nachbar * flaeche, 0, achse)
+        # Entfallende Zellen geben alles ab, notfalls durch ihre offenen Seiten
+        abgabe = np.where(entfaellt & (abgabe.sum(axis=(0, 1)) <= 0), ersatz, abgabe)
+        summe = abgabe.sum(axis=(0, 1))
+        teiler = np.where(summe > 0, summe, 1.0)
+        hoechstens = np.where(entfaellt, self.volumen, np.minimum(summe, self.volumen / 2))
+        abgabe *= hoechstens / teiler
+
+        for achse in range(3):
+            offen[achse][np.moveaxis(gesperrt[achse], achse, 0)] = 0
+        zuwachs = [np.zeros(o.shape) for o in offen]
+        for achse, seite in np.argwhere(abgabe.any(axis=(2, 3, 4))):
+            gabe = abgabe[achse, seite]
+            schritt = 2 * seite - 1
+            self.volumen -= gabe
+            self.volumen += np.roll(gabe, schritt, axis=achse)  # am Rand der Box ist gabe 0
+            for laengs in range(3):
+                if laengs != achse:
+                    g = np.moveaxis(gabe, laengs, 0)
+                    seitlich = np.zeros(offen[laengs].shape)
+                    seitlich[1:-1] = np.minimum(g[1:], g[:-1])
+                    seitlich = np.minimum(seitlich, offen[laengs])
+                    zuwachs[laengs] -= seitlich
+                    verschoben = np.roll(np.moveaxis(seitlich, 0, laengs), schritt, axis=achse)
+                    zuwachs[laengs] += np.moveaxis(verschoben, laengs, 0)
+        self.volumen[entfaellt] = 0
+        self.innen = self.volumen > 0
+        for achse in range(3):
+            da = np.moveaxis(self.innen, achse, 0)
+            offen[achse][1:-1] *= da[1:] & da[:-1]
+            offen[achse] += np.where(offen[achse] > 0, zuwachs[achse], 0)
+            np.maximum(offen[achse], 0, out=offen[achse])
+            offen[achse][np.abs(offen[achse] - 1) < 1e-6] = 1.0
+        self.volumen[np.abs(self.volumen - 1) < 1e-6] = 1.0
 
     def _begrenze(self) -> list[np.ndarray]:
         """Offene Anteile fuer den Schallfluss, bei kleinen Zellresten verkleinert.
@@ -234,18 +343,48 @@ class Gitter:
         zu_klein = np.nonzero(summe > 2 * self.volumen * (1 + 1e-12))
         werte = np.array([f[zu_klein] for f in flaechen])
         ziel = 2 * self.volumen[zu_klein]
-        unten, oben = np.zeros(len(ziel)), np.ones(len(ziel))
+        unten, oben = np.zeros(len(ziel)), werte.max(axis=0, initial=1.0)
         for _ in range(40):  # Obergrenze je Zelle durch Halbieren
             mitte = (unten + oben) / 2
             passt = gewicht @ np.minimum(werte, mitte) <= ziel
             unten, oben = np.where(passt, mitte, unten), np.where(passt, oben, mitte)
-        grenze = np.ones(self.form)
+        grenze = np.full(self.form, np.inf)
         grenze[zu_klein] = unten
         kanal = []
         for achse, offen in enumerate(self.offen):
-            g = np.pad(np.moveaxis(grenze, achse, 0), ((1, 1), (0, 0), (0, 0)), constant_values=1)
+            g = np.pad(
+                np.moveaxis(grenze, achse, 0), ((1, 1), (0, 0), (0, 0)), constant_values=np.inf
+            )
             kanal.append(np.minimum(offen, np.moveaxis(np.minimum(g[1:], g[:-1]), 0, achse)))
         return kanal
+
+    def _schnitte(self, raum: Raum, achse: int, x, y) -> tuple[np.ndarray, ...]:
+        """Schnittpunkte achsparalleler Linien mit den Raumflaechen.
+
+        x, y: Lage der Linien in den beiden anderen Achsen, in Zellen. Rueckgabe, sortiert nach
+        Linie und Ort: Nummer der Linie, Ort laengs der Achse in Zellen, |Normale| in Achsrichtung.
+        """
+        quer = [a for a in range(3) if a != achse]
+        xy = np.stack(np.meshgrid(x, y, indexing="ij"), axis=-1).reshape(-1, 2)
+        xy = self.ursprung_m[quer] + (xy + VERSATZ[quer]) * self.h_m[quer]
+        linien, orte, normalen = [np.empty(0, dtype=int)], [np.empty(0)], [np.empty(0)]
+        for flaeche in raum.flaechen:
+            n, ecken = flaeche.normale, flaeche.ecken_m
+            if abs(n[achse]) < 1e-9:
+                continue
+            unten, oben = ecken[:, quer].min(axis=0), ecken[:, quer].max(axis=0)
+            nahe = np.flatnonzero(np.all((xy >= unten) & (xy <= oben), axis=1))
+            punkte = np.empty((len(nahe), 3))
+            punkte[:, quer] = xy[nahe]
+            punkte[:, achse] = ecken[0, achse] - (xy[nahe] - ecken[0, quer]) @ n[quer] / n[achse]
+            treffer = flaeche.enthaelt(punkte)
+            linien.append(nahe[treffer])
+            orte.append(punkte[treffer, achse])
+            normalen.append(np.full(np.count_nonzero(treffer), abs(n[achse])))
+        linie, ort = np.concatenate(linien), np.concatenate(orte)
+        ort = (ort - self.ursprung_m[achse]) / self.h_m[achse]
+        folge = np.lexsort((ort, linie))
+        return linie[folge], ort[folge], np.concatenate(normalen)[folge]
 
     def _linien(self, raum: Raum, x, y, form) -> tuple[np.ndarray, np.ndarray]:
         """Mittel ueber senkrechte Linien an x, y (in Zellen), gleich viele je Zelle in `form`.
@@ -254,27 +393,12 @@ class Gitter:
         durchstoesst.
         """
         nz = self.form[2]
-        # Kleiner Versatz, damit keine Linie genau durch eine Kante laeuft
-        xy = np.stack(np.meshgrid(x, y, indexing="ij"), axis=-1).reshape(-1, 2)
-        xy = self.ursprung_m[:2] + (xy + [1.234e-5, 2.718e-5]) * self.h_m[:2]
-        linien, hoehen = [], []
-        for flaeche in raum.flaechen:
-            n = flaeche.normale
-            if abs(n[2]) < 1e-9:
-                continue
-            unten, oben = flaeche.ecken_m[:, :2].min(axis=0), flaeche.ecken_m[:, :2].max(axis=0)
-            nahe = np.flatnonzero(np.all((xy >= unten) & (xy <= oben), axis=1))
-            hoehe = flaeche.ecken_m[0, 2] - (xy[nahe] - flaeche.ecken_m[0, :2]) @ n[:2] / n[2]
-            treffer = flaeche.enthaelt(np.column_stack([xy[nahe], hoehe]))
-            linien.append(nahe[treffer])
-            hoehen.append(hoehe[treffer])
-        linie, hoehe = np.concatenate(linien), np.concatenate(hoehen)
-        hoehe = (hoehe - self.ursprung_m[2]) / self.h_m[2]
-        reihenfolge = np.lexsort((-hoehe, linie))
-        linie, hoehe = linie[reihenfolge], hoehe[reihenfolge]
+        linie, hoehe, _ = self._schnitte(raum, 2, x, y)
+        linie, hoehe = linie[::-1], hoehe[::-1]
         # Von oben gezaehlt beginnt mit jedem ungeraden Schnittpunkt der Raum und endet mit jedem
         # geraden: Laenge im Raum = Summe von +- (Stueck der Zelle unterhalb des Schnittpunkts)
-        rang = np.arange(len(linie)) - np.searchsorted(linie, linie)
+        rang = np.searchsorted(-linie, -linie, side="left")
+        rang = np.arange(len(linie)) - rang
         zeichen = np.where(rang % 2 == 0, 1.0, -1.0)
         zelle = np.clip(np.floor(hoehe).astype(int), 0, nz - 1)
         je_x, je_y = len(x) // form[0], len(y) // form[1]
@@ -376,12 +500,19 @@ class Gitter:
             gewicht = np.einsum("i,j,k->ijk", *je_achse).ravel()
             gueltig = np.all((zellen >= 0) & (zellen < self.form), axis=1)
             gueltig[gueltig] = self.innen[tuple(zellen[gueltig].T)]
+            gueltig[gueltig] = self._erreichbar(punkt_m, zellen[gueltig])
             if gueltig.all():
                 break
         summe = gewicht[gueltig].sum()
         if summe < 1e-3:
             raise ValueError(f"Punkt {np.asarray(punkt_m).tolist()} liegt nicht im Raum")
         return tuple(zellen[gueltig].T), gewicht[gueltig] / summe
+
+    def _erreichbar(self, punkt_m, zellen: np.ndarray) -> np.ndarray:
+        """Ob zwischen dem Punkt und den Zellmitten kein Hindernis steht."""
+        mitten = self.ursprung_m + (zellen + 0.5 + VERSATZ) * self.h_m
+        von = np.broadcast_to(np.asarray(punkt_m, dtype=float), mitten.shape)
+        return self.raum.freie_sicht(von, mitten) | ~self.mitte_frei[tuple(zellen.T)]
 
 
 @dataclass(frozen=True, eq=False)
@@ -674,7 +805,7 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray):
         offen = np.moveaxis(offen, achse, 0)
         for seite, werte in ((-1, offen[:-1]), (1, offen[1:])):
             werte = np.moveaxis(werte, 0, achse)
-            geschnitten |= (werte > 0) & (werte < 1)
+            geschnitten |= (werte > 0) & (werte != 1)
             faktor = quadrat[achse] * werte / volumen
             nachbarn += faktor
             kopplung.append((achse, seite, faktor))
