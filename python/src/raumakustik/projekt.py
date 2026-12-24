@@ -36,6 +36,7 @@ from raumakustik.diagramm import (
     zeichne_reflektogramm,
 )
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from raumakustik.export_gltf import speichere_gltf
 from raumakustik.farbskala import VORDEFINIERT, Farbskala
 from raumakustik.farbskala import als_json as farbskala_als_json
 from raumakustik.fdtd import Wellenfeld, wellenfeld
@@ -353,23 +354,7 @@ class Projekt:
         if self.raum is None:
             raise ValueError("Eine 3D-Ansicht braucht einen Raum")
         quellen = self.aktive_quellen()
-        ergebnisse = [ergebnisse] if isinstance(ergebnisse, str) else list(ergebnisse)
-        flaechen, was, belegt = [], set(), set()
-        for name in ergebnisse:
-            e = self._kartenergebnis(name)
-            ort = (e.flaeche, e.schnitt)
-            if ort in belegt:
-                raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
-            belegt.add(ort)
-            if groesse is None:
-                werte, text = _summenpegel(e)
-                was.add(text)
-            else:
-                werte = groesse(e.daten)
-            flaechen.append((self._ort(*ort), werte))
-        if len(was) > 1:
-            raise ValueError(f"Ergebnisse passen nicht zusammen: {'; '.join(sorted(was))}")
-        flaechen += [(p, None) for n, p in self.publikum.items() if (n, "") not in belegt]
+        flaechen, _, unterzeile = self._karten_im_raum(ergebnisse, groesse)
         if von_platz is not None:
             if von_platz not in self.punkte_m:
                 raise ValueError(f"Hoerplatz '{von_platz}' gibt es nicht")
@@ -380,8 +365,7 @@ class Projekt:
                 angaben["blickziel_m"] = np.mean([q.position_m for q in quellen.values()], axis=0)
         if titel is None:
             titel = self.name if von_platz is None else f"{self.name}: Blick von {von_platz}"
-        if ergebnisse and groesse is None:
-            angaben.setdefault("unterzeile", f"{', '.join(ergebnisse)}: {was.pop()}")
+        angaben = {"unterzeile": unterzeile, **angaben}
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
         zeichne_ansicht(
@@ -389,6 +373,57 @@ class Projekt:
             {n: p for n, p in self.punkte_m.items() if n != von_platz} if plaetze else None,
             **angaben,
         )  # fmt: skip
+
+    def exportiere_gltf(
+        self,
+        pfad: str | Path,
+        ergebnisse: str | Sequence[str] = (),
+        groesse: Callable | None = None,
+        plaetze: bool = True,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        **angaben,
+    ):
+        """3D-Modell zum Drehen und Zoomen in anderen Programmen, als .glb-Datei.
+
+        Inhalt und Parameter wie bei `zeichne_ansicht`, ohne Blickrichtung; angaben: ohne,
+        ziellinien, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
+        """
+        if self.raum is None:
+            raise ValueError("Ein 3D-Modell braucht einen Raum")
+        flaechen, namen, unterzeile = self._karten_im_raum(ergebnisse, groesse)
+        angaben = {"unterzeile": unterzeile, **angaben}
+        if ergebnisse:
+            angaben["farbskala"] = self._farbskala(farbskala)
+        speichere_gltf(
+            self.raum, pfad, titel or self.name, flaechen, self.aktive_quellen(),
+            self.punkte_m if plaetze else None, namen=namen, **angaben,
+        )  # fmt: skip
+
+    def _karten_im_raum(
+        self, ergebnisse: str | Sequence[str], groesse: Callable | None
+    ) -> tuple[list[tuple], list[str], str]:
+        """Flaechen mit Werten (None ohne Ergebnis), ihre Namen und die Beschriftung der Werte."""
+        ergebnisse = [ergebnisse] if isinstance(ergebnisse, str) else list(ergebnisse)
+        orte: dict[tuple[str, str], tuple] = {}
+        was = set()
+        for name in ergebnisse:
+            e = self._kartenergebnis(name)
+            ort = (e.flaeche, e.schnitt)
+            if ort in orte:
+                raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
+            if groesse is None:
+                werte, text = _summenpegel(e)
+                was.add(text)
+            else:
+                werte = groesse(e.daten)
+            orte[ort] = (self._ort(*ort), werte)
+        if len(was) > 1:
+            raise ValueError(f"Ergebnisse passen nicht zusammen: {'; '.join(sorted(was))}")
+        for name, flaeche in self.publikum.items():
+            orte.setdefault((name, ""), (flaeche, None))
+        unterzeile = f"{', '.join(ergebnisse)}: {was.pop()}" if was else ""
+        return list(orte.values()), [f or s for f, s in orte], unterzeile
 
     def _kartenergebnis(self, name: str) -> Ergebnis:
         e = self.ergebnisse[name]

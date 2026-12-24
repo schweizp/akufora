@@ -388,13 +388,28 @@ def _striche(speicher: _Bildspeicher, strecken: np.ndarray, zugabe_m: float | No
     return striche
 
 
+def boxmasse_m(groesse_m: float) -> np.ndarray:
+    """Tiefe, Breite, Hoehe des Lautsprechersymbols in einem Raum mit dieser laengsten Seite.
+
+    In grossen Raeumen groesser als echt, sonst waere die Ausrichtung nicht zu erkennen.
+    """
+    return BOX_M * max(1.0, 0.035 * groesse_m / BOX_M[2])
+
+
+def zielpunkt_m(quelle: Quelle, raum: Raum) -> np.ndarray | None:
+    """Wo die Achse eines Lautsprechers die erste Raumflaeche trifft; None im Freien."""
+    ort = np.asarray(quelle.position_m, dtype=float)
+    richtung = quelle.drehmatrix()[:, 0]
+    weite = _naechste_flaeche(ort[None], richtung[None], raum)[1][0]
+    return ort + weite * richtung if np.isfinite(weite) else None
+
+
 def _zeichne_quellen(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], groesse_m: float):
     """Lautsprecher als Quader mit heller Front und Pfeil in Abstrahlrichtung, nie verdeckt."""
     from matplotlib.collections import PolyCollection
 
     vorzeichen = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
-    # In grossen Raeumen groesser als echt, sonst waere die Ausrichtung nicht zu erkennen
-    masse = BOX_M * max(1.0, 0.035 * groesse_m / BOX_M[2])
+    masse = boxmasse_m(groesse_m)
     namen: dict[tuple, list[str]] = {}
     nach_tiefe = sorted(
         quellen.items(), key=lambda q: -kamera.bild(np.asarray(q[1].position_m, dtype=float))[1]
@@ -433,12 +448,10 @@ def _zeichne_quellen(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], groe
 
 def _zeichne_ziellinien(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], raum: Raum):
     for quelle in quellen.values():
-        ort = np.asarray(quelle.position_m, dtype=float)
-        richtung = quelle.drehmatrix()[:, 0]
-        weite = _naechste_flaeche(ort[None], richtung[None], raum)[1][0]
-        if not np.isfinite(weite):
+        ziel = zielpunkt_m(quelle, raum)
+        if ziel is None:
             continue
-        lage = kamera.bild(ort + np.linspace(0, weite, 201)[:, None] * richtung)[0]
+        lage = kamera.bild(np.linspace(np.asarray(quelle.position_m, dtype=float), ziel, 201))[0]
         achse.plot(*lage.T, "--", color=_TEXT, linewidth=1, zorder=3.5)
         achse.plot(*lage[-1], "x", color=_TEXT, markersize=7, markeredgewidth=1.8, zorder=3.5)
 

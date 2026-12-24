@@ -12,6 +12,7 @@ from raumakustik.diagramm import (
     zeichne_reflektogramm,
 )
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
+from raumakustik.export_gltf import speichere_gltf
 from raumakustik.farbskala import Farbskala, Toleranzband
 from raumakustik.fdtd import (
     Wellenfeld,
@@ -105,6 +106,7 @@ __all__ = [
     "schalldruck_mit_reflexionen",
     "schalldruck_wellen",
     "schroeder_frequenz",
+    "speichere_gltf",
     "spiegelquellen",
     "sprachpegel_terz_db",
     "sti",

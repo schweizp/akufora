@@ -92,7 +92,7 @@ class Einfaerbung:
             farben[auswahl] = to_rgb(farbe)
         return farben
 
-    def zeichne_legende(self, achse, breite: float, band_y: float):
+    def zeichne_legende(self, achse, breite: float, band_y: float, spalten: int = 3):
         """Farbbalken rechts neben der Achse, Toleranzband darunter; Masse relativ zur Achse."""
         from matplotlib.cm import ScalarMappable
         from matplotlib.patches import Patch
@@ -120,7 +120,7 @@ class Einfaerbung:
                     legende.ax.axhspan(von, bis, color=farbe, linewidth=0, zorder=5)
             achse.legend(
                 handles=[Patch(color=farbe, label=text) for _, farbe, text in self.einfarbig],
-                loc="upper left", bbox_to_anchor=(0, band_y), ncols=3, frameon=False,
+                loc="upper left", bbox_to_anchor=(0, band_y), ncols=spalten, frameon=False,
                 borderaxespad=0, fontsize=9, labelcolor=_NEBENTEXT, handlelength=1.2,
             )  # fmt: skip
 

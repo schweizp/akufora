@@ -48,4 +48,6 @@ ihrem Material aus. Auf die Rechnung hat das keinen Einfluss.
 
 Rechenzeit: einfache Räume rund 3 s, ein Hörsaal mit 1.700 Flächen 8 bis 15 s.
 
+Zum Drehen und Zoomen: [3D-Modell exportieren](export-gltf.md).
+
 Ohne Projekt: `zeichne_ansicht(raum, pfad, titel, [(flaeche, werte)], quellen)`.
