@@ -19,6 +19,7 @@ import numpy as np
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.geometrie import Material
+from raumakustik.tabelle import lies_csv
 
 FORMAT = "raumakustik-materialien"
 VERSION = 1
@@ -191,8 +192,7 @@ def lade_materialien_csv(pfad: str | Path) -> Materialdatenbank:
     Streugrad. Trennzeichen Semikolon oder Komma; Dezimalkomma nur mit Semikolon. Leere Felder
     zaehlen als nicht gemessen. Dateiname und heutiges Datum werden je Eintrag gespeichert.
     """
-    text = Path(pfad).read_text(encoding="utf-8-sig")
-    trenner = ";" if ";" in text.split("\n", 1)[0] else ","
+    text, trenner = lies_csv(pfad)
     eintraege = []
     for nr, zeile in enumerate(csv.DictReader(text.splitlines(), delimiter=trenner), start=2):
         angaben, absorption, streuung = {}, {}, {}

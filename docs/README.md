@@ -1,8 +1,8 @@
 # Dokumentation
 
-- [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 23.12.2026)
+- [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Validierung mit gemessenen Räumen](validierung.md)
 - [Raummodelle importieren: OBJ und SketchUp](import-raummodelle.md)
 - [Materialdatenbank](materialien.md)
-- [Lautsprecherdaten importieren: SOFA](import-lautsprecher.md)
+- [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

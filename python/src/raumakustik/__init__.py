@@ -5,11 +5,13 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
+from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
-from raumakustik.import_sofa import Lautsprecher, lade_sofa
+from raumakustik.import_sofa import lade_sofa
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.kennwerte import Kennwerte, kennwerte
+from raumakustik.lautsprecher import Lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import (
     Eintrag,
@@ -53,6 +55,7 @@ __all__ = [
     "kennwerte",
     "kugel",
     "kurve_aus_impulsantworten",
+    "lade_lautsprecher_csv",
     "lade_materialien",
     "lade_materialien_csv",
     "lade_obj",

@@ -128,7 +128,7 @@ Die EASE-Focus-Datenbank ist für eine eigene Applikation nicht direkt nutzbar. 
 
 **Benötigte Daten je Lautsprecher:**
 
-- Richtcharakteristik als Ballon (Azimut × Elevation), idealerweise komplex (Betrag und Phase), Auflösung 5° oder feiner, in Terzbändern
+- Richtcharakteristik als Ballon (Azimut × Elevation), idealerweise komplex (Betrag und Phase), Messdaten mit 5° oder feiner; intern auf 2,5° und Terzbänder von 20 Hz bis 10 kHz umgerechnet
 - Bezugspunkt der Messung (akustisches Zentrum) und Gehäusegeometrie
 - Empfindlichkeit (dB SPL bei 1 W/1 m bzw. 2,83 V), maximaler Pegel, Frequenzgang auf Achse
 - Bei Line-Arrays: Elementgeometrie, zulässige Splay-Winkel, Rigging-Grenzen
@@ -137,10 +137,10 @@ Die EASE-Focus-Datenbank ist für eine eigene Applikation nicht direkt nutzbar. 
 | Format | Offenheit | Inhalt | Vorschlag |
 | --- | --- | --- | --- |
 | [CLF](http://www.clfgroup.org/index.htm) (CF1/CF2) | offen, herstellerunabhängig | Ballon in Betrag, Empfindlichkeit, Spezifikationen; auch in ODEON und CATT nutzbar | Muss |
-| [SOFA / AES69](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html), Konvention FreeFieldDirectivityTF | offener AES-Standard | komplexe Übertragungsfunktionen je Richtung | Muss: bestes offenes Format für phasenrichtige Simulation |
+| [SOFA / AES69](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html), Konventionen FreeFieldDirectivityTF und GeneralFIR | offener AES-Standard | komplexe Übertragungsfunktionen oder Impulsantworten je Richtung; nötig ist eine volle Kugel | Muss: bestes offenes Format für phasenrichtige Simulation |
 | [XLD](https://www.afmg.eu/sites/default/files/2024-03/Loudspeaker%20Data%20Format%20XLD_0.pdf) | dokumentiertes Textformat | Positionen, Ausrichtung, Delay, Terz-EQ einer ganzen Anlage, exportierbar aus EASE Focus | Kann: Anlagen aus EASE Focus übernehmen |
 | GLL / XGLC | proprietär, lizenziert | vollständige Systembeschreibung | nicht vorgesehen (festgelegt: nur offene Formate) |
-| Eigenes Messformat (CSV/JSON) | eigen | Rohdaten aus eigenen Polarmessungen | Soll: Importpfad für eigene Messungen |
+| Eigenes Messformat (CSV) | eigen | Pegel und wahlweise Phase je Terzband aus eigenen Messungen oder Datenblättern, als zwei Messrunden (horizontal und vertikal) oder volle Kugel. Bei zwei Runden werden die Richtungen dazwischen geschätzt: beim Genelec 8030B bis 60° neben der Achse meist unter 1 dB Abweichung, bei 2,5 kHz bis 3 dB | Soll: Import für eigene Messungen und Datenblätter |
 
 **Datenquellen:** CLF-Dateien von Herstellern und der CLF-Gruppe; Rohdaten auf Anfrage bei Herstellern (viele messen ohnehin komplex für GLL); eigene Messungen mit Drehteller und Messsoftware; Richtcharakteristiken natürlicher Quellen (Sprecher, Instrumente) aus offenen Datenbanken im SOFA-Format, z. B. von der TU Berlin ([arXiv](https://arxiv.org/html/2307.02110v1)).
 
@@ -173,7 +173,7 @@ Vorschlag: eigenes JSON-Schema angelehnt an openMat, Import aus CSV/Excel, Start
 
 Lautsprecher- und Materialdaten von Herstellern werden in der Software ausdrücklich genutzt. Sie sind aber nicht Teil des Quellcodes, werden nicht ins Repository eingecheckt und nicht mit der Software verteilt. Der Nutzer importiert sie selbst.
 
-- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten als CSV/JSON) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller.
+- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten und Datenblätter als CSV) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller.
 - **Speicherort:** eine Benutzerdatenbank je Benutzer außerhalb des Programmordners, getrennt von der mitgelieferten offenen Startdatenbank (PTB, pyroomacoustics, eigene Messungen).
 - **Herkunft:** jeder importierte Datensatz speichert Hersteller, Originaldatei, Version und Importdatum.
 - **Projektdateien:** enthalten eine Kopie der verwendeten Daten, damit Ergebnisse reproduzierbar bleiben. Wer ein Projekt weitergibt oder auf die Web-Plattform lädt, gibt diese Daten mit; die Applikation weist beim Export darauf hin.
