@@ -163,8 +163,9 @@ class Raum:
     def pruefe(self) -> list[str]:
         """Fehler der Huelle als Klartext; leere Liste, wenn die Huelle in Ordnung ist.
 
-        In einer geschlossenen Huelle mit einheitlichen Normalen kommt jede Kante genau einmal
-        je Richtung vor. Stoesst eine Ecke mitten auf eine fremde Kante, gilt das als Luecke.
+        In einer geschlossenen Huelle mit einheitlichen Normalen kommt jede Kante in beiden
+        Richtungen gleich oft vor: einmal, oder mehrmals, wo sich Koerper laengs einer Kante
+        beruehren. Stoesst eine Ecke mitten auf eine fremde Kante, gilt das als Luecke.
         Selbstdurchdringungen werden nicht erkannt.
         """
         ecken = gleiche_punkte(np.concatenate([f.ecken_m for f in self.flaechen]), FANG_M)
@@ -181,7 +182,7 @@ class Raum:
                 fehler.append(f"Flaechen {erste} und {nr} sind doppelt")
 
         offen = sum(1 for a, b in kanten if (b, a) not in kanten)
-        mehrfach = sum(1 for anzahl in kanten.values() if anzahl > 1)
+        mehrfach = sum(1 for (a, b), n in kanten.items() if n > 1 and n != kanten.get((b, a), n))
         if offen:
             fehler.append(f"{offen} Kanten ohne passende Nachbarflaeche (Luecke oder Normale)")
         if mehrfach:

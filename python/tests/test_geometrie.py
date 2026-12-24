@@ -54,3 +54,16 @@ def test_ungueltige_eingaben():
         Material("falsch", 1.2)
     with pytest.raises(ValueError):
         extrusion(L_FORM[::-1], 5, M)
+
+
+def test_koerper_beruehren_sich_an_einer_kante():
+    """Zwei Bloecke, die nur eine Kante teilen, lassen die Huelle geschlossen."""
+    m = Material("Putz", 0.1)
+    bloecke = [
+        Polygon(f.ecken_m[::-1] + ort, m)
+        for ort in ([2, 2, 1], [3, 3, 1])
+        for f in quader(1, 1, 1, m).flaechen
+    ]
+    raum = Raum([*quader(10, 8, 4, m).flaechen, *bloecke])
+    assert raum.pruefe() == []
+    assert raum.volumen_m3 == pytest.approx(318)

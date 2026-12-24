@@ -157,14 +157,91 @@ def test_versatz_neben_dem_bauteil(tmp_path):
     assert ifc_materialien(b.speichere(tmp_path / "s.ifc")) == pytest.approx({"Putz": 80, "": 224})
 
 
-def test_bauteile_im_raum_werden_gemeldet(tmp_path):
+def flaeche(raum, name):
+    return sum(f.flaeche_m2 for f in raum.flaechen if f.material is STOFFE[name])
+
+
+def test_stuetzen_und_rang(tmp_path):
     b = saal()
-    for x in (3, 7):
-        b.quader("IfcColumn", (x, 4, 0), (x + 0.3, 4.3, 4))
+    # Stuetze von Boden bis Decke, eine Stange, ein Rang an der Rueckwand und ein Deckensegel
+    b.stoff(b.quader("IfcColumn", (3, 4, 0), (3.3, 4.3, 4)), "Beton")
+    b.stoff(b.quader("IfcMember", (6, 4, 0), (6.05, 4.05, 4)), "Beton")
+    b.stoff(b.quader("IfcSlab", (8, 0, 2), (10.1, 8, 2.3)), "Beton")
+    b.stoff(b.quader("IfcCovering", (4, 2, 3), (6, 6, 3.02)), "Stahl")
     datei = b.speichere(tmp_path / "s.ifc")
-    with pytest.warns(UserWarning, match="nicht uebernommen: 2 x IfcColumn"):
-        raum = lade_ifc(datei, STOFFE)
+    raum = lade_ifc(datei, STOFFE)
+    assert raum.pruefe() == []
+    assert raum.volumen_m3 == pytest.approx(320 - 0.36 - 2 * 8 * 0.3 - 8 * 0.02)
+    assert flaeche(raum, "Beton") == pytest.approx(1.2 * 4 + 2 * 16 + 8 * 0.3)
+    assert flaeche(raum, "Stahl") == pytest.approx(2 * 8 + 12 * 0.02)
+    assert flaeche(raum, "Parkett") == pytest.approx(80 - 0.09)
+    assert not raum.enthaelt(np.array([[3.15, 4.15, 1], [9, 1, 2.1]])).any()
+
+    leer = lade_ifc(datei, STOFFE, einbauten=False)
+    assert leer.volumen_m3 == pytest.approx(320)
+    assert flaeche(leer, "Beton") == 0
+    nur = lade_ifc(datei, STOFFE, einbauten=["IfcColumn"])
+    assert nur.volumen_m3 == pytest.approx(320 - 0.36)
+
+
+def test_belag_vor_der_wand_ist_kein_einbau(tmp_path):
+    b = Bau()
+    b.quader("IfcSpace", (0, 0, 0), (10, 8, 4))
+    b.stoff(b.quader("IfcCovering", (0, 7.98, 0), (10, 8.02, 4)), "Stahl")
+    raum = lade_ifc(b.speichere(tmp_path / "s.ifc"), STOFFE)
     assert raum.volumen_m3 == pytest.approx(320)
+    assert flaeche(raum, "Stahl") == pytest.approx(40)
+
+
+def test_offene_koerper_und_zwischendecke(tmp_path):
+    b = saal()
+    b.quader("IfcColumn", (3, 4, 0), (3.3, 4.3, 3))
+    netz = b.d.by_type("IfcPolygonalFaceSet")[-1]
+    netz.Faces = netz.Faces[:5]
+    with pytest.warns(UserWarning, match="nicht geschlossen ist: 1 x IfcColumn"):
+        raum = lade_ifc(b.speichere(tmp_path / "s.ifc"), STOFFE)
+    assert raum.volumen_m3 == pytest.approx(320)
+
+    b = saal()
+    b.stoff(b.quader("IfcCovering", (0, 0, 3), (10, 8, 3.1)), "Stahl")
+    with pytest.warns(UserWarning, match="trennen 72.0 m3 vom Raum ab"):
+        raum = lade_ifc(b.speichere(tmp_path / "z.ifc"), STOFFE)
+    assert raum.volumen_m3 == pytest.approx(240)
+    assert flaeche(raum, "Stahl") == pytest.approx(80)
+
+
+def test_raeume_verbinden(tmp_path):
+    """Saal, Buehne hinter einem Portal in der 20-cm-Wand, Nische ohne Wand dazwischen."""
+    b = saal()
+    b.quader("IfcSpace", (10.2, -1, 0), (15, 9, 8), "2", LongName="Buehne")
+    b.quader("IfcSpace", (2, 0, 4), (5, 8, 5), "3", LongName="Nische")
+    b.quader("IfcSpace", (0, 20, 0), (5, 25, 3), "4", LongName="Foyer")
+    datei = b.speichere(tmp_path / "zu.ifc")
+    with pytest.raises(ValueError, match="keine offene Verbindung: '1 Saal'; '2 Buehne'"):
+        lade_ifc(datei, STOFFE, ["Saal", "Buehne"])
+
+    portal = b.quader("IfcOpeningElement", (10, 1, 0), (10.2, 7, 3))
+    b.neu("IfcRelVoidsElement", ifcopenshell.guid.new(), RelatedOpeningElement=portal,
+          RelatingBuildingElement=b.d.by_type("IfcWall")[-1])  # fmt: skip
+    b.quader("IfcOpeningElement", (-0.2, 1, 0), (0, 2, 2))  # fuehrt in keinen der Raeume
+    datei = b.speichere(tmp_path / "s.ifc")
+    raum = lade_ifc(datei, STOFFE, ["Saal", "Buehne", "Nische"])
+    assert raum.pruefe() == []
+    assert raum.volumen_m3 == pytest.approx(320 + 4.8 * 10 * 8 + 24 + 6 * 3 * 0.2)
+    assert raum.enthaelt(np.array([[10.1, 4, 1], [10.1, 4, 3.5], [3, 4, 4.5]])).tolist() == [
+        True, False, True,
+    ]  # fmt: skip
+    with pytest.raises(ValueError, match="'1 Saal' [+] '2 Buehne'; '4 Foyer'"):
+        lade_ifc(datei, STOFFE, ["Saal", "Buehne", "Foyer"])
+    assert lade_ifc(datei, STOFFE, ["Saal", "1 Saal"]).volumen_m3 == pytest.approx(320)
+    with pytest.raises(ValueError, match="Mindestens einen Raum"):
+        lade_ifc(datei, STOFFE, [])
+
+    # Mit Tuer ist der Durchbruch zu
+    b.neu("IfcRelFillsElement", ifcopenshell.guid.new(), RelatingOpeningElement=portal,
+          RelatedBuildingElement=b.quader("IfcDoor", (10.08, 1, 0), (10.12, 7, 3)))  # fmt: skip
+    with pytest.raises(ValueError, match="keine offene Verbindung"):
+        lade_ifc(b.speichere(tmp_path / "t.ifc"), STOFFE, ["Saal", "Buehne"])
 
 
 def test_raumwahl_und_fehler(tmp_path):
@@ -197,7 +274,6 @@ def test_ohne_ifcopenshell(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(not (MODELLE / "Duplex_A.ifc").exists(), reason="Modell fehlt")
-@pytest.mark.filterwarnings("ignore:Bauteile im Raum")
 def test_echtes_modell():
     """Doppelhaus von buildingSMART (CC BY 4.0): geschlossene Huellen, Volumen wie in Revit."""
     from ifcopenshell.util.element import get_psets
@@ -208,10 +284,17 @@ def test_echtes_modell():
     assert len(raeume) == 21
     for r in raeume:
         stoffe = {n: Material(n or "offen", 0.1) for n in ifc_materialien(pfad, r.kennung)}
-        raum = lade_ifc(pfad, stoffe, r.kennung)
+        raum = lade_ifc(pfad, stoffe | {'IfcSlab': STOFFE['Beton']}, r.kennung, einbauten=False)
         assert raum.pruefe() == [], r.name
         revit = get_psets(datei.by_guid(r.kennung))["PSet_Revit_Dimensions"].get("Volume")
         if revit:
             assert raum.volumen_m3 == pytest.approx(revit, rel=1e-4)
     # Fenster 4,835 x 2,42 m laut Typenname
     assert ifc_materialien(pfad, "A102")["IfcWindow"] == pytest.approx(4.835 * 2.42, rel=0.01)
+    # Offenes Erdgeschoss: gemeinsame Flaechen verschwinden, die Volumen addieren sich
+    teile = ["A101", "A102", "A103"]
+    stoffe = {n: Material(n or "offen", 0.1) for n in ifc_materialien(pfad, teile)}
+    raum = lade_ifc(pfad, stoffe, teile)
+    assert raum.pruefe() == []
+    einzeln = [r.volumen_m3 for r in raeume if r.name.split()[0] in teile]
+    assert raum.volumen_m3 == pytest.approx(sum(einzeln), rel=1e-4)

@@ -74,11 +74,10 @@ def baue_raum(
     if kurz_m > 0:  # erst nach dem Teilen, sonst reissen Ecken von fremden Kanten ab
         netz, geblieben = _verschmelze(netz, punkte, kurz_m)
         herkunft = [herkunft[nr] for nr in geblieben]
+        netz = _teile_kanten(netz, punkte, kurz_m)
     vorher = [_flaechenvektor(folge, punkte) for folge in netz]
     _richte_aus(netz, punkte)
-    gedreht = [
-        bool(_flaechenvektor(f, punkte) @ v < 0) for f, v in zip(netz, vorher, strict=True)
-    ]
+    gedreht = [bool(_flaechenvektor(f, punkte) @ v < 0) for f, v in zip(netz, vorher, strict=True)]
     stoff = [stoffe[nr][seite] for nr, seite in zip(herkunft, gedreht, strict=True)]
     fehlend = sorted(set(stoff) - set(materialien))
     if fehlend:
@@ -146,12 +145,13 @@ def _ebene_teile(folge: list[int], punkte: np.ndarray) -> list[list[int]]:
     raise ValueError("Unebene Flaeche mit mehr als 4 Ecken, bitte trianguliert exportieren")
 
 
-def _teile_kanten(netz: list[list[int]], punkte: np.ndarray) -> list[list[int]]:
+def _teile_kanten(
+    netz: list[list[int]], punkte: np.ndarray, fang_m: float = FANG_IMPORT_M
+) -> list[list[int]]:
     """Fuegt Ecken, die mitten auf der offenen Kante einer Flaeche liegen, dort als Ecke ein."""
-    anzahl = Counter(
-        (min(k), max(k)) for f in netz for k in zip(f, f[1:] + f[:1], strict=True)
-    )
-    offen = [k for k, n in anzahl.items() if n == 1]
+    anzahl = Counter((min(k), max(k)) for f in netz for k in zip(f, f[1:] + f[:1], strict=True))
+    # Mehr als zwei, wo sich Koerper laengs einer Kante beruehren
+    offen = [k for k, n in anzahl.items() if n != 2]
     ecken = np.unique([e for k in offen for e in k]).astype(int)
     einschub = {}
     for a, b in offen:
@@ -160,7 +160,7 @@ def _teile_kanten(netz: list[list[int]], punkte: np.ndarray) -> list[list[int]]:
         rel = punkte[ecken] - punkte[a]
         t = rel @ strecke / laenge
         quer = np.linalg.norm(rel - np.outer(t / laenge, strecke), axis=1)
-        drauf = (t > FANG_IMPORT_M) & (t < laenge - FANG_IMPORT_M) & (quer < FANG_IMPORT_M)
+        drauf = (t > fang_m) & (t < laenge - fang_m) & (quer < fang_m)
         if drauf.any():
             folge = ecken[drauf][np.argsort(t[drauf])].tolist()
             einschub[a, b], einschub[b, a] = folge, folge[::-1]
@@ -194,7 +194,25 @@ def _verschmelze(netz, punkte, abstand_m) -> tuple[list[list[int]], list[int]]:
         if len(folge) > 2:
             neu.append(folge)
             geblieben.append(nr)
-    return neu, geblieben
+    # Vorder- und Rueckseite einer verschwundenen Schicht heben sich auf
+    gesehen: dict[tuple, int] = {}
+    weg = set()
+    for i, folge in enumerate(neu):
+        gegen = gesehen.pop(_ab_kleinster(folge[::-1]), None)
+        if gegen is None:
+            gesehen[_ab_kleinster(folge)] = i
+        else:
+            weg |= {i, gegen}
+    return (
+        [f for i, f in enumerate(neu) if i not in weg],
+        [nr for i, nr in enumerate(geblieben) if i not in weg],
+    )
+
+
+def _ab_kleinster(folge: list[int]) -> tuple[int, ...]:
+    """Dieselbe Eckenfolge, beginnend bei der kleinsten Nummer."""
+    i = folge.index(min(folge))
+    return tuple(folge[i:] + folge[:i])
 
 
 def _nachbarn(netz: list[list[int]]) -> list[list[tuple[int, bool]]]:
@@ -233,9 +251,10 @@ def _richte_aus(netz: list[list[int]], punkte: np.ndarray) -> None:
             if drehen[nr]:
                 netz[nr].reverse()
         mitte = punkte[sorted({e for nr in teil for e in netz[nr]})].mean(axis=0)
-        volumen = sum(
-            _flaechenvektor(netz[nr], punkte) @ (punkte[netz[nr][0]] - mitte) for nr in teil
-        ) / 3  # positiv: Normalen zeigen vom Teil weg
+        volumen = (
+            sum(_flaechenvektor(netz[nr], punkte) @ (punkte[netz[nr][0]] - mitte) for nr in teil)
+            / 3
+        )  # positiv: Normalen zeigen vom Teil weg
         teile.append((volumen, teil))
 
     huelle = max(range(len(teile)), key=lambda i: abs(teile[i][0]))
@@ -268,8 +287,41 @@ def _fasse_zusammen(netz, stoff, punkte) -> list[tuple[int, list[int]]]:
                     frei[nr] = False
                     gebiet.append(nr)
                     offen.append(nr)
-        ergebnis.append((start, _umriss([netz[nr] for nr in gebiet], punkte, normale)))
+        umriss = _umriss([netz[nr] for nr in gebiet], punkte, normale)
+        if _ist_eben(umriss, punkte):
+            ergebnis.append((start, umriss))
+        else:  # verschmolzene Ecken koennen schmale Gebiete kippen
+            ergebnis += [(nr, d) for nr in gebiet for d in _zerlege(netz[nr], punkte)]
     return ergebnis
+
+
+def _ist_eben(folge: list[int], punkte: np.ndarray) -> bool:
+    """Wie in `Polygon` geprueft; Flaechen ohne Inhalt gelten als eben."""
+    vektor = _flaechenvektor(folge, punkte)
+    hoehe = (punkte[folge] - punkte[folge[0]]) @ vektor
+    return bool(np.max(np.abs(hoehe)) <= EBENHEIT_M * np.linalg.norm(vektor))
+
+
+def _zerlege(folge: list[int], punkte: np.ndarray) -> list[list[int]]:
+    """Konvexes Stueck unveraendert oder, wenn es nicht eben ist, in Dreiecke geteilt."""
+    ergebnis = []
+    while len(folge) > 3 and not _ist_eben(folge, punkte):
+
+        def kleinster(i, folge=folge):  # Inhalt des Dreiecks an Ecke i oder des Rests ohne sie
+            ohr, rest = (
+                [folge[i - 1], folge[i], folge[(i + 1) % len(folge)]],
+                folge[:i] + folge[i + 1 :],
+            )
+            return min(np.linalg.norm(_flaechenvektor(f, punkte)) for f in (ohr, rest))
+
+        i = max(range(len(folge)), key=kleinster)
+        ergebnis.append([folge[i - 1], folge[i], folge[(i + 1) % len(folge)]])
+        folge = folge[:i] + folge[i + 1 :]
+    return [
+        f
+        for f in (*ergebnis, folge)
+        if np.linalg.norm(_flaechenvektor(f, punkte)) > MINDESTFLAECHE_M2
+    ]
 
 
 def _umriss(folgen: list[list[int]], punkte: np.ndarray, normale: np.ndarray) -> list[int]:
@@ -280,8 +332,8 @@ def _umriss(folgen: list[list[int]], punkte: np.ndarray, normale: np.ndarray) ->
     """
     if len(folgen) == 1:
         return folgen[0]
-    kanten = {k for f in folgen for k in zip(f, f[1:] + f[:1], strict=True)}
-    rand = [(a, b) for a, b in sorted(kanten) if (b, a) not in kanten]
+    kanten = Counter(k for f in folgen for k in zip(f, f[1:] + f[:1], strict=True))
+    rand = [(a, b) for a, b in sorted(kanten) for _ in range(kanten[a, b] - kanten.get((b, a), 0))]
     nach = defaultdict(list)
     for a, b in rand:
         nach[a].append(b)

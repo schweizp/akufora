@@ -52,7 +52,8 @@ stoffe = {
 raum = lade_ifc("theater.ifc", stoffe, "Saal")
 ```
 
-Das Lesen übernimmt [IfcOpenShell](https://ifcopenshell.org/) (LGPL). Gelesen wird der Raumkörper
+Das Lesen übernimmt [IfcOpenShell](https://ifcopenshell.org/) (LGPL), das Verbinden und Abziehen von
+Körpern [manifold3d](https://github.com/elalish/manifold) (Apache-2.0). Gelesen wird der Raumkörper
 (`IfcSpace`), nicht das Netz der Wände: Er ist das fertige Luftvolumen ohne Fugen und Wanddicken.
 **Im Architekturprogramm müssen deshalb Räume angelegt und mit exportiert sein.**
 
@@ -62,6 +63,13 @@ Das Lesen übernimmt [IfcOpenShell](https://ifcopenshell.org/) (LGPL). Gelesen w
   Nachbarräumen, aber auch Decken, die nur im Modell des Statikers stehen.
 - **Vereinfachung:** Türen, Fenster und andere Bauteile werden Rechtecke in der Wandebene. Leibungen
   und Rahmen fallen weg, Kanten im Abstand bis 6 cm fallen zusammen.
+- **Mehrere Räume:** `lade_ifc("theater.ifc", stoffe, ["Saal", "Bühnenhaus"])` verbindet Räume, die
+  sich berühren oder zwischen denen ein Durchbruch ohne Tür liegt, etwa das Bühnenportal. Sonst nennt
+  eine Fehlermeldung die getrennten Räume. `ifc_materialien` mit derselben Liste aufrufen.
+- **Bauteile im Raum:** Stützen, Ränge, Unterzüge, Treppen und Deckensegel werden als Körper mit ihrem
+  Material übernommen. Stangen unter 10 cm Dicke fallen weg. `einbauten=False` lässt alle weg,
+  `einbauten=["IfcColumn", "IfcSlab"]` übernimmt nur diese Klassen. Treppen bringen oft Hunderte
+  kleiner Flächen mit, die die Rechnung bremsen; dann besser weglassen.
 - **Koordinaten:** Es gelten die Weltkoordinaten der Datei in Metern, z nach oben. `ursprung_m`
   legt den Nullpunkt fest, sinnvoll bei Landeskoordinaten. Die Eckpunkte stehen in `ifc_raeume`.
 
@@ -70,17 +78,19 @@ Vor dem Rechnen prüfen:
 - **Bodenbeläge:** Ältere Exporte aus Revit (IFC 2x3) geben die Schichten von Böden verkehrt herum an.
   Dann erscheint die unterste Schicht, etwa eine Dämmung. Die Liste aus `ifc_materialien` zeigt das;
   dem Namen einfach das Material des Belags zuordnen.
-- **Bauteile im Raum:** Stützen, Treppen und Ränge werden nicht übernommen, sofern sie der Raumkörper
-  nicht schon ausspart. Eine Warnung nennt sie. Möbel und Bestuhlung werden ohne Warnung ausgelassen.
-- **Mehrere Räume:** Saal und Bühnenhaus als getrennte Räume lassen sich noch nicht verbinden. Sie
-  müssen im Modell ein Raum sein.
+- **Abgetrennte Teile:** Schneiden Bauteile den Raum in Stücke, etwa eine geschlossene Zwischendecke,
+  wird nur mit dem größten gerechnet. Ab 1 % des Volumens erscheint eine Warnung.
+- **Nicht übernommen:** Bauteile mit offenem Körper (eine Warnung nennt sie) sowie Möbel und
+  Bestuhlung (ohne Warnung).
 
 Geprüft an zwei Modellen von
 [buildingSMART](https://github.com/buildingsmart-community/Community-Sample-Test-Files) (CC BY 4.0,
-beide aus Revit, IFC 2x3): Alle 290 Räume ergeben geschlossene Hüllen. Die Volumen stimmen bis auf eine
-Ausnahme auf 0,01 % mit den Angaben von Revit überein, bei einer Dachzentrale fehlen 1,4 %. Ein echter
-Saal und Dateien aus ArchiCAD oder in IFC 4 fehlen noch. Für den Test das Modell `Duplex_A` nach
-`ifc/Duplex_A.ifc` im Ordner von `RAUMAKUSTIK_DATEN` legen.
+beide aus Revit, IFC 2x3): Ohne Einbauten ergeben alle 290 Räume geschlossene Hüllen. Die Volumen
+stimmen bis auf eine Ausnahme auf 0,01 % mit den Angaben von Revit überein, bei einer Dachzentrale
+fehlen 1,4 %. Mit Einbauten sind 287 Räume geschlossen, bei dreien (zwei Treppenhäuser, eine Halle)
+meldet `Raum.pruefe` je drei offene Kanten. Ein echter Saal und Dateien aus ArchiCAD oder in IFC 4
+fehlen noch. Für den Test das Modell `Duplex_A` nach `ifc/Duplex_A.ifc` im Ordner von
+`RAUMAKUSTIK_DATEN` legen.
 
 ## Export aus SketchUp als OBJ
 

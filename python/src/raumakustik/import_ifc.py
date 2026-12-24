@@ -8,7 +8,9 @@ Ein Gebaeudemodell besteht aus Bauteilen mit Dicke, Fugen und Ueberschneidungen,
 keine geschlossene Huelle. Gelesen wird deshalb der Raumkoerper (IfcSpace), den Architekturprogramme
 als Luftvolumen mit ausgeben. Seine Flaechen bekommen das Material des Bauteils dahinter; Tueren,
 Fenster und andere Bauteile teilen sie dafuer in Rechtecke auf. Leibungen, Rahmen und Fugen fallen
-weg. Danach laeuft dieselbe Aufbereitung wie bei OBJ, siehe `import_obj`.
+weg. Mehrere Raeume werden ueber gemeinsame Flaechen und offene Durchbrueche verbunden, Bauteile im
+Raum (Stuetzen, Raenge) vom Luftvolumen abgezogen; das erledigt manifold3d (Apache-2.0). Danach
+laeuft dieselbe Aufbereitung wie bei OBJ, siehe `import_obj`.
 """
 
 import os
@@ -25,8 +27,9 @@ from raumakustik.import_obj import _richte_aus, baue_raum
 
 DAVOR_M = 0.05  # so weit duerfen Bauteile (Tuerzargen, Belaege) in den Raum ragen
 FANG_RAUM_M = 2e-3  # naehere Ecken des Raumkoerpers fallen zusammen
+FANG_DURCHBRUCH_M = 0.01  # Durchbrueche duerfen so weit vor den Raeumen enden
 FANG_SCHNITT_M = 0.06  # Schnittkanten in diesem Abstand fallen zusammen, etwa an Fensterprofilen
-MINDESTBREITE_M = 0.1  # schmalere Bauteile teilen keine Flaeche ab
+MINDESTBREITE_M = 0.1  # schmalere Bauteile teilen keine Flaeche ab und zaehlen nicht im Raum
 _BAUTEILE = (
     "IfcWall", "IfcSlab", "IfcRoof", "IfcCovering", "IfcDoor", "IfcWindow", "IfcCurtainWall",
     "IfcPlate", "IfcMember", "IfcColumn", "IfcBeam", "IfcStair", "IfcStairFlight", "IfcRamp",
@@ -61,10 +64,16 @@ def ifc_raeume(pfad: str | Path) -> list[IfcRaum]:
 
 
 def ifc_materialien(
-    pfad: str | Path, raum: str | None = None, tiefe_m: float = 0.5
+    pfad: str | Path,
+    raum: str | Sequence[str] | None = None,
+    tiefe_m: float = 0.5,
+    einbauten: bool | Sequence[str] = True,
 ) -> dict[str, float]:
-    """Materialnamen, die `lade_ifc` fuer diesen Raum braucht, mit ihrer Flaeche in m^2."""
-    _, stuecke, stoffe, *_ = _lies(Path(pfad), raum, tiefe_m)
+    """Materialnamen, die `lade_ifc` fuer diesen Raum braucht, mit ihrer Flaeche in m^2.
+
+    Die uebrigen Angaben wie dort.
+    """
+    _, stuecke, stoffe, *_ = _lies(Path(pfad), raum, tiefe_m, einbauten)
     flaechen: Counter = Counter()
     for ecken, stoff in zip(stuecke, stoffe, strict=True):
         flaechen[stoff] += float(np.linalg.norm(_vektor(ecken)))
@@ -74,23 +83,25 @@ def ifc_materialien(
 def lade_ifc(
     pfad: str | Path,
     materialien: Mapping[str, Material],
-    raum: str | None = None,
+    raum: str | Sequence[str] | None = None,
     ursprung_m: Sequence[float] = (0.0, 0.0, 0.0),
     tiefe_m: float = 0.5,
+    einbauten: bool | Sequence[str] = True,
 ) -> Raum:
     """Raum aus einer IFC-Datei; danach `Raum.pruefe` aufrufen.
 
     materialien: Zuordnung vom Materialnamen der Datei, siehe `ifc_materialien`. Bei Schichten gilt
         die Schicht, die zum Raum zeigt. Bauteile ohne Material heissen wie ihre Klasse, etwa
         "IfcDoor". "" steht fuer Flaechen ohne Bauteil dahinter, etwa Durchgaenge.
-    raum: Name oder Kennung aus `ifc_raeume`; ohne Angabe muss es genau einen geben.
+    raum: Name oder Kennung aus `ifc_raeume`; ohne Angabe muss es genau einen geben. Eine
+        Liste verbindet mehrere Raeume, die sich beruehren oder zwischen denen ein Durchbruch ohne
+        Tuer liegt, etwa Saal und Buehnenhaus.
     ursprung_m: Punkt der Datei, der zum Nullpunkt wird.
     tiefe_m: so weit hinter der Flaeche wird ein Bauteil gesucht, etwa ein Fenster in der Leibung.
-
-    Bauteile, die frei im Raum stehen (Stuetzen, Treppen, Raenge), werden nicht uebernommen; eine
-    Warnung nennt sie.
+    einbauten: Bauteile im Raum (Stuetzen, Treppen, Raenge) als Koerper uebernehmen; oder nur die
+        genannten Klassen, etwa ["IfcColumn", "IfcSlab"]. Stangen unter 10 cm Dicke fallen weg.
     """
-    raumecken, stuecke, stoffe, namen, frei = _lies(Path(pfad), raum, tiefe_m)
+    raumecken, stuecke, stoffe, namen, hinweise = _lies(Path(pfad), raum, tiefe_m, einbauten)
     grenzen = np.cumsum([len(raumecken)] + [len(s) for s in stuecke])
     ergebnis = baue_raum(
         np.concatenate([raumecken, *stuecke]) - np.asarray(ursprung_m, dtype=float),
@@ -100,13 +111,8 @@ def lade_ifc(
         materialien,
         FANG_M,
     )
-    if frei:
-        klassen = Counter(b.element.is_a() for b in frei)
-        warnings.warn(
-            "Bauteile im Raum nicht uebernommen: "
-            + ", ".join(f"{n} x {k}" for k, n in sorted(klassen.items())),
-            stacklevel=2,
-        )
+    for hinweis in hinweise:
+        warnings.warn(hinweis, stacklevel=2)
     return ergebnis
 
 
@@ -164,8 +170,7 @@ def _raeume(datei) -> list[tuple[IfcRaum, _Bauteil]]:
     return sorted(ergebnis, key=lambda r: -r[0].volumen_m3)
 
 
-def _waehle(datei, name: str | None, pfad: Path) -> _Bauteil:
-    alle = _raeume(datei)
+def _waehle(alle, name: str | None, pfad: Path) -> tuple[IfcRaum, _Bauteil]:
     if not alle:
         raise ValueError(
             f"{pfad.name} enthaelt keine Raeume (IfcSpace). Im Architekturprogramm Raeume anlegen "
@@ -178,7 +183,7 @@ def _waehle(datei, name: str | None, pfad: Path) -> _Bauteil:
             if name in (r.name, r.kennung, form.element.Name, form.element.LongName)
         ]  # fmt: skip
     if len(treffer) == 1:
-        return treffer[0][1]
+        return treffer[0]
     if treffer:
         grund = "Bitte einen Raum waehlen (bei gleichen Namen mit der Kennung)"
     else:
@@ -188,30 +193,31 @@ def _waehle(datei, name: str | None, pfad: Path) -> _Bauteil:
     raise ValueError(f"{grund}: {liste}{mehr}")
 
 
-def _lies(pfad: Path, name: str | None, tiefe_m: float):
-    """Raumecken, ebene Stuecke der Raumflaeche mit Material und Bauteilname, Teile im Raum."""
+def _lies(pfad: Path, name, tiefe_m: float, einbauten):
+    """Raumecken, ebene Stuecke der Raumflaeche mit Material und Bauteilname, Hinweise."""
     from ifcopenshell.util.unit import calculate_unit_scale
 
     if not tiefe_m > 0:
         raise ValueError("tiefe_m muss groesser 0 sein")
     datei = _oeffne(pfad)
-    raum = _waehle(datei, name, pfad)
+    alle = _raeume(datei)
+    auswahl = [name] if name is None or isinstance(name, str) else list(name)
+    gewaehlt = {r.kennung: (r, form) for r, form in (_waehle(alle, n, pfad) for n in auswahl)}
+    if not gewaehlt:
+        raise ValueError("Mindestens einen Raum angeben")
     laenge_m = calculate_unit_scale(datei)
+    raum = next(iter(gewaehlt.values()))[1]
+    if len(gewaehlt) > 1:
+        raum = _verbinde(datei, list(gewaehlt.values()))
     elemente = []
     for klasse in _BAUTEILE:
         try:
             elemente += datei.by_type(klasse)
         except RuntimeError:  # Klasse gibt es in dieser IFC-Fassung nicht
             continue
-    unten, oben = raum.ecken_m.min(axis=0) - tiefe_m, raum.ecken_m.max(axis=0) + tiefe_m
-    teile = [
-        t for t in _formen(datei, elemente)
-        if np.all(t.ecken_m.max(axis=0) >= unten) and np.all(t.ecken_m.min(axis=0) <= oben)
-    ]  # fmt: skip
+    teile = [t for t in _formen(datei, elemente) if _nahe(t, raum, tiefe_m)]
+    raum, teile, hinweise = _baue_ein(raum, teile, einbauten)
 
-    innen = _im_raum(raum, teile)
-    frei = [t for t, i in zip(teile, innen, strict=True) if i]
-    teile = [t for t, i in zip(teile, innen, strict=True) if not i]
     stuecke, stoffe, namen = [], [], []
     schnitte = _Schnitte(raum.ecken_m)
     for einwaerts, ecken in _ebenen(raum):
@@ -223,7 +229,150 @@ def _lies(pfad: Path, name: str | None, tiefe_m: float):
             else:
                 stoffe.append(_materialname(teil, einwaerts, laenge_m))
                 namen.append(teil.element.Name or teil.element.is_a())
-    return raum.ecken_m[np.unique(raum.dreiecke)], stuecke, stoffe, namen, frei
+    return raum.ecken_m[np.unique(raum.dreiecke)], stuecke, stoffe, namen, hinweise
+
+
+def _nahe(teil: _Bauteil, raum: _Bauteil, abstand_m: float) -> bool:
+    """Ob sich die Huellquader bis auf den Abstand beruehren."""
+    unten, oben = teil.ecken_m.min(axis=0) - abstand_m, teil.ecken_m.max(axis=0) + abstand_m
+    return bool(
+        np.all(oben >= raum.ecken_m.min(axis=0)) and np.all(unten <= raum.ecken_m.max(axis=0))
+    )
+
+
+def _koerper(ecken_m: np.ndarray, dreiecke: np.ndarray):
+    """Volumenkoerper fuer Verknuepfungen; None, wenn das Netz nicht geschlossen ist."""
+    try:
+        from manifold3d import Manifold, ManifoldError, Mesh64
+    except ImportError as fehler:
+        raise ImportError(
+            "Um Raeume zu verbinden oder Bauteile im Raum zu uebernehmen, fehlt manifold3d: "
+            "pip install raumakustik[ifc]. Ohne Bauteile im Raum: einbauten=False"
+        ) from fehler
+    nummern = gleiche_punkte(ecken_m, 1e-5)[dreiecke]
+    gut = (nummern != np.roll(nummern, 1, axis=1)).all(axis=1)
+    genutzt, nummern = np.unique(nummern[gut], return_inverse=True)
+    try:
+        koerper = Manifold(Mesh64(ecken_m[genutzt], nummern.reshape(-1, 3).astype(np.uint64)))
+    except ManifoldError:
+        return None
+    if koerper.is_empty():
+        return None
+    if koerper.volume() < 0:
+        return _koerper(ecken_m, dreiecke[:, ::-1])
+    return koerper
+
+
+def _netz(koerper, null_m: np.ndarray, element) -> _Bauteil:
+    netz = koerper.simplify(FANG_RAUM_M).to_mesh64()
+    ecken = np.array(netz.vert_properties, dtype=float)[:, :3] + null_m
+    raum = _Bauteil(element, ecken, np.array(netz.tri_verts, dtype=int), np.eye(3), null_m)
+    raum.dreiecke = _ordne(raum)
+    return raum
+
+
+def _verbinde(datei, raeume: list[tuple[IfcRaum, _Bauteil]]) -> _Bauteil:
+    """Ein Koerper aus mehreren Raeumen und den offenen Durchbruechen zwischen ihnen."""
+    null = raeume[0][1].ecken_m[0]
+    koerper = []
+    for r, form in raeume:
+        k = _koerper(form.ecken_m - null, form.dreiecke)
+        if k is None:
+            raise ValueError(
+                f"Raum '{r.name}' ist nicht geschlossen und laesst sich nicht verbinden"
+            )
+        koerper.append(k)
+    offen = [o for o in datei.by_type("IfcOpeningElement") if not o.HasFillings]
+    ganz = koerper[0]
+    for k in koerper[1:]:
+        ganz += k
+    for form in _formen(datei, offen):
+        if sum(_nahe(form, f, DAVOR_M) for _, f in raeume) < 2:
+            continue
+        # Laengs der Wanddicke etwas laenger, damit der Durchbruch in beide Raeume reicht
+        lokal = (form.ecken_m - form.ort_m) @ form.achsen
+        mitte = (lokal.min(axis=0) + lokal.max(axis=0)) / 2
+        spanne = np.ptp(lokal, axis=0)
+        faktor = np.ones(3)
+        k = int(np.argmin(spanne))
+        faktor[k] = 1 + 2 * FANG_DURCHBRUCH_M / spanne[k]
+        ecken = (mitte + (lokal - mitte) * faktor) @ form.achsen.T + form.ort_m
+        durchbruch = _koerper(ecken - null, form.dreiecke)
+        if durchbruch and sum((durchbruch ^ k).volume() > 1e-6 for k in koerper) > 1:
+            ganz += durchbruch
+    inseln = ganz.decompose()
+    if len(inseln) > 1:
+        gruppen = [
+            " + ".join(f"'{r.name}'" for (r, _), k in zip(raeume, koerper, strict=True)
+                       if (k ^ insel).volume() > 0.5 * k.volume())
+            for insel in inseln
+        ]  # fmt: skip
+        raise ValueError(
+            "Zwischen diesen Raeumen gibt es keine offene Verbindung: " + "; ".join(gruppen)
+        )
+    return _netz(ganz, null, raeume[0][1].element)
+
+
+def _baue_ein(raum: _Bauteil, teile: list[_Bauteil], einbauten):
+    """Raum ohne das Volumen der Bauteile darin, die Bauteile fuer die Materialsuche, Hinweise."""
+    # Ein Bauteil im Raum, das nicht uebernommen wird, soll auch nicht als Boden oder Decke gelten
+    frei = _im_raum(raum, teile)
+    innen = [t for t, f in zip(teile, frei, strict=True) if f]
+    rest = [t for t, f in zip(teile, frei, strict=True) if not f]
+    if einbauten is False:
+        return raum, rest, []
+    klassen = _BAUTEILE if einbauten is True else tuple(einbauten)
+
+    def gewollt(t: _Bauteil) -> bool:
+        masse = np.sort(np.ptp((t.ecken_m - t.ort_m) @ t.achsen, axis=0))
+        return any(t.element.is_a(k) for k in klassen) and masse[1] >= MINDESTBREITE_M
+
+    null = raum.ecken_m[0]
+    innen, ragt = [t for t in innen if gewollt(t)], [t for t in rest if gewollt(t)]
+    ragt = [t for t in ragt if _ragt_hinein(raum, t)]
+    if not innen and not ragt:
+        return raum, rest, []
+    luft = _koerper(raum.ecken_m - null, raum.dreiecke)
+    if luft is None:
+        return raum, rest, ["Raumkoerper nicht geschlossen, Bauteile im Raum nicht uebernommen"]
+    abzug, offen = None, Counter()
+    for t in innen + ragt:
+        k = _koerper(t.ecken_m - null, t.dreiecke)
+        if k is None:
+            if t not in ragt:
+                offen[t.element.is_a()] += 1
+            continue
+        if t in ragt:
+            # Mittlere Dicke der Durchdringung: Belaege und Zargen vor der Wand zaehlen nicht
+            schnitt = k ^ luft
+            if schnitt.is_empty() or 2 * schnitt.volume() < DAVOR_M * schnitt.surface_area():
+                continue
+        else:
+            rest.append(t)
+        abzug = k if abzug is None else abzug + k
+    hinweise = []
+    if offen:
+        hinweise.append(
+            "Bauteile im Raum nicht uebernommen, weil ihr Koerper nicht geschlossen ist: "
+            + ", ".join(f"{n} x {k}" for k, n in sorted(offen.items()))
+        )
+    if abzug is None:
+        return raum, rest, hinweise
+    inseln = sorted((luft - abzug).decompose(), key=lambda k: -k.volume())
+    if not inseln:
+        raise ValueError("Die Bauteile fuellen den Raum ganz aus")
+    verloren = sum(k.volume() for k in inseln[1:])
+    if verloren > 0.01 * inseln[0].volume():
+        hinweise.append(
+            f"Bauteile trennen {verloren:.1f} m3 vom Raum ab, etwa ueber einer Zwischendecke; "
+            "gerechnet wird nur mit dem groessten Teil"
+        )
+    return _netz(inseln[0], null, raum.element), rest, hinweise
+
+
+def _ragt_hinein(raum: _Bauteil, teil: _Bauteil) -> bool:
+    """Grobe Vorauswahl: Huellquader ragen weiter als DAVOR_M ineinander."""
+    return _nahe(teil, raum, -DAVOR_M / 2)
 
 
 def _im_raum(raum: _Bauteil, teile: list[_Bauteil]) -> list[bool]:
@@ -255,6 +404,8 @@ def _vektor(ecken: np.ndarray) -> np.ndarray:
 def _ordne(raum: _Bauteil) -> np.ndarray:
     """Dreiecke des Raumkoerpers mit verschmolzenen Ecken und Normalen nach innen."""
     ecken = gleiche_punkte(raum.ecken_m, FANG_RAUM_M)
+    while not np.array_equal(ecken, ecken[ecken]):
+        ecken = ecken[ecken]
     netz = [d for d in ecken[raum.dreiecke].tolist() if len(set(d)) == 3]
     if netz:
         _richte_aus(netz, raum.ecken_m)
