@@ -160,7 +160,7 @@ Die Materialdaten bestimmen die Genauigkeit stärker als der Algorithmus. Jedes 
 
 | Quelle | Inhalt | Lizenz / Zugang | Eignung |
 | --- | --- | --- | --- |
-| [PTB-Absorptionsgrad-Datenbank](https://www.ptb.de/cms/en/ptb/fachabteilungen/abt1/fb-16/ag-163/faq.html) | große Sammlung α und teils s in Oktaven, Excel | frei nutzbar, nicht mehr gepflegt | Grundstock der Startdatenbank |
+| [PTB-Absorptionsgrad-Datenbank](https://www.ptb.de/cms/ptb/fachabteilungen/abt1/fb-16/ag-163/absorption-coefficient-database.html) | große Sammlung α und teils s in Oktaven, Excel | frei nutzbar, nicht mehr gepflegt | Grundstock der Startdatenbank |
 | [pyroomacoustics Materials](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html) | typische Baustoffe, Publikum, Bestuhlung | Open Source (MIT) | Ergänzung, maschinenlesbar |
 | Herstellerdatenblätter (Akustikplatten, Vorhänge, Gestühl) | geprüfte Werte nach ISO 354 | je Produkt vom Hersteller; Import durch den Nutzer | für konkrete Planungen |
 | Fachliteratur (z. B. Vorländer, Beranek, Fasold/Veres) | Tabellenwerte, Publikum je Sitzart | Buch, Zahlen abtippen erlaubt, Quelle angeben | Publikum und Konzertsäle |
@@ -317,6 +317,10 @@ Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freiz�
 | Eigen | MPL 2.0 | keine Einschränkung |
 | pybind11, Assimp | BSD | keine Einschränkung |
 | Qt 6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
+| NumPy, SciPy, h5py | BSD | keine Einschränkung |
+| Matplotlib | PSF-ähnlich | keine Einschränkung; optional für Karten, Diagramme und Report |
+| sofar, ezdxf | MIT | keine Einschränkung; optional für SOFA bzw. DXF |
+| manifold3d | Apache 2.0 | mit GPL-3.0 kompatibel, nicht mit GPL-2.0-only; optional für Baukasten und IFC-Import |
 | SketchUp SDK | proprietär | nicht vorgesehen; Import über OBJ/glTF oder openskp |
 | openskp | MIT | optional für SKP-Dateien, feste Version. Junges Projekt, Format per Reverse Engineering erschlossen: Rechtslage vor einer Veröffentlichung klären |
 | Vergleichswerkzeuge (pyroomacoustics, PFFDTD, edg-acoustics) | MIT bzw. GPL-3.0 | nur in Tests genutzt, nicht ausgeliefert: keine Auswirkung |
@@ -348,7 +352,7 @@ Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Obe
 - [ODEON: Nutzung von CLF-Dateien](https://odeon.dk/?p=6899)
 - [MathWorks: SOFA-Konvention FreeFieldDirectivityTF](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html)
 - [Ackermann et al.: Datenbank mit Richtcharakteristiken von Musikinstrumenten (SOFA)](https://arxiv.org/html/2307.02110v1)
-- [PTB: Room Acoustics Absorption Coefficient Database](https://www.ptb.de/cms/en/ptb/fachabteilungen/abt1/fb-16/ag-163/faq.html)
+- [PTB: Room Acoustics Absorption Coefficient Database](https://www.ptb.de/cms/ptb/fachabteilungen/abt1/fb-16/ag-163/absorption-coefficient-database.html)
 - [pyroomacoustics: Materials Database](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html)
 - [Schröder et al.: openMat (DAGA 2013)](https://infoscience.epfl.ch/record/188603/files/Schroder_et_al_openMat_DAGA2013.pdf)
 - [TU Berlin: BRAS – Benchmark for Room Acoustical Simulation](https://depositonce.tu-berlin.de/items/38410727-febb-4769-8002-9c710ba393c4)
