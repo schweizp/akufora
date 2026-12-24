@@ -74,13 +74,22 @@ def einzahlwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
     Stoergeraeusch und ohne Hoerschwelle, also unabhaengig vom Pegel. nan, wenn dafuer noetige
     Terzen fehlen.
     """
-    da = kurve.energie_pa2.sum(axis=1) > 0
+    m = mittelwerte(kurve)
+    werte = {"T30": m["t30_s"], "EDT": m["edt_s"], "C80": m["c80_db"], "D50": m["d50"]}
+    return {**werte, "STI": sti_ohne_stoerung(kurve)}
+
+
+def mittelwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
+    """Alle `Kennwerte` als Mittel der Oktaven 500 Hz und 1 kHz, je Feld (P,)."""
     k = kennwerte(replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2)[..., 4:6]))
-    werte = {"T30": k.t30_s, "EDT": k.edt_s, "C80": k.c80_db, "D50": k.d50}
-    mitten = da[:, 13:19].all(axis=1)  # Terzen 400 Hz bis 1,25 kHz
-    werte = {name: np.where(mitten, w.mean(axis=1), np.nan) for name, w in werte.items()}
-    werte["STI"] = np.where(da[:, ERSTE_TERZ:].all(axis=1), sti(kurve, gehoer=False)[0], np.nan)
-    return werte
+    mitten = (kurve.energie_pa2.sum(axis=1) > 0)[:, 13:19].all(axis=1)  # 400 Hz bis 1,25 kHz
+    return {n: np.where(mitten, w.mean(axis=1), np.nan) for n, w in vars(k).items()}
+
+
+def sti_ohne_stoerung(kurve: EnergieZeitKurve) -> np.ndarray:
+    """STI ohne Stoergeraeusch und Hoerschwelle (P,); nan, wenn Terzen ab 100 Hz fehlen."""
+    da = (kurve.energie_pa2.sum(axis=1) > 0)[:, ERSTE_TERZ:].all(axis=1)
+    return np.where(da, sti(kurve, gehoer=False)[0], np.nan)
 
 
 def sti_aus_modulation(

@@ -11,6 +11,7 @@ import numpy as np
 
 from raumakustik.baender import exakte_mittenfrequenzen
 from raumakustik.direktschall import Quelle
+from raumakustik.filter import bandenergie
 from raumakustik.lautsprecher import Lautsprecher, kartesisch
 from raumakustik.wege import band
 
@@ -104,3 +105,18 @@ def staerkste_richtung(quelle: Quelle | Lautsprecher, band_hz: float) -> tuple[f
     pegel = richtpegel_db(quelle, a, e, [band_hz])[..., 0]
     i = np.unravel_index(np.argmax(pegel), pegel.shape)
     return float(a[i]), float(e[i]), float(pegel[i])
+
+
+def freifeldpegel_10m_db(quelle: Quelle) -> np.ndarray:
+    """Terzpegel (28,) in 10 m Abstand im Freifeld, wenn die Quelle ihre Leistung rundum abgaebe.
+
+    Einschliesslich Gain und Filter, ohne Luftdaempfung.
+    """
+    mitten = np.arange(-88.75, 90, 2.5)
+    e, a = np.meshgrid(mitten, np.arange(0, 360, 2.5), indexing="ij")
+    richtung = kartesisch(np.column_stack([a.ravel(), e.ravel(), np.ones(a.size)]))
+    muster = np.abs(quelle.richtcharakteristik(richtung, exakte_mittenfrequenzen())) ** 2
+    gewicht = np.cos(np.radians(e.ravel()))
+    with np.errstate(divide="ignore"):
+        mittel = 10 * np.log10(gewicht @ muster / gewicht.sum() * bandenergie(quelle.filter))
+    return np.asarray(quelle.pegel_1m_db, dtype=float) + quelle.verstaerkung_db + mittel - 20

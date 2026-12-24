@@ -24,6 +24,7 @@ from raumakustik import (
     texte,
     textsprache,
 )
+from raumakustik.groessen import GROESSEN
 from raumakustik.projekt import _DIAGRAMME
 from raumakustik.texte import ENGLISCH, uebersetze, zahlentext
 
@@ -47,6 +48,7 @@ def test_jeder_text_ist_uebersetzt():
     fest = set(texte_im_code())
     veraenderlich = [
         *_DIAGRAMME.values(),
+        *(g.name for g in GROESSEN.values()),
         *report._VERFAHREN.values(),
         *(text for text, _ in report._ANGABEN.values()),
         *(text for liste in report._GRENZEN.values() for text in liste),
@@ -171,6 +173,14 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         projekt.zeichne_ansicht(ziel, "Direct", ballon_hz=1000)
         for grenzen in ((80, np.inf), (-np.inf, 90)):
             projekt.zeichne_karte("Direct", ziel, ziel=grenzen)
+        projekt.zeichne_karte("Direct", ziel, band_hz=1000)
+        projekt.zeichne_ankunftszeit(ziel, "Stalls")
+        projekt.zeichne_ankunftszeit(ziel, schnitt="Oblique", quellen="Sub", bezug="Left")
+        projekt.solo("Left")
+        projekt.berechne("Decay", flaeche="Stalls", strahlen=2000, radius_m=0.5)
+        for groesse in ("g", "ts", "sti"):
+            projekt.zeichne_karte("Decay", ziel, groesse=groesse)
+        projekt.zeichne_ansicht(ziel, "Decay", "g", band_hz=1000)
         projekt.quellen["Turned"] = Quelle((1, 4, 3), richtcharakteristik=nach_oben)
         projekt.zeichne_ballon("Turned", ziel)
         projekt.zeichne_polar("Turned", ziel)

@@ -4,7 +4,7 @@ Eine Publikumsfläche ist ein ebenes Stück Boden, waagrecht oder ansteigend. Da
 darauf ein Raster aus Hörplätzen in Ohrhöhe. Daraus entstehen Karten und Statistiken.
 
 ```python
-from raumakustik import Publikumsflaeche, flaechenstatistik, kennwerte
+from raumakustik import Publikumsflaeche, flaechenstatistik
 
 projekt.publikum["Parkett"] = Publikumsflaeche([(6, 2, 0), (28, 2, 0), (28, 18, 0), (6, 18, 0)])
 projekt.publikum["Tribüne"] = Publikumsflaeche(
@@ -14,15 +14,14 @@ projekt.publikum["Tribüne"] = Publikumsflaeche(
 projekt.berechne("Direktschall", "direktschall", flaeche="Parkett")
 projekt.zeichne_karte("Direktschall", "parkett.png")       # Summenpegel dB(A)
 
-# Einzelne Terz (Nummer 8 = 125 Hz) und Zielbereich
-pegel = projekt.ergebnisse["Direktschall"].daten.terzpegel_db()[:, 8]
-projekt.zeichne_karte("Direktschall", "parkett_125.png", pegel, "Parkett: Direktschall, Terz 125 Hz")
+# Einzelne Terz und Zielbereich
+projekt.zeichne_karte("Direktschall", "parkett_125.png", band_hz=125)
+pegel = projekt.kartenwerte("Direktschall", "pegel", band_hz=125)
 print(flaechenstatistik(pegel, ziel=(87, 93)))             # Mittel, Bereich, Anteil im Ziel
 
-# Klarheitsmaß C80 bei 1 kHz (Nummer 17)
-hall = projekt.berechne("Nachhall", flaeche="Parkett", radius_m=0.4)
-c80 = kennwerte(hall.daten).c80_db[:, 17]
-projekt.zeichne_karte("Nachhall", "c80.png", c80, "Parkett: C80, Terz 1 kHz", stufe=1)
+# Klarheitsmaß C80, Mittel der Oktaven 500 Hz und 1 kHz
+projekt.berechne("Nachhall", flaeche="Parkett", radius_m=0.4)
+projekt.zeichne_karte("Nachhall", "c80.png", groesse="c80")
 ```
 
 ## Fläche
@@ -51,6 +50,51 @@ Karten aus Kurven können körnig wirken, weil die Strahlen zufällig treffen. B
 Saal mit 9.600 m³: Mit 20.000 Strahlen streut ein Platz bei `radius_m=0.4` um 1,0 dB, bei `radius_m=0.9`
 oder mit 100.000 Strahlen um 0,4 dB. Für genaue Karten die Fläche also mindestens 1 m von den Wänden
 entfernt enden lassen und einen großen Radius wählen, sonst `strahlen` erhöhen.
+
+## Größen
+
+`groesse` wählt den Kennwert, `band_hz` eine Terz. Ohne `band_hz` gilt das Mittel der Oktaven 500 Hz und
+1 kHz wie in ISO 3382-1. Beides gibt es auch in `zeichne_differenz`, `zeichne_ansicht` und
+`exportiere_gltf`; `kartenwerte` liefert die Zahlen.
+
+| `groesse` | Bedeutung | Einheit |
+| --- | --- | --- |
+| `"pegel"` | Pegel der Terz, ohne `band_hz` der Summenpegel in dB(A) | dB |
+| `"t20"`, `"t30"`, `"edt"` | Nachhallzeit, frühe Abklingzeit | s |
+| `"c50"`, `"c80"`, `"d50"` | Klarheit für Sprache und Musik, Deutlichkeit (0 bis 1) | dB, dB, – |
+| `"ts"` | Schwerpunktzeit | ms |
+| `"g"` | Stärkemaß: wie sehr der Raum die Quelle verstärkt | dB |
+| `"sti"` | Sprachverständlichkeit ohne Störgeräusch, ohne `band_hz` | – |
+
+Alle außer dem Pegel brauchen ein Ergebnis mit `energie_zeit_kurve` oder `impulsantwort`.
+
+**Stärkemaß G** ist der Pegel am Platz minus der Pegel, den dieselbe Schallleistung in 10 m Abstand im
+Freien erzeugt. Es hängt nicht davon ab, wie laut die Box eingestellt ist. Es gilt für eine einzelne
+Quelle, also vorher `projekt.solo("Links")` und neu rechnen. Zum Vergleich mit Messungen oder
+Richtwerten eine ungerichtete Quelle nehmen, wie es die Norm verlangt: Eine Box, die aufs Publikum
+zielt, ergibt dort höhere Werte.
+
+## Ankunftszeit und Delay
+
+```python
+projekt.zeichne_ankunftszeit("ankunft.png", "Parkett")                  # erste Ankunft ab dem Signal
+projekt.zeichne_ankunftszeit("delay.png", "Parkett", quellen="Delay", bezug=["Links", "Rechts"])
+print(projekt.ankunftszeiten_ms("Delay", ["Links", "Rechts"]))          # an den Hörplätzen
+```
+
+Mit `bezug` zeigt die Karte, wie viel später die Delay-Box ankommt als die früheste der Hauptboxen.
+Negative Werte heißen: Die Delay-Box ist zuerst da, und der Klang scheint von ihr zu kommen. Die Linie
+bei 0 ms trennt beide Bereiche.
+
+Beispiel: Steht am Platz −30 ms und soll die Delay-Box 10 ms nach der Hauptanlage ankommen, muss ihre
+Verzögerung um 40 ms größer werden (`verzoegerung_s`).
+
+- Die Karte rechnet sofort, ohne `berechne`, und berücksichtigt die eingestellte Verzögerung.
+- Graue Plätze haben keinen Direktschall, etwa hinter einer Säule.
+- Der Pegel zählt nicht mit. Wo die Delay-Box kaum zu hören ist, etwa hinter ihr, sind die Werte ohne
+  Bedeutung.
+- Die Laufzeit von Filtern und Weichen fehlt. Beim Abgleich von Subwoofern kann sie mehrere
+  Millisekunden ausmachen.
 
 ## Karte
 
@@ -102,7 +146,7 @@ vorhang = projekt.variante("Mit Vorhang", raum=raum_mit_vorhang)
 for p in (projekt, vorhang):
     p.berechne("Nachhall", flaeche="Parkett", radius_m=0.9)
 vorhang.zeichne_differenz(
-    "Nachhall", projekt, "vorhang.png", lambda d: kennwerte(d).c80_db[:, 17], "C80: Wirkung des Vorhangs"
+    "Nachhall", projekt, "vorhang.png", "c80", "C80: Wirkung des Vorhangs"
 )
 ```
 

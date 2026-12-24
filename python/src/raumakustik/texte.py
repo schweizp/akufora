@@ -288,4 +288,16 @@ ENGLISCH = {
     "Abstrahlung bei {band}Hz, Mitte der Körper {db} dB unter dem Achspegel": (
         "Directivity at {band}Hz, centre of each balloon {db} dB below on-axis level"
     ),
+    # Groessen fuer Karten
+    "{groesse}, Mittel 500 Hz und 1 kHz": "{groesse}, mean of 500 Hz and 1 kHz",
+    "T20": "T20",
+    "T30": "T30",
+    "EDT": "EDT",
+    "C50": "C50",
+    "C80": "C80",
+    "D50": "D50",
+    "Schwerpunktzeit Ts": "Centre time Ts",
+    "Stärkemaß G": "Sound strength G",
+    "Ankunftszeit des Direktschalls ({quellen})": "Arrival time of direct sound ({quellen})",
+    "Direktschall von {quellen} nach {bezug}": "Direct sound of {quellen} after {bezug}",
 }

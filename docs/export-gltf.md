@@ -7,9 +7,7 @@ Der Saal mit Karten und Lautsprechern als eine Datei zum Drehen und Zoomen. Das 
 ```python
 projekt.exportiere_gltf("saal.glb", ["Parkett", "Rang"])
 projekt.exportiere_gltf("anlage.glb", ziellinien=True)          # ohne Karte
-projekt.exportiere_gltf(
-    "c80.glb", "Nachhall", lambda d: kennwerte(d).c80_db[:, 17], unterzeile="C80, Terz 1 kHz", stufe=1
-)
+projekt.exportiere_gltf("c80.glb", "Nachhall", "c80", band_hz=1000)
 ```
 
 Ergebnisse, Farben, `ohne` und `ziellinien` funktionieren wie bei der [3D-Ansicht](ansicht.md).
