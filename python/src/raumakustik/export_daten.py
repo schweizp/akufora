@@ -19,7 +19,7 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import _ersetze
 from raumakustik.groessen import beschrifte_sti
 from raumakustik.impulsantwort import Impulsantwort
-from raumakustik.kennwerte import kennwerte
+from raumakustik.kennwerte import kennwerte, seitenschallgrad
 from raumakustik.messung import ankunft_s
 from raumakustik.projekt import Projekt, _auswahl, _energiekurve, _summenpegel
 from raumakustik.raytracing import EnergieZeitKurve
@@ -93,8 +93,11 @@ def exportiere_csv(
         else:
             groessen = [(_t("Pegel"), "dB", 2, daten.terzpegel_db())]
             if mit_zeit:
-                k = kennwerte(_energiekurve(daten, range(len(nummern))))
+                kurve = _energiekurve(daten, range(len(nummern)))
+                k = kennwerte(kurve)
                 groessen += [(*_KENNWERTE[f.name], getattr(k, f.name)) for f in fields(k)]
+                if kurve.seitlich_pa2 is not None:
+                    groessen.append(("LF", "", 3, seitenschallgrad(kurve)))
             baender = [_zelle(f, None) for f in TERZ_MITTENFREQUENZEN]
             zeilen = [[*ortskopf, _t("Größe"), _t("Einheit"), *baender]]
             for i, name in enumerate(nummern):

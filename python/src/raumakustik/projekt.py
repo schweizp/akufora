@@ -289,7 +289,9 @@ class Projekt:
         aufruf = signatur.bind(**eingaben, **angaben)
         aufruf.apply_defaults()
         parameter = {
-            k: np.asarray(w).tolist() if k in {"baender", "frequenz_hz"} and w is not None else w
+            k: np.asarray(w).tolist()
+            if k in {"baender", "frequenz_hz", "blick_m"} and w is not None
+            else w
             for k, w in aufruf.arguments.items()
             if k not in eingaben
         }
@@ -1080,6 +1082,8 @@ class Projekt:
                 angaben[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
                 gruppe = datei.create_group(str(nr))
                 for feld, wert in vars(e.daten).items():
+                    if wert is None:
+                        continue
                     if np.ndim(wert) > 1:
                         wert = np.asarray(wert, dtype=np.float32)
                         gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
@@ -1290,8 +1294,11 @@ def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
 
 def _auswahl(daten, nummern: list[int] | slice):
     """Dieselben Daten nur fuer die gewaehlten Plaetze; Felder je Platz haben den Platz vorn."""
-    je_platz = {"pegel_db", "einzelpegel_db", "energie_pa2", "beginn_s", "druck_pa"}
-    return replace(daten, **{k: w[nummern] for k, w in vars(daten).items() if k in je_platz})
+    je_platz = {
+        "pegel_db", "einzelpegel_db", "energie_pa2", "seitlich_pa2", "beginn_s", "druck_pa",
+    }  # fmt: skip
+    felder = {k: w for k, w in vars(daten).items() if k in je_platz and w is not None}
+    return replace(daten, **{k: w[nummern] for k, w in felder.items()})
 
 
 def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:

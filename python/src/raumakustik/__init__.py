@@ -39,7 +39,7 @@ from raumakustik.import_sofa import lade_sofa
 from raumakustik.import_xld import XldLautsprecher, lade_xld, lies_xld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import zeichne_differenz, zeichne_karte
-from raumakustik.kennwerte import Kennwerte, kennwerte
+from raumakustik.kennwerte import Kennwerte, kennwerte, seitenschallgrad
 from raumakustik.laufzeit import ankunftszeiten_s
 from raumakustik.lautsprecher import Lautsprecher
 from raumakustik.luft import Luft
@@ -121,6 +121,7 @@ __all__ = [
     "flaechenstatistik",
     "haeufigkeit",
     "kennwerte",
+    "seitenschallgrad",
     "kugel",
     "kurve_aus_impulsantworten",
     "lade_lautsprecher_csv",

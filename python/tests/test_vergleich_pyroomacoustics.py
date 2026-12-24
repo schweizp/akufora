@@ -5,8 +5,9 @@ import numpy as np
 import pytest
 
 from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, extrusion
-from raumakustik.kennwerte import kennwerte
+from raumakustik.geometrie import Material, extrusion, quader
+from raumakustik.kennwerte import kennwerte, seitenschallgrad
+from raumakustik.luft import Luft
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.spiegelquellen import spiegelquellen
 
@@ -101,3 +102,31 @@ def test_nachhall_und_klarheit(grundriss, streu):
     pegel = kurve.terzpegel_db()[:, band].mean() - 94
     pegel_fremd = np.mean(10 * np.log10(fremd.energie_pa2[:, :, band].sum(axis=1)))
     assert pegel == pytest.approx(pegel_fremd, abs=0.3)
+
+
+def test_seitenschallgrad_wie_spiegelquellen_von_pyroomacoustics():
+    """LF aus allen Spiegelquellen von pyroomacoustics gegen Spiegelquellen und Ray Tracing."""
+    masse, quelle = (22, 14, 9), np.array([3.0, 7.0, 2.0])
+    plaetze = np.array([(12, 9, 2), (17, 5, 2), (9, 4, 2.5)], dtype=float)
+    c, terz = Luft().schallgeschwindigkeit_m_s, 10
+    fremd = pra.ShoeBox(masse, fs=16000, materials=pra.Material(0.25), max_order=12)
+    fremd.set_sound_speed(c)
+    fremd.add_source(quelle)
+    fremd.add_microphone_array(plaetze.T)
+    fremd.image_source_model()
+    bilder, daempfung = fremd.sources[0].images.T, fremd.sources[0].damping[0]
+    soll = []
+    for platz in plaetze:
+        her = platz - bilder
+        weg = np.linalg.norm(her, axis=1)
+        zeit = (weg - weg.min()) / c
+        blick = (quelle - platz)[:2] / np.linalg.norm((quelle - platz)[:2])
+        quer = (her[:, 1] * blick[0] - her[:, 0] * blick[1]) / weg
+        energie = (daempfung / weg) ** 2
+        frueh = zeit <= 0.08
+        soll.append(np.sum((energie * quer**2)[frueh & (zeit > 0.005)]) / np.sum(energie[frueh]))
+    kurve = energie_zeit_kurve(
+        [Quelle(quelle)], plaetze, quader(*masse, Material("x", 0.25)), strahlen=60_000,
+        dauer_s=0.4, blick_m=quelle, baender=[terz],
+    )  # fmt: skip
+    assert seitenschallgrad(kurve)[:, terz] == pytest.approx(soll, abs=0.005)

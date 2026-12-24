@@ -368,6 +368,11 @@ Gleiche Geometrie, gleiche Absorptions- und Streugrade (1 kHz), ohne Luftdämpfu
 
 Beide Programme stimmen auf 5 % überein und liegen gemeinsam 3 bis 30 % über Eyring.
 
+**Seitenschallgrad LF:** In einem Quader von 22 × 14 × 9 m (Absorptionsgrad 0,25, ohne Streuung) stimmt LF an
+drei Plätzen (0,22 bis 0,25) auf 0,001 mit der Summe der Spiegelquellen von pyroomacoustics überein
+(`test_vergleich_pyroomacoustics.py`). Gemessene Werte zum Vergleich fehlen: Die
+genutzten BRAS-Daten enthalten keine Aufnahmen mit Achtermikrofon.
+
 ### Auswertung der Messungen
 
 T20 und EDT treffen die von BRAS veröffentlichten Kennwerte innerhalb 2,5 %. C80 liegt in CR2 im

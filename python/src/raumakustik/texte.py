@@ -337,6 +337,8 @@ ENGLISCH = {
     "D50": "D50",
     "Schwerpunktzeit Ts": "Centre time Ts",
     "Stärkemaß G": "Sound strength G",
+    "Seitenschallgrad LF": "Lateral energy fraction LF",
+    "{groesse}, Mittel 125 Hz bis 1 kHz": "{groesse}, mean of 125 Hz to 1 kHz",
     "Echo-Kriterium Sprache, hörbar über 1,0": "Echo criterion speech, audible above 1.0",
     "Echo-Kriterium Musik, hörbar über 1,8": "Echo criterion music, audible above 1.8",
     "Flatterechos": "Flutter echoes",

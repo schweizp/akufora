@@ -64,6 +64,7 @@ Ohne `band_hz` gilt das Mittel der Oktaven 500 Hz und 1 kHz wie in ISO 3382-1. B
 | `"c50"`, `"c80"`, `"d50"` | Klarheit für Sprache und Musik, Deutlichkeit (0 bis 1) | dB, dB, – |
 | `"ts"` | Schwerpunktzeit | ms |
 | `"g"` | Stärkemaß: wie sehr der Raum die Quelle verstärkt | dB |
+| `"lf"` | [Seitenschallgrad](#seitenschallgrad): wie räumlich der Saal klingt, 0 bis 1 | – |
 | `"sti"` | [Sprachverständlichkeit](#sprachverständlichkeit-mit-störgeräusch), 0 bis 1, ohne `band_hz` | – |
 | `"sprachpegel"` | Pegel der Sprache am Platz in dB(A), ohne `band_hz` | dB |
 | `"echo_sprache"`, `"echo_musik"` | [Echo-Kriterium](#echos-finden), ohne `band_hz` | – |
@@ -75,6 +76,27 @@ Freien erzeugt. Es hängt nicht davon ab, wie laut die Box eingestellt ist. Es g
 Quelle, also vorher `projekt.solo("Links")` und neu rechnen. Zum Vergleich mit Messungen oder
 Richtwerten eine ungerichtete Quelle nehmen, wie es die Norm verlangt: Eine Box, die aufs Publikum
 zielt, ergibt dort höhere Werte.
+
+### Seitenschallgrad
+
+LF (in der Norm J<sub>LF</sub>) ist der Anteil der frühen Schallenergie, der von der Seite kommt. Viel
+früher Seitenschall lässt eine Schallquelle breiter und den Klang räumlicher wirken.
+
+```python
+projekt.berechne("Nachhall", flaeche="Parkett", strahlen=50_000, radius_m=0.9, blick_m=(0, 0, 1.5))
+projekt.zeichne_karte("Nachhall", "lf.png", groesse="lf")
+```
+
+- `blick_m` ist der Punkt, zu dem alle Hörer schauen, meist die Bühnenmitte. Ohne diese Angabe gibt es
+  keinen Seitenschallgrad. Der Speicherbedarf der Rechnung verdoppelt sich damit.
+- Gezählt wird nach ISO 3382-1: seitliche Energie von 5 bis 80 ms, geteilt durch die ganze Energie bis
+  80 ms. Ohne `band_hz` gilt das Mittel der Oktaven 125 Hz bis 1 kHz.
+- Üblich sind in Konzertsälen etwa 0,05 bis 0,35. Ein Unterschied von 0,05 ist gerade hörbar.
+- Für den Vergleich mit Messungen oder Richtwerten nur eine ungerichtete Quelle auf der Bühne einschalten.
+  Bei einer Beschallung mit mehreren Boxen zählt auch deren Direktschall als seitlich, wenn er später als
+  5 ms nach dem ersten ankommt.
+- Nur für `energie_zeit_kurve`, nicht für `impulsantwort`. Die Terzwerte stehen auch in der
+  [CSV-Tabelle](export-daten.md) `terzwerte`.
 
 ### Frequenzbereich und Bewertung
 

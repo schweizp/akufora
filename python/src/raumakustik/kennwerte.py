@@ -84,3 +84,30 @@ def kennwerte(kurve: EnergieZeitKurve) -> Kennwerte:
             schwerpunkt = energie @ (raender[:-1] + dt / 2) / gesamt - beginn
             werte[6, p, b] = max(schwerpunkt, 0.0)
     return Kennwerte(*werte)
+
+
+def seitenschallgrad(energie_zeit: EnergieZeitKurve) -> np.ndarray:
+    """Frueher Seitenschallgrad J_LF (LF) nach ISO 3382-1 je Punkt und Band, Form (P, B).
+
+    Seitliche Energie von 5 bis 80 ms nach der ersten Ankunft, geteilt durch die ganze Energie von
+    0 bis 80 ms. Braucht eine mit blick_m gerechnete Kurve; nan ohne Energie.
+    """
+    if energie_zeit.seitlich_pa2 is None:
+        raise ValueError(
+            "Der Seitenschallgrad braucht eine mit blick_m gerechnete Energie-Zeit-Kurve"
+        )
+    dt = energie_zeit.aufloesung_s
+    raender = np.arange(energie_zeit.energie_pa2.shape[1] + 1) * dt
+    ergebnis = np.full(energie_zeit.energie_pa2[:, 0].shape, np.nan)
+    for p, beginn in enumerate(energie_zeit.beginn_s):
+        if not np.isfinite(beginn) or beginn >= raender[-1]:
+            continue
+
+        # Anteil jedes Zeitschritts am Fenster; die erste Ankunft zaehlt immer ganz
+        def fenster(von, bis):
+            return np.clip(np.minimum(raender[1:], bis) - np.maximum(raender[:-1], von), 0, dt) / dt
+
+        gesamt = fenster(0.0, beginn + 0.08) @ energie_zeit.energie_pa2[p]
+        seitlich = fenster(beginn + 0.005, beginn + 0.08) @ energie_zeit.seitlich_pa2[p]
+        np.divide(seitlich, gesamt, out=ergebnis[p], where=gesamt > 0)
+    return ergebnis

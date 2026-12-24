@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Groessen fuer Karten (Pflichtenheft, "Mappings im Detail"): Name, Einheit, Farbstufe, Werte.
 
-Ohne Terz gilt das Mittel der Oktaven 500 Hz und 1 kHz wie in ISO 3382-1.
+Ohne Terz gilt das Mittel der Oktaven 500 Hz und 1 kHz wie in ISO 3382-1, beim Seitenschallgrad das
+der Oktaven 125 Hz bis 1 kHz.
 """
 
 from collections.abc import Sequence
@@ -14,7 +15,7 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN, oktavenergie
 from raumakustik.diagramm import _hertz
 from raumakustik.direktschall import Quelle, summenpegel
 from raumakustik.echo import ARTEN
-from raumakustik.kennwerte import kennwerte
+from raumakustik.kennwerte import kennwerte, seitenschallgrad
 from raumakustik.raytracing import EnergieZeitKurve
 from raumakustik.sprache import Sprachsituation, mittelwerte, sprachpegel_dba, sti_am_platz
 from raumakustik.texte import uebersetze, zahlentext
@@ -47,6 +48,7 @@ GROESSEN = {
     "d50": Groesse("D50", "", 0.05, "d50"),
     "ts": Groesse("Schwerpunktzeit Ts", "ms", 10.0, "ts_s", 1e3),
     "g": Groesse("Stärkemaß G", "dB", 1.0),
+    "lf": Groesse("Seitenschallgrad LF", "", 0.05),
     "sti": Groesse("STI", "", 0.05),
     "sprachpegel": Groesse("Sprachpegel in dB(A)", "dB", 3.0),
     "echo_sprache": Groesse(
@@ -142,6 +144,8 @@ def beschrifte(name: str, band_hz: Frequenzwahl | None, situation: Sprachsituati
         return f"{text}, {wo}"
     if name == "sprachpegel" or groesse(name).echo:
         return text
+    if name == "lf":
+        return uebersetze("{groesse}, Mittel 125 Hz bis 1 kHz", groesse=text)
     return uebersetze("{groesse}, Mittel 500 Hz und 1 kHz", groesse=text)
 
 
@@ -180,12 +184,31 @@ def kurvenwerte(
                 "neu berechnen"
             )
         return _staerke(kurve, quellen[0], band_hz)
+    if name == "lf":
+        return _seitenschall(kurve, band_hz)
     if not g.feld:
         raise ValueError(f"'{name}' ist kein Kennwert einer Energie-Zeit-Kurve")
     if band_hz is None:
         return g.faktor * mittelwerte(kurve)[g.feld]
     teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., terzen(band_hz)])
     return g.faktor * getattr(kennwerte(teil), g.feld).mean(axis=1)
+
+
+def _seitenschall(kurve: EnergieZeitKurve, band_hz: Frequenzwahl | None) -> np.ndarray:
+    if band_hz is not None:
+        return seitenschallgrad(kurve)[:, terzen(band_hz)].mean(axis=1)
+    if kurve.seitlich_pa2 is not None:
+        kurve = replace(
+            kurve,
+            energie_pa2=np.where(_vollstaendig(kurve), oktavenergie(kurve.energie_pa2), 0.0),
+            seitlich_pa2=oktavenergie(kurve.seitlich_pa2),
+        )
+    return seitenschallgrad(kurve)[:, 2:6].mean(axis=1)
+
+
+def _vollstaendig(kurve: EnergieZeitKurve) -> np.ndarray:
+    """Je Platz, ob alle Terzen der Oktaven 125 Hz bis 1 kHz gerechnet sind, (P, 1, 1)."""
+    return (kurve.energie_pa2[..., 7:19].sum(axis=1) > 0).all(axis=1)[:, None, None]
 
 
 def _staerke(kurve: EnergieZeitKurve, quelle: Quelle, band_hz: Frequenzwahl | None) -> np.ndarray:

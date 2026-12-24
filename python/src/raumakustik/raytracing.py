@@ -40,12 +40,15 @@ class EnergieZeitKurve:
     Zeit 0 ist der Zeitpunkt des Signals; `beginn_s` ist die erste Ankunft je Punkt.
     `verlorener_anteil` ist der Anteil der Strahlen, die den Raum verlassen haben. Bei
     geschlossener Huelle sollte er 0 sein.
+    `seitlich_pa2` ist die Energie, die ein Achtermikrofon quer zur Blickrichtung aufnimmt, in
+    derselben Form wie `energie_pa2`; nur mit blick_m gerechnet.
     """
 
     energie_pa2: np.ndarray
     aufloesung_s: float
     beginn_s: np.ndarray
     verlorener_anteil: float
+    seitlich_pa2: np.ndarray | None = None
 
     def terzpegel_db(self) -> np.ndarray:
         """Gesamtpegel im eingeschwungenen Zustand je Terzband in dB re 20 uPa, (P, 28)."""
@@ -101,9 +104,11 @@ def _naechste_flaeche(ort, richtung, raum: Raum) -> tuple[np.ndarray, np.ndarray
 
 def _verfolge(
     ort, richtung, energie, alpha, streu, daempfung, punkte, radius, raum, c, start_s,
-    aufloesung_s, ziel, baender, spiegelordnung, rng,
+    aufloesung_s, ziel, baender, spiegelordnung, rng, seitlich, querachse,
 ) -> int:  # fmt: skip
     """Verfolgt einen Block Strahlen, addiert Treffer in `ziel`; Rueckgabe: Zahl der Verluste.
+
+    seitlich: wie ziel fuer das Achtermikrofon laengs querachse (P, 3), oder None.
 
     energie: (N, B) ohne Luftdaempfung; alpha: (F, B); streu: (F,); daempfung: (B,) in dB/m.
     """
@@ -136,6 +141,10 @@ def _verfolge(
         beitrag *= 10 ** (-np.outer(gesamt, daempfung) / 10)
         schritt = np.minimum(((start_s + gesamt / c) / aufloesung_s).astype(int), schritte - 1)
         np.add.at(ziel, (punkt[:, None], schritt[:, None], baender[None]), beitrag)
+        if seitlich is not None:
+            quer = np.sum(richtung[strahl] * querachse[punkt], axis=1) ** 2
+            beitrag *= quer[:, None]
+            np.add.at(seitlich, (punkt[:, None], schritt[:, None], baender[None]), beitrag)
 
         # Reflexion
         verloren += np.count_nonzero(nummer < 0)
@@ -208,7 +217,7 @@ def _fernfeldenergie(verbund: Sequence[Quelle], richtung: np.ndarray, c: float) 
 
 
 def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int, luft: Luft):
-    """Paare (Energie (P, 28) in Pa^2, Ankunftszeit (P,)) aller Spiegelquellen eines Verbunds.
+    """Energie (P, 28) in Pa^2, Ankunftszeit (P,) und Bildort (3,) je Spiegelquelle eines Verbunds.
 
     Die Energie der kohaerenten Summe verteilt sich auf die Ankuenfte der einzelnen Quellen im
     Verhaeltnis ihrer eigenen Energien.
@@ -217,16 +226,29 @@ def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int,
     je_folge: dict[tuple[int, ...], list] = {}
     for q in verbund:
         for sq, amplitude, zeit in _anteile(q, punkte, raum, ordnung, mitten, luft):
-            je_folge.setdefault(sq.folge, []).append((amplitude, zeit, q.filter))
+            je_folge.setdefault(sq.folge, []).append((amplitude, zeit, q.filter, sq.position_m))
     for anteile in je_folge.values():
-        einzeln = [np.abs(a) ** 2 * bandenergie(f) for a, _, f in anteile]
+        einzeln = [np.abs(a) ** 2 * bandenergie(f) for a, _, f, _ in anteile]
         faktor = 1.0
         if len(anteile) > 1:
             summe = np.sum(einzeln, axis=0)
-            gesamt = P_BEZUG_PA**2 * 10 ** (_bandpegel(anteile, len(punkte)) / 10)
+            pegel = _bandpegel([a[:3] for a in anteile], len(punkte))
+            gesamt = P_BEZUG_PA**2 * 10 ** (pegel / 10)
             faktor = np.divide(gesamt, summe, out=np.zeros_like(summe), where=summe > 0)
-        for energie, (_, zeit, _) in zip(einzeln, anteile, strict=True):
-            yield energie * faktor, zeit
+        for energie, (_, zeit, _, bild) in zip(einzeln, anteile, strict=True):
+            yield energie * faktor, zeit, bild
+
+
+def _querachsen(punkte: np.ndarray, blick_m: Sequence[float]) -> np.ndarray:
+    """Waagrechte Achse durch beide Ohren je Punkt (P, 3) beim Blick nach blick_m."""
+    blick = np.asarray(blick_m, dtype=float)
+    if blick.shape != (3,):
+        raise ValueError("blick_m braucht genau 3 Koordinaten")
+    x, y, _ = (blick - punkte).T
+    weite = np.hypot(x, y)
+    if weite.min() < 0.01:
+        raise ValueError("blick_m liegt genau ueber oder unter einem Hoerplatz")
+    return np.stack([-y / weite, x / weite, np.zeros(len(punkte))], axis=1)
 
 
 def energie_zeit_kurve(
@@ -243,6 +265,7 @@ def energie_zeit_kurve(
     baender: Sequence[int] | None = None,
     mit_spiegelquellen: bool = True,
     verbuende: Sequence[Sequence[int]] | None = None,
+    blick_m: Sequence[float] | None = None,
 ) -> EnergieZeitKurve:
     """Energie-Zeit-Kurven aus Spiegelquellen und Ray Tracing.
 
@@ -256,6 +279,8 @@ def energie_zeit_kurve(
     mit_spiegelquellen: False laesst die spiegelnden Wege bis spiegelordnung ganz weg.
     verbuende: Nummern der Quellen, die phasenrichtig zusammenwirken, je Verbund eine Folge.
         Uebrige Quellen addieren sich energetisch.
+    blick_m: Punkt, zu dem alle Hoerer schauen, etwa die Buehnenmitte. Nur damit entsteht der
+        seitliche Anteil fuer `kennwerte.seitenschallgrad`; doppelter Speicherbedarf.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -287,6 +312,8 @@ def energie_zeit_kurve(
     schritte = int(np.ceil(dauer_s / aufloesung_s))
     kurve = np.zeros((len(punkte), schritte, anzahl_baender))
     beginn = np.full(len(punkte), np.inf)
+    querachse = None if blick_m is None else _querachsen(punkte, blick_m)
+    seitlich = None if blick_m is None else np.zeros_like(kurve)
 
     # Baender mit gleichen Streugraden teilen sich die Strahlwege.
     streugruppen, zuordnung = np.unique(streu[:, auswahl], axis=1, return_inverse=True)
@@ -311,20 +338,26 @@ def energie_zeit_kurve(
                     ort, richtung, energie[:, teil], alpha[:, teil],
                     streugruppen[:, gruppe], daempfung[teil], punkte, radius_m, raum, c,
                     verzoegerung, aufloesung_s, kurve, teil, spiegelordnung, rng,
+                    seitlich, querachse,
                 )  # fmt: skip
 
         if spiegelordnung >= 0 and mit_spiegelquellen:
-            for energie, zeit in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
+            for energie, zeit, bild in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
                 hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
                 ok = schritt < schritte
                 teil = energie[np.ix_(hoerbar[ok], auswahl)]
                 kurve[hoerbar[ok, None], schritt[ok, None], auswahl] += teil
+                if seitlich is not None:
+                    her = punkte[hoerbar[ok]] - bild
+                    her /= np.linalg.norm(her, axis=1, keepdims=True)
+                    quer = np.sum(her * querachse[hoerbar[ok]], axis=1) ** 2
+                    seitlich[hoerbar[ok, None], schritt[ok, None], auswahl] += teil * quer[:, None]
 
     # Ohne hoerbare Spiegelquelle zaehlt der erste Zeitschritt mit Energie.
     belegt = np.any(kurve > 0, axis=2)
     erster = np.where(belegt.any(axis=1), belegt.argmax(axis=1) * aufloesung_s, np.inf)
     beginn = np.where(np.isfinite(beginn), beginn, erster)
     anteil = verloren / (strahlen * len(verbuende) * streugruppen.shape[1])
-    return EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil)
+    return EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil, seitlich)

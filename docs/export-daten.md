@@ -19,7 +19,7 @@ lehnt das Programm ab.
 | Art | Aufbau | Geht mit |
 | --- | --- | --- |
 | `uebersicht` (Standard) | je Platz Ort und Summenpegel, dazu T30, EDT, C80, D50 und STI als eine Zahl | allen Ergebnissen; Kennwerte nur mit Nachhall |
-| `terzwerte` | je Platz und Größe eine Zeile, Terzen als Spalten: Pegel, T20, T30, EDT, C50, C80, D50, Ts | wie oben |
+| `terzwerte` | je Platz und Größe eine Zeile, Terzen als Spalten: Pegel, T20, T30, EDT, C50, C80, D50, Ts, mit `blick_m` auch LF | wie oben |
 | `frequenzgang` | je Frequenz eine Zeile, Plätze als Spalten | Verfahren `impulsantwort` |
 
 - **Excel und LibreOffice:** Die Dateien haben Semikolon und Dezimalkomma. Für ein englisch
