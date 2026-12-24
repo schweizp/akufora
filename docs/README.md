@@ -13,4 +13,5 @@
 - [Diagramme je Hörplatz](diagramme.md)
 - [3D-Ansicht](ansicht.md)
 - [3D-Modell exportieren (glTF)](export-gltf.md)
+- [Report als PDF](report.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

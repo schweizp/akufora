@@ -400,6 +400,16 @@ class Projekt:
             self.punkte_m if plaetze else None, namen=namen, **angaben,
         )  # fmt: skip
 
+    def erstelle_report(self, pfad: str | Path, ergebnisse: Sequence[str] | None = None, **angaben):
+        """PDF mit Raum, Lautsprechern, Materialien, Karten, Kennwerten und Diagrammen.
+
+        ergebnisse: ohne Angabe alle, die noch zum Modell passen. angaben: titel, bearbeiter,
+        karten, ansicht und weitere_bilder wie bei `report.erstelle_report`.
+        """
+        from raumakustik.report import erstelle_report  # braucht seinerseits dieses Modul
+
+        erstelle_report(self, pfad, ergebnisse, **angaben)
+
     def _karten_im_raum(
         self, ergebnisse: str | Sequence[str], groesse: Callable | None
     ) -> tuple[list[tuple], list[str], str]:
