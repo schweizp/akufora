@@ -1,5 +1,8 @@
 # Lautsprecherdaten importieren
 
+Einzelne Boxen kommen aus [SOFA](#sofa-aes69) oder [CSV](#csv-eigene-messungen-und-datenblätter), ganze
+Anlagen aus EASE Focus über [XLD](#xld-anlagen-aus-ease-focus).
+
 ## SOFA (AES69)
 
 ```
@@ -102,3 +105,43 @@ bei 2,5 kHz aber um 3 dB und unter 32 Hz um 1 bis 2 dB (Effektivwert,
 die volle Kugel sicherer.
 
 Tabellen mit Herstellerdaten gehören nach `daten/hersteller/` und nicht ins Repository.
+
+## XLD: Anlagen aus EASE Focus
+
+XLD überträgt die ganze Anlage: Ort, Ausrichtung, Delay, Gain und EQ jeder Box. Messdaten sind nicht
+enthalten, nur der Name des Modells. Die Daten der Boxen kommen deshalb aus einer SOFA- oder CSV-Datei.
+
+```python
+from raumakustik import lade_lautsprecher_csv, lade_sofa, lies_xld
+
+for e in lies_xld("theater.xld"):                       # Was steht in der Datei?
+    print(e.name, e.modell, e.position_m, e.azimut_grad)
+
+boxen = {"al-4": lade_sofa("topteil.sofa"), "Dual-18": lade_lautsprecher_csv("sub.csv")}
+projekt.importiere_xld("theater.xld", boxen, ursprung_m=(0, 0, 0), drehung_grad=0)
+projekt.zeichne_ansicht("anlage.png")                   # Lage und Ausrichtung prüfen
+```
+
+- `boxen` ordnet jedem Modellnamen Daten zu. Möglich ist auch eine Quelle als Vorlage, etwa
+  `Quelle((0, 0, 0))` für eine Kugel, oder ein `LineArray`.
+- **Lage im Raum:** `ursprung_m` ist der Punkt der Datei, der im Raummodell der Nullpunkt wird. Danach dreht
+  `drehung_grad` die Anlage um diesen Punkt, von oben gesehen gegen den Uhrzeigersinn.
+- **Achsen:** 0° zeigt in der Datei nach −y, 90° nach +x. So steht es im
+  [EASE-5-Handbuch](https://www.afmg.eu/sites/default/files/2023-09/EASE_5-SE_UsersGuide.pdf), und dazu passt
+  die [Beispieldatei von AFMG](https://www.afmg.eu/en/node/1061), ein Export aus EASE Focus 3. Ein Azimut
+  von 0° in diesem Programm ist +x.
+- **Pegel:** XLD nennt Gain und EQ relativ zum **Maximalpegel** der Box. Der absolute Pegel stimmt nur, wenn
+  `pegel_1m_db` der Box auch der Maximalpegel ist. Sonst stimmen nur die Unterschiede zwischen Boxen desselben
+  Modells.
+- **EQ:** 21 Terzen von 100 Hz bis 10 kHz. Darunter gilt der Wert bei 100 Hz weiter; die Trennung zum Sub
+  gehört in die Vorlage (`Quelle` mit `Hochpass`). Die Phase des EQ steht nicht in der Datei, angenommen ist
+  ein Minimalphasenfilter.
+- **Line-Arrays** stehen in XLD nur als ein Eintrag, ohne Zahl der Elemente und Splay-Winkel. Diese in einem
+  `LineArray` als Vorlage eintragen, siehe [Line-Arrays](line-arrays.md). Der Bezugspunkt des Arrays in EASE
+  Focus hängt vom Modell ab und kann von der vorderen Oberkante abweichen: in der 3D-Ansicht nachmessen.
+- **Gedrehte Boxen:** Der Drehsinn um die Hauptachse ist nicht dokumentiert. Bei Boxen mit Drehung warnt das
+  Programm, bitte die Ausrichtung prüfen.
+- Vorhandene Quellen gleichen Namens überschreibt nur `ersetzen=True`.
+
+Geprüft mit der Beispieldatei von AFMG und selbst geschriebenen Dateien. In der Beispieldatei sind Delay, EQ
+und Drehung überall null oder flach.

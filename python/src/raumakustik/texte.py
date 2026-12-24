@@ -193,6 +193,7 @@ ENGLISCH = {
     "Niere (ideal)": "Cardioid (ideal)",
     "eigene Richtcharakteristik": "custom directivity",
     "Glocke {f}Hz, {db} dB, Q {guete}": "Bell {f}Hz, {db} dB, Q {guete}",
+    "Terz-EQ, {von} bis {bis} dB": "Third-octave EQ, {von} to {bis} dB",
     "Hochpass {f}Hz, {bauart} {db} dB/Okt.": "High-pass {f}Hz, {bauart} {db} dB/oct.",
     "Tiefpass {f}Hz, {bauart} {db} dB/Okt.": "Low-pass {f}Hz, {bauart} {db} dB/oct.",
     "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel gilt "

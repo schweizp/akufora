@@ -5,7 +5,7 @@
 - [Raummodelle importieren: OBJ, glTF, DXF, SketchUp und IFC](import-raummodelle.md)
 - [Säle ohne 3D-Modell bauen](baukasten.md)
 - [Materialdatenbank](materialien.md)
-- [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
+- [Lautsprecherdaten importieren: SOFA, CSV und Anlagen aus EASE Focus (XLD)](import-lautsprecher.md)
 - [Richtcharakteristik ansehen: Ballon und Polardiagramme](richtcharakteristik.md)
 - [EQ und Frequenzweichen](eq.md)
 - [Line-Arrays und Gruppen](line-arrays.md)

@@ -24,7 +24,7 @@ from raumakustik.fdtd import (
     wellenantwort,
     wellenfeld,
 )
-from raumakustik.filter import Glocke, Hochpass, Tiefpass
+from raumakustik.filter import Glocke, Hochpass, TerzEQ, Tiefpass
 from raumakustik.flatterecho import Flatterecho, flatterechos
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.groessen import staerkemass_db
@@ -36,6 +36,7 @@ from raumakustik.import_lautsprecher_csv import lade_lautsprecher_csv
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
 from raumakustik.import_sofa import lade_sofa
+from raumakustik.import_xld import XldLautsprecher, lade_xld, lies_xld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import Kennwerte, kennwerte
@@ -83,6 +84,10 @@ __all__ = [
     "Farbskala",
     "Flaechenstatistik",
     "Glocke",
+    "TerzEQ",
+    "XldLautsprecher",
+    "lade_xld",
+    "lies_xld",
     "Hochpass",
     "Impulsantwort",
     "Kennwerte",

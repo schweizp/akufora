@@ -16,7 +16,7 @@ import json
 import re
 import warnings
 import zipfile
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from importlib import metadata
@@ -50,6 +50,7 @@ from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
 from raumakustik.groessen import groesse as finde_groesse
 from raumakustik.gruppe import Gruppe, LineArray, fernfeld
+from raumakustik.import_xld import lade_xld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import _dezimal, zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import kennwerte
@@ -174,6 +175,30 @@ class Projekt:
                     raise ValueError(f"Den Namen '{element}' oder '{name}' gibt es zweimal")
                 alle[element] = q
         return alle
+
+    def importiere_xld(
+        self,
+        pfad: str | Path,
+        boxen: Mapping[str, Lautsprecher | Quelle | LineArray],
+        ersetzen: bool = False,
+        **lage,
+    ) -> list[str]:
+        """Uebernimmt eine Anlage aus EASE Focus und liefert die Namen, siehe `import_xld.lade_xld`.
+
+        lage: ursprung_m und drehung_grad. Gibt es einen Namen schon, bleibt das Projekt
+        unveraendert, ausser mit ersetzen=True.
+        """
+        neue = lade_xld(pfad, boxen, **lage)
+        doppelt = [n for n in neue if n in self.quellen or n in self.gruppen]
+        if doppelt and not ersetzen:
+            raise ValueError(f"Schon im Projekt: {', '.join(doppelt)}; ersetzen=True ueberschreibt")
+        quellen = {n: q for n, q in self.quellen.items() if n not in neue}
+        gruppen = {n: g for n, g in self.gruppen.items() if n not in neue}
+        for name, q in neue.items():
+            (gruppen if isinstance(q, LineArray) else quellen)[name] = q
+        replace(self, quellen=quellen, gruppen=gruppen).alle_quellen()  # prueft die Elementnamen
+        self.quellen, self.gruppen = quellen, gruppen
+        return list(neue)
 
     def _elemente(self, gruppe: str) -> dict[str, Quelle]:
         return {f"{gruppe} {nr}": q for nr, q in self.gruppen[gruppe].elemente().items()}

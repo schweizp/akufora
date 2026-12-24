@@ -21,7 +21,7 @@ from raumakustik.diagramm import FARBEN, _hertz
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel
 from raumakustik.farbskala import STANDARD, Farbskala
 from raumakustik.fdtd import Wellenfeld
-from raumakustik.filter import Glocke, Hochpass, bandenergie
+from raumakustik.filter import Glocke, Hochpass, TerzEQ, bandenergie
 from raumakustik.geometrie import Material, Raum
 from raumakustik.groessen import beschrifte_sti
 from raumakustik.gruppe import LineArray
@@ -393,6 +393,9 @@ def _filtertext(f) -> str:
             "Glocke {f}Hz, {db} dB, Q {guete}",
             f=_hertz(f.frequenz_hz), db=db, guete=_kurz(f.guete),
         )  # fmt: skip
+    if isinstance(f, TerzEQ):
+        von, bis = (_dezimal(w, 1) for w in (min(f.pegel_db), max(f.pegel_db)))
+        return _t("Terz-EQ, {von} bis {bis} dB", von=von, bis=bis)
     bauart = {"linkwitz-riley": "Linkwitz-Riley", "butterworth": "Butterworth"}[f.bauart]
     werte = {"f": _hertz(f.frequenz_hz), "bauart": bauart, "db": 6 * f.ordnung}
     if isinstance(f, Hochpass):

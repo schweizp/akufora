@@ -69,7 +69,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - **Rechnen:** Direktschall, Spiegelquellen, Ray Tracing, FDTD bis 250 Hz, Breitband-Impulsantwort,
   Kennwerte nach ISO 3382-1, STI mit Störgeräusch, Echo-Kriterium, Flatterechos, EQ und Weichen,
   Line-Arrays.
-- **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV;
+- **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV,
+  Anlagen aus XLD;
   Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank.
 - **Ergebnisse:** Karten, Schnittebenen, Diagramme, 3D-Ansicht, Variantenvergleich, Report (deutsch und
   englisch), Export als CSV, WAV, SOFA und glTF; alles über `Projekt` und die Projektdatei.
@@ -79,7 +80,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 **Offen:**
 
 - C++-Kern: bisher nur `cpp/src/statistik.cpp` (Sabine, Eyring, Schröder-Frequenz).
-- CLF-Import (Formatbeschreibung fehlt), XLD-Import, Vergleich mit PFFDTD, eigene Messung nach ISO 3382,
+- CLF-Import (Formatbeschreibung fehlt), Vergleich mit PFFDTD, eigene Messung nach ISO 3382,
   Praxistest durch das Technikerteam.
 - LF und IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche, Web-Plattform, GPU.

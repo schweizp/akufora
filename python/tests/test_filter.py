@@ -4,6 +4,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from scipy import signal
+from scipy.integrate import quad
 
 from raumakustik import (
     Glocke,
@@ -12,6 +13,7 @@ from raumakustik import (
     Material,
     Projekt,
     Quelle,
+    TerzEQ,
     Tiefpass,
     breitband_impulsantwort,
     energie_zeit_kurve,
@@ -194,3 +196,50 @@ def test_projektdatei(tmp_path):
     projekt.quellen["Q"] = replace(projekt.quellen["Q"], filter=Eigener())
     with pytest.raises(ValueError, match="laesst sich nicht speichern"):
         projekt.speichere(tmp_path / "p.raumakustik")
+
+
+def test_terz_eq_betrag():
+    pegel = np.linspace(-12, 3, 28)
+    eq = TerzEQ(pegel)
+    assert db(eq.frequenzgang(MITTEN)) == pytest.approx(pegel)
+    assert db(eq.frequenzgang(np.array([1.0, 30_000]))) == pytest.approx([-12, 3])
+    assert TerzEQ([-6.0] * 28).frequenzgang(F) == pytest.approx(10 ** (-6 / 20))
+
+
+def test_terz_eq_phase_einer_geraden():
+    """Eine Flanke von 6 dB je Oktave ohne Ende dreht die Phase um 90 Grad, eine von 20 dB je
+    Dekade ueber die Breite B um 1/pi * Integral ln coth(|u|/2) ueber B."""
+    eq = TerzEQ(20 * np.log10(MITTEN / 1000))
+    f = 450.0
+    grenzen = np.log(MITTEN[[0, -1]] / f)
+    flaeche = sum(quad(lambda t: -np.log(np.tanh(t / 2)), 0, abs(g), limit=200)[0] for g in grenzen)
+    phase = np.angle(eq.frequenzgang(np.array([f]))[0])
+    assert phase == pytest.approx(flaeche / np.pi, rel=1e-6)
+    assert np.degrees(phase) == pytest.approx(90, abs=5)
+
+
+def test_terz_eq_phase_wie_minimalphasiges_filter():
+    """Terzwerte einer breiten Glocke geben auch deren Phase, denn sie ist minimalphasig."""
+    glocke = Glocke(1000, -9, 0.7)
+    eq = TerzEQ(db(glocke.frequenzgang(MITTEN)))
+    f = np.geomspace(50, 8000, 60)
+    unterschied = np.angle(eq.frequenzgang(f) / glocke.frequenzgang(f), deg=True)
+    assert np.abs(unterschied).max() < 1.5
+
+
+def test_terz_eq_ist_kausal():
+    """Vor dem Impuls kommt nichts: Minimalphase statt Nullphase."""
+    fs, n = 48_000, 2**16
+    pegel = np.where(np.arange(28) < 14, -12.0, 0.0)
+    f = np.fft.rfftfreq(n, 1 / fs)
+    h = np.ones(len(f), dtype=complex)
+    h[1:] = TerzEQ(pegel).frequenzgang(f[1:])
+    h[0], h[-1] = abs(h[1]), abs(h[-1])
+    vorher, ohne_phase = (np.sum(np.fft.irfft(x)[n // 2 :] ** 2) for x in (h, np.abs(h)))
+    assert vorher < 0.01 * ohne_phase  # Rest: Knick an der halben Abtastrate
+
+
+def test_terz_eq_lehnt_falsche_werte_ab():
+    for werte in ([0.0] * 21, [np.nan] * 28):
+        with pytest.raises(ValueError, match="28 endliche"):
+            TerzEQ(werte)

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""EQ und Frequenzweichen je Quelle: Hochpass, Tiefpass, Glocke (Pflichtenheft F06).
+"""EQ und Frequenzweichen je Quelle: Hochpass, Tiefpass, Glocke, Terz-EQ (Pflichtenheft F06).
 
 Analoge Minimalphasenfilter, wie sie Controller nachbilden, als komplexer Frequenzgang mit der
 Zeitkonvention exp(+j*omega*t). Digitale Filter weichen erst nahe der halben Abtastrate ab.
@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 from typing import Protocol
 
 import numpy as np
+from scipy.special import spence
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
 
@@ -93,13 +94,48 @@ class Glocke:
         return (s**2 + s * a / self.guete + 1) / (s**2 + s / (a * self.guete) + 1)
 
 
-ARTEN = {"tiefpass": Tiefpass, "hochpass": Hochpass, "glocke": Glocke}
+@dataclass(frozen=True)
+class TerzEQ:
+    """Grafischer EQ mit einem Wert in dB je Terz (28 Werte, 20 Hz bis 10 kHz).
+
+    Zwischen den Mittenfrequenzen verlaeuft der Pegel gerade ueber dem Logarithmus der Frequenz,
+    ausserhalb gilt der Randwert. Die Phase ist die kleinste moegliche (Minimalphase), wie bei
+    analogen Filtern.
+    """
+
+    pegel_db: Sequence[float]
+
+    def __post_init__(self):
+        pegel = np.asarray(self.pegel_db, dtype=float)
+        if pegel.shape != exakte_mittenfrequenzen().shape or not np.all(np.isfinite(pegel)):
+            raise ValueError("Der Terz-EQ braucht 28 endliche Werte in dB")
+        object.__setattr__(self, "pegel_db", tuple(pegel.tolist()))
+
+    def frequenzgang(self, frequenz_hz) -> np.ndarray:
+        u = np.log(np.asarray(frequenz_hz, dtype=float))
+        stuetzen = np.log(exakte_mittenfrequenzen())
+        neper = np.array(self.pegel_db) * np.log(10) / 20
+        steigung = np.diff(neper) / np.diff(stuetzen)
+        # Bode: Phase = 1/pi * Integral(Steigung * ln coth(|v - u| / 2) dv), je Abschnitt exakt
+        stamm = _stammfunktion(stuetzen - u[..., None])
+        phase = np.diff(stamm, axis=-1) @ steigung / np.pi
+        return np.exp(np.interp(u, stuetzen, neper) + 1j * phase)
+
+
+def _stammfunktion(x: np.ndarray) -> np.ndarray:
+    """Integral von ln coth(|t| / 2) von 0 bis x."""
+    z = np.exp(-np.abs(x))
+    # spence(1 - z) ist der Dilogarithmus von z
+    return np.sign(x) * (np.pi**2 / 4 - (spence(1 - z) - spence(1 + z)))
+
+
+ARTEN = {"tiefpass": Tiefpass, "hochpass": Hochpass, "glocke": Glocke, "terz-eq": TerzEQ}
 
 
 def filter_als_json(f: Filter) -> dict:
     for art, klasse in ARTEN.items():
         if type(f) is klasse:
-            form = {"ordnung": int, "bauart": str}
+            form = {"ordnung": int, "bauart": str, "pegel_db": list}
             return {"art": art, **{k: form.get(k, float)(w) for k, w in asdict(f).items()}}
     raise ValueError(f"Filter {type(f).__name__} laesst sich nicht speichern")
 
