@@ -60,9 +60,69 @@ matplotlib: `pip install "raumakustik[karte]"`.
   unten, Kleineres bekommt die unterste Farbe (Pfeil an der Legende). `stufenlos=True` zeichnet
   fließende Übergänge.
 - `grenzen=[78, 81, 84, 87, 90]`: feste Skala, damit sich mehrere Karten vergleichen lassen.
-- Graue Plätze haben keinen Wert, etwa weil T30 nicht auswertbar ist.
+- `isolinien=True` zeichnet Linien an den Stufengrenzen, `isolinien=[85, 88]` an eigenen Werten.
+- `ziel=(84, 90)` schraffiert alle Plätze außerhalb des Zielbereichs und nennt den Anteil im Ziel.
+  Einseitig: `ziel=(0.5, float("inf"))`, zum Beispiel für STI ab 0,5.
+- `toleranzband=Toleranzband(92, unter=3, ueber=1)` färbt alle Plätze von 89 bis 93 dB einheitlich,
+  siehe unten.
+- Graue Plätze mit Kreuzen haben keinen Wert, etwa weil T30 nicht auswertbar ist.
 - Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
 - Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.
+
+### Toleranzband
+
+```python
+from raumakustik import Toleranzband
+
+band = Toleranzband(92, unter=3, ueber=1)      # 89 bis 93 dB, grün
+projekt.zeichne_karte("Direktschall", "karte.png", toleranzband=band)
+
+# Zu leise und zu laut in eigenen Farben statt in der Farbskala
+band = Toleranzband(92, 3, 1, farbe="#0aac23", farbe_unter="#257de0", farbe_ueber="#dc3c3d")
+```
+
+- Ohne Angabe gilt ±2, in der Einheit der Karte. Das geht für jeden Kennwert, etwa
+  `Toleranzband(0.6, 0.05, 0.4)` für den STI.
+- Die Grenzen gehören zum Band. Sie stehen unter der Karte und sind auf dem Farbbalken markiert, der
+  Anteil der Plätze im Band steht unter dem Titel.
+- Als Zahl: `flaechenstatistik(pegel, ziel=band.grenzen).anteil_im_ziel`.
+- Rot und Grün sind bei Rot-Grün-Schwäche schwer zu unterscheiden, dann etwa Blau, Weiß und Orange
+  (`"#f47230"`) nehmen.
+- Bei `turbo`, `jet` und `viridis` kommt Grün schon in der Skala vor. Dort eine andere `farbe` wählen,
+  zum Beispiel `"#ffffff"`.
+
+### Varianten vergleichen
+
+`variante` legt eine unabhängige Kopie des Projekts ohne Ergebnisse an. Nach der Rechnung zeigt eine
+Differenzkarte, was sich ändert:
+
+```python
+vorhang = projekt.variante("Mit Vorhang", raum=raum_mit_vorhang)
+for p in (projekt, vorhang):
+    p.berechne("Nachhall", flaeche="Parkett", radius_m=0.9)
+vorhang.zeichne_differenz(
+    "Nachhall", projekt, "vorhang.png", lambda d: kennwerte(d).c80_db[:, 17], "C80: Wirkung des Vorhangs"
+)
+```
+
+- Gerechnet wird dieses Projekt minus das andere. Rot heißt mehr, Blau weniger, Grau höchstens eine
+  halbe Stufe Unterschied. Ohne Angabe einer Größe gilt der Summenpegel in dB(A).
+- Die Skala ist symmetrisch mit höchstens vier Stufen je Seite (`stufe`, voreingestellt 1 dB). Größere
+  Unterschiede bekommen die äußerste Farbe.
+- Beide Ergebnisse müssen gleich heißen, aktuell sein und dieselben Plätze haben. Mit gleicher
+  Strahlenzahl und gleichem Startwert rechnen.
+
+### Lautsprecher stumm und solo
+
+```python
+projekt.solo("Sub")              # nur der Sub
+projekt.schalte_stumm("Links")   # zusätzlich aus
+projekt.schalte_stumm()          # alle wieder an
+```
+
+Stumme Quellen fehlen in Rechnung und Karte, bleiben aber im Projekt. Ergebnisse gelten für den
+Zustand, in dem sie gerechnet wurden: Nach dem Umschalten sind sie veraltet, nach dem Zurückschalten
+ohne neue Rechnung wieder aktuell.
 
 ### Farbskalen
 

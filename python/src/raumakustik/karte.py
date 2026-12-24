@@ -10,7 +10,13 @@ from pathlib import Path
 import numpy as np
 
 from raumakustik.direktschall import Quelle
-from raumakustik.farbskala import STANDARD, Farbskala, farbzuordnung
+from raumakustik.farbskala import (
+    STANDARD,
+    Farbskala,
+    Toleranzband,
+    differenzskala,
+    farbzuordnung,
+)
 from raumakustik.geometrie import Raum
 from raumakustik.publikum import Publikumsflaeche, flaechenstatistik
 
@@ -42,6 +48,9 @@ def zeichne_karte(
     raum: Raum | None = None,
     farbskala: Farbskala | str = STANDARD,
     stufenlos: bool = False,
+    isolinien: bool | Sequence[float] = False,
+    ziel: Sequence[float] | None = None,
+    toleranzband: Toleranzband | None = None,
 ):
     """Draufsicht mit einer Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
@@ -50,14 +59,21 @@ def zeichne_karte(
         unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
         Stufengrenzen, zum Vergleich mehrerer Karten.
     stellen: Nachkommastellen in Legende und Statistik.
-    quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau.
+    quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau mit Kreuzen.
     farbskala: "blau", "viridis", "cividis", "turbo", "jet" oder eine eigene. Hat die eigene feste
         Werte, bestimmt sie Bereich und Stufen; stufe, grenzen und stufenlos entfallen dann.
     stufenlos: fliessende Farben zwischen der untersten und obersten Grenze.
+    isolinien: True fuer Linien an den Stufengrenzen, sonst die Werte der Linien. Sie verbinden die
+        Zellmitten und enden deshalb eine halbe Zelle vor dem Rand.
+    ziel: untere und obere Grenze des Zielbereichs, einseitig mit -inf oder inf. Plaetze ausserhalb
+        sind schraffiert, der Anteil im Ziel steht unter dem Titel.
+    toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
+        dem Titel. Auch zusammen mit ziel moeglich.
     """
     try:
         from matplotlib.collections import LineCollection, PolyCollection
         from matplotlib.figure import Figure
+        from matplotlib.patches import Patch
         from matplotlib.patches import Polygon as Umriss
         from matplotlib.ticker import MaxNLocator, MultipleLocator
     except ImportError as fehler:
@@ -71,7 +87,9 @@ def zeichne_karte(
             f"Karte braucht genau einen Wert je Platz ({len(flaeche.punkte_m)}), "
             f"nicht die Form {werte.shape}"
         )
-    zahlen = flaechenstatistik(werte)
+    if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
+        raise ValueError("Zielbereich braucht eine untere und eine groessere obere Grenze")
+    zahlen = flaechenstatistik(werte, ziel)
     if grenzen is None:
         if stufe <= 0:
             raise ValueError("Stufe muss groesser 0 sein")
@@ -80,7 +98,27 @@ def zeichne_karte(
         grenzen = np.asarray(grenzen, dtype=float)
         if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
             raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
-    farben, norm, grenzen, pfeile = farbzuordnung(farbskala, grenzen, werte, stufenlos, _OHNE_WERT)
+    e = f" {einheit}" if einheit else ""
+    einfarbig = []  # (Auswahl, Farbe, Text der Legende)
+    if toleranzband is not None:
+        unten, oben = toleranzband.grenzen
+        von, bis = (_dezimal(g, _stellen(np.array([g]))) for g in (unten, oben))
+        # Rundungsfehler an den Grenzen (90 + 0,1 + ...) sollen nicht zaehlen
+        klein, gross = werte < unten - 1e-9, werte > oben + 1e-9
+        im_band = ~klein & ~gross & ~np.isnan(werte)
+        einfarbig = [
+            (im_band, toleranzband.farbe, f"{von} bis {bis}{e}"),
+            (klein, toleranzband.farbe_unter, f"unter {von}{e}"),
+            (gross, toleranzband.farbe_ueber, f"über {bis}{e}"),
+        ]
+        einfarbig = [x for x in einfarbig if x[1] is not None]
+    # Werte mit eigener Farbe brauchen keinen Pfeil am Farbbalken
+    skaliert = werte.copy()
+    for auswahl, _, _ in einfarbig:
+        skaliert[auswahl] = np.nan
+    farben, norm, grenzen, pfeile = farbzuordnung(
+        farbskala, grenzen, skaliert, stufenlos, _OHNE_WERT
+    )
 
     # Ausschnitt in m, danach die Bildgroesse; Rand fuer Achsen, Titel und Legende
     orte = [flaeche.zellen_m.reshape(-1, 3)]
@@ -106,16 +144,38 @@ def zeichne_karte(
         cmap=farben, norm=norm, edgecolors="face", linewidths=0.3, zorder=2,
     )  # fmt: skip
     achse.add_collection(zellen)
+    flaechig = [
+        PolyCollection(
+            flaeche.zellen_m[auswahl][:, :, :2],
+            facecolors=farbe, edgecolors="face", linewidths=0.3, zorder=2.2,
+        )
+        for auswahl, farbe, _ in einfarbig
+    ]  # fmt: skip
+    muster = [(np.isnan(werte), _NEBENTEXT, "xxx")]
+    if ziel is not None:
+        muster.append(((werte < ziel[0]) | (werte > ziel[1]), _TEXT, "////"))
+    schraffuren = [
+        PolyCollection(
+            flaeche.zellen_m[auswahl][:, :, :2],
+            facecolors="none", edgecolors=farbe, linewidths=0, hatch=strich, zorder=2.5,
+        )
+        for auswahl, farbe, strich in muster
+    ]  # fmt: skip
+    for sammlung in (*flaechig, *schraffuren):
+        achse.add_collection(sammlung)
+    if isolinien is not False:
+        _zeichne_isolinien(achse, flaeche, werte, grenzen if isolinien is True else isolinien)
     umriss = Umriss(flaeche.ecken_m[:, :2], fill=False, edgecolor=_NEBENTEXT, linewidth=1, zorder=3)
     achse.add_patch(umriss)
-    zellen.set_clip_path(umriss)
+    for sammlung in (zellen, *flaechig, *schraffuren):
+        sammlung.set_clip_path(umriss)
     for name, quelle in (quellen or {}).items():
         ort, vorne = np.asarray(quelle.position_m, dtype=float), quelle.drehmatrix()[:2, 0]
         achse.plot(*ort[:2], "o", color=_TEXT, markeredgecolor="white", markersize=8, zorder=5)
         if np.linalg.norm(vorne) > 0.1:
-            ziel = ort[:2] + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
+            spitze = ort[:2] + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
             achse.annotate(
-                "", ziel, ort[:2], arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
+                "", spitze, ort[:2], arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
             )
         achse.annotate(
             name, ort[:2], (0, 8), textcoords="offset points", ha="center", color=_TEXT, zorder=6,
@@ -137,8 +197,19 @@ def zeichne_karte(
         seite.set_visible(False)
 
     text = [_dezimal(z, stellen) for z in (zahlen.mittel, zahlen.minimum, zahlen.maximum)]
-    e = f" {einheit}" if einheit else ""
     unterzeile = f"Mittel {text[0]}{e}; Bereich {text[1]} bis {text[2]}{e}"
+    if ziel is not None:
+        bereich = [_dezimal(z, _stellen(np.array([z]))) if np.isfinite(z) else "" for z in ziel]
+        bereich = (
+            " bis ".join(bereich)
+            if all(bereich)
+            else ("ab " if bereich[0] else "bis ") + (bereich[0] or bereich[1])
+        )
+        anteil = _dezimal(100 * zahlen.anteil_im_ziel, 0)
+        unterzeile += f"; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert"
+    if toleranzband is not None:
+        anteil = np.count_nonzero(im_band) / len(werte)
+        unterzeile += f"; {_dezimal(100 * anteil, 0)} % im Toleranzband"
     if zahlen.ohne_wert:
         unterzeile += f"; {zahlen.ohne_wert} Plätze ohne Wert"
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
@@ -150,7 +221,75 @@ def zeichne_karte(
     legende.ax.set_title(einheit, color=_NEBENTEXT, fontsize=9, loc="left")
     legende.ax.set_yticklabels([_dezimal(g, _stellen(grenzen)) for g in grenzen])
     legende.ax.tick_params(colors=_NEBENTEXT, labelsize=8, length=0)
+    if einfarbig:
+        # Auf dem Farbbalken und mit genauen Grenzen unter der Karte
+        for (von, bis), farbe in (
+            ((unten, oben), toleranzband.farbe),
+            ((-np.inf, unten), toleranzband.farbe_unter),
+            ((oben, np.inf), toleranzband.farbe_ueber),
+        ):
+            von, bis = max(von, grenzen[0]), min(bis, grenzen[-1])
+            if farbe is not None and von < bis:
+                legende.ax.axhspan(von, bis, color=farbe, linewidth=0, zorder=5)
+        achse.legend(
+            handles=[Patch(color=farbe, label=text) for _, farbe, text in einfarbig],
+            loc="upper left", bbox_to_anchor=(0, -0.55 / hoehe), ncols=3, frameon=False,
+            borderaxespad=0, fontsize=9, labelcolor=_NEBENTEXT, handlelength=1.2,
+        )  # fmt: skip
     bild.savefig(pfad, bbox_inches="tight")
+
+
+def zeichne_differenz(
+    flaeche: Publikumsflaeche,
+    werte,
+    vergleich,
+    pfad: str | Path,
+    titel: str,
+    stufe: float = 1.0,
+    **angaben,
+):
+    """Karte von werte - vergleich mit symmetrischer Farbskala, siehe `differenzskala`.
+
+    Plaetze, an denen einer der beiden Werte fehlt, sind grau mit Kreuzen.
+    angaben: wie bei `zeichne_karte`.
+    """
+    werte, vergleich = np.asarray(werte, dtype=float), np.asarray(vergleich, dtype=float)
+    if werte.shape != vergleich.shape:
+        raise ValueError("Beide Varianten brauchen gleich viele Werte")
+    differenz = np.full(werte.shape, np.nan)
+    beide = np.isfinite(werte) & np.isfinite(vergleich)
+    differenz[beide] = werte[beide] - vergleich[beide]
+    angaben = {"farbskala": differenzskala(differenz, stufe), **angaben}
+    zeichne_karte(flaeche, differenz, pfad, titel, stufe=stufe, **angaben)
+
+
+def _zeichne_isolinien(achse, flaeche: Publikumsflaeche, werte: np.ndarray, linien):
+    from matplotlib.patheffects import withStroke
+    from matplotlib.tri import Triangulation
+
+    linien = np.unique(np.asarray(linien, dtype=float))
+    gueltig = np.isfinite(werte)
+    orte = flaeche.punkte_m[gueltig, :2]
+    werte = werte[gueltig]
+    linien = linien[(linien > werte.min()) & (linien < werte.max())]
+    # Eine einzelne Reihe von Plaetzen spannt keine Flaeche auf
+    if len(linien) == 0 or len(orte) < 3 or np.linalg.matrix_rank(orte - orte[0], tol=1e-6) < 2:
+        return
+    netz = Triangulation(*orte.T)
+    # Dreiecke ueber Luecken und Einbuchtungen hinweg weglassen: laenger als eine Zelldiagonale
+    ecken = orte[netz.triangles]
+    laengste = np.linalg.norm(ecken - np.roll(ecken, 1, axis=1), axis=2).max(axis=1)
+    zelle = flaeche.zellen_m[0, :, :2]
+    diagonale = max(np.linalg.norm(zelle[2] - zelle[0]), np.linalg.norm(zelle[3] - zelle[1]))
+    netz.set_mask(laengste > 1.01 * diagonale)
+    if netz.mask.all():
+        return
+    kurven = achse.tricontour(netz, werte, levels=linien, colors=_TEXT, linewidths=0.9, zorder=2.8)
+    rand = [withStroke(linewidth=2.2, foreground="white")]
+    kurven.set_path_effects(rand)
+    stellen = _stellen(linien)
+    for schrift in achse.clabel(kurven, fontsize=8, fmt=lambda x: _dezimal(x, stellen)):
+        schrift.set_path_effects(rand)
 
 
 def _stellen(grenzen: np.ndarray) -> int:

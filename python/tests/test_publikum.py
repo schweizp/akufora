@@ -127,7 +127,7 @@ def test_karte(tmp_path):
     # Vier Farben: unter der Skala, 78 bis 84, 84 bis 90 (nur Legende), 90 bis 96
     hell, dunkel = anteil("#cce3fd"), anteil("#0e3d7e")
     assert dunkel > 10 * hell > 0
-    assert 0.5 < anteil("#d9d9d9") / hell < 2  # je ein Platz
+    assert 0.2 < anteil("#d9d9d9") / hell < 1  # je ein Platz, der graue mit Kreuzen
 
     zeichne_karte(f, np.full(60, -3.0), tmp_path / "k.svg", "C80", stufe=0.5, einheit="")
     assert (tmp_path / "k.svg").read_text(encoding="utf-8").startswith("<?xml")

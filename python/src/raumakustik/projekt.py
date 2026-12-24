@@ -15,8 +15,8 @@ import io
 import json
 import warnings
 import zipfile
-from collections.abc import Sequence
-from dataclasses import asdict, dataclass, field
+from collections.abc import Callable, Sequence
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from importlib import metadata
 from pathlib import Path
@@ -32,7 +32,7 @@ from raumakustik.farbskala import als_json as farbskala_als_json
 from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
-from raumakustik.karte import zeichne_karte
+from raumakustik.karte import zeichne_differenz, zeichne_karte
 from raumakustik.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import eintrag_als_json, eintrag_aus_json
@@ -98,6 +98,7 @@ class Projekt:
 
     farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
         Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
+    stumm: Namen ausgeschalteter Quellen, siehe `schalte_stumm` und `solo`.
     """
 
     name: str
@@ -110,6 +111,37 @@ class Projekt:
     publikum: dict[str, Publikumsflaeche] = field(default_factory=dict)
     farbskala: str | None = None
     farbskalen: dict[str, Farbskala] = field(default_factory=dict)
+    stumm: set[str] = field(default_factory=set)
+
+    def aktive_quellen(self) -> dict[str, Quelle]:
+        """Quellen, die nicht stumm geschaltet sind."""
+        return {name: q for name, q in self.quellen.items() if name not in self.stumm}
+
+    def schalte_stumm(self, *namen: str):
+        """Schaltet zusaetzlich diese Quellen aus; ohne Namen sind wieder alle an."""
+        self._pruefe_namen(namen)
+        self.stumm = self.stumm | set(namen) if namen else set()
+
+    def solo(self, *namen: str):
+        """Nur diese Quellen sind an."""
+        self._pruefe_namen(namen)
+        self.stumm = set(self.quellen) - set(namen) if namen else set()
+
+    def _pruefe_namen(self, namen):
+        if fehlt := [n for n in namen if n not in self.quellen]:
+            raise ValueError(f"Quellen gibt es nicht: {', '.join(fehlt)}")
+
+    def variante(self, name: str, **aenderungen) -> "Projekt":
+        """Kopie ohne Ergebnisse, etwa variante("Mit Vorhang", raum=anderer_raum).
+
+        Quellen, Plaetze usw. der Kopie lassen sich aendern, ohne dieses Projekt zu beruehren.
+        """
+        kopien = {
+            feld: type(wert)(wert)
+            for feld, wert in vars(self).items()
+            if isinstance(wert, dict | set) and feld != "ergebnisse"
+        }
+        return replace(self, **{**kopien, "name": name, "ergebnisse": {}, **aenderungen})
 
     def berechne(
         self,
@@ -118,8 +150,9 @@ class Projekt:
         flaeche: str | None = None,
         **angaben,
     ) -> Ergebnis:
-        """Rechnet alle Hoerplaetze und legt das Ergebnis unter dem Namen ab (ersetzt altes).
+        """Rechnet alle Hoerplaetze mit den aktiven Quellen und legt das Ergebnis ab.
 
+        name: Name des Ergebnisses; ein altes mit demselben Namen wird ersetzt.
         verfahren: "direktschall" (`terzpegel`, ohne Raum moeglich), "reflexionen"
             (`terzpegel_mit_reflexionen`), "energie_zeit_kurve" (`energie_zeit_kurve`) oder
             "impulsantwort" (`breitband_impulsantwort`).
@@ -132,7 +165,7 @@ class Projekt:
         signatur = inspect.signature(funktion)
         punkte = list(self.punkte_m.values()) if flaeche is None else self._flaeche(flaeche)
         eingaben = {
-            "quellen": list(self.quellen.values()),
+            "quellen": list(self.aktive_quellen().values()),
             "punkte_m": punkte if flaeche is None else punkte.punkte_m,
             "luft": self.luft,
         }
@@ -140,8 +173,8 @@ class Projekt:
             eingaben["raum"] = self.raum
             if self.raum is None:
                 raise ValueError(f"Verfahren '{verfahren}' braucht einen Raum")
-        if not self.quellen or not punkte:
-            raise ValueError("Zum Rechnen braucht das Projekt Quellen und Hoerplaetze")
+        if not eingaben["quellen"] or not punkte:
+            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hoerplaetze")
         aufruf = signatur.bind(**eingaben, **angaben)
         aufruf.apply_defaults()
         parameter = {
@@ -169,7 +202,7 @@ class Projekt:
         return self.publikum[name]
 
     def ist_aktuell(self, ergebnis: str) -> bool:
-        """Ob Raum, Quellen, Luft und die gerechneten Plaetze noch dieselben sind wie damals."""
+        """Ob Raum, aktive Quellen, Luft und Plaetze noch dieselben sind wie bei der Rechnung."""
         flaeche = self.ergebnisse[ergebnis].flaeche or None
         if flaeche is not None and flaeche not in self.publikum:
             return False
@@ -180,7 +213,7 @@ class Projekt:
 
         Von den Plaetzen zaehlt nur die Publikumsflaeche oder, ohne Angabe, die Hoerplaetze.
         """
-        struktur, boxen = self._eingaben()
+        struktur, boxen = self._eingaben(self.aktive_quellen())
         for material in struktur["materialien"]:
             material.pop("eintrag", None)  # Herkunft, ohne Einfluss auf die Rechnung
         publikum = struktur.pop("publikum")
@@ -207,15 +240,9 @@ class Projekt:
         ohne Angabe die des Projekts. Eigene uebernimmt das Projekt, damit die Karte auf jedem
         Rechner gleich aussieht. angaben: Stufen, Einheit usw. wie bei `karte.zeichne_karte`.
         """
-        e = self.ergebnisse[ergebnis]
-        if not e.flaeche:
-            raise ValueError(f"Ergebnis '{ergebnis}' gilt nicht fuer eine Publikumsflaeche")
-        if not self.ist_aktuell(ergebnis):
-            raise ValueError(f"Ergebnis '{ergebnis}' ist veraltet, bitte neu berechnen")
+        e = self._kartenergebnis(ergebnis)
         if werte is None:
-            if not hasattr(e.daten, "terzpegel_db"):
-                raise ValueError("Fuer Impulsantworten werte angeben")
-            werte = summenpegel(e.daten.terzpegel_db(), "A")
+            werte = _summenpegel_a(e.daten)
             titel = titel or f"{e.flaeche}: {ergebnis}, Summenpegel dB(A), 20 Hz bis 10 kHz"
         zeichne_karte(
             self.publikum[e.flaeche],
@@ -223,8 +250,49 @@ class Projekt:
             pfad,
             titel or f"{e.flaeche}: {ergebnis}",
             farbskala=self._farbskala(farbskala),
-            **{"quellen": self.quellen, "raum": self.raum, **angaben},
+            **{"quellen": self.aktive_quellen(), "raum": self.raum, **angaben},
         )
+
+    def zeichne_differenz(
+        self,
+        ergebnis: str,
+        vergleich: "Projekt",
+        pfad: str | Path,
+        groesse: Callable | None = None,
+        titel: str | None = None,
+        **angaben,
+    ):
+        """Karte: Ergebnis dieses Projekts minus das gleichnamige einer Variante (`vergleich`).
+
+        Beide muessen aktuell und fuer dieselben Plaetze gerechnet sein.
+        groesse: macht aus den Daten eines Ergebnisses einen Wert je Platz, etwa
+            `lambda d: kennwerte(d).c80_db[:, 17]`; ohne Angabe der A-bewertete Summenpegel.
+        angaben: Stufe, Einheit usw. wie bei `karte.zeichne_differenz`.
+        """
+        e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
+        flaeche, andere = self.publikum[e.flaeche], vergleich.publikum[anderes.flaeche]
+        if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
+            raise ValueError("Die Varianten haben verschiedene Plaetze")
+        if titel is None:
+            was = ergebnis if groesse else f"{ergebnis}, Summenpegel dB(A)"
+            titel = f"{e.flaeche}: {was}, „{self.name}“ minus „{vergleich.name}“"
+        groesse = groesse or _summenpegel_a
+        zeichne_differenz(
+            flaeche,
+            groesse(e.daten),
+            groesse(anderes.daten),
+            pfad,
+            titel,
+            **{"quellen": self.aktive_quellen(), "raum": self.raum, **angaben},
+        )
+
+    def _kartenergebnis(self, name: str) -> Ergebnis:
+        e = self.ergebnisse[name]
+        if not e.flaeche:
+            raise ValueError(f"Ergebnis '{name}' gilt nicht fuer eine Publikumsflaeche")
+        if not self.ist_aktuell(name):
+            raise ValueError(f"Ergebnis '{name}' in '{self.name}' ist veraltet, neu berechnen")
+        return e
 
     def _farbskala(self, wahl: Farbskala | str | None) -> Farbskala | str:
         if isinstance(wahl, Farbskala):
@@ -267,7 +335,7 @@ class Projekt:
 
     def speichere(self, pfad: str | Path):
         """Schreibt die Projektdatei; bei einem Fehler bleibt eine vorhandene unversehrt."""
-        struktur, boxen = self._eingaben()
+        struktur, boxen = self._eingaben(self.quellen)
         angaben = {}
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
@@ -286,6 +354,7 @@ class Projekt:
         if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
             self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
         kopf["farbskala"] = self.farbskala
+        kopf["stumm"] = sorted(self.stumm & set(self.quellen))
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
             {**kopf, **struktur, "ergebnisse": angaben},
@@ -305,7 +374,7 @@ class Projekt:
 
         _ersetze(Path(pfad), schreibe)
 
-    def _eingaben(self) -> tuple[dict, list[bytes]]:
+    def _eingaben(self, aktive: dict[str, Quelle]) -> tuple[dict, list[bytes]]:
         """Eingaben als JSON-Struktur und die Dateien der verwendeten Lautsprecher."""
         materialien, flaechen, boxen, quellen = [], [], [], {}
         nummern: dict[int, int] = {}
@@ -322,7 +391,7 @@ class Projekt:
                     "ecken_m": f.ecken_m.tolist(),
                 }
             )
-        for name, q in self.quellen.items():
+        for name, q in aktive.items():
             daten = {"position_m": _zahlen(q.position_m), "pegel_1m_db": _zahlen(q.pegel_1m_db)}
             daten |= {k: float(getattr(q, k)) for k in _QUELLENWERTE}
             daten["invertiert"] = bool(q.invertiert)
@@ -403,8 +472,15 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         ergebnisse=ergebnisse,
         publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
         farbskala=daten.get("farbskala"),
+        stumm=set(daten.get("stumm", ())),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
     )
+
+
+def _summenpegel_a(daten) -> np.ndarray:
+    if not hasattr(daten, "terzpegel_db"):
+        raise ValueError("Impulsantworten haben keinen Terzpegel, Werte selbst angeben")
+    return summenpegel(daten.terzpegel_db(), "A")
 
 
 def _zahlen(wert) -> float | list[float]:

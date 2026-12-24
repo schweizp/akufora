@@ -61,6 +61,7 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das 
 | `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert`, wahlweise `filter` (Liste, siehe [EQ](eq.md)) und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | je Name der Ort des Hörplatzes |
 | `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
+| `stumm` | Namen der ausgeschalteten Quellen; darf fehlen |
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 

@@ -22,8 +22,50 @@ VORDEFINIERT: dict[str, tuple[str, ...] | str] = {
     "jet": "jet",
 }
 
+# Unterschiede: je Stufe eine Farbe, von der Mitte nach aussen
+_WENIGER = ("#b6d5f8", "#6aabf1", "#257de0", "#0f4a96")
+_MEHR = ("#f8c3c3", "#ee8383", "#dc3c3d", "#8c1b1c")
+_GLEICH = "#efefef"
+
 FORMAT = "raumakustik-farbskalen"
 VERSION = 1
+
+
+def _farbe(text: str) -> str:
+    if not re.fullmatch("#[0-9a-fA-F]{6}", str(text)):
+        raise ValueError(f"'{text}' ist keine Farbe wie #1757ac")
+    return str(text).lower()
+
+
+@dataclass(frozen=True)
+class Toleranzband:
+    """Bereich um einen Zielwert, in der Karte einheitlich gefaerbt, z. B. 92 dB -3/+1 dB.
+
+    unter, ueber: erlaubte Abweichung nach unten und oben, nicht negativ.
+    farbe_unter, farbe_ueber: eigene Farben fuer Werte neben dem Band ("zu leise", "zu laut"); ohne
+        Angabe behalten sie die Farbskala.
+    """
+
+    ziel: float
+    unter: float = 2.0
+    ueber: float = 2.0
+    farbe: str = "#0aac23"
+    farbe_unter: str | None = None
+    farbe_ueber: str | None = None
+
+    def __post_init__(self):
+        if not (np.isfinite([self.ziel, self.unter, self.ueber]).all()):
+            raise ValueError("Toleranzband braucht endliche Zahlen")
+        if self.unter < 0 or self.ueber < 0 or self.unter + self.ueber == 0:
+            raise ValueError("Toleranzband braucht nicht negative Abweichungen und eine Breite")
+        for name in ("farbe", "farbe_unter", "farbe_ueber"):
+            if getattr(self, name) is not None:
+                object.__setattr__(self, name, _farbe(getattr(self, name)))
+
+    @property
+    def grenzen(self) -> tuple[float, float]:
+        """Untere und obere Grenze, beide gehoeren zum Band."""
+        return self.ziel - self.unter, self.ziel + self.ueber
 
 
 @dataclass(frozen=True)
@@ -45,10 +87,7 @@ class Farbskala:
     def __post_init__(self):
         if not self.name.strip() or self.name.casefold() in VORDEFINIERT:
             raise ValueError(f"Name '{self.name}' fehlt oder gehoert zu einer vordefinierten Skala")
-        farben = tuple(str(f).lower() for f in self.farben)
-        for farbe in farben:
-            if not re.fullmatch("#[0-9a-f]{6}", farbe):
-                raise ValueError(f"Farbskala '{self.name}': '{farbe}' ist keine Farbe wie #1757ac")
+        farben = tuple(_farbe(f) for f in self.farben)
         if len(farben) < (1 if self.stufig else 2):
             raise ValueError(f"Farbskala '{self.name}' hat zu wenige Farben")
         if self.werte is None:
@@ -65,6 +104,22 @@ class Farbskala:
                 raise ValueError(f"Farbskala '{self.name}': Werte muessen aufsteigen")
             object.__setattr__(self, "werte", werte)
         object.__setattr__(self, "farben", farben)
+
+
+def differenzskala(differenz, stufe: float = 1.0) -> Farbskala:
+    """Symmetrische Skala: blau weniger, rot mehr, grau hoechstens eine halbe Stufe Unterschied.
+
+    Hoechstens vier Stufen je Seite; gleiche Unterschiede haben bei gleicher stufe in jeder Karte
+    dieselbe Farbe.
+    """
+    if not 0 < stufe < np.inf:
+        raise ValueError("Stufe muss groesser 0 sein")
+    differenz = np.abs(np.asarray(differenz, dtype=float))
+    groesste = np.max(differenz, where=np.isfinite(differenz), initial=0.0)
+    n = int(np.clip(np.ceil(groesste / stufe - 0.5 - 1e-9), 1, len(_MEHR)))
+    farben = [*_WENIGER[:n][::-1], _GLEICH, *_MEHR[:n]]
+    grenzen = (np.arange(2 * n + 2) - n - 0.5) * stufe
+    return Farbskala("Differenz", farben, grenzen, stufig=True)
 
 
 def als_json(skala: Farbskala) -> dict:

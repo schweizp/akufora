@@ -198,7 +198,7 @@ def test_fehler(tmp_path):
     assert lade_projekt(pfad).raum is None
     with pytest.raises(ValueError, match="braucht einen Raum"):
         leer.berechne("A")
-    with pytest.raises(ValueError, match="braucht das Projekt Quellen"):
+    with pytest.raises(ValueError, match="braucht das Projekt aktive Quellen"):
         leer.berechne("A", "direktschall")
     with pytest.raises(ValueError, match="gibt es nicht"):
         beispielprojekt().berechne("A", "orakel")
