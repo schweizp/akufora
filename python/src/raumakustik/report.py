@@ -23,6 +23,7 @@ from raumakustik.farbskala import STANDARD, Farbskala
 from raumakustik.fdtd import Wellenfeld
 from raumakustik.filter import Glocke, Hochpass, bandenergie
 from raumakustik.geometrie import Material, Raum
+from raumakustik.groessen import beschrifte_sti
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal, _grenzen
 from raumakustik.kennwerte import kennwerte
@@ -383,7 +384,8 @@ def _flaechen(seiten, projekt, wahl, karten):
         skala = STANDARD  # feste Werte der eigenen Skala meinen Pegel
     pegel = {n: _summenpegel(e)[0] for n, e in wahl.items()}
     kurven = {n: _kurve(e) for n, e in wahl.items()}
-    werte = {n: {} if k is None else einzahlwerte(k) for n, k in kurven.items()}
+    sprache = projekt.sprache, list(projekt.aktive_quellen().values())
+    werte = {n: {} if k is None else einzahlwerte(k, *sprache) for n, k in kurven.items()}
     # Gleiche Farbe heisst gleicher Wert: gemeinsame Grenzen fuer vergleichbare Publikumsflaechen
     flaechen = {n: e for n, e in wahl.items() if e.flaeche}
     zeilen = []
@@ -394,7 +396,7 @@ def _flaechen(seiten, projekt, wahl, karten):
         for groesse, text, angaben in (
             ("Pegel", _summenpegel(e)[1], {"stufe": 3.0}),
             ("C80", _t("C80, Mittel 500 Hz und 1 kHz"), {"stufe": 1.0}),
-            ("STI", _t("STI ohne Störgeräusch"), {"stufe": 0.05, "einheit": "", "stellen": 2}),
+            ("STI", beschrifte_sti(projekt.sprache), {"stufe": 0.05, "einheit": "", "stellen": 2}),
         ):
             je_ergebnis = (
                 pegel if groesse == "Pegel" else {n: w.get(groesse) for n, w in werte.items()}
@@ -440,7 +442,8 @@ def _hoerplaetze(seiten, projekt, wahl):
     for name, e in wahl.items():
         seiten.ueberschrift(name, ebene=2)
         kurve = _kurve(e)
-        werte = einzahlwerte(kurve) if kurve is not None else {}
+        sprache = projekt.sprache, list(projekt.aktive_quellen().values())
+        werte = einzahlwerte(kurve, *sprache) if kurve is not None else {}
         pegel, was = _summenpegel(e)
         zeilen = [
             [
@@ -459,10 +462,8 @@ def _hoerplaetze(seiten, projekt, wahl):
         seiten.tabelle(kopf, zeilen, breiten, rechts=set(range(2, len(kopf))))
         text = f"{was}."
         if werte:
-            text += _t(
-                " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz. STI ohne "
-                "Störgeräusch."
-            )
+            text += _t(" T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.")
+            text += f" {beschrifte_sti(projekt.sprache)}."
         seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
         nummern = range(len(e.punkte))
         gruppen = [nummern[i : i + len(FARBEN)] for i in range(0, len(nummern), len(FARBEN))]

@@ -17,6 +17,7 @@ from scipy.io import wavfile
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import _ersetze
+from raumakustik.groessen import beschrifte_sti
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.kennwerte import kennwerte
 from raumakustik.messung import ankunft_s
@@ -74,8 +75,16 @@ def exportiere_csv(
             summe, was = _summenpegel(replace(e, daten=daten))
             kopf, spalten = [was], [(summe, 2)]
             if mit_zeit:
-                werte = einzahlwerte(_energiekurve(daten, range(len(nummern))))
-                kopf += [_t("T30 in s"), _t("EDT in s"), _t("C80 in dB"), "D50", "STI"]
+                quellen = list(projekt.aktive_quellen().values())
+                kurve = _energiekurve(daten, range(len(nummern)))
+                werte = einzahlwerte(kurve, projekt.sprache, quellen)
+                kopf += [
+                    _t("T30 in s"),
+                    _t("EDT in s"),
+                    _t("C80 in dB"),
+                    "D50",
+                    beschrifte_sti(projekt.sprache),
+                ]
                 stellen = {"T30": 3, "EDT": 3, "C80": 2, "D50": 3, "STI": 3}
                 spalten += [(werte[g], n) for g, n in stellen.items()]
             zeilen = [[*ortskopf, *kopf]]

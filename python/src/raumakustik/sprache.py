@@ -6,12 +6,14 @@ Stoergeraeusch, Verdeckung durch das jeweils tiefere Oktavband und die Hoerschwe
 das maennliche Sprachspektrum; das weibliche ist seit Ausgabe 5 entfallen.
 """
 
-from dataclasses import replace
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, oktavenergie
-from raumakustik.direktschall import P_BEZUG_PA
+from raumakustik.direktschall import P_BEZUG_PA, Quelle, summenpegel
+from raumakustik.filter import bandenergie
 from raumakustik.kennwerte import kennwerte
 from raumakustik.raytracing import EnergieZeitKurve
 
@@ -24,8 +26,85 @@ BETA = np.array([0.085, 0.078, 0.065, 0.011, 0.047, 0.095])
 HOERSCHWELLE_DB = np.array([46, 27, 12, 6.5, 7.5, 8, 12])
 SPRACHSPEKTRUM_DB = np.array([-2.5, 0.5, 0, -6, -12, -18, -24])  # relativ zum A-Pegel
 
+# Grenzkurven NR (ISO/R 1996:1971): Oktavpegel = A + B * NR
+_NR_A = np.array([22.0, 12.0, 4.8, 0, -3.5, -6.1, -8.0])
+_NR_B = np.array([0.870, 0.930, 0.974, 1, 1.015, 1.025, 1.030])
+
 ERSTE_TERZ = TERZ_MITTENFREQUENZEN.index(100)  # untere Terz der 125-Hz-Oktave
 STUMM_DB = -100.0  # Pegel der Terzen ohne Sprachanteil
+
+
+def nr_kurve(nr: float) -> tuple[float, ...]:
+    """Oktavpegel in dB (7 Werte ab 125 Hz) der Grenzkurve NR, etwa fuer Lueftungsgeraeusch."""
+    return tuple(float(w) for w in np.round(_NR_A + _NR_B * nr, 1))
+
+
+@dataclass(frozen=True)
+class Sprachsituation:
+    """Womit der STI rechnet.
+
+    stoerpegel_db: Stoergeraeusch am Platz in dB je Oktave, 7 Werte von 125 Hz bis 8 kHz.
+    sprachpegel_1m_dba: Pegel der Sprache in dB(A) auf Achse in 1 m Abstand vom lautesten
+        Lautsprecher, fuer eine sprechende Person 60 (normal) bis 66 (angehoben). Das Sprachspektrum
+        kommt dabei von selbst hinzu. None: Die Quellen haben schon Pegel und Spektrum der Sprache.
+
+    Ohne beide Angaben gilt der STI ohne Stoergeraeusch und haengt nicht vom Pegel ab. Sonst zaehlen
+    auch Verdeckung und Hoerschwelle.
+    """
+
+    stoerpegel_db: Sequence[float] | None = None
+    sprachpegel_1m_dba: float | None = None
+
+    def __post_init__(self):
+        if self.stoerpegel_db is not None:
+            werte = tuple(float(w) for w in self.stoerpegel_db)
+            if len(werte) != len(OKTAVEN_HZ) or not np.all(np.isfinite(werte)):
+                raise ValueError("Stoerpegel braucht 7 Oktavwerte von 125 Hz bis 8 kHz")
+            object.__setattr__(self, "stoerpegel_db", werte)
+        if self.sprachpegel_1m_dba is not None and not np.isfinite(self.sprachpegel_1m_dba):
+            raise ValueError("Sprachpegel muss eine Zahl sein")
+
+    @property
+    def mit_pegel(self) -> bool:
+        return self != Sprachsituation()
+
+    def stoerpegel_dba(self) -> float:
+        terzen = np.full(len(TERZ_MITTENFREQUENZEN), -np.inf)
+        terzen[ERSTE_TERZ:] = np.repeat(self.stoerpegel_db, 3) - 10 * np.log10(3)
+        return float(summenpegel(terzen, "A"))
+
+    def anhebung_db(self, quellen: Sequence[Quelle]) -> np.ndarray:
+        """Aenderung je Terz (28,) vom gerechneten Pegel der Quellen zur Sprache."""
+        if self.sprachpegel_1m_dba is None:
+            return np.zeros(len(TERZ_MITTENFREQUENZEN))
+        if not quellen:
+            raise ValueError("Der Sprachpegel braucht mindestens eine aktive Quelle")
+        spektrum = sprachpegel_terz_db(0.0)
+        with np.errstate(divide="ignore"):
+            in_1m = max(
+                summenpegel(
+                    np.asarray(q.pegel_1m_db, dtype=float) + q.verstaerkung_db + spektrum
+                    + 10 * np.log10(bandenergie(q.filter)), "A",
+                )
+                for q in quellen
+            )  # fmt: skip
+        return spektrum + self.sprachpegel_1m_dba - in_1m
+
+
+def sprachkurve(
+    kurve: EnergieZeitKurve, situation: Sprachsituation, quellen: Sequence[Quelle]
+) -> EnergieZeitKurve:
+    """Kurve mit Pegel und Spektrum der Sprache; quellen: alle, mit denen sie entstand."""
+    faktor = 10 ** (situation.anhebung_db(quellen) / 10)
+    return replace(kurve, energie_pa2=kurve.energie_pa2 * faktor)
+
+
+def sprachpegel_dba(
+    kurve: EnergieZeitKurve, situation: Sprachsituation, quellen: Sequence[Quelle]
+) -> np.ndarray:
+    """Pegel der Sprache am Platz in dB(A), (P,); nan ohne Schall."""
+    pegel = summenpegel(kurve.terzpegel_db() + situation.anhebung_db(quellen), "A")
+    return np.where(np.isfinite(pegel), pegel, np.nan)
 
 
 def sprachpegel_terz_db(pegel_dba: float = 60.0) -> np.ndarray:
@@ -67,16 +146,19 @@ def sti(
     return sti_aus_modulation(modulationsuebertragung(kurve), sprache, stoer, gehoer)
 
 
-def einzahlwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
+def einzahlwerte(
+    kurve: EnergieZeitKurve,
+    situation: Sprachsituation | None = None,
+    quellen: Sequence[Quelle] = (),
+) -> dict[str, np.ndarray]:
     """T30, EDT (s), C80 (dB), D50 und STI je Platz als eine Zahl, Form (P,).
 
-    Die ersten vier sind Mittel der Oktaven 500 Hz und 1 kHz (ISO 3382-1). Der STI gilt ohne
-    Stoergeraeusch und ohne Hoerschwelle, also unabhaengig vom Pegel. nan, wenn dafuer noetige
-    Terzen fehlen.
+    Die ersten vier sind Mittel der Oktaven 500 Hz und 1 kHz (ISO 3382-1). Zum STI siehe
+    `sti_am_platz`. nan, wenn noetige Terzen fehlen.
     """
     m = mittelwerte(kurve)
     werte = {"T30": m["t30_s"], "EDT": m["edt_s"], "C80": m["c80_db"], "D50": m["d50"]}
-    return {**werte, "STI": sti_ohne_stoerung(kurve)}
+    return {**werte, "STI": sti_am_platz(kurve, situation, quellen)}
 
 
 def mittelwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
@@ -86,10 +168,21 @@ def mittelwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
     return {n: np.where(mitten, w.mean(axis=1), np.nan) for n, w in vars(k).items()}
 
 
-def sti_ohne_stoerung(kurve: EnergieZeitKurve) -> np.ndarray:
-    """STI ohne Stoergeraeusch und Hoerschwelle (P,); nan, wenn Terzen ab 100 Hz fehlen."""
+def sti_am_platz(
+    kurve: EnergieZeitKurve,
+    situation: Sprachsituation | None = None,
+    quellen: Sequence[Quelle] = (),
+) -> np.ndarray:
+    """STI (P,) in einer `Sprachsituation`; nan, wenn Terzen ab 100 Hz fehlen.
+
+    quellen: alle, mit denen die Kurve entstand; noetig fuer den Sprachpegel.
+    """
+    situation = situation or Sprachsituation()
     da = (kurve.energie_pa2.sum(axis=1) > 0)[:, ERSTE_TERZ:].all(axis=1)
-    return np.where(da, sti(kurve, gehoer=False)[0], np.nan)
+    if not situation.mit_pegel:
+        return np.where(da, sti(kurve, gehoer=False)[0], np.nan)
+    sprache = sprachkurve(kurve, situation, quellen)
+    return np.where(da, sti(sprache, situation.stoerpegel_db)[0], np.nan)
 
 
 def sti_aus_modulation(

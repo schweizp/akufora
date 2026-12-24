@@ -199,10 +199,14 @@ ENGLISCH = {
     "{mittel} ({unten} bis {oben})": "{mittel} ({unten} to {oben})",
     "Hörplätze": "Listening positions",
     "Platz": "Position",
-    " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz. STI ohne Störgeräusch.": (
-        " T30, EDT, C80 and D50: mean of the 500 Hz and 1 kHz octaves. STI without background "
-        "noise."
+    " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.": (
+        " T30, EDT, C80 and D50: mean of the 500 Hz and 1 kHz octaves."
     ),
+    "STI": "STI",
+    "Sprachpegel in dB(A)": "Speech level in dB(A)",
+    ", Sprache {pegel} dB(A) in 1 m": ", speech {pegel} dB(A) at 1 m",
+    ", Störgeräusch {pegel} dB(A)": ", background noise {pegel} dB(A)",
+    ", ohne Störgeräusch": ", without background noise",
     "Weitere Bilder": "Further images",
     "Seite {nr} von {anzahl}": "Page {nr} of {anzahl}",
     # Report: Annahmen und Grenzen

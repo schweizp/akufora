@@ -54,7 +54,7 @@ from raumakustik.spiegelquellen import (
     spiegelquellen,
     terzpegel_mit_reflexionen,
 )
-from raumakustik.sprache import sprachpegel_terz_db, sti
+from raumakustik.sprache import Sprachsituation, nr_kurve, sprachpegel_terz_db, sti
 from raumakustik.statistik import (
     absorptionsflaeche,
     nachhallzeit_eyring,
@@ -84,6 +84,7 @@ __all__ = [
     "Quelle",
     "Raum",
     "Schnittebene",
+    "Sprachsituation",
     "TERZ_MITTENFREQUENZEN",
     "Tiefpass",
     "Toleranzband",
@@ -108,6 +109,7 @@ __all__ = [
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",
+    "nr_kurve",
     "oeffnungswinkel_grad",
     "quader",
     "reflektogramm",

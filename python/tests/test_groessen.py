@@ -138,7 +138,7 @@ def test_karten(saal, bilder):
 def test_fehler(saal):
     with pytest.raises(ValueError, match="Groesse 'X' gibt es nicht"):
         saal.kartenwerte("Hall", "X")
-    with pytest.raises(ValueError, match="STI gilt fuer alle"):
+    with pytest.raises(ValueError, match="'sti' gilt fuer alle"):
         saal.kartenwerte("Hall", "sti", 1000)
     with pytest.raises(ValueError, match="Entweder werte"):
         saal.zeichne_karte("Hall", "k.png", np.zeros(3), groesse="g")

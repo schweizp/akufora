@@ -64,7 +64,8 @@ entfernt enden lassen und einen großen Radius wählen, sonst `strahlen` erhöhe
 | `"c50"`, `"c80"`, `"d50"` | Klarheit für Sprache und Musik, Deutlichkeit (0 bis 1) | dB, dB, – |
 | `"ts"` | Schwerpunktzeit | ms |
 | `"g"` | Stärkemaß: wie sehr der Raum die Quelle verstärkt | dB |
-| `"sti"` | Sprachverständlichkeit ohne Störgeräusch, ohne `band_hz` | – |
+| `"sti"` | [Sprachverständlichkeit](#sprachverständlichkeit-mit-störgeräusch), 0 bis 1, ohne `band_hz` | – |
+| `"sprachpegel"` | Pegel der Sprache am Platz in dB(A), ohne `band_hz` | dB |
 | `"echo_sprache"`, `"echo_musik"` | [Echo-Kriterium](#echos-finden), ohne `band_hz` | – |
 
 Alle außer dem Pegel brauchen ein Ergebnis mit `energie_zeit_kurve` oder `impulsantwort`.
@@ -74,6 +75,37 @@ Freien erzeugt. Es hängt nicht davon ab, wie laut die Box eingestellt ist. Es g
 Quelle, also vorher `projekt.solo("Links")` und neu rechnen. Zum Vergleich mit Messungen oder
 Richtwerten eine ungerichtete Quelle nehmen, wie es die Norm verlangt: Eine Box, die aufs Publikum
 zielt, ergibt dort höhere Werte.
+
+## Sprachverständlichkeit mit Störgeräusch
+
+Ohne weitere Angaben zeigt `"sti"` den Wert ohne Störgeräusch, also nur den Einfluss von Hall und Echos.
+Lüftung, Publikum und zu leise Sprache senken ihn. Das Projekt braucht dafür zwei Angaben:
+
+```python
+from raumakustik import Sprachsituation, nr_kurve
+
+projekt.sprache = Sprachsituation(stoerpegel_db=nr_kurve(35))    # Störgeräusch am Platz
+projekt.stelle_sprachpegel_ein("Nachhall", 70)                   # Sprache im Mittel 70 dB(A)
+projekt.zeichne_karte("Nachhall", "sti.png", groesse="sti", ziel=(0.5, 1.0))
+projekt.zeichne_karte("Nachhall", "sprache.png", groesse="sprachpegel")
+```
+
+- **Störgeräusch:** 7 Oktavpegel in dB von 125 Hz bis 8 kHz, am besten im Saal gemessen. Ohne Messung
+  liefert `nr_kurve` die Grenzkurve, die oft in der Vorgabe für die Lüftung steht. Es gilt für alle
+  Plätze gleich.
+- **Sprachpegel:** `stelle_sprachpegel_ein` regelt alle Boxen gemeinsam, bis die Sprache im
+  energetischen Mittel des Ergebnisses oder mit `platz="Reihe 5"` an einem Hörplatz den Pegel hat.
+  Direkt geht es mit
+  `Sprachsituation(sprachpegel_1m_dba=…)`: Pegel auf Achse in 1 m vor der lautesten Box, für eine Person
+  ohne Anlage etwa 60 dB(A) bei normaler Stimme.
+- Das Programm rechnet dabei das Sprachspektrum der Norm hinein. Gain, EQ und die Verhältnisse der Boxen
+  untereinander bleiben. Pegelkarten und Boxen im Projekt ändern sich nicht.
+- **Nur Störgeräusch angegeben:** Dann zählt der Pegel, mit dem gerechnet wurde. Das passt nur, wenn die
+  Quellen schon Pegel und Spektrum der Sprache haben (`sprachpegel_terz_db`).
+- Mit einer der Angaben zählen auch Verdeckung und Hörschwelle nach IEC 60268-16. Sehr laute Sprache
+  wird dadurch schlechter verständlich.
+- Eine Änderung braucht keine neue Rechnung. Sie wirkt auf Karten, 3D-Ansicht, CSV-Übersicht und
+  [Report](report.md); die Beschriftung nennt Sprachpegel und Störgeräusch.
 
 ## Echos finden
 

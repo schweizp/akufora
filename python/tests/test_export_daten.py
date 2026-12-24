@@ -63,7 +63,8 @@ def test_uebersicht(mit_antwort, tmp_path):
     mit_antwort.exportiere_csv("Antwort", tmp_path / "a.csv")
     kopf, erste, zweite = lies(tmp_path / "a.csv")
     assert kopf == ["Platz", "x in m", "y in m", "z in m", "Summenpegel dB(A), 20 Hz bis 10 kHz",
-                    "T30 in s", "EDT in s", "C80 in dB", "D50", "STI"]  # fmt: skip
+                    "T30 in s", "EDT in s", "C80 in dB", "D50",
+                    "STI ohne Störgeräusch"]  # fmt: skip
     assert erste[:4] == ["Reihe 1", "6,000", "4,000", "1,200"]
     assert zweite[:2] == ["'=2+3; Böse", "9,250"]  # keine Formel
     assert zahl(erste[4]) - zahl(zweite[4]) == pytest.approx(20 * np.log10(2), abs=0.011)

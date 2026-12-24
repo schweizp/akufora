@@ -25,8 +25,8 @@ lehnt das Programm ab.
 - **Excel und LibreOffice:** Die Dateien haben Semikolon und Dezimalkomma. Für ein englisch
   eingestelltes Programm `sprache="en"` angeben, dann sind es Komma und Dezimalpunkt.
 - **Leere Zellen:** Wert nicht auswertbar, nicht gerechnet oder kein Schall am Platz.
-- **Kennwerte als eine Zahl** wie im [Report](report.md): Mittel der Oktaven 500 Hz und 1 kHz, STI ohne
-  Störgeräusch.
+- **Kennwerte als eine Zahl** wie im [Report](report.md): Mittel der Oktaven 500 Hz und 1 kHz. Die
+  Spalte des STI nennt [Sprachpegel und Störgeräusch](publikum.md#sprachverständlichkeit-mit-störgeräusch).
 - Beginnt ein Name mit `=`, `+`, `-` oder `@`, steht in der Tabelle ein Apostroph davor. Sonst würde
   Excel ihn als Formel lesen.
 

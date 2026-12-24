@@ -59,6 +59,7 @@ from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.richtbild import zeichne_ballon, zeichne_polar
 from raumakustik.schnitt import Schnittebene, Schnittraster
 from raumakustik.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
+from raumakustik.sprache import Sprachsituation, sprachpegel_dba
 from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import Weg, band, waehle_wege
 
@@ -139,6 +140,8 @@ class Projekt:
     farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
         Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
     stumm: Namen ausgeschalteter Quellen, siehe `schalte_stumm` und `solo`.
+    sprache: Sprachpegel und Stoergeraeusch fuer den STI in Karten, Tabellen und Report. Eine
+        Aenderung braucht keine neue Rechnung.
     """
 
     name: str
@@ -153,6 +156,7 @@ class Projekt:
     farbskalen: dict[str, Farbskala] = field(default_factory=dict)
     stumm: set[str] = field(default_factory=set)
     schnitte: dict[str, Schnittebene] = field(default_factory=dict)
+    sprache: Sprachsituation = field(default_factory=Sprachsituation)
 
     def aktive_quellen(self) -> dict[str, Quelle]:
         """Quellen, die nicht stumm geschaltet sind."""
@@ -311,7 +315,7 @@ class Projekt:
             titel = titel or f"{name}: {ergebnis}, {was}"
             if groesse and finde_groesse(groesse).hoechstens is not None:
                 vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
-            angaben = {**vorgaben, **angaben}
+            angaben = {**_mit_stellen(vorgaben), **angaben}
         elif groesse is not None or band_hz is not None:
             raise ValueError("Entweder werte oder groesse und band_hz angeben")
         zeichne_karte(
@@ -349,6 +353,8 @@ class Projekt:
         gegen = vergleich._werte(anderes, groesse, band_hz)[0]
         if groesse is None and band_hz is None:
             was = was.split(", ")[0]
+        if groesse == "sti" and self.sprache != vergleich.sprache:
+            was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
         if vorgaben:
             vorgaben["stufe"] = 1.0 if groesse in (None, "pegel") else vorgaben["stufe"]
         if titel is None:
@@ -363,7 +369,12 @@ class Projekt:
             gegen,
             pfad,
             titel,
-            **{"quellen": self.aktive_quellen(), "raum": self.raum, **vorgaben, **angaben},
+            **{
+                "quellen": self.aktive_quellen(),
+                "raum": self.raum,
+                **_mit_stellen(vorgaben),
+                **angaben,
+            },
         )
 
     def kartenwerte(
@@ -372,9 +383,10 @@ class Projekt:
         """Eine Groesse je Platz eines Ergebnisses, Form (P,).
 
         groesse: "pegel", "t20", "t30", "edt" (s), "c50", "c80" (dB), "d50", "ts" (ms), "g" (dB,
-            nur mit einer aktiven Quelle), "sti", "echo_sprache" oder "echo_musik" (siehe
-            `echo.echo_kriterium`, Karten schraffieren Plaetze mit hoerbarem Echo). Alle ausser dem
-            Pegel brauchen ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort".
+            nur mit einer aktiven Quelle), "sti", "sprachpegel" (beide siehe `sprache`),
+            "echo_sprache" oder "echo_musik" (siehe `echo.echo_kriterium`, Karten schraffieren
+            Plaetze mit hoerbarem Echo). Alle ausser dem Pegel brauchen ein Ergebnis mit
+            "energie_zeit_kurve" oder "impulsantwort".
         band_hz: Nennfrequenz einer Terz. Ohne Angabe das Mittel der Oktaven 500 Hz und 1 kHz,
             beim Pegel der Summenpegel.
         """
@@ -399,11 +411,29 @@ class Projekt:
             werte = self._echos(e, art.echo)[0]
         else:
             alle = _energiekurve(e.daten, slice(None))
-            werte = kurvenwerte(alle, groesse, band_hz, list(self.aktive_quellen().values()))
-        text = beschrifte(groesse, band_hz)
+            quellen = list(self.aktive_quellen().values())
+            werte = kurvenwerte(alle, groesse, band_hz, quellen, self.sprache)
+        text = beschrifte(groesse, band_hz, self.sprache)
         if not np.isfinite(werte).any():
             raise ValueError(f"{text}: an keinem Platz auswertbar")
         return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
+
+    def stelle_sprachpegel_ein(self, ergebnis: str, pegel_dba: float, platz: str | None = None):
+        """Setzt `sprache` so, dass Sprache am Platz mit pegel_dba ankommt.
+
+        ergebnis: mit "energie_zeit_kurve" oder "impulsantwort". platz: Name eines Hoerplatzes
+        darin; ohne Angabe gilt das energetische Mittel aller Plaetze des Ergebnisses.
+        """
+        self._pruefe_aktuell(ergebnis)
+        e = self.ergebnisse[ergebnis]
+        nummern = list(self._platznummern(e, platz).values())
+        probe = replace(self.sprache, sprachpegel_1m_dba=0.0)
+        quellen = list(self.aktive_quellen().values())
+        ist = sprachpegel_dba(_energiekurve(e.daten, nummern), probe, quellen)
+        if not np.isfinite(ist).any():
+            raise ValueError("An diesen Plaetzen kommt keine Sprache an")
+        mittel = 10 * np.log10(np.nanmean(10 ** (ist / 10)))
+        self.sprache = replace(self.sprache, sprachpegel_1m_dba=float(pegel_dba - mittel))
 
     def echos(self, ergebnis: str, art: str = "sprache") -> dict[str, Echo]:
         """Plaetze mit hoerbarem Echo nach Dietsch und Kraak, das staerkste zuerst.
@@ -903,6 +933,8 @@ class Projekt:
         if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
             self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
         kopf["farbskala"] = self.farbskala
+        if self.sprache.mit_pegel:
+            kopf["sprache"] = asdict(self.sprache)
         kopf["stumm"] = sorted(self.stumm & set(self.quellen))
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1027,8 +1059,14 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         schnitte={n: Schnittebene(**s) for n, s in daten.get("schnitte", {}).items()},
         farbskala=daten.get("farbskala"),
         stumm=set(daten.get("stumm", ())),
+        sprache=Sprachsituation(**daten.get("sprache", {})),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
     )
+
+
+def _mit_stellen(vorgaben: dict) -> dict:
+    """Vorgaben fuer Karten; feine Farbstufen brauchen zwei Nachkommastellen in der Statistik."""
+    return {**vorgaben, "stellen": 2} if vorgaben.get("stufe", 1.0) < 1 else vorgaben
 
 
 def _mit_ballon(unterzeile: str, angaben: dict) -> str:

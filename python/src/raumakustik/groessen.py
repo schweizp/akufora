@@ -16,8 +16,8 @@ from raumakustik.direktschall import Quelle
 from raumakustik.echo import ARTEN
 from raumakustik.kennwerte import kennwerte
 from raumakustik.raytracing import EnergieZeitKurve
-from raumakustik.sprache import mittelwerte, sti_ohne_stoerung
-from raumakustik.texte import uebersetze
+from raumakustik.sprache import Sprachsituation, mittelwerte, sprachpegel_dba, sti_am_platz
+from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import band
 
 
@@ -47,7 +47,8 @@ GROESSEN = {
     "d50": Groesse("D50", "", 0.05, "d50"),
     "ts": Groesse("Schwerpunktzeit Ts", "ms", 10.0, "ts_s", 1e3),
     "g": Groesse("Stärkemaß G", "dB", 1.0),
-    "sti": Groesse("STI ohne Störgeräusch", "", 0.05),
+    "sti": Groesse("STI", "", 0.05),
+    "sprachpegel": Groesse("Sprachpegel in dB(A)", "dB", 3.0),
     "echo_sprache": Groesse(
         "Echo-Kriterium Sprache, hörbar über 1,0",
         "",
@@ -71,12 +72,28 @@ def groesse(name: str) -> Groesse:
     return GROESSEN[name]
 
 
-def beschrifte(name: str, band_hz: float | None) -> str:
+def beschrifte_sti(situation: Sprachsituation) -> str:
+    """STI mit seinen Bedingungen, etwa "STI, Störgeräusch 45 dB(A)"."""
+    if not situation.mit_pegel:
+        return uebersetze("STI ohne Störgeräusch")
+    text = "STI"
+    if situation.sprachpegel_1m_dba is not None:
+        pegel = zahlentext(f"{situation.sprachpegel_1m_dba:.0f}")
+        text += uebersetze(", Sprache {pegel} dB(A) in 1 m", pegel=pegel)
+    if situation.stoerpegel_db is None:
+        return text + uebersetze(", ohne Störgeräusch")
+    pegel = zahlentext(f"{situation.stoerpegel_dba():.0f}")
+    return text + uebersetze(", Störgeräusch {pegel} dB(A)", pegel=pegel)
+
+
+def beschrifte(name: str, band_hz: float | None, situation: Sprachsituation) -> str:
     """Name mit Frequenz, etwa "C80, Terz 1 kHz"."""
+    if name == "sti":
+        return beschrifte_sti(situation)
     text = uebersetze(groesse(name).name)
     if band_hz is not None:
         return f"{text}, " + uebersetze("Terz {band}Hz", band=_hertz(band_hz))
-    if name == "sti" or groesse(name).echo:
+    if name == "sprachpegel" or groesse(name).echo:
         return text
     return uebersetze("{groesse}, Mittel 500 Hz und 1 kHz", groesse=text)
 
@@ -92,14 +109,20 @@ def staerkemass_db(terzpegel_db, quelle: Quelle) -> np.ndarray:
 
 
 def kurvenwerte(
-    kurve: EnergieZeitKurve, name: str, band_hz: float | None, quellen: Sequence[Quelle]
+    kurve: EnergieZeitKurve,
+    name: str,
+    band_hz: float | None,
+    quellen: Sequence[Quelle],
+    situation: Sprachsituation | None = None,
 ) -> np.ndarray:
     """Werte je Platz (P,) aus Energie-Zeit-Kurven; nan, wo nicht auswertbar."""
     g = groesse(name)
-    if name == "sti":
+    if name in {"sti", "sprachpegel"}:
         if band_hz is not None:
-            raise ValueError("Der STI gilt fuer alle Oktaven zusammen, ohne band_hz")
-        return sti_ohne_stoerung(kurve)
+            raise ValueError(f"'{name}' gilt fuer alle Oktaven zusammen, ohne band_hz")
+        if name == "sti":
+            return sti_am_platz(kurve, situation, quellen)
+        return sprachpegel_dba(kurve, situation or Sprachsituation(), quellen)
     if name == "g":
         if len(quellen) != 1:
             raise ValueError(

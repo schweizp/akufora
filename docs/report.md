@@ -21,8 +21,10 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Hörplätze | Tabelle mit Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren |
 
-T30, EDT, C80 und D50 sind Mittel der Oktaven 500 Hz und 1 kHz. Der STI gilt ohne Störgeräusch und
-hängt nicht vom Pegel ab; mit Störgeräusch ist er niedriger, siehe `sti`.
+T30, EDT, C80 und D50 sind Mittel der Oktaven 500 Hz und 1 kHz. Der STI gilt ohne Störgeräusch,
+solange das Projekt keine Angaben dazu hat, siehe
+[Sprachverständlichkeit](publikum.md#sprachverständlichkeit-mit-störgeräusch). Der Report nennt die
+Bedingungen beim Wert.
 
 ## Anpassen
 
