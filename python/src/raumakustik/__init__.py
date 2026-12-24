@@ -25,6 +25,7 @@ from raumakustik.fdtd import (
     wellenfeld,
 )
 from raumakustik.filter import Glocke, Hochpass, Tiefpass
+from raumakustik.flatterecho import Flatterecho, flatterechos
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.groessen import staerkemass_db
 from raumakustik.gruppe import Gruppe, LineArray, fernfeld
@@ -90,6 +91,7 @@ __all__ = [
     "Material",
     "Materialdatenbank",
     "Polygon",
+    "Flatterecho",
     "Projekt",
     "Gruppe",
     "LineArray",
@@ -108,6 +110,7 @@ __all__ = [
     "ankunftszeiten_s",
     "breitband_impulsantwort",
     "echo_kriterium",
+    "flatterechos",
     "energie_zeit_kurve",
     "extrusion",
     "flaechenstatistik",

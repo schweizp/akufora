@@ -338,6 +338,25 @@ ENGLISCH = {
     "Stärkemaß G": "Sound strength G",
     "Echo-Kriterium Sprache, hörbar über 1,0": "Echo criterion speech, audible above 1.0",
     "Echo-Kriterium Musik, hörbar über 1,8": "Echo criterion music, audible above 1.8",
+    "Flatterechos": "Flutter echoes",
+    "Keine parallelen Flächen mit Flatterecho gefunden.": (
+        "No parallel surfaces with flutter echo found."
+    ),
+    "Flächen": "Surfaces",
+    "Abstand in m": "Distance in m",
+    "Periode in ms": "Period in ms",
+    "Terz in Hz": "Third octave in Hz",
+    "Abklingen in s": "Decay in s",
+    "Raum in s": "Room in s",
+    "Über Nachhall in dB": "Above reverb in dB",
+    "{anzahl} weitere, schwächere Paare.": "{anzahl} more, weaker pairs.",
+    "Abschätzung für ein kurzes Geräusch mitten zwischen den Flächen, ungünstigste Terz von "
+    "500 Hz bis 4 kHz. Raum: übriger Nachhall an dieser Stelle. Kein genormtes Kriterium; "
+    "gewölbte Flächen sind nicht erfasst.": (
+        "Estimate for a short sound midway between the surfaces, worst third-octave band from "
+        "500 Hz to 4 kHz. Room: remaining reverberation at this position. Not a standardised "
+        "criterion; curved surfaces are not covered."
+    ),
     "Ankunftszeit des Direktschalls ({quellen})": "Arrival time of direct sound ({quellen})",
     "Direktschall von {quellen} nach {bezug}": "Direct sound of {quellen} after {bezug}",
 }

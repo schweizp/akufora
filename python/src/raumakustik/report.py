@@ -38,6 +38,7 @@ BREITE_PT, HOEHE_PT = 595.3, 841.9  # A4
 RAND_PT = 45.0
 NUTZBREITE_PT = BREITE_PT - 2 * RAND_PT
 BILD_DPI = 200  # bezogen auf die Originalgroesse; im Report rund 280
+MAX_FLATTERECHOS = 10  # im Report; alle liefert Projekt.flatterechos
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Nummer der mittleren Terz
 
 _VERFAHREN = {
@@ -107,6 +108,7 @@ def erstelle_report(
     ansicht: Mapping | None = None,
     weitere_bilder: Mapping[str, str | Path] | None = None,
     sprache: str = "de",
+    flatterechos: bool = False,
 ):
     """Schreibt den Report als PDF; bei einem Fehler bleibt eine vorhandene Datei unversehrt.
 
@@ -118,6 +120,8 @@ def erstelle_report(
     ansicht: Angaben fuer die 3D-Ansicht, etwa {"ohne": ["Decke"]}, siehe
         `Projekt.zeichne_ansicht`.
     weitere_bilder: Bildunterschrift und Bilddatei (PNG, JPEG), etwa Differenzkarten.
+    flatterechos: Abschnitt mit parallelen Flaechen, siehe `Projekt.flatterechos`; rechnet je nach
+        Raum bis zu einer Minute.
     sprache: "de" oder "en"; Namen aus dem Projekt und Quellenangaben bleiben unveraendert.
     """
     try:
@@ -143,6 +147,8 @@ def erstelle_report(
         _lautsprecher(seiten, projekt)
         if projekt.raum:
             _materialien(seiten, projekt.raum)
+        if flatterechos:
+            _flatterechos(seiten, projekt)
         _flaechen(seiten, projekt, wahl, karten)
         _hoerplaetze(seiten, projekt, wahl)
         if weitere_bilder:
@@ -415,6 +421,43 @@ def _materialien(seiten, raum: Raum):
         _t(
             "Absorptionsgrad je Oktave in Hz, Mittel der drei Terzen. Gerechnet wird mit "
             "Terzwerten."
+        ),
+        groesse=7.5, farbe=_NEBENTEXT,
+    )  # fmt: skip
+
+
+def _flatterechos(seiten, projekt):
+    funde = projekt.flatterechos()
+    seiten.ueberschrift(_t("Flatterechos"))
+    if not funde:
+        seiten.text(_t("Keine parallelen Flächen mit Flatterecho gefunden."))
+        return
+    zeilen = [
+        (
+            " – ".join(f.namen),
+            _dezimal(f.abstand_m, 1),
+            _dezimal(f.periode_ms, 0),
+            _dezimal(f.flaeche_m2, 0),
+            _hertz(f.frequenz_hz).strip(),
+            _dezimal(f.nachhallzeit_s, 1),
+            _dezimal(f.raum_nachhallzeit_s, 1),
+            _dezimal(f.hervortreten_db, 0),
+        )
+        for f in funde[:MAX_FLATTERECHOS]
+    ]
+    seiten.tabelle(
+        [_t("Flächen"), _t("Abstand in m"), _t("Periode in ms"), _t("Fläche in m²"),
+         _t("Terz in Hz"), _t("Abklingen in s"), _t("Raum in s"), _t("Über Nachhall in dB")],
+        zeilen, [165, 45, 45, 45, 45, 50, 40, 65], rechts=set(range(1, 8)),
+    )  # fmt: skip
+    if len(funde) > MAX_FLATTERECHOS:
+        rest = len(funde) - MAX_FLATTERECHOS
+        seiten.text(_t("{anzahl} weitere, schwächere Paare.", anzahl=rest), groesse=7.5)
+    seiten.text(
+        _t(
+            "Abschätzung für ein kurzes Geräusch mitten zwischen den Flächen, ungünstigste Terz "
+            "von 500 Hz bis 4 kHz. Raum: übriger Nachhall an dieser Stelle. Kein genormtes "
+            "Kriterium; gewölbte Flächen sind nicht erfasst."
         ),
         groesse=7.5, farbe=_NEBENTEXT,
     )  # fmt: skip

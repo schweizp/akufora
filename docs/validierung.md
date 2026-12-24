@@ -395,6 +395,34 @@ und 5.4); die Originalarbeit lag nicht vor.
 
 Nachrechnen: `python validierung/echo_kriterium.py` (rund 1 Minute).
 
+### Flatterechos
+
+- **Hörversuch:** Eine
+  [Bachelorarbeit von A. Esselun](https://reposit.haw-hamburg.de/bitstream/20.500.12738/7920/1/Bachelorarbeit_A_Esselun.pdf)
+  (HAW Hamburg 2015) ließ 15 Personen Klatschen in einem simulierten Raum von 6 × 5 × 2,4 m bewerten.
+  Verändert wurde der Absorptionsgrad der beiden 5 m entfernten Längswände. Das Programm ordnet alle acht
+  Varianten in derselben Reihenfolge wie die Versuchspersonen:
+
+  | Absorptionsgrad der Wände | „flatternd“ (1 bis 5) | `hervortreten_db` |
+  | --- | --- | --- |
+  | 0 | 4,0 | 1,4 |
+  | 0,05 | 3,1 | 1,2 |
+  | 0,1 | 2,7 | 0,8 |
+  | 0,15 | 2,3 | 0,5 |
+  | 0,2 | 2,1 | 0,1 |
+  | 0,25 | 1,9 | −0,3 |
+  | 0,3 | 1,6 | −0,9 |
+  | 0,5 überall (Vergleich) | 1,5 | −9,1 |
+
+  Die Grenze 0 dB ist nach dieser Tabelle gewählt, die Tabelle bestätigt sie also nicht unabhängig. Es ist
+  ein Raum mit einem Wandabstand. Messungen in Räumen mit bekanntem Flatterecho fehlen.
+- **Impulse:** stimmen mit den Spiegelquellen des Programms auf 0,05 dB überein (`test_flatterecho.py`).
+- **Übriger Nachhall:** Im halligen Saal (20 × 12 × 8 m) liegt er höchstens 0,5 dB neben Eyring. Mit harten
+  glatten Längswänden und sonst gedämpften Flächen klingt er langsamer ab, nach 7 Umläufen liegt er 6 dB
+  höher, im Beispielsaal aus dem Baukasten bis zu 14 dB. Deshalb rechnet das Programm ihn mit Ray Tracing.
+
+Nachrechnen: `python validierung/flatterecho.py` (rund 15 s).
+
 ## Raummodelle
 
 BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):

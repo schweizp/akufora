@@ -160,7 +160,38 @@ projekt.zeichne_ansicht("echoweg.png", wege=wege, plaetze=["Echo"])
   gefunden, `reflexionswege` zeigt sie dann als Direktschall.
 - `reflexionswege` kennt nur spiegelnde Reflexionen bis zur gewählten `ordnung`. Bleibt die Liste leer,
   kam das Echo über mehr Flächen oder gestreut.
-- Flatterechos zwischen parallelen Wänden meldet das Programm nicht gesondert.
+- Flatterechos zwischen parallelen Wänden sucht eine eigene Funktion, siehe unten.
+
+## Flatterechos finden
+
+Zwischen zwei glatten, harten und parallelen Flächen läuft der Schall hin und her. Klingt das langsamer ab
+als der übrige Nachhall, hört man nach einem Klatschen ein Flattern oder Schnarren.
+
+```python
+for f in projekt.flatterechos():                # stärkstes zuerst, ohne vorherige Rechnung
+    print(f.namen, f.abstand_m, f.periode_ms, f.nachhallzeit_s, f.hervortreten_db)
+```
+
+`hervortreten_db` sagt, wie weit die einzelnen Impulse höchstens aus dem übrigen Nachhall ragen, in der
+ungünstigsten Terz um 500 Hz, 1, 2 oder 4 kHz. Gemeldet wird ab 0 dB. Mit `ab_db=-3` kommen Grenzfälle
+dazu. `mitte_m` nennt eine Stelle, an der sich das Klatschen im Saal lohnt. In den [Report](report.md)
+kommt die Liste mit `flatterechos=True`.
+
+- **Dauer:** wenige Sekunden je verdächtigem Paar, in einem großen Saal zusammen bis zu einer Minute.
+- **Abhilfe:** Mindestens eine der beiden Flächen stark absorbierend oder stark streuend ausführen, oder sie
+  schräg stellen (ab 5° meldet das Programm sie nicht mehr). Danach erneut suchen.
+- **Streugrad angeben:** Ohne Streugrad gelten Wände als spiegelglatt, und das Programm meldet zu viel. Wände
+  mit Türen, Nischen oder Heizkörpern streuen.
+- **Keine Norm:** Eine genormte Grenze gibt es nicht. Die 0 dB sind an einen einzigen Hörversuch in einem
+  kleinen Raum angepasst. In einem großen Saal ist das nicht geprüft, dort zählt das Klatschen vor Ort.
+  Siehe [Validierung](validierung.md#flatterechos).
+- **Genauigkeit:** Nahe 0 dB schwankt der Wert durch den Zufall im Ray Tracing um 0,1 bis 0,2 dB, bei sehr
+  deutlichen Flatterechos um rund 2 dB.
+- **Ungünstigster Fall:** Gerechnet wird für ein kurzes Geräusch mitten zwischen den Flächen. Wer seitlich
+  davon oder weiter weg sitzt, hört weniger. Sprache flattert weniger deutlich als Klatschen.
+- **Nicht erfasst:** gewölbte Flächen (Tonnendecken, Kuppeln), auch wenn sie aus ebenen Stücken
+  zusammengesetzt sind, und Umläufe über mehr als zwei Flächen.
+- Das Raummodell muss geschlossen sein.
 
 ## Ankunftszeit und Delay
 

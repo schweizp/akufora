@@ -17,6 +17,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Deckblatt | Titel, Datum, Beschreibung, [3D-Ansicht](ansicht.md) mit Karten, Raumdaten, Luft, Liste der Berechnungen |
 | Lautsprecher | [Line-Arrays](line-arrays.md) mit Splay-Winkeln und Unterkante; Typ, Ort, Ausrichtung, Pegel auf Achse, Gain, Delay, EQ; stumme sind gekennzeichnet |
 | Materialien | Fläche, Absorptionsgrad je Oktave, Quelle der Daten |
+| Flatterechos | Parallele Flächen, zwischen denen der Schall hörbar hin und her laufen kann (nur mit `flatterechos=True`, rechnet bis zu einer Minute) |
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
 | Hörplätze | Tabelle mit Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren |

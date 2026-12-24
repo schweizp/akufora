@@ -45,6 +45,7 @@ from raumakustik.farbskala import VORDEFINIERT, Farbskala
 from raumakustik.farbskala import als_json as farbskala_als_json
 from raumakustik.fdtd import Wellenfeld, wellenfeld
 from raumakustik.filter import filter_als_json, filter_aus_json
+from raumakustik.flatterecho import Flatterecho, flatterechos
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
 from raumakustik.groessen import groesse as finde_groesse
@@ -540,6 +541,15 @@ class Projekt:
             if werte[i] > echoart(art).grenze
         }
         return dict(sorted(funde.items(), key=lambda f: -f[1].wert))
+
+    def flatterechos(self, ab_db: float = 0.0) -> list[Flatterecho]:
+        """Parallele Flaechen mit Flatterecho, das staerkste zuerst; braucht kein Ergebnis.
+
+        Siehe `flatterecho.flatterechos`. Zum Nachsehen mitte_m als Hoerplatz eintragen.
+        """
+        if self.raum is None:
+            raise ValueError("Flatterechos brauchen einen Raum")
+        return flatterechos(self.raum, self.luft, ab_db)
 
     def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
         if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
