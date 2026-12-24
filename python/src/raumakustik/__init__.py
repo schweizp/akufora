@@ -21,6 +21,7 @@ from raumakustik.materialien import (
     lade_materialien_csv,
 )
 from raumakustik.messung import kurve_aus_impulsantworten
+from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.spiegelquellen import (
     reflektogramm,
@@ -40,6 +41,7 @@ __all__ = [
     "Benutzerdatenbank",
     "Eintrag",
     "EnergieZeitKurve",
+    "Ergebnis",
     "Impulsantwort",
     "Kennwerte",
     "Lautsprecher",
@@ -47,6 +49,7 @@ __all__ = [
     "Material",
     "Materialdatenbank",
     "Polygon",
+    "Projekt",
     "Quelle",
     "Raum",
     "TERZ_MITTENFREQUENZEN",
@@ -59,6 +62,7 @@ __all__ = [
     "kurve_aus_impulsantworten",
     "lade_lautsprecher_csv",
     "lade_materialien",
+    "lade_projekt",
     "lade_materialien_csv",
     "lade_obj",
     "lade_skp",

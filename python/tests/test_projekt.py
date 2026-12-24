@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import warnings
+import zipfile
+from dataclasses import replace
+from datetime import date
+
+import numpy as np
+import pytest
+
+from raumakustik import (
+    Eintrag,
+    Lautsprecher,
+    Luft,
+    Material,
+    Projekt,
+    Quelle,
+    Raum,
+    energie_zeit_kurve,
+    kennwerte,
+    lade_materialien,
+    lade_projekt,
+    nachhallzeit_eyring,
+    niere,
+    quader,
+    terzpegel,
+)
+from raumakustik.geometrie import Schwinger
+from raumakustik.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
+
+SCHNELL = dict(strahlen=500, dauer_s=0.3, radius_m=0.5)
+
+
+def beispielbox(name="X12", hersteller="Acme"):
+    x, y, _ = rasterrichtungen().T
+    werte = (0.6 + 0.4 * x)[:, None] * np.exp(1j * np.outer(y, np.linspace(0, 3, 28)))
+    ballon = Ballon(werte.reshape(*RASTERFORM, 28))
+    return Lautsprecher(name, np.linspace(80, 100, 28), ballon, (50, 16000), "CC0", "T", hersteller)
+
+
+def beispielprojekt():
+    vorhang = Eintrag(
+        "v", "Vorhang", "Textil", {125: 0.1, 1000: 0.6}, "Test", hersteller="Weber",
+        importdatum="2026-12-24",
+    )  # fmt: skip
+    putz = lade_materialien()["ptb-280"].material()
+    platte = Material("Platte", 0.1, 0.2, Schwinger(12, 60, 500))
+    box = beispielbox()
+    return Projekt(
+        "Größter Saal",
+        raum=quader(10, 7, 4, [platte, vorhang.material(), putz, putz, putz, platte]),
+        quellen={
+            "Links": box.quelle((1, 2, 3), azimut_grad=10, verzoegerung_s=0.01, invertiert=True),
+            "Rechts": box.quelle((1, 5, 3), elevation_grad=-5, verstaerkung_db=-3),
+            "Redner/in": Quelle((2, 3, 1.5), 70, richtcharakteristik=niere),
+        },
+        punkte_m={"Reihe 1": (5, 3, 1.2), "Reihe 2": np.array([7, 4, 1.2])},
+        luft=Luft(23, 40),
+        beschreibung="Zeile 1\nZeile 2",
+    )
+
+
+def test_eingaben(tmp_path):
+    projekt, pfad = beispielprojekt(), tmp_path / "saal.raumakustik"
+    projekt.speichere(pfad)
+    zurueck = lade_projekt(pfad)
+    assert (zurueck.name, zurueck.beschreibung) == (projekt.name, projekt.beschreibung)
+    assert zurueck.luft == projekt.luft and zurueck.ergebnisse == {}
+    assert zurueck.raum.volumen_m3 == pytest.approx(10 * 7 * 4)
+    for neu, alt in zip(zurueck.raum.flaechen, projekt.raum.flaechen, strict=True):
+        np.testing.assert_array_equal(neu.ecken_m, alt.ecken_m)
+        np.testing.assert_array_equal(neu.material.absorptionsgrad, alt.material.absorptionsgrad)
+        np.testing.assert_array_equal(neu.material.streugrad, alt.material.streugrad)
+        assert (neu.name, neu.material.name) == (alt.name, alt.material.name)
+        assert neu.material.schwinger == alt.material.schwinger
+        assert neu.material.eintrag == alt.material.eintrag
+    assert list(zurueck.quellen) == list(projekt.quellen)
+    assert zurueck.quellen["Links"].lautsprecher.hersteller == "Acme"
+    assert zurueck.quellen["Redner/in"].richtcharakteristik is niere
+
+    orte = np.random.default_rng(1).uniform((0, 0, 0), (10, 7, 4), (40, 3))
+    ist, soll = (terzpegel(list(p.quellen.values()), orte, p.luft) for p in (zurueck, projekt))
+    np.testing.assert_allclose(ist, soll, atol=1e-3)
+
+    # Gleiche Daten stehen nur einmal in der Datei; der Kopf ist ohne das Programm lesbar
+    with zipfile.ZipFile(pfad) as archiv:
+        assert archiv.namelist() == ["projekt.json", "lautsprecher/0.h5"]
+        daten = json.loads(archiv.read("projekt.json"))
+    assert (daten["format"], daten["version"]) == ("raumakustik-projekt", 1)
+    assert len(daten["materialien"]) == 3
+
+
+def test_ergebnisse(tmp_path):
+    projekt, pfad = beispielprojekt(), tmp_path / "saal.raumakustik"
+    projekt.berechne("leer/ohne Publikum", **SCHNELL, seed=np.int64(3), baender=range(10, 13))
+    projekt.speichere(pfad)
+    zurueck = lade_projekt(pfad)
+    ergebnis, original = (p.ergebnisse["leer/ohne Publikum"] for p in (zurueck, projekt))
+    assert ergebnis.punkte == ("Reihe 1", "Reihe 2")
+    assert ergebnis.datum == date.today().isoformat()
+    # Auch nicht gesetzte Parameter sind festgehalten
+    assert ergebnis.angaben["spiegelordnung"] == 2 and ergebnis.angaben["seed"] == 3
+    np.testing.assert_allclose(ergebnis.daten.energie_pa2, original.daten.energie_pa2, rtol=1e-6)
+    np.testing.assert_allclose(
+        kennwerte(ergebnis.daten).c80_db, kennwerte(original.daten).c80_db, atol=1e-4
+    )
+
+    # Nachrechnen aus der Datei mit den gespeicherten Angaben
+    neu = zurueck.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)
+    np.testing.assert_allclose(neu.daten.energie_pa2, original.daten.energie_pa2, rtol=1e-4)
+    direkt = energie_zeit_kurve(
+        list(projekt.quellen.values()), [(5, 3, 1.2), (7, 4, 1.2)], projekt.raum,
+        luft=projekt.luft, seed=3, baender=[10, 11, 12], **SCHNELL,
+    )  # fmt: skip
+    np.testing.assert_array_equal(original.daten.energie_pa2, direkt.energie_pa2)
+
+
+def test_nachhallzeit_aus_datei(tmp_path):
+    # Diffus streuender Wuerfel: Eyring gilt, Luftdaempfung ist bei 500 Hz gering
+    wuerfel = quader(6, 6, 6, Material("Putz", 0.1, 1.0))
+    projekt = Projekt("Wuerfel", wuerfel, {"Q": Quelle((1, 2, 3))}, {"P": (4, 3, 2)})
+    projekt.berechne("Nachhall", strahlen=4000, baender=[14])
+    projekt.speichere(tmp_path / "w.raumakustik")
+    daten = lade_projekt(tmp_path / "w.raumakustik").ergebnisse["Nachhall"].daten
+    eyring = nachhallzeit_eyring(216, [216], [0.1])
+    assert kennwerte(daten).t30_s[0, 14] == pytest.approx(eyring, rel=0.06)
+
+
+def test_impulsantwort(tmp_path):
+    raum = quader(3, 2.5, 2.5, Material("Molton", 0.5, 0.3))
+    projekt = Projekt("Klein", raum, {"Q": Quelle((0.7, 0.8, 1))}, {"P": (2, 1.5, 1.2)})
+    angaben = dict(dauer_s=0.1, f_max_hz=100, abtastrate_hz=8000, strahlen=200, radius_m=0.4)
+    alt = projekt.berechne("IR", "impulsantwort", **angaben)
+    projekt.speichere(tmp_path / "k.raumakustik")
+    neu = lade_projekt(tmp_path / "k.raumakustik").ergebnisse["IR"]
+    assert (neu.daten.abtastrate_hz, neu.daten.f_max_wellen_hz) == (8000, 100)
+    assert neu.daten.druck_pa.shape == alt.daten.druck_pa.shape
+    np.testing.assert_allclose(neu.daten.druck_pa, alt.daten.druck_pa, rtol=1e-6)
+
+
+def test_veraltete_ergebnisse(tmp_path):
+    projekt = beispielprojekt()
+    projekt.berechne("A", **SCHNELL)
+    assert projekt.ist_aktuell("A")
+    # Mehrfach speichern und laden aendert nichts
+    for nr in range(3):
+        projekt.speichere(tmp_path / f"{nr}.raumakustik")
+        projekt = lade_projekt(tmp_path / f"{nr}.raumakustik")
+        assert projekt.ist_aktuell("A")
+    projekt.name = "Anderer Name"
+    projekt.quellen["Links"] = replace(projekt.quellen["Links"])
+    assert projekt.ist_aktuell("A")
+
+    waende = list(projekt.raum.flaechen)
+    waende[0] = replace_material(waende[0], Material("Platte", 0.11, 0.2))
+    stumm = replace(projekt.quellen["Links"], verstaerkung_db=-60.0)
+    leiser = replace(beispielbox(), richtcharakteristik=Ballon(np.ones((*RASTERFORM, 28)) * 0.9))
+    for feld, wert in (
+        ("raum", Raum(waende)),
+        ("quellen", {**projekt.quellen, "Links": stumm}),
+        ("quellen", {**projekt.quellen, "Links": leiser.quelle((1, 2, 3))}),
+        ("punkte_m", {"Reihe 1": (5, 3, 1.3)}),
+        ("luft", Luft(23, 41)),
+    ):
+        geaendert = replace(projekt, **{feld: wert})
+        assert not geaendert.ist_aktuell("A"), feld
+
+
+def replace_material(flaeche, material):
+    return type(flaeche)(flaeche.ecken_m, material, flaeche.name)
+
+
+def test_hinweis_beim_export(tmp_path):
+    projekt = beispielprojekt()
+    assert projekt.importierte_daten() == [
+        "Lautsprecher X12 (Hersteller: Acme, Lizenz: CC0)",
+        "Material Vorhang (Hersteller: Weber)",
+    ]
+    with pytest.warns(UserWarning, match="Acme.*Weber"):
+        projekt.exportiere(tmp_path / "a.raumakustik")
+    # Auch nach dem Laden, also bei Weitergabe durch andere
+    zurueck = lade_projekt(tmp_path / "a.raumakustik")
+    assert zurueck.importierte_daten() == projekt.importierte_daten()
+
+    # Nur mitgelieferte Daten: kein Hinweis
+    putz = lade_materialien()["ptb-280"].material()
+    frei = Projekt("Frei", quader(5, 4, 3, putz), {"Q": Quelle((1, 1, 1))})
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        frei.exportiere(tmp_path / "b.raumakustik")
+        projekt.speichere(tmp_path / "c.raumakustik")
+
+
+def test_fehler(tmp_path):
+    pfad = tmp_path / "p.raumakustik"
+    leer = Projekt("Leer")
+    leer.speichere(pfad)
+    assert lade_projekt(pfad).raum is None
+    with pytest.raises(ValueError, match="braucht das Projekt"):
+        leer.berechne("A")
+    with pytest.raises(ValueError, match="gibt es nicht"):
+        beispielprojekt().berechne("A", "orakel")
+
+    # Nicht speicherbar: vorhandene Datei bleibt, wie sie ist
+    vorher = pfad.read_bytes()
+    eigene = Quelle((0, 0, 0), richtcharakteristik=lambda r, f: np.ones((len(r), len(f))))
+    with pytest.raises(ValueError, match="'Q': eigene Richtcharakteristik"):
+        Projekt("X", quellen={"Q": eigene}).speichere(pfad)
+    with pytest.raises(ValueError):
+        Projekt("X", punkte_m={"P": (0, 0, np.nan)}).speichere(pfad)
+    assert pfad.read_bytes() == vorher and list(tmp_path.iterdir()) == [pfad]
+
+    def schreibe(**dateien):
+        with zipfile.ZipFile(pfad, "w") as archiv:
+            for name, inhalt in dateien.items():
+                archiv.writestr(f"{name}.json", json.dumps(inhalt))
+
+    with zipfile.ZipFile(pfad) as archiv:
+        gut = json.loads(archiv.read("projekt.json"))
+    for inhalt, meldung in (
+        ({**gut, "version": 2}, "neuer"),
+        ({**gut, "format": "anderes"}, "keine Projektdatei"),
+        ({k: w for k, w in gut.items() if k != "luft"}, "beschaedigt"),
+        ({**gut, "flaechen": [{"name": "", "material": 0, "ecken_m": []}]}, "beschaedigt"),
+    ):
+        schreibe(projekt=inhalt)
+        with pytest.raises(ValueError, match=meldung):
+            lade_projekt(pfad)
+    schreibe(anderes=1)
+    with pytest.raises(ValueError, match="beschaedigt"):
+        lade_projekt(pfad)
+    pfad.write_bytes(b"kein Archiv")
+    with pytest.raises(ValueError, match="beschaedigt"):
+        lade_projekt(pfad)
+    with pytest.raises(FileNotFoundError):
+        lade_projekt(tmp_path / "fehlt.raumakustik")

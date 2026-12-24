@@ -7,7 +7,8 @@ Pegel in dB re 20 uPa. Abschattung durch Raumflaechen wird nicht geprueft.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -18,6 +19,9 @@ from raumakustik.baender import (
     terzwerte_bei,
 )
 from raumakustik.luft import Luft
+
+if TYPE_CHECKING:
+    from raumakustik.lautsprecher import Lautsprecher
 
 P_BEZUG_PA = 20e-6
 
@@ -46,6 +50,8 @@ class Quelle:
     azimut_grad: Drehung um z, positiv gegen den Uhrzeigersinn (90 = Richtung +y).
     elevation_grad: Neigung, positiv nach oben.
     rollen_grad: Drehung um die Hauptachse (Rechte-Hand-Regel).
+    lautsprecher: Herkunft der Messdaten, setzt `Lautsprecher.quelle`; gerechnet wird nur mit
+        pegel_1m_db und richtcharakteristik.
     """
 
     position_m: Sequence[float]
@@ -57,6 +63,7 @@ class Quelle:
     verzoegerung_s: float = 0.0
     invertiert: bool = False
     richtcharakteristik: Richtcharakteristik = kugel
+    lautsprecher: "Lautsprecher | None" = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         if np.shape(self.position_m) != (3,):

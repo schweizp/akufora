@@ -8,6 +8,7 @@ Pegel nicht senken. Die Phase gilt relativ zur Achse.
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 import h5py
 import numpy as np
@@ -93,11 +94,16 @@ class Lautsprecher:
     def quelle(self, position_m, **angaben) -> Quelle:
         """Quelle an einem Ort; angaben: Ausrichtung, Verstaerkung usw. wie bei `Quelle`."""
         angaben = {"pegel_1m_db": self.pegel_1m_db, **angaben}
-        return Quelle(position_m, richtcharakteristik=self.richtcharakteristik, **angaben)
+        return Quelle(
+            position_m,
+            richtcharakteristik=self.richtcharakteristik,
+            lautsprecher=self,
+            **angaben,
+        )
 
 
-def speichere_lautsprecher(box: Lautsprecher, pfad: str | Path):
-    """Schreibt das eigene Format (HDF5).
+def speichere_lautsprecher(box: Lautsprecher, pfad: str | Path | BinaryIO):
+    """Schreibt das eigene Format (HDF5), auch in eine offene Binaerdatei.
 
     Attribute: format, formatversion, die Textangaben und bereich_hz. Datensaetze: frequenz_hz (28
     Nennfrequenzen), pegel_1m_db (28), betrag (relativ zur Achse) und phase_rad (Elevation, Azimut,
@@ -131,7 +137,7 @@ def lies_angaben(pfad: str | Path) -> dict:
         return _angaben(datei)
 
 
-def lade_lautsprecher(pfad: str | Path) -> Lautsprecher:
+def lade_lautsprecher(pfad: str | Path | BinaryIO) -> Lautsprecher:
     """Liest das eigene Format, siehe `speichere_lautsprecher`."""
     form = (*RASTERFORM, len(TERZ_MITTENFREQUENZEN))
     with h5py.File(pfad, "r") as datei:

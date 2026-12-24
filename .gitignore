@@ -17,6 +17,9 @@ __pycache__/
 *.hdf5
 /ergebnisse/
 
+# Projektdateien (koennen Herstellerdaten enthalten)
+*.raumakustik
+
 # Herstellerdaten: nur lokal, nie einchecken (siehe CONTRIBUTING.md)
 /daten/hersteller/
 

@@ -1,0 +1,69 @@
+# Projektdatei
+
+Eine Projektdatei (`.raumakustik`) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
+Lautsprecher, Hörplätze, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
+stehen als Kopie darin. Das Projekt lässt sich deshalb auf jedem Rechner öffnen und nachrechnen, auch
+ohne die Benutzerdatenbank und nach Änderungen daran.
+
+```python
+from raumakustik import Benutzerdatenbank, Projekt, kennwerte, lade_obj, lade_projekt
+
+db = Benutzerdatenbank()
+box = db.lade_lautsprecher("acme-x12")
+
+projekt = Projekt("Stadthalle", raum=raum)     # Raum aus quader, extrusion, lade_obj oder lade_skp
+projekt.quellen["Links"] = box.quelle((1, 3, 5), azimut_grad=10)
+projekt.quellen["Rechts"] = box.quelle((1, 9, 5), azimut_grad=-10)
+projekt.punkte_m["Reihe 5"] = (8, 6, 1.2)
+
+ergebnis = projekt.berechne("Nachhall", strahlen=20_000)
+print(kennwerte(ergebnis.daten).t30_s)
+projekt.speichere("stadthalle.raumakustik")
+
+projekt = lade_projekt("stadthalle.raumakustik")
+projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe geändert hat
+```
+
+- `berechne(name, "impulsantwort", ...)` rechnet die Breitband-Impulsantwort. Ohne Angabe des Verfahrens
+  entstehen Energie-Zeit-Kurven.
+- Zu jedem Ergebnis sind alle Parameter einschließlich Startwert, Datum und Programmversion
+  gespeichert. Nachrechnen: `projekt.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)`.
+- Auch das Umbenennen von Quellen, Hörplätzen oder Flächen macht ein Ergebnis veraltet, Name und
+  Beschreibung des Projekts dagegen nicht.
+- Quellen brauchen Messdaten (`Lautsprecher.quelle`), `kugel` oder `niere`. Selbst geschriebene
+  Richtcharakteristiken lassen sich nicht speichern.
+
+## Weitergeben
+
+`projekt.exportiere(pfad)` schreibt dieselbe Datei wie `speichere` und warnt, wenn Daten von
+Herstellern oder andere importierte Daten enthalten sind. `projekt.importierte_daten()` listet sie auf.
+Ob sie weitergegeben werden dürfen, muss vorher geklärt sein. Projektdateien gehören nicht ins
+Repository (`.gitignore`).
+
+## Dateiformat
+
+ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das Programm ab.
+
+| Datei im Archiv | Inhalt |
+| --- | --- |
+| `projekt.json` | gesamte Struktur, siehe unten |
+| `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
+| `ergebnisse.h5` | je Ergebnis eine Gruppe; fehlt ohne Ergebnisse |
+
+| Feld in `projekt.json` | Inhalt |
+| --- | --- |
+| `format`, `version`, `programmversion` | Kennung und Version des Formats, Version des Programms |
+| `name`, `beschreibung` | Angaben zum Projekt |
+| `luft` | `temperatur_c`, `feuchte_prozent`, `druck_kpa` |
+| `materialien` | Liste mit `name`, `absorptionsgrad` und `streugrad` (eine Zahl oder 28 Terzen), wahlweise `schwinger` und `eintrag` (Originalwerte und Herkunft wie in der [Materialdatenbank](materialien.md)) |
+| `flaechen` | Liste mit `name`, `material` (Nummer in `materialien`, ab 0) und `ecken_m`, von innen gesehen gegen den Uhrzeigersinn |
+| `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert` und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
+| `punkte_m` | je Name der Ort des Hörplatzes |
+| `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
+
+| Verfahren | Datensätze der Gruppe |
+| --- | --- |
+| `energie_zeit_kurve` | `energie_pa2` (Punkte × Zeit × 28), `aufloesung_s`, `beginn_s` (Punkte), `verlorener_anteil` |
+| `impulsantwort` | `druck_pa` (Punkte × Zeit), `abtastrate_hz`, `f_max_wellen_hz` |
+
+Alle Einheiten SI, Koordinaten in m mit z nach oben. Kurven haben einfache Genauigkeit (32 Bit).

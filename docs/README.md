@@ -6,4 +6,5 @@
 - [Materialdatenbank](materialien.md)
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
 - [Benutzerdatenbank für importierte Daten](benutzerdatenbank.md)
+- [Projektdatei](projektdatei.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

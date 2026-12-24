@@ -8,11 +8,15 @@ gesehen gegen den Uhrzeigersinn, die Normale zeigt damit nach innen.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 from scipy.spatial import cKDTree
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
+
+if TYPE_CHECKING:
+    from raumakustik.materialien import Eintrag
 
 EBENHEIT_M = 1e-3  # zulaessige Abweichung der Eckpunkte von der Ebene
 FANG_M = 1e-3  # Eckpunkte in diesem Abstand gelten als identisch
@@ -54,12 +58,14 @@ class Material:
     """Absorptions- und Streugrad (0..1), als Zahl oder als ein Wert je Terzband (28).
 
     schwinger: nur in der FDTD wirksam; der Absorptionsgrad gilt fuer die Wand als Ganzes.
+    eintrag: Herkunft aus der Materialdatenbank, ohne Einfluss auf die Rechnung.
     """
 
     name: str
     absorptionsgrad: float | Sequence[float]
     streugrad: float | Sequence[float] = 0.0
     schwinger: Schwinger | None = None
+    eintrag: "Eintrag | None" = field(default=None, repr=False, compare=False)
 
     def __post_init__(self):
         for wert in (self.absorptionsgrad, self.streugrad):

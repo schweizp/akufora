@@ -103,7 +103,31 @@ class Eintrag:
                 streugrad = _terzwerte(STREUGRAD_PUBLIKUM)
             else:
                 streugrad = STREUGRAD_GLATT
-        return Material(self.name, np.minimum(_terzwerte(self.absorptionsgrad), 1.0), streugrad)
+        alpha = np.minimum(_terzwerte(self.absorptionsgrad), 1.0)
+        return Material(self.name, alpha, streugrad, eintrag=self)
+
+
+def eintrag_als_json(e: Eintrag) -> dict:
+    """Eintrag im eigenen JSON-Format, ohne leere Angaben."""
+    daten = {"kennung": e.kennung, "name": e.name, "kategorie": e.kategorie}
+    daten["absorptionsgrad"] = {f"{f:g}": a for f, a in sorted(e.absorptionsgrad.items())}
+    if e.streugrad:
+        daten["streugrad"] = {f"{f:g}": s for f, s in sorted(e.streugrad.items())}
+    daten["herkunft"] = e.herkunft
+    for angabe in ("bemerkung", *_IMPORTANGABEN):
+        if getattr(e, angabe):
+            daten[angabe] = getattr(e, angabe)
+    return daten
+
+
+def eintrag_aus_json(daten: dict) -> Eintrag:
+    """Umkehrung von `eintrag_als_json`."""
+    grade = {
+        grad: {float(f): float(w) for f, w in daten[grad].items()}
+        for grad in ("absorptionsgrad", "streugrad")
+        if grad in daten
+    }
+    return Eintrag(**{**daten, **grade})
 
 
 class Materialdatenbank(Mapping[str, Eintrag]):
@@ -143,19 +167,8 @@ class Materialdatenbank(Mapping[str, Eintrag]):
 
     def speichere(self, pfad: str | Path):
         """Schreibt das eigene JSON-Format, ein Eintrag je Zeile."""
-
-        def bloecke(e: Eintrag) -> dict:
-            daten = {"kennung": e.kennung, "name": e.name, "kategorie": e.kategorie}
-            daten["absorptionsgrad"] = {f"{f:g}": a for f, a in sorted(e.absorptionsgrad.items())}
-            if e.streugrad:
-                daten["streugrad"] = {f"{f:g}": s for f, s in sorted(e.streugrad.items())}
-            daten["herkunft"] = e.herkunft
-            for angabe in ("bemerkung", *_IMPORTANGABEN):
-                if getattr(e, angabe):
-                    daten[angabe] = getattr(e, angabe)
-            return daten
-
-        zeilen = ",\n".join(json.dumps(bloecke(e), ensure_ascii=False) for e in self.values())
+        eintraege = (json.dumps(eintrag_als_json(e), ensure_ascii=False) for e in self.values())
+        zeilen = ",\n".join(eintraege)
         kopf = f'"format": "{FORMAT}", "version": {VERSION}'
         text = f'{{{kopf}, "materialien": [\n{zeilen}\n]}}\n'
         Path(pfad).write_text(text, encoding="utf-8", newline="\n")
@@ -172,13 +185,7 @@ def lade_materialien(pfad: str | Path | None = None) -> Materialdatenbank:
         raise ValueError(f"{quelle} ist keine Materialdatenbank")
     if daten["version"] > VERSION:
         raise ValueError(f"Format {daten['version']} ist neuer als dieses Programm ({VERSION})")
-    eintraege = []
-    for d in daten["materialien"]:
-        for grad in ("absorptionsgrad", "streugrad"):
-            if grad in d:
-                d[grad] = {float(f): float(w) for f, w in d[grad].items()}
-        eintraege.append(Eintrag(**d))
-    return Materialdatenbank(eintraege)
+    return Materialdatenbank([eintrag_aus_json(d) for d in daten["materialien"]])
 
 
 _CSV_ANGABEN = ("kennung", "name", "kategorie", "herkunft", "bemerkung", "hersteller", "version")
