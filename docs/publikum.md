@@ -1,0 +1,67 @@
+# Publikumsflächen und Karten
+
+Eine Publikumsfläche ist ein ebenes Stück Boden, waagrecht oder ansteigend. Das Programm verteilt
+darauf ein Raster aus Hörplätzen in Ohrhöhe. Daraus entstehen Karten und Statistiken.
+
+```python
+from raumakustik import Publikumsflaeche, flaechenstatistik, kennwerte
+
+projekt.publikum["Parkett"] = Publikumsflaeche([(6, 2, 0), (28, 2, 0), (28, 18, 0), (6, 18, 0)])
+projekt.publikum["Tribüne"] = Publikumsflaeche(
+    [(28, 2, 0), (36, 2, 3), (36, 18, 3), (28, 18, 0)], raster_m=0.5
+)
+
+projekt.berechne("Direktschall", "direktschall", flaeche="Parkett")
+projekt.zeichne_karte("Direktschall", "parkett.png")       # Summenpegel dB(A)
+
+# Einzelne Terz (Nummer 8 = 125 Hz) und Zielbereich
+pegel = projekt.ergebnisse["Direktschall"].daten.terzpegel_db()[:, 8]
+projekt.zeichne_karte("Direktschall", "parkett_125.png", pegel, "Parkett: Direktschall, Terz 125 Hz")
+print(flaechenstatistik(pegel, ziel=(87, 93)))             # Mittel, Bereich, Anteil im Ziel
+
+# Klarheitsmaß C80 bei 1 kHz (Nummer 17)
+hall = projekt.berechne("Nachhall", flaeche="Parkett", radius_m=0.4)
+c80 = kennwerte(hall.daten).c80_db[:, 17]
+projekt.zeichne_karte("Nachhall", "c80.png", c80, "Parkett: C80, Terz 1 kHz", stufe=1)
+```
+
+## Fläche
+
+- Eckpunkte des Bodens in m, Umlaufsinn beliebig, auch konkav (L-Form). Bis 60° Neigung.
+- `hoehe_m`: Ohrhöhe senkrecht über dem Boden, 1,2 m (sitzend) ist voreingestellt, stehend 1,7 m.
+- `raster_m`: größte Zellengröße, voreingestellt 1 m. Das Raster folgt der längsten Kante.
+- Liegt der Boden schon im Raummodell: `Publikumsflaeche(raum.flaechen[4].ecken_m)`.
+- Mehrere Ebenen (Parkett, Rang, Balkon) sind mehrere Flächen.
+- Die Fläche legt nur Hörplätze fest. Die Absorption des Publikums kommt weiterhin vom Material der
+  Raumfläche.
+
+## Verfahren
+
+| Verfahren | Ergebnis | Hinweis |
+| --- | --- | --- |
+| `direktschall` | Terzpegel ohne Reflexionen | Auch ohne Raum. Balkone und Säulen werfen keinen Schatten |
+| `reflexionen` | Terzpegel mit frühen Reflexionen | Berücksichtigt Verdeckung; `ordnung=0`: nur Direktschall mit Verdeckung |
+| `energie_zeit_kurve` | Kurven für alle Kennwerte | Die Empfangskugeln dürfen keine Wand berühren: `radius_m` kleiner als der Abstand der Plätze zur Wand |
+| `impulsantwort` | Impulsantwort je Platz | Viel Speicher, nur für kleine Flächen |
+
+Kurven brauchen Speicher: rund 0,7 MB je Platz bei 3 s Dauer. Für 500 Plätze sind das etwa 0,35 GB.
+
+Karten aus Kurven können körnig wirken, weil die Strahlen zufällig treffen. Beispiel C80 bei 1 kHz im
+Saal mit 9.600 m³: Mit 20.000 Strahlen streut ein Platz bei `radius_m=0.4` um 1,0 dB, bei `radius_m=0.9`
+oder mit 100.000 Strahlen um 0,4 dB. Für genaue Karten die Fläche also mindestens 1 m von den Wänden
+entfernt enden lassen und einen großen Radius wählen, sonst `strahlen` erhöhen.
+
+## Karte
+
+Draufsicht mit Raumkanten und Lautsprechern, als PNG, SVG oder PDF je nach Dateiendung. Benötigt
+matplotlib: `pip install "raumakustik[karte]"`.
+
+- Stufen von 3 dB, änderbar mit `stufe`. Die Skala reicht vom größten Wert höchstens 8 Stufen nach
+  unten, Kleineres bekommt die hellste Farbe (Pfeil an der Legende).
+- `grenzen=[78, 81, 84, 87, 90]`: feste Skala, damit sich mehrere Karten vergleichen lassen.
+- Ein Farbton von hell nach dunkel, lesbar auch bei Farbsehschwäche und in Graustufen.
+- Graue Plätze haben keinen Wert, etwa weil T30 nicht auswertbar ist.
+- Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
+- Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.
+
+Mittelwert und Standardabweichung gelten den dB-Werten selbst, nicht der Schallenergie.

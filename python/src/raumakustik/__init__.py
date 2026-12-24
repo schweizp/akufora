@@ -11,6 +11,7 @@ from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
 from raumakustik.import_sofa import lade_sofa
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
+from raumakustik.karte import zeichne_karte
 from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.lautsprecher import Lautsprecher
 from raumakustik.luft import Luft
@@ -22,6 +23,7 @@ from raumakustik.materialien import (
 )
 from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
+from raumakustik.publikum import Flaechenstatistik, Publikumsflaeche, flaechenstatistik
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.spiegelquellen import (
     reflektogramm,
@@ -42,6 +44,7 @@ __all__ = [
     "Eintrag",
     "EnergieZeitKurve",
     "Ergebnis",
+    "Flaechenstatistik",
     "Impulsantwort",
     "Kennwerte",
     "Lautsprecher",
@@ -50,6 +53,7 @@ __all__ = [
     "Materialdatenbank",
     "Polygon",
     "Projekt",
+    "Publikumsflaeche",
     "Quelle",
     "Raum",
     "TERZ_MITTENFREQUENZEN",
@@ -57,6 +61,7 @@ __all__ = [
     "breitband_impulsantwort",
     "energie_zeit_kurve",
     "extrusion",
+    "flaechenstatistik",
     "kennwerte",
     "kugel",
     "kurve_aus_impulsantworten",
@@ -84,5 +89,6 @@ __all__ = [
     "terzpegel_mit_reflexionen",
     "terzpegel_wellen",
     "wellenantwort",
+    "zeichne_karte",
 ]
 __version__ = "0.1.0"

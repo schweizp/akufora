@@ -7,4 +7,5 @@
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)
 - [Benutzerdatenbank für importierte Daten](benutzerdatenbank.md)
 - [Projektdatei](projektdatei.md)
+- [Publikumsflächen und Karten](publikum.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

@@ -1,7 +1,7 @@
 # Projektdatei
 
 Eine Projektdatei (`.raumakustik`) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
-Lautsprecher, Hörplätze, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
+Lautsprecher, Hörplätze, Publikumsflächen, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
 stehen als Kopie darin. Das Projekt lässt sich deshalb auf jedem Rechner öffnen und nachrechnen, auch
 ohne die Benutzerdatenbank und nach Änderungen daran.
 
@@ -24,8 +24,9 @@ projekt = lade_projekt("stadthalle.raumakustik")
 projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe geändert hat
 ```
 
-- `berechne(name, "impulsantwort", ...)` rechnet die Breitband-Impulsantwort. Ohne Angabe des Verfahrens
-  entstehen Energie-Zeit-Kurven.
+- Verfahren: `berechne(name, "direktschall")`, `"reflexionen"` (Terzpegel), `"energie_zeit_kurve"`
+  (Standard) und `"impulsantwort"`. Mit `flaeche="Parkett"` gilt die Rechnung den Plätzen einer
+  [Publikumsfläche](publikum.md).
 - Zu jedem Ergebnis sind alle Parameter einschließlich Startwert, Datum und Programmversion
   gespeichert. Nachrechnen: `projekt.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)`.
 - Auch das Umbenennen von Quellen, Hörplätzen oder Flächen macht ein Ergebnis veraltet, Name und
@@ -59,10 +60,12 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1. Neuere Versionen lehnt das 
 | `flaechen` | Liste mit `name`, `material` (Nummer in `materialien`, ab 0) und `ecken_m`, von innen gesehen gegen den Uhrzeigersinn |
 | `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert` und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | je Name der Ort des Hörplatzes |
-| `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
+| `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
+| `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |
 | --- | --- |
+| `direktschall`, `reflexionen` | `pegel_db` (Punkte × 28), in dB re 20 µPa |
 | `energie_zeit_kurve` | `energie_pa2` (Punkte × Zeit × 28), `aufloesung_s`, `beginn_s` (Punkte), `verlorener_anteil` |
 | `impulsantwort` | `druck_pa` (Punkte × Zeit), `abtastrate_hz`, `f_max_wellen_hz` |
 

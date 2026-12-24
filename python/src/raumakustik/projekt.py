@@ -3,7 +3,8 @@
 
 Die Datei ist ein ZIP-Archiv und enthaelt Kopien aller verwendeten Daten:
 
-    projekt.json         Raum, Materialien, Quellen, Hoerplaetze, Luft, Angaben zu Ergebnissen
+    projekt.json         Raum, Materialien, Quellen, Hoerplaetze, Publikumsflaechen, Luft,
+                         Angaben zu Ergebnissen
     lautsprecher/<n>.h5  je Lautsprecher, siehe `speichere_lautsprecher`
     ergebnisse.h5        je Ergebnis eine Gruppe mit den berechneten Kurven
 """
@@ -25,19 +26,37 @@ import h5py
 import numpy as np
 
 from raumakustik.benutzerdatenbank import _ersetze
-from raumakustik.direktschall import Quelle, kugel, niere
+from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
+from raumakustik.karte import zeichne_karte
 from raumakustik.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import eintrag_als_json, eintrag_aus_json
+from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
 
 FORMAT = "raumakustik-projekt"
 VERSION = 1
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
+
+
+@dataclass(frozen=True, eq=False)
+class Terzpegel:
+    """Pegel je Platz und Terzband in dB re 20 uPa, Form (P, 28)."""
+
+    pegel_db: np.ndarray
+
+    def terzpegel_db(self) -> np.ndarray:
+        """Wie `EnergieZeitKurve.terzpegel_db`."""
+        return self.pegel_db
+
+
 _VERFAHREN = {
+    "direktschall": (terzpegel, Terzpegel),
+    "reflexionen": (terzpegel_mit_reflexionen, Terzpegel),
     "energie_zeit_kurve": (energie_zeit_kurve, EnergieZeitKurve),
     "impulsantwort": (breitband_impulsantwort, Impulsantwort),
 }
@@ -52,25 +71,27 @@ _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
 
 @dataclass(frozen=True, eq=False)
 class Ergebnis:
-    """Berechnete Kurven und womit sie entstanden sind.
+    """Berechnete Pegel oder Kurven und womit sie entstanden sind.
 
-    verfahren: "energie_zeit_kurve" oder "impulsantwort"; angaben: alle Parameter der Rechnung,
-    auch die nicht gesetzten. punkte: Namen der Hoerplaetze in der Reihenfolge der Daten.
+    verfahren: siehe `Projekt.berechne`; angaben: alle Parameter der Rechnung, auch die nicht
+    gesetzten. punkte: Namen der Hoerplaetze in der Reihenfolge der Daten; leer, wenn fuer eine
+    Publikumsflaeche gerechnet wurde, deren Name dann in flaeche steht.
     eingabe: Pruefsumme der Eingaben, siehe `Projekt.ist_aktuell`.
     """
 
-    daten: EnergieZeitKurve | Impulsantwort
+    daten: Terzpegel | EnergieZeitKurve | Impulsantwort
     verfahren: str
     angaben: dict
     punkte: tuple[str, ...]
     eingabe: str
     datum: str
     programmversion: str
+    flaeche: str = ""
 
 
 @dataclass(eq=False)
 class Projekt:
-    """Raum, benannte Quellen und Hoerplaetze (Ort in m), Luftzustand und Ergebnisse."""
+    """Raum, benannte Quellen, Hoerplaetze (Ort in m) und Publikumsflaechen, Luft, Ergebnisse."""
 
     name: str
     raum: Raum | None = None
@@ -79,55 +100,113 @@ class Projekt:
     luft: Luft = field(default_factory=Luft)
     beschreibung: str = ""
     ergebnisse: dict[str, Ergebnis] = field(default_factory=dict)
+    publikum: dict[str, Publikumsflaeche] = field(default_factory=dict)
 
-    def berechne(self, name: str, verfahren: str = "energie_zeit_kurve", **angaben) -> Ergebnis:
+    def berechne(
+        self,
+        name: str,
+        verfahren: str = "energie_zeit_kurve",
+        flaeche: str | None = None,
+        **angaben,
+    ) -> Ergebnis:
         """Rechnet alle Hoerplaetze und legt das Ergebnis unter dem Namen ab (ersetzt altes).
 
-        angaben: weitere Parameter von `energie_zeit_kurve` bzw. `breitband_impulsantwort`.
+        verfahren: "direktschall" (`terzpegel`, ohne Raum moeglich), "reflexionen"
+            (`terzpegel_mit_reflexionen`), "energie_zeit_kurve" (`energie_zeit_kurve`) oder
+            "impulsantwort" (`breitband_impulsantwort`).
+        flaeche: Name einer Publikumsflaeche; dann gelten deren Plaetze statt der einzelnen.
+        angaben: weitere Parameter des Verfahrens.
         """
-        if self.raum is None or not self.quellen or not self.punkte_m:
-            raise ValueError("Zum Rechnen braucht das Projekt Raum, Quellen und Hoerplaetze")
         if verfahren not in _VERFAHREN:
             raise ValueError(f"Verfahren '{verfahren}' gibt es nicht: {', '.join(_VERFAHREN)}")
-        funktion = _VERFAHREN[verfahren][0]
-        aufruf = inspect.signature(funktion).bind(
-            list(self.quellen.values()),
-            list(self.punkte_m.values()),
-            self.raum,
-            luft=self.luft,
-            **angaben,
-        )
+        funktion, ergebnisart = _VERFAHREN[verfahren]
+        signatur = inspect.signature(funktion)
+        punkte = list(self.punkte_m.values()) if flaeche is None else self._flaeche(flaeche)
+        eingaben = {
+            "quellen": list(self.quellen.values()),
+            "punkte_m": punkte if flaeche is None else punkte.punkte_m,
+            "luft": self.luft,
+        }
+        if "raum" in signatur.parameters:
+            eingaben["raum"] = self.raum
+            if self.raum is None:
+                raise ValueError(f"Verfahren '{verfahren}' braucht einen Raum")
+        if not self.quellen or not punkte:
+            raise ValueError("Zum Rechnen braucht das Projekt Quellen und Hoerplaetze")
+        aufruf = signatur.bind(**eingaben, **angaben)
         aufruf.apply_defaults()
         parameter = {
             k: list(map(int, w)) if k == "baender" and w is not None else w
             for k, w in aufruf.arguments.items()
-            if k not in ("quellen", "punkte_m", "raum", "luft")
+            if k not in eingaben
         }
-        eingabe = self.pruefsumme()
+        eingabe = self.pruefsumme(flaeche)
+        daten = funktion(*aufruf.args, **aufruf.kwargs)
         self.ergebnisse[name] = Ergebnis(
-            daten=funktion(*aufruf.args, **aufruf.kwargs),
+            daten=daten if isinstance(daten, ergebnisart) else ergebnisart(daten),
             verfahren=verfahren,
             angaben=parameter,
-            punkte=tuple(self.punkte_m),
+            punkte=tuple(self.punkte_m) if flaeche is None else (),
             eingabe=eingabe,
             datum=date.today().isoformat(),
             programmversion=_programmversion(),
+            flaeche=flaeche or "",
         )
         return self.ergebnisse[name]
 
-    def ist_aktuell(self, ergebnis: str) -> bool:
-        """Ob Raum, Quellen, Hoerplaetze und Luft noch dieselben sind wie bei der Rechnung."""
-        return self.ergebnisse[ergebnis].eingabe == self.pruefsumme()
+    def _flaeche(self, name: str) -> Publikumsflaeche:
+        if name not in self.publikum:
+            raise ValueError(f"Publikumsflaeche '{name}' gibt es nicht")
+        return self.publikum[name]
 
-    def pruefsumme(self) -> str:
-        """SHA-256 aller Eingaben der Rechnung, einschliesslich ihrer Namen."""
+    def ist_aktuell(self, ergebnis: str) -> bool:
+        """Ob Raum, Quellen, Luft und die gerechneten Plaetze noch dieselben sind wie damals."""
+        flaeche = self.ergebnisse[ergebnis].flaeche or None
+        if flaeche is not None and flaeche not in self.publikum:
+            return False
+        return self.ergebnisse[ergebnis].eingabe == self.pruefsumme(flaeche)
+
+    def pruefsumme(self, flaeche: str | None = None) -> str:
+        """SHA-256 der Eingaben einer Rechnung, einschliesslich ihrer Namen.
+
+        Von den Plaetzen zaehlt nur die Publikumsflaeche oder, ohne Angabe, die Hoerplaetze.
+        """
         struktur, boxen = self._eingaben()
         for material in struktur["materialien"]:
             material.pop("eintrag", None)  # Herkunft, ohne Einfluss auf die Rechnung
+        publikum = struktur.pop("publikum")
+        if flaeche is not None:
+            struktur["punkte_m"] = publikum[flaeche]
         summe = hashlib.sha256(json.dumps(struktur, allow_nan=False).encode())
         for inhalt in boxen:
             summe.update(hashlib.sha256(inhalt).digest())
         return summe.hexdigest()
+
+    def zeichne_karte(
+        self, ergebnis: str, pfad: str | Path, werte=None, titel: str | None = None, **angaben
+    ):
+        """Karte zu einem Ergebnis auf einer Publikumsflaeche, mit Raum und Quellen.
+
+        werte: einer je Platz, etwa `kennwerte(daten).c80_db[:, 17]`; ohne Angabe der A-bewertete
+        Summenpegel. angaben: Farbskala und Einheit wie bei `karte.zeichne_karte`.
+        """
+        e = self.ergebnisse[ergebnis]
+        if not e.flaeche:
+            raise ValueError(f"Ergebnis '{ergebnis}' gilt nicht fuer eine Publikumsflaeche")
+        if not self.ist_aktuell(ergebnis):
+            raise ValueError(f"Ergebnis '{ergebnis}' ist veraltet, bitte neu berechnen")
+        if werte is None:
+            if not hasattr(e.daten, "terzpegel_db"):
+                raise ValueError("Fuer Impulsantworten werte angeben")
+            werte = summenpegel(e.daten.terzpegel_db(), "A")
+            titel = titel or f"{e.flaeche}: {ergebnis}, Summenpegel dB(A), 20 Hz bis 10 kHz"
+        zeichne_karte(
+            self.publikum[e.flaeche],
+            werte,
+            pfad,
+            titel or f"{e.flaeche}: {ergebnis}",
+            **{"quellen": self.quellen, "raum": self.raum, **angaben},
+        )
 
     def importierte_daten(self) -> list[str]:
         """Lautsprecher und importierte Materialien, deren Daten in der Projektdatei stehen."""
@@ -232,6 +311,10 @@ class Projekt:
             "flaechen": flaechen,
             "quellen": quellen,
             "punkte_m": {name: _zahlen(ort) for name, ort in self.punkte_m.items()},
+            "publikum": {
+                name: {k: _zahlen(getattr(p, k)) for k in ("ecken_m", "hoehe_m", "raster_m")}
+                for name, p in self.publikum.items()
+            },
         }
         return struktur, boxen
 
@@ -279,6 +362,7 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         luft=Luft(**daten["luft"]),
         beschreibung=daten["beschreibung"],
         ergebnisse=ergebnisse,
+        publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
     )
 
 
