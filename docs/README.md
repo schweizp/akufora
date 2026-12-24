@@ -14,4 +14,5 @@
 - [3D-Ansicht](ansicht.md)
 - [3D-Modell exportieren (glTF)](export-gltf.md)
 - [Report als PDF](report.md)
+- [Tabellen (CSV) und Impulsantworten (WAV) exportieren](export-daten.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

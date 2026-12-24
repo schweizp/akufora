@@ -417,6 +417,24 @@ class Projekt:
 
         erstelle_report(self, pfad, ergebnisse, **angaben)
 
+    def exportiere_csv(self, ergebnis: str, pfad: str | Path, art: str = "uebersicht", **angaben):
+        """Ergebnis als Tabelle fuer Excel; Arten "uebersicht", "terzwerte" und "frequenzgang".
+
+        angaben: plaetze und sprache wie bei `export_daten.exportiere_csv`.
+        """
+        from raumakustik.export_daten import exportiere_csv  # braucht seinerseits dieses Modul
+
+        exportiere_csv(self, ergebnis, pfad, art, **angaben)
+
+    def exportiere_wav(self, ergebnis: str, ordner: str | Path, **angaben) -> dict[str, Path]:
+        """Impulsantworten als WAV-Dateien mit gemeinsamem Bezug, dazu eine Tabelle.
+
+        angaben: plaetze und sprache wie bei `export_daten.exportiere_wav`.
+        """
+        from raumakustik.export_daten import exportiere_wav  # braucht seinerseits dieses Modul
+
+        return exportiere_wav(self, ergebnis, ordner, **angaben)
+
     def _karten_im_raum(
         self, ergebnisse: str | Sequence[str], groesse: Callable | None
     ) -> tuple[list[tuple], list[str], str]:

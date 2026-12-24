@@ -16,7 +16,6 @@ from pathlib import Path
 
 import numpy as np
 
-from raumakustik.baender import oktavenergie
 from raumakustik.benutzerdatenbank import _ersetze
 from raumakustik.diagramm import FARBEN, _hertz
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel
@@ -29,7 +28,7 @@ from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal, _grenzen
 from raumakustik.kennwerte import kennwerte
 from raumakustik.projekt import Ergebnis, Projekt, _programmversion, _summenpegel
 from raumakustik.raytracing import EnergieZeitKurve
-from raumakustik.sprache import ERSTE_TERZ, sti
+from raumakustik.sprache import einzahlwerte
 from raumakustik.texte import textsprache, zahlentext
 from raumakustik.texte import uebersetze as _t
 
@@ -158,22 +157,6 @@ def erstelle_report(
                     pdf.savefig(bild)
 
         _ersetze(Path(pfad), schreibe)
-
-
-def einzahlwerte(kurve: EnergieZeitKurve) -> dict[str, np.ndarray]:
-    """T30, EDT (s), C80 (dB), D50 und STI je Platz als eine Zahl, Form (P,).
-
-    Die ersten vier sind Mittel der Oktaven 500 Hz und 1 kHz (ISO 3382-1). Der STI gilt ohne
-    Stoergeraeusch und ohne Hoerschwelle, also unabhaengig vom Pegel. nan, wenn dafuer noetige
-    Terzen fehlen.
-    """
-    da = kurve.energie_pa2.sum(axis=1) > 0
-    k = kennwerte(replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2)[..., 4:6]))
-    werte = {"T30": k.t30_s, "EDT": k.edt_s, "C80": k.c80_db, "D50": k.d50}
-    mitten = da[:, 13:19].all(axis=1)  # Terzen 400 Hz bis 1,25 kHz
-    werte = {name: np.where(mitten, w.mean(axis=1), np.nan) for name, w in werte.items()}
-    werte["STI"] = np.where(da[:, ERSTE_TERZ:].all(axis=1), sti(kurve, gehoer=False)[0], np.nan)
-    return werte
 
 
 def _waehle(projekt: Projekt, namen: Sequence[str] | None) -> dict[str, Ergebnis]:

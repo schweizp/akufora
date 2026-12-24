@@ -93,6 +93,15 @@ ENGLISCH = {
     "2. Ordnung": "2nd order",
     "ab 3. Ordnung": "3rd order and above",
     " u. a.": " and others",
+    # Tabellen
+    "{platz}, Pegel in dB": "{platz}, level in dB",
+    "Pegel": "Level",
+    "Größe": "Quantity",
+    "Einheit": "Unit",
+    "Datei": "File",
+    "Abtastrate in Hz": "Sample rate in Hz",
+    "Druck in Pa bei Wert 1": "Pressure in Pa at value 1",
+    "Erste Ankunft in ms": "First arrival in ms",
     # Report: Projekt und Raum
     "Raumakustik-Simulation, {tag:%d.%m.%Y}": "Room acoustics simulation, {tag:%Y-%m-%d}",
     "{tag:%d.%m.%Y}, {version}": "{tag:%Y-%m-%d}, {version}",
