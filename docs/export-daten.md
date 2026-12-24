@@ -1,4 +1,4 @@
-# Tabellen (CSV) und Impulsantworten (WAV) exportieren
+# Tabellen (CSV) und Impulsantworten (WAV, SOFA) exportieren
 
 ```python
 projekt.berechne("Hörplätze")
@@ -8,6 +8,7 @@ projekt.exportiere_csv("Hörplätze", "kennwerte.csv")                    # eine
 projekt.exportiere_csv("Hörplätze", "terzen.csv", "terzwerte")          # 28 Terzen
 projekt.exportiere_csv("Breitband", "verlauf.csv", "frequenzgang")      # 1/12 Oktave
 projekt.exportiere_wav("Breitband", "impulsantworten")                  # Ordner
+projekt.exportiere_sofa("Breitband", "saal.sofa", lizenz="CC BY 4.0")
 ```
 
 Mit `plaetze="Reihe 5"` nur einzelne Plätze, wie bei [Diagrammen](diagramme.md). Veraltete Ergebnisse
@@ -29,7 +30,7 @@ lehnt das Programm ab.
 - Beginnt ein Name mit `=`, `+`, `-` oder `@`, steht in der Tabelle ein Apostroph davor. Sonst würde
   Excel ihn als Formel lesen.
 
-## Impulsantworten
+## Impulsantworten als WAV
 
 Je Platz eine Datei „Ergebnis - Platz.wav“, einkanalig, 32 Bit Gleitkomma, 48 kHz (oder die
 Abtastrate der Rechnung). Zeichen, die in Dateinamen nicht erlaubt sind, werden zu `_`.
@@ -46,4 +47,23 @@ Abtastrate der Rechnung). Zeichen, die in Dateinamen nicht erlaubt sind, werden 
 - Oberhalb der Grenze der Wellenrechnung ist der Nachhall statistisch nachgebildet, siehe
   [Validierung](validierung.md).
 
-Ein Export im SOFA-Format fehlt noch.
+## Impulsantworten als SOFA
+
+Alle Plätze in einer Datei, mit Orten und absolutem Schalldruck, für Forschung und Programme, die
+SOFA (AES69) lesen. Benötigt sofar: `pip install "raumakustik[sofa]"`. Zum Anhören und für einfache
+Messprogramme ist WAV der bessere Weg.
+
+| Feld | Inhalt |
+| --- | --- |
+| `SOFAConventions` | `SingleRoomSRIR`: je Hörplatz eine Messung mit einem Mikrofon |
+| `Data.IR` | Schalldruck in Pa. Die Norm kennt kein Feld für die Einheit, sie steht in `Comment` |
+| `ListenerPosition`, `ListenerDescriptions` | Orte in Raumkoordinaten (m) und Namen der Plätze; die Namen sind ein eigenes Zusatzfeld |
+| `SourcePosition`, `SourceView`, `SourceUp` | Ort und Ausrichtung des Lautsprechers |
+| `EmitterPosition`, `EmitterView`, `EmitterDescriptions` | bei mehreren aktiven Lautsprechern jeder einzelne, relativ zu ihrer Mitte (`SourcePosition`) |
+| `RoomVolume`, `RoomTemperature` | Volumen nur bei geschlossenem Raummodell |
+
+- **Mehrere Lautsprecher** spielen in den Impulsantworten gemeinsam. Für eine Datei je Lautsprecher
+  vorher `projekt.solo("Links")` und neu rechnen.
+- **Lizenz:** Ohne Angabe steht in der Datei, dass keine genannt ist. `organisation` nennt den Urheber.
+- **Weitergabe:** Lautsprecherdaten stehen nicht in der Datei, aber Namen, Orte und die berechnete
+  Wirkung im Raum.

@@ -435,6 +435,15 @@ class Projekt:
 
         return exportiere_wav(self, ergebnis, ordner, **angaben)
 
+    def exportiere_sofa(self, ergebnis: str, pfad: str | Path, **angaben):
+        """Impulsantworten mit Orten in Pa als SOFA-Datei (AES69, SingleRoomSRIR).
+
+        angaben: plaetze, lizenz und organisation wie bei `export_sofa.exportiere_sofa`.
+        """
+        from raumakustik.export_sofa import exportiere_sofa  # braucht seinerseits dieses Modul
+
+        exportiere_sofa(self, ergebnis, pfad, **angaben)
+
     def _karten_im_raum(
         self, ergebnisse: str | Sequence[str], groesse: Callable | None
     ) -> tuple[list[tuple], list[str], str]:
