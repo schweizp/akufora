@@ -7,6 +7,7 @@ from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
+from raumakustik.import_sofa import Lautsprecher, lade_sofa
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.kennwerte import Kennwerte, kennwerte
 from raumakustik.luft import Luft
@@ -30,6 +31,7 @@ __all__ = [
     "EnergieZeitKurve",
     "Impulsantwort",
     "Kennwerte",
+    "Lautsprecher",
     "Luft",
     "Material",
     "Polygon",
@@ -45,6 +47,7 @@ __all__ = [
     "kurve_aus_impulsantworten",
     "lade_obj",
     "lade_skp",
+    "lade_sofa",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",

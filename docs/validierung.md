@@ -309,7 +309,8 @@ einzelnen Treibern, Terzen von 31,5 bis 125 Hz, Mittel über je vier Punkte:
 
 - Der Vergleich prüft das Verfahren, nicht einen echten Lautsprecher: Beide Seiten sind gerechnet.
 - Der Aufwand steigt mit der Zahl der Anteile: Kugel 1 Rechnung je Quellenort, Niere 2, höchstens 9.
-- Feinere Richtcharakteristiken werden vereinfacht. Entfallen mehr als 10 %, erscheint eine Warnung.
+- Feinere Richtcharakteristiken werden vereinfacht. Entfallen mehr als 10 % (bezogen auf
+  den lautesten Bereich), erscheint eine Warnung.
 - Näher als etwa eine Viertel Wellenlänge gilt das Nahfeld einer Punktquelle, nicht das des Gehäuses.
 - Quadrupole weniger als eine halbe Zelle vor einer Wand sind ungenau (rund 20 % Fehler bei 5 cm).
 

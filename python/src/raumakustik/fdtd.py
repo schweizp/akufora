@@ -712,13 +712,15 @@ def schalldruck_wellen(
     orte: dict[tuple, list[np.ndarray]] = {}
     for q in quellen:
         anteile, rest = multipolanteile(q, f)
-        if rest.max() > 0.1:
+        pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
+        # Bezogen auf den hoechsten Pegel: Messrauschen in leisen Baendern stoert nicht
+        rest = np.max(rest * 10 ** ((pegel - pegel.max()) / 20))
+        if rest > 0.1:
             warnings.warn(
-                "Richtcharakteristik ist zu fein fuer die FDTD, Rest bis "
-                f"{100 * rest.max():.0f} % entfaellt",
+                f"Richtcharakteristik ist zu fein fuer die FDTD, Rest bis {100 * rest:.0f} % "
+                "entfaellt",
                 stacklevel=2,
             )
-        pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
         signal = P_BEZUG_PA * 10 ** (pegel / 20) * np.exp(-2j * np.pi * f * q.verzoegerung_s)
         signal = -signal if q.invertiert else signal
         ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
