@@ -17,6 +17,9 @@ __pycache__/
 *.hdf5
 /ergebnisse/
 
+# Herstellerdaten: nur lokal, nie einchecken (siehe CONTRIBUTING.md)
+/daten/hersteller/
+
 # Betriebssysteme
 .DS_Store
 Thumbs.db

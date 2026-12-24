@@ -1,6 +1,6 @@
 # Pflichtenheft: Raumakustik-Simulation für Veranstaltungssäle
 
-Stand: 23.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+Stand: 24.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
 
 ## Zielsetzung und Abgrenzung
 
@@ -144,7 +144,7 @@ Die EASE-Focus-Datenbank ist für eine eigene Applikation nicht direkt nutzbar. 
 
 **Datenquellen:** CLF-Dateien von Herstellern und der CLF-Gruppe; Rohdaten auf Anfrage bei Herstellern (viele messen ohnehin komplex für GLL); eigene Messungen mit Drehteller und Messsoftware; Richtcharakteristiken natürlicher Quellen (Sprecher, Instrumente) aus offenen Datenbanken im SOFA-Format, z. B. von der TU Berlin ([arXiv](https://arxiv.org/html/2307.02110v1)).
 
-Rechtlicher Hinweis: GLL-Dateien nicht entschlüsseln oder nachbauen. Datenlizenzen der Hersteller vor der Aufnahme in eine eigene Datenbank klären.
+Rechtlicher Hinweis: GLL-Dateien nicht entschlüsseln oder nachbauen. Herstellerdaten in offenen Formaten werden genutzt, aber nicht mit der Software verteilt (siehe Umgang mit Herstellerdaten).
 
 ## Inputdaten: Materialien
 
@@ -162,12 +162,23 @@ Die Materialdaten bestimmen die Genauigkeit stärker als der Algorithmus. Jedes 
 | --- | --- | --- | --- |
 | [PTB-Absorptionsgrad-Datenbank](https://www.ptb.de/cms/en/ptb/fachabteilungen/abt1/fb-16/ag-163/faq.html) | große Sammlung α und teils s in Oktaven, Excel | frei nutzbar, nicht mehr gepflegt | Grundstock der Startdatenbank |
 | [pyroomacoustics Materials](https://pyroomacoustics.readthedocs.io/en/stable/pyroomacoustics.materials.database.html) | typische Baustoffe, Publikum, Bestuhlung | Open Source (MIT) | Ergänzung, maschinenlesbar |
-| Herstellerdatenblätter (Akustikplatten, Vorhänge, Gestühl) | geprüfte Werte nach ISO 354 | frei, aber je Produkt | für konkrete Planungen |
+| Herstellerdatenblätter (Akustikplatten, Vorhänge, Gestühl) | geprüfte Werte nach ISO 354 | je Produkt vom Hersteller; Import durch den Nutzer | für konkrete Planungen |
 | Fachliteratur (z. B. Vorländer, Beranek, Fasold/Veres) | Tabellenwerte, Publikum je Sitzart | Buch, Zahlen abtippen erlaubt, Quelle angeben | Publikum und Konzertsäle |
 | [openMat](https://infoscience.epfl.ch/record/188603/files/Schroder_et_al_openMat_DAGA2013.pdf) | Vorschlag für ein offenes Materialformat mit Metadaten | offen | Vorlage für das eigene Datenschema |
 | Kommerzielle Bibliotheken (ODEON, EASE, CATT) | umfangreich, gepflegt | an Lizenz gebunden | nicht übernehmen |
 
 Vorschlag: eigenes JSON-Schema angelehnt an openMat, Import aus CSV/Excel, Startdatenbank aus PTB plus pyroomacoustics mit sauberem Quellenvermerk je Eintrag.
+
+### Umgang mit Herstellerdaten
+
+Lautsprecher- und Materialdaten von Herstellern werden in der Software ausdrücklich genutzt. Sie sind aber nicht Teil des Quellcodes, werden nicht ins Repository eingecheckt und nicht mit der Software verteilt. Der Nutzer importiert sie selbst.
+
+- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten als CSV/JSON) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller.
+- **Speicherort:** eine Benutzerdatenbank je Benutzer außerhalb des Programmordners, getrennt von der mitgelieferten offenen Startdatenbank (PTB, pyroomacoustics, eigene Messungen).
+- **Herkunft:** jeder importierte Datensatz speichert Hersteller, Originaldatei, Version und Importdatum.
+- **Projektdateien:** enthalten eine Kopie der verwendeten Daten, damit Ergebnisse reproduzierbar bleiben. Wer ein Projekt weitergibt oder auf die Web-Plattform lädt, gibt diese Daten mit; die Applikation weist beim Export darauf hin.
+- **Entwicklung:** Herstellerdaten dürfen während der Entwicklung verwendet und lokal gespeichert werden, z. B. für Tests. Sie liegen in einem Ordner, den `.gitignore` ausschließt. Tests, die solche Daten brauchen, werden übersprungen, wenn die Daten fehlen; Repository und automatische Builds nutzen nur offene oder selbst erzeugte Testdaten.
+- **GLL:** bleibt ausgenommen, weil das Format verschlüsselt und nicht offen spezifiziert ist. Hersteller bieten ihre Lautsprecher meist auch als CLF oder als Messdaten an.
 
 ## Ergebnisse und Kennwerte
 
@@ -310,7 +321,7 @@ Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freiz�
 
 Folgen der GPL-3.0-or-later: Weiterentwicklungen und abgeleitete Programme müssen ebenfalls unter der GPL offen bleiben; künftige GPL-Versionen können ohne Zustimmung aller Beitragenden übernommen werden; kommerzielle Nutzung bleibt erlaubt. Bausteine, die nur unter GPL-2.0-only stehen, dürfen nicht eingebunden werden. Jede Quelldatei bekommt einen Lizenzkopf (SPDX-Kennung), Beiträge Dritter werden über ein Developer Certificate of Origin (DCO) angenommen.
 
-Datenbanken (Materialien, Lautsprecher) getrennt lizenzieren, z. B. unter CC BY 4.0 mit Quellenangabe je Eintrag. Herstellerdaten nur mit Zustimmung des Herstellers aufnehmen. Diese Übersicht ersetzt keine Rechtsberatung.
+Datenbanken (Materialien, Lautsprecher) getrennt lizenzieren, z. B. unter CC BY 4.0 mit Quellenangabe je Eintrag. Herstellerdaten gehören nicht zu diesen Datenbanken und werden nicht mitverteilt (siehe Umgang mit Herstellerdaten). Diese Übersicht ersetzt keine Rechtsberatung.
 
 ## Validierung und Referenzdaten
 

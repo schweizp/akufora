@@ -32,7 +32,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 | Plattformen | Desktop auf **Windows, macOS (inkl. Apple Silicon) und Linux** als Muss; Web: aktuelle Browser |
 | Parallelisierung | **oneTBB**, nicht OpenMP (fehlt im Standard-Compiler unter macOS) |
 | GPU | Optional, herstellerunabhängig über **Vulkan Compute** (macOS über MoltenVK). **Kein CUDA**. CPU-Pfad muss immer funktionieren |
-| Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC**, nichts davon entschlüsseln oder nachbauen |
+| Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC** (verschlüsselt, nicht offen spezifiziert), nichts davon entschlüsseln oder nachbauen. Herstellerdaten in diesen Formaten werden per Import genutzt, aber nicht mitverteilt |
 | Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs. SketchUp: OBJ/glTF-Export als abgesicherter Weg, SKP direkt nur **optional** über openskp (MIT, feste Version) |
 | Web-Plattform | Eigener Server, Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, Backups |
 | Projektformat | Offen und versioniert: JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten |
@@ -105,8 +105,14 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
   Docstring nennen (`volumen_m3`, `nachhallzeit_s`).
 - Normen als Referenz: ISO 3382-1/-2 (Kennwerte), IEC 60268-16 (STI), IEC 61260 (Bänder),
   ISO 354 (Absorption), ISO 17497-1 (Streuung), ISO 9613-1 (Luftdämpfung).
-- Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag; Herstellerdaten nur mit
-  Zustimmung des Herstellers. Startdatenbank: PTB-Absorptionsgrad-Datenbank und pyroomacoustics.
+- Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag. Mitgelieferte Startdatenbank
+  nur aus offenen Quellen: PTB-Absorptionsgrad-Datenbank, pyroomacoustics, eigene Messungen.
+- **Herstellerdaten** (Lautsprecher, Materialien) werden genutzt, aber nie eingecheckt oder
+  mitverteilt: Der Nutzer importiert sie selbst (Importfunktionen für CLF, SOFA, XLD, CSV/JSON,
+  Excel). Während der Entwicklung dürfen sie lokal liegen, nur in `daten/hersteller/` (per
+  `.gitignore` ausgeschlossen). Tests, die sie brauchen, überspringen sich, wenn die Daten fehlen
+  (`pytest.mark.skipif`); CI und Repository nutzen nur offene oder selbst erzeugte Testdaten.
+  Details: Abschnitt „Umgang mit Herstellerdaten“ im Pflichtenheft.
 - Große Simulationsergebnisse (`*.h5`) nicht ins Repository.
 - Plattformneutral bleiben: keine Windows- oder Linux-only-APIs im Kern, Pfade über
   `std::filesystem` bzw. `pathlib`.

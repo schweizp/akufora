@@ -17,8 +17,15 @@ einbringen darf.
 
 ## Daten
 
-Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag aufnehmen. Herstellerdaten
-nur mit Zustimmung des Herstellers. GLL-Dateien werden nicht verwendet.
+Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag aufnehmen. Ins Repository
+kommen nur Daten aus offenen Quellen (z. B. PTB, pyroomacoustics) und eigene Messungen.
+
+Herstellerdaten (Lautsprecher, Materialien) werden in der Software über Importfunktionen genutzt,
+aber nie eingecheckt oder mitverteilt. Für die Entwicklung dürfen sie lokal im Ordner
+`daten/hersteller/` liegen; dieser Ordner ist per `.gitignore` ausgeschlossen. Tests, die solche
+Daten brauchen, müssen sich überspringen, wenn die Daten fehlen.
+
+GLL-Dateien werden nicht verwendet.
 
 ## Arbeitsweise
 
