@@ -248,6 +248,26 @@ vorhang.zeichne_differenz(
 - Beide Ergebnisse müssen gleich heißen, aktuell sein und dieselben Plätze haben. Mit gleicher
   Strahlenzahl und gleichem Startwert rechnen.
 
+`zeichne_vergleich` stellt zwei oder mehr Varianten nebeneinander, mit gemeinsamer Farbskala und
+gleichem Maßstab. Darunter steht eine Tabelle mit den Mitteln von Pegel, T30, EDT, C80, D50 und STI:
+
+```python
+projekt.zeichne_vergleich("Nachhall", [vorhang, delay], "vergleich.png", groesse="sti")
+projekt.exportiere_vergleich("Nachhall", [vorhang, delay], "vergleich.csv")
+werte = projekt.vergleichswerte("Nachhall", vorhang)   # {"Leer": {"Pegel": ..., "T30": ...}, ...}
+```
+
+- Unterschiede (in Klammern und in der letzten Spalte der CSV-Datei) gelten gegenüber dem Projekt, das
+  den Vergleich zeichnet. Ohne Nachhall (`direktschall`, `reflexionen`, `wellen`) steht nur der Pegel da.
+- Anders als bei der Differenzkarte dürfen Plätze, Raster und Raum verschieden sein. Die Ergebnisse
+  müssen aber gleich heißen, aktuell sein und mit demselben Verfahren für dieselbe Fläche oder Ebene
+  gerechnet sein. Bei anderen Angaben, etwa weniger Strahlen, erscheint eine Warnung.
+- Mittel zählen nur Plätze mit gültigem Wert. Ein Strich in der Tabelle heißt, dass kein Platz
+  auswertbar ist. Beim T30 ist meist die gerechnete Dauer zu kurz, dann `dauer_s` erhöhen.
+- `spalten` legt fest, wie viele Karten nebeneinander stehen (voreingestellt 2), `tabelle=False` lässt
+  die Tabelle weg. `band_hz`, `ziel`, `stufe`, `grenzen`, `isolinien` und `toleranzband` wirken wie bei
+  `zeichne_karte` und gelten für alle Karten.
+
 ### Lautsprecher stumm und solo
 
 ```python

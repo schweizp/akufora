@@ -45,7 +45,7 @@ projekt.erstelle_report(
   [Karten](publikum.md#karte). Ohne eigene Stufen haben Publikumsflächen mit gleichem Rechenverfahren
   dieselbe Skala: Gleiche Farbe heißt gleicher Wert.
 - **`ansicht`** nimmt die Angaben der [3D-Ansicht](ansicht.md).
-- **`weitere_bilder`** hängt Bilddateien (PNG, JPEG) an, etwa Differenzkarten oder Reflektogramme.
+- **`weitere_bilder`** hängt Bilddateien (PNG, JPEG) an, etwa Variantenvergleiche, Differenzkarten oder Reflektogramme.
 
 ## Englisch
 

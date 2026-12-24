@@ -422,6 +422,38 @@ class Projekt:
             },
         )
 
+    def zeichne_vergleich(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]", pfad: str | Path, **angaben
+    ):
+        """Karten dieses Projekts und der Varianten nebeneinander, dazu ihre Kennwerte.
+
+        Die Ergebnisse muessen gleich heissen und aktuell sein. angaben: groesse, band_hz,
+        bewertung, titel, spalten, tabelle, ziel, stufe usw. wie bei `vergleich.zeichne_vergleich`.
+        """
+        from raumakustik.vergleich import zeichne_vergleich  # braucht seinerseits dieses Modul
+
+        zeichne_vergleich(self._mit(varianten), ergebnis, pfad, **angaben)
+
+    def vergleichswerte(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]"
+    ) -> dict[str, dict[str, float]]:
+        """Mittlere Kennwerte je Variante, siehe `vergleich.vergleichswerte`."""
+        from raumakustik.vergleich import vergleichswerte  # braucht seinerseits dieses Modul
+
+        return vergleichswerte(self._mit(varianten), ergebnis)
+
+    def exportiere_vergleich(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]", pfad: str | Path,
+        sprache: str = "de",
+    ):  # fmt: skip
+        """Kennwerte je Variante als CSV, siehe `vergleich.exportiere_vergleich`."""
+        from raumakustik.vergleich import exportiere_vergleich  # braucht seinerseits dieses Modul
+
+        exportiere_vergleich(self._mit(varianten), ergebnis, pfad, sprache)
+
+    def _mit(self, varianten) -> list["Projekt"]:
+        return [self, *([varianten] if isinstance(varianten, Projekt) else varianten)]
+
     def kartenwerte(
         self,
         ergebnis: str,

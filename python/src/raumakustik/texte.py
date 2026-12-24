@@ -90,6 +90,19 @@ ENGLISCH = {
     "Pegel dB(A)": "Level dB(A)",
     "Pegel unbewertet": "Level unweighted",
     "Anteil der Fläche": "Share of area",
+    "STI: je Variante mit ihrem Sprachpegel und Störgeräusch": (
+        "STI: each variant with its own speech level and background noise"
+    ),
+    "–: an keinem Platz auswertbar.": "–: no result at any position.",
+    "Variante": "Variant",
+    "Mittel": "Mean",
+    "Minimum": "Minimum",
+    "Maximum": "Maximum",
+    "Standardabweichung": "Standard deviation",
+    "Unterschied zu „{name}“": "Difference from “{name}”",
+    "Mittel über alle Plätze, in Klammern der Unterschied zu „{name}“.": (
+        "Mean of all positions, difference from “{name}” in brackets."
+    ),
     "{name} (stumm: {elemente})": "{name} (muted: {elemente})",
     "Gain je Element: {gains} dB": "Gain per element: {gains} dB",
     "Element {nr}: {filter}": "Element {nr}: {filter}",

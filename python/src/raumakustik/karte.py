@@ -5,6 +5,7 @@ Braucht matplotlib (freie, PSF-aehnliche Lizenz), Extra "karte".
 """
 
 from collections.abc import Mapping, Sequence
+from copy import copy
 from itertools import pairwise
 from pathlib import Path
 
@@ -91,6 +92,15 @@ class Einfaerbung:
         )
         self.werte = werte
 
+    def teil(self, auswahl: slice) -> "Einfaerbung":
+        """Dieselbe Skala fuer einen Teil der Werte."""
+        neu = copy(self)
+        neu.werte = self.werte[auswahl]
+        neu.einfarbig = [(wahl[auswahl], farbe, text) for wahl, farbe, text in self.einfarbig]
+        if self.toleranzband is not None:
+            neu.im_band = self.im_band[auswahl]
+        return neu
+
     def farben(self) -> np.ndarray:
         """RGB (P, 3) von 0 bis 1 je Wert."""
         werte = np.where(np.isneginf(self.werte), -1e300, self.werte)
@@ -169,91 +179,45 @@ def _zeichne_histogramm(achse, werte, grenzen: np.ndarray, streuung: str, legend
         )  # fmt: skip
 
 
-def zeichne_karte(
-    flaeche: Publikumsflaeche | Schnittraster,
-    werte,
-    pfad: str | Path,
-    titel: str,
-    einheit: str = "dB",
-    stufe: float = 3.0,
-    grenzen: Sequence[float] | None = None,
-    stellen: int = 1,
-    quellen: Mapping[str, Quelle] | None = None,
-    raum: Raum | None = None,
-    farbskala: Farbskala | str = STANDARD,
-    stufenlos: bool = False,
-    isolinien: bool | Sequence[float] = False,
-    ziel: Sequence[float] | None = None,
-    toleranzband: Toleranzband | None = None,
-    histogramm: bool = False,
-    symbole: Mapping[str, Symbol] | None = None,
-):
-    """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
+def _ausschnitt(karten) -> tuple[np.ndarray, np.ndarray]:
+    """Mitte und Spanne in m mit Rand fuer Folgen (Flaeche, Quellen, Raum), auf einer Skala."""
+    orte = []
+    for flaeche, quellen, raum in karten:
+        teil = [flaeche.zellen_m.reshape(-1, 3)]
+        teil += [np.array([q.position_m for q in quellen.values()], float)] if quellen else []
+        teil += [f.ecken_m for f in raum.flaechen] if raum else []
+        orte.append(flaeche.lage_m(np.concatenate(teil)))
+    orte = np.concatenate(orte)
+    mitte, spanne = (orte.min(axis=0) + orte.max(axis=0)) / 2, np.ptp(orte, axis=0)
+    return mitte, np.maximum(spanne * 1.08, spanne.max() * 0.25)
 
-    flaeche: Publikumsflaeche in der Draufsicht oder Schnittebene (`Schnittebene.raster`). In
-        Schnittebenen endet die Skala oben am 98-%-Wert, sonst bestimmten sie die hohen Pegel
-        dicht vor den Lautsprechern. Quellen abseits der Ebene sind Kreise statt Punkte.
-    werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
-    stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens 8 Stufen nach
-        unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
-        Stufengrenzen, zum Vergleich mehrerer Karten.
-    stellen: Nachkommastellen in Legende und Statistik.
-    quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau mit Kreuzen.
-    farbskala: "blau", "viridis", "cividis", "turbo", "jet" oder eine eigene. Hat die eigene feste
-        Werte, bestimmt sie Bereich und Stufen; stufe, grenzen und stufenlos entfallen dann.
-    stufenlos: fliessende Farben zwischen der untersten und obersten Grenze.
-    isolinien: True fuer Linien an den Stufengrenzen, sonst die Werte der Linien. Sie verbinden die
-        Zellmitten und enden deshalb eine halbe Zelle vor dem Rand.
-    ziel: untere und obere Grenze des Zielbereichs, einseitig mit -inf oder inf. Plaetze ausserhalb
-        sind schraffiert, der Anteil im Ziel steht unter dem Titel.
-    toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
-        dem Titel. Auch zusammen mit ziel moeglich.
-    histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
-    symbole: gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
-    """
-    try:
-        from matplotlib.collections import LineCollection, PolyCollection
-        from matplotlib.figure import Figure
-        from matplotlib.patches import Polygon as Umriss
-        from matplotlib.ticker import MaxNLocator, MultipleLocator
-    except ImportError as fehler:
-        raise ImportError(
-            'Karten brauchen matplotlib: pip install "raumakustik[karte]"'
-        ) from fehler
 
+def _pruefe_werte(flaeche, werte) -> np.ndarray:
     werte = np.asarray(werte, dtype=float)
     if werte.shape != (len(flaeche.punkte_m),):
         raise ValueError(
             f"Karte braucht genau einen Wert je Platz ({len(flaeche.punkte_m)}), "
             f"nicht die Form {werte.shape}"
         )
+    return werte
+
+
+def _male_karte(
+    achse, flaeche, werte, farben: Einfaerbung, mitte, spanne, stellen, quellen, raum, isolinien,
+    ziel, symbole,
+) -> str:  # fmt: skip
+    """Karte ohne Titel und Legende; Rueckgabe: Statistik als Unterzeile."""
+    from matplotlib.collections import LineCollection, PolyCollection
+    from matplotlib.patches import Polygon as Umriss
+    from matplotlib.ticker import MaxNLocator, MultipleLocator
+
     if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
         raise ValueError("Zielbereich braucht eine untere und eine groessere obere Grenze")
     zahlen = flaechenstatistik(werte, ziel)
-    e = f" {einheit}" if einheit else ""
-    farben = Einfaerbung(
-        werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
-        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100,
-    )  # fmt: skip
+    e = f" {farben.einheit}" if farben.einheit else ""
     grenzen, einfarbig = farben.grenzen, farben.einfarbig
-
-    # Ausschnitt in m, danach die Bildgroesse; Rand fuer Achsen, Titel und Legende
     lage = flaeche.lage_m
     zellecken = lage(flaeche.zellen_m)
-    orte = [flaeche.zellen_m.reshape(-1, 3)]
-    orte += [np.array([q.position_m for q in quellen.values()], dtype=float)] if quellen else []
-    orte += [f.ecken_m for f in raum.flaechen] if raum else []
-    orte = lage(np.concatenate(orte))
-    mitte, spanne = (orte.min(axis=0) + orte.max(axis=0)) / 2, np.ptp(orte, axis=0)
-    spanne = np.maximum(spanne * 1.08, spanne.max() * 0.25)
-    breite, hoehe = spanne * min(8 / spanne[0], 7 / spanne[1])
-    bild = Figure(figsize=(max(breite, 4) + 1.9, hoehe + 1.6), dpi=150, facecolor="white")
-    achse = bild.add_subplot()
-    achse.set_position(
-        [0.8 / bild.get_figwidth(), 0.65 / bild.get_figheight(),
-         max(breite, 4) / bild.get_figwidth(), hoehe / bild.get_figheight()]
-    )  # fmt: skip
-
     if raum:
         kanten = [lage(np.vstack([f.ecken_m, f.ecken_m[:1]])) for f in raum.flaechen]
         achse.add_collection(LineCollection(kanten, colors=_LINIE, linewidths=0.8, zorder=1))
@@ -351,18 +315,101 @@ def zeichne_karte(
             "; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert",
             anteil=anteil, bereich=bereich, e=e,
         )  # fmt: skip
-    if toleranzband is not None:
+    if farben.toleranzband is not None:
         anteil = np.count_nonzero(farben.im_band) / len(werte)
         unterzeile += uebersetze("; {anteil} % im Toleranzband", anteil=_dezimal(100 * anteil, 0))
     if zahlen.ohne_wert:
         unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
+    return unterzeile
+
+
+def zeichne_karte(
+    flaeche: Publikumsflaeche | Schnittraster,
+    werte,
+    pfad: str | Path,
+    titel: str,
+    einheit: str = "dB",
+    stufe: float = 3.0,
+    grenzen: Sequence[float] | None = None,
+    stellen: int = 1,
+    quellen: Mapping[str, Quelle] | None = None,
+    raum: Raum | None = None,
+    farbskala: Farbskala | str = STANDARD,
+    stufenlos: bool = False,
+    isolinien: bool | Sequence[float] = False,
+    ziel: Sequence[float] | None = None,
+    toleranzband: Toleranzband | None = None,
+    histogramm: bool = False,
+    symbole: Mapping[str, Symbol] | None = None,
+):
+    """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
+
+    flaeche: Publikumsflaeche in der Draufsicht oder Schnittebene (`Schnittebene.raster`). In
+        Schnittebenen endet die Skala oben am 98-%-Wert, sonst bestimmten sie die hohen Pegel
+        dicht vor den Lautsprechern. Quellen abseits der Ebene sind Kreise statt Punkte.
+    werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
+    stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens 8 Stufen nach
+        unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
+        Stufengrenzen, zum Vergleich mehrerer Karten.
+    stellen: Nachkommastellen in Legende und Statistik.
+    quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau mit Kreuzen.
+    farbskala: "blau", "viridis", "cividis", "turbo", "jet" oder eine eigene. Hat die eigene feste
+        Werte, bestimmt sie Bereich und Stufen; stufe, grenzen und stufenlos entfallen dann.
+    stufenlos: fliessende Farben zwischen der untersten und obersten Grenze.
+    isolinien: True fuer Linien an den Stufengrenzen, sonst die Werte der Linien. Sie verbinden die
+        Zellmitten und enden deshalb eine halbe Zelle vor dem Rand.
+    ziel: untere und obere Grenze des Zielbereichs, einseitig mit -inf oder inf. Plaetze ausserhalb
+        sind schraffiert, der Anteil im Ziel steht unter dem Titel.
+    toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
+        dem Titel. Auch zusammen mit ziel moeglich.
+    histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
+    symbole: gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
+    """
+    try:
+        from matplotlib.figure import Figure
+    except ImportError as fehler:
+        raise ImportError(
+            'Karten brauchen matplotlib: pip install "raumakustik[karte]"'
+        ) from fehler
+
+    werte = _pruefe_werte(flaeche, werte)
+    zahlen = flaechenstatistik(werte)
+    farben = Einfaerbung(
+        werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
+        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100,
+    )  # fmt: skip
+
+    # Rand fuer Achsen, Titel und Legende
+    mitte, spanne = _ausschnitt([(flaeche, quellen, raum)])
+    breite, hoehe = spanne * min(8 / spanne[0], 7 / spanne[1])
+    bild = Figure(figsize=(max(breite, 4) + 1.9, hoehe + 1.6), dpi=150, facecolor="white")
+    achse = bild.add_subplot()
+    achse.set_position(
+        [0.8 / bild.get_figwidth(), 0.65 / bild.get_figheight(),
+         max(breite, 4) / bild.get_figwidth(), hoehe / bild.get_figheight()]
+    )  # fmt: skip
+    unterzeile = _male_karte(
+        achse,
+        flaeche,
+        werte,
+        farben,
+        mitte,
+        spanne,
+        stellen,
+        quellen,
+        raum,
+        isolinien,
+        ziel,
+        symbole,
+    )
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
     legende = farben.zeichne_legende(achse, LEGENDE_INCH / max(breite, 4), -0.55 / hoehe)
     if histogramm:
-        streuung = _dezimal(zahlen.standardabweichung, stellen) + e
-        _zeichne_histogramm(legende, werte, grenzen, streuung, LEGENDE_INCH)
+        streuung = _dezimal(zahlen.standardabweichung, stellen)
+        streuung += f" {einheit}" if einheit else ""
+        _zeichne_histogramm(legende, werte, farben.grenzen, streuung, LEGENDE_INCH)
     bild.savefig(pfad, bbox_inches="tight")
 
 

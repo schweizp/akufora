@@ -9,6 +9,8 @@ from raumakustik import (
     Projekt,
     Publikumsflaeche,
     Quelle,
+    Schnittebene,
+    Sprachsituation,
     Toleranzband,
     flaechenstatistik,
     kennwerte,
@@ -260,3 +262,105 @@ def test_toleranzband(tmp_path):
     for angaben in ((90, -1, 1), (90, 0, 0), (np.nan,), (90, 1, 1, "rot")):
         with pytest.raises(ValueError):
             Toleranzband(*angaben)
+
+
+def drei_varianten():
+    """Direktschall; "Leiser" 3 dB unter "Leer", "Feiner" mit anderem Raster und Raum."""
+    leer = saal()
+    leiser = leer.variante("Leiser")
+    leiser.quellen = {n: replace(q, verstaerkung_db=-3) for n, q in leer.quellen.items()}
+    feiner = leer.variante(
+        "Feiner",
+        raum=quader(18, 8, 6, Material("Putz", 0.1, 0.2)),
+        publikum={"Parkett": Publikumsflaeche(PARKETT, raster_m=0.5)},
+    )
+    for p in (leer, leiser, feiner):
+        p.berechne("Direkt", "direktschall", "Parkett")
+    return leer, leiser, feiner
+
+
+def test_vergleich_mit_gemeinsamer_skala(tmp_path, monkeypatch):
+    pytest.importorskip("matplotlib")
+    from raumakustik import vergleich
+
+    gemalt = []
+    echt = vergleich._male_karte
+
+    def merke(achse, flaeche, werte, farben, mitte, spanne, *rest):
+        gemalt.append((werte, farben, spanne, farben.farben()))
+        return echt(achse, flaeche, werte, farben, mitte, spanne, *rest)
+
+    monkeypatch.setattr(vergleich, "_male_karte", merke)
+    leer, leiser, feiner = drei_varianten()
+    leer.zeichne_vergleich("Direkt", [leiser, feiner], tmp_path / "v.png", stufe=2.0)
+    assert (tmp_path / "v.png").stat().st_size > 10_000
+    assert len(gemalt) == 3
+    alle = np.concatenate([g[0] for g in gemalt])
+    for werte, farben, spanne, bunt in gemalt:
+        np.testing.assert_array_equal(farben.grenzen, gemalt[0][1].grenzen)
+        np.testing.assert_array_equal(spanne, gemalt[0][2])  # gleicher Massstab
+        np.testing.assert_array_equal(farben.werte, werte)
+        assert len(bunt) == len(werte)
+    assert gemalt[0][1].grenzen[-1] >= alle.max()
+    # Gleicher Wert, gleiche Farbe: Plaetze derselben Stufe in verschiedenen Karten
+    stufen = [np.digitize(g[0], g[1].grenzen) for g in gemalt]
+    for s in set(stufen[0]) & set(stufen[2]):
+        np.testing.assert_allclose(
+            np.asarray(gemalt[0][3])[stufen[0] == s][0], np.asarray(gemalt[2][3])[stufen[2] == s][0]
+        )
+
+
+def test_vergleichswerte_und_tabelle(tmp_path):
+    leer, leiser, feiner = drei_varianten()
+    werte = leer.vergleichswerte("Direkt", [leiser, feiner])
+    assert list(werte) == ["Leer", "Leiser", "Feiner"]
+    assert list(werte["Leer"]) == ["Pegel"]  # Direktschall hat keinen Nachhall
+    assert werte["Leer"]["Pegel"] == pytest.approx(leer.kartenwerte("Direkt").mean())
+    assert werte["Leiser"]["Pegel"] == pytest.approx(werte["Leer"]["Pegel"] - 3)
+
+    leer.exportiere_vergleich("Direkt", leiser, tmp_path / "v.csv")
+    kopf, erste, zweite = (tmp_path / "v.csv").read_text(encoding="utf-8-sig").splitlines()
+    assert kopf.split(";")[0] == "Variante" and kopf.endswith("Unterschied zu „Leer“")
+    assert erste.startswith("Leer;Summenpegel dB(A);") and erste.endswith(";0,00")
+    assert zweite.startswith("Leiser;") and zweite.endswith(";-3,00")
+
+
+def test_vergleich_mit_nachhall_und_schnitt(tmp_path):
+    pytest.importorskip("matplotlib")
+    leer = saal()
+    leer.schnitte = {"Mitte": Schnittebene(von_m=(0, 4), bis_m=(14, 4), raster_m=1.0)}
+    laut = leer.variante("Mit Lüftung")
+    laut.sprache = Sprachsituation([40.0] * 7)
+    angaben = dict(strahlen=1000, radius_m=0.5, dauer_s=0.5)
+    for p in (leer, laut):
+        p.berechne("Hall", flaeche="Parkett", **angaben)
+        p.berechne("Schnitt", "direktschall", schnitt="Mitte")
+    werte = leer.vergleichswerte("Hall", laut)
+    assert list(werte["Leer"]) == ["Pegel", "T30", "EDT", "C80", "D50", "STI"]
+    assert werte["Leer"]["C80"] == pytest.approx(werte["Mit Lüftung"]["C80"])
+    leer.zeichne_vergleich("Hall", laut, tmp_path / "s.svg", groesse="sti", spalten=1)
+    text = (tmp_path / "s.svg").read_text(encoding="utf-8")
+    assert "je Variante mit ihrem Sprachpegel" in text
+    leer.zeichne_vergleich("Schnitt", [laut], tmp_path / "q.png", tabelle=False)
+
+    anders = leer.variante("Kurz")
+    anders.berechne("Hall", flaeche="Parkett", **{**angaben, "strahlen": 500})
+    with pytest.warns(UserWarning, match="anderen Angaben.*strahlen"):
+        leer.vergleichswerte("Hall", anders)
+
+
+def test_vergleich_lehnt_unpassendes_ab(tmp_path):
+    leer, leiser, _ = drei_varianten()
+    with pytest.raises(ValueError, match="mindestens eine Variante"):
+        leer.vergleichswerte("Direkt", [])
+    with pytest.raises(ValueError, match="verschiedene Namen"):
+        leer.vergleichswerte("Direkt", leer)
+    with pytest.raises(ValueError, match="in 'Neu' nicht"):
+        leer.vergleichswerte("Direkt", leer.variante("Neu"))
+    spiegel = leer.variante("Spiegel")
+    spiegel.berechne("Direkt", flaeche="Parkett", strahlen=200, radius_m=0.5, dauer_s=0.1)
+    with pytest.raises(ValueError, match="anderem Verfahren"):
+        leer.vergleichswerte("Direkt", spiegel)
+    leiser.schalte_stumm("M")
+    with pytest.raises(ValueError, match="'Leiser' ist veraltet"):
+        leer.vergleichswerte("Direkt", leiser)
