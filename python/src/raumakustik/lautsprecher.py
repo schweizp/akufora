@@ -7,11 +7,13 @@ Pegel nicht senken. Die Phase gilt relativ zur Achse.
 
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 
+import h5py
 import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
-from raumakustik.baender import exakte_mittenfrequenzen
+from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import gleiche_punkte
 
@@ -19,6 +21,10 @@ RASTER_GRAD = 2.5
 RASTERFORM = (round(180 / RASTER_GRAD) + 1, round(360 / RASTER_GRAD))
 LUECKE_GRAD = 45.0  # groessere Luecken zwischen den Messpunkten geben eine Warnung
 ACHSE_GRAD = 5.0  # so weit darf die Messung "auf Achse" daneben liegen
+
+FORMAT = "raumakustik-lautsprecher"
+VERSION = 1
+_TEXTE = ("name", "lizenz", "herkunft", "hersteller", "originaldatei", "version", "importdatum")
 
 
 def einheitlich(komplex: np.ndarray) -> np.ndarray:
@@ -37,6 +43,11 @@ class Ballon:
         # Azimut 360 = 0 angehaengt; Betrag und Phasenfaktor (cos, sin) getrennt
         werte = np.concatenate([werte, werte[:, :1]], axis=1).astype(np.complex64)
         self._betrag, self._phase = np.abs(werte), einheitlich(werte)
+
+    @property
+    def werte(self) -> np.ndarray:
+        """Komplexe Rasterwerte in der Form wie bei `__init__`."""
+        return (self._betrag * self._phase)[:, :-1]
 
     def __call__(self, richtung: np.ndarray, frequenz_hz: np.ndarray) -> np.ndarray:
         x, y, z = np.asarray(richtung, dtype=float).T
@@ -83,6 +94,56 @@ class Lautsprecher:
         """Quelle an einem Ort; angaben: Ausrichtung, Verstaerkung usw. wie bei `Quelle`."""
         angaben = {"pegel_1m_db": self.pegel_1m_db, **angaben}
         return Quelle(position_m, richtcharakteristik=self.richtcharakteristik, **angaben)
+
+
+def speichere_lautsprecher(box: Lautsprecher, pfad: str | Path):
+    """Schreibt das eigene Format (HDF5).
+
+    Attribute: format, formatversion, die Textangaben und bereich_hz. Datensaetze: frequenz_hz (28
+    Nennfrequenzen), pegel_1m_db (28), betrag (relativ zur Achse) und phase_rad (Elevation, Azimut,
+    28) auf dem Raster von `Ballon`.
+    """
+    werte = box.richtcharakteristik.werte
+    with h5py.File(pfad, "w") as datei:
+        datei.attrs["format"], datei.attrs["formatversion"] = FORMAT, VERSION
+        for name in _TEXTE:
+            datei.attrs[name] = getattr(box, name)
+        datei.attrs["bereich_hz"] = box.bereich_hz
+        datei["frequenz_hz"] = np.array(TERZ_MITTENFREQUENZEN, dtype=float)
+        datei["pegel_1m_db"] = np.asarray(box.pegel_1m_db, dtype=float)
+        for name, feld in (("betrag", np.abs(werte)), ("phase_rad", np.angle(werte))):
+            datei.create_dataset(name, data=feld.astype(np.float32), compression="gzip")
+
+
+def _angaben(datei: h5py.File) -> dict:
+    if datei.attrs.get("format") != FORMAT:
+        raise ValueError(f"{datei.filename} ist keine Lautsprecherdatei von raumakustik")
+    if (version := datei.attrs["formatversion"]) > VERSION:
+        raise ValueError(f"Format {version} ist neuer als dieses Programm ({VERSION})")
+    angaben = {name: str(datei.attrs[name]) for name in _TEXTE}
+    unten, oben = datei.attrs["bereich_hz"]
+    return {**angaben, "bereich_hz": (float(unten), float(oben))}
+
+
+def lies_angaben(pfad: str | Path) -> dict:
+    """Nur die Angaben einer Lautsprecherdatei, ohne Messdaten."""
+    with h5py.File(pfad, "r") as datei:
+        return _angaben(datei)
+
+
+def lade_lautsprecher(pfad: str | Path) -> Lautsprecher:
+    """Liest das eigene Format, siehe `speichere_lautsprecher`."""
+    form = (*RASTERFORM, len(TERZ_MITTENFREQUENZEN))
+    with h5py.File(pfad, "r") as datei:
+        angaben = _angaben(datei)
+        for name, soll in (("pegel_1m_db", form[2:]), ("betrag", form), ("phase_rad", form)):
+            if name not in datei or datei[name].shape != soll:
+                raise ValueError(f"{pfad}: Datensatz {name} fehlt oder hat die falsche Form")
+        pegel, betrag, phase = (datei[n][()] for n in ("pegel_1m_db", "betrag", "phase_rad"))
+    if not all(np.all(np.isfinite(feld)) for feld in (pegel, betrag, phase)):
+        raise ValueError(f"{pfad}: Messdaten enthalten ungueltige Zahlen")
+    ballon = Ballon(betrag * np.exp(1j * phase))
+    return Lautsprecher(pegel_1m_db=pegel, richtcharakteristik=ballon, **angaben)
 
 
 def kartesisch(kugel: np.ndarray) -> np.ndarray:

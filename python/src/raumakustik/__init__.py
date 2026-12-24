@@ -2,6 +2,7 @@
 """Prototyp der Akustik-Simulation fuer Veranstaltungssaele (Ausbaustufe 1)."""
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
+from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.fdtd import schalldruck_wellen, terzpegel_wellen, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
@@ -36,6 +37,7 @@ from raumakustik.statistik import (
 )
 
 __all__ = [
+    "Benutzerdatenbank",
     "Eintrag",
     "EnergieZeitKurve",
     "Impulsantwort",
