@@ -11,4 +11,5 @@
 - [Publikumsflächen und Karten](publikum.md)
 - [Schnittebenen und Bassbereich](schnittebene.md)
 - [Diagramme je Hörplatz](diagramme.md)
+- [3D-Ansicht](ansicht.md)
 - Original des Pflichtenhefts (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ

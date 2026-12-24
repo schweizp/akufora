@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prototyp der Akustik-Simulation fuer Veranstaltungssaele (Ausbaustufe 1)."""
 
+from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.diagramm import (
@@ -113,6 +114,7 @@ __all__ = [
     "terzpegel_wellen",
     "wellenantwort",
     "wellenfeld",
+    "zeichne_ansicht",
     "zeichne_differenz",
     "zeichne_energie_zeit_kurve",
     "zeichne_frequenzgang",

@@ -38,6 +38,93 @@ def _grenzen(werte: np.ndarray, stufe: float, hoechster: float | None = None):
     return np.arange(unten, oben + 1) * stufe
 
 
+class Einfaerbung:
+    """Farben und Legende zu Werten in dB o. ae., gemeinsam fuer Karten und 3D-Ansicht.
+
+    Parameter wie bei `zeichne_karte`. oben_prozent: Anteil der Werte, die ohne eigene grenzen
+    unter dem oberen Ende der Skala liegen sollen.
+    """
+
+    def __init__(
+        self, werte, einheit="dB", stufe=3.0, grenzen=None, farbskala=STANDARD, stufenlos=False,
+        toleranzband=None, oben_prozent=100,
+    ):  # fmt: skip
+        self.einheit, self.toleranzband = einheit, toleranzband
+        if grenzen is None:
+            if stufe <= 0:
+                raise ValueError("Stufe muss groesser 0 sein")
+            endlich = werte[np.isfinite(werte)]
+            grenzen = _grenzen(endlich, stufe, np.percentile(endlich, oben_prozent))
+        else:
+            grenzen = np.asarray(grenzen, dtype=float)
+            if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
+                raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
+        e = f" {einheit}" if einheit else ""
+        self.einfarbig = []  # (Auswahl, Farbe, Text der Legende)
+        if toleranzband is not None:
+            unten, oben = toleranzband.grenzen
+            von, bis = (_dezimal(g, _stellen(np.array([g]))) for g in (unten, oben))
+            # Rundungsfehler an den Grenzen (90 + 0,1 + ...) sollen nicht zaehlen
+            klein, gross = werte < unten - 1e-9, werte > oben + 1e-9
+            self.im_band = ~klein & ~gross & ~np.isnan(werte)
+            self.einfarbig = [
+                (self.im_band, toleranzband.farbe, f"{von} bis {bis}{e}"),
+                (klein, toleranzband.farbe_unter, f"unter {von}{e}"),
+                (gross, toleranzband.farbe_ueber, f"über {bis}{e}"),
+            ]
+            self.einfarbig = [x for x in self.einfarbig if x[1] is not None]
+        # Werte mit eigener Farbe brauchen keinen Pfeil am Farbbalken
+        skaliert = werte.copy()
+        for auswahl, _, _ in self.einfarbig:
+            skaliert[auswahl] = np.nan
+        self.tabelle, self.norm, self.grenzen, self.pfeile = farbzuordnung(
+            farbskala, grenzen, skaliert, stufenlos, _OHNE_WERT
+        )
+        self.werte = werte
+
+    def farben(self) -> np.ndarray:
+        """RGB (P, 3) von 0 bis 1 je Wert."""
+        werte = np.where(np.isneginf(self.werte), -1e300, self.werte)
+        farben = self.tabelle(self.norm(np.ma.masked_invalid(werte)))[:, :3]
+        from matplotlib.colors import to_rgb
+
+        for auswahl, farbe, _ in self.einfarbig:
+            farben[auswahl] = to_rgb(farbe)
+        return farben
+
+    def zeichne_legende(self, achse, breite: float, band_y: float):
+        """Farbbalken rechts neben der Achse, Toleranzband darunter; Masse relativ zur Achse."""
+        from matplotlib.cm import ScalarMappable
+        from matplotlib.patches import Patch
+
+        grenzen = self.grenzen
+        kasten = achse.inset_axes([1.03, 0, breite, 1])
+        legende = achse.figure.colorbar(
+            ScalarMappable(self.norm, self.tabelle), cax=kasten, ticks=grenzen, extend=self.pfeile
+        )
+        legende.outline.set_visible(False)
+        legende.ax.set_title(self.einheit, color=_NEBENTEXT, fontsize=9, loc="left")
+        legende.ax.set_yticklabels([_dezimal(g, _stellen(grenzen)) for g in grenzen])
+        legende.ax.tick_params(colors=_NEBENTEXT, labelsize=8, length=0)
+        if self.einfarbig:
+            # Auf dem Farbbalken und mit genauen Grenzen unter der Karte
+            band = self.toleranzband
+            unten, oben = band.grenzen
+            for (von, bis), farbe in (
+                ((unten, oben), band.farbe),
+                ((-np.inf, unten), band.farbe_unter),
+                ((oben, np.inf), band.farbe_ueber),
+            ):
+                von, bis = max(von, grenzen[0]), min(bis, grenzen[-1])
+                if farbe is not None and von < bis:
+                    legende.ax.axhspan(von, bis, color=farbe, linewidth=0, zorder=5)
+            achse.legend(
+                handles=[Patch(color=farbe, label=text) for _, farbe, text in self.einfarbig],
+                loc="upper left", bbox_to_anchor=(0, band_y), ncols=3, frameon=False,
+                borderaxespad=0, fontsize=9, labelcolor=_NEBENTEXT, handlelength=1.2,
+            )  # fmt: skip
+
+
 def zeichne_karte(
     flaeche: Publikumsflaeche | Schnittraster,
     werte,
@@ -79,7 +166,6 @@ def zeichne_karte(
     try:
         from matplotlib.collections import LineCollection, PolyCollection
         from matplotlib.figure import Figure
-        from matplotlib.patches import Patch
         from matplotlib.patches import Polygon as Umriss
         from matplotlib.ticker import MaxNLocator, MultipleLocator
     except ImportError as fehler:
@@ -96,38 +182,12 @@ def zeichne_karte(
     if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
         raise ValueError("Zielbereich braucht eine untere und eine groessere obere Grenze")
     zahlen = flaechenstatistik(werte, ziel)
-    if grenzen is None:
-        if stufe <= 0:
-            raise ValueError("Stufe muss groesser 0 sein")
-        endlich = werte[np.isfinite(werte)]
-        im_schnitt = isinstance(flaeche, Schnittraster)
-        hoechster = np.percentile(endlich, 98) if im_schnitt else endlich.max()
-        grenzen = _grenzen(endlich, stufe, hoechster)
-    else:
-        grenzen = np.asarray(grenzen, dtype=float)
-        if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
-            raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
     e = f" {einheit}" if einheit else ""
-    einfarbig = []  # (Auswahl, Farbe, Text der Legende)
-    if toleranzband is not None:
-        unten, oben = toleranzband.grenzen
-        von, bis = (_dezimal(g, _stellen(np.array([g]))) for g in (unten, oben))
-        # Rundungsfehler an den Grenzen (90 + 0,1 + ...) sollen nicht zaehlen
-        klein, gross = werte < unten - 1e-9, werte > oben + 1e-9
-        im_band = ~klein & ~gross & ~np.isnan(werte)
-        einfarbig = [
-            (im_band, toleranzband.farbe, f"{von} bis {bis}{e}"),
-            (klein, toleranzband.farbe_unter, f"unter {von}{e}"),
-            (gross, toleranzband.farbe_ueber, f"über {bis}{e}"),
-        ]
-        einfarbig = [x for x in einfarbig if x[1] is not None]
-    # Werte mit eigener Farbe brauchen keinen Pfeil am Farbbalken
-    skaliert = werte.copy()
-    for auswahl, _, _ in einfarbig:
-        skaliert[auswahl] = np.nan
-    farben, norm, grenzen, pfeile = farbzuordnung(
-        farbskala, grenzen, skaliert, stufenlos, _OHNE_WERT
-    )
+    farben = Einfaerbung(
+        werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
+        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100,
+    )  # fmt: skip
+    grenzen, einfarbig = farben.grenzen, farben.einfarbig
 
     # Ausschnitt in m, danach die Bildgroesse; Rand fuer Achsen, Titel und Legende
     lage = flaeche.lage_m
@@ -152,7 +212,7 @@ def zeichne_karte(
     zellen = PolyCollection(
         zellecken,
         array=np.ma.masked_invalid(np.where(np.isneginf(werte), -1e300, werte)),
-        cmap=farben, norm=norm, edgecolors="face", linewidths=0.3, zorder=2,
+        cmap=farben.tabelle, norm=farben.norm, edgecolors="face", linewidths=0.3, zorder=2,
     )  # fmt: skip
     achse.add_collection(zellen)
     flaechig = [
@@ -234,34 +294,14 @@ def zeichne_karte(
         anteil = _dezimal(100 * zahlen.anteil_im_ziel, 0)
         unterzeile += f"; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert"
     if toleranzband is not None:
-        anteil = np.count_nonzero(im_band) / len(werte)
+        anteil = np.count_nonzero(farben.im_band) / len(werte)
         unterzeile += f"; {_dezimal(100 * anteil, 0)} % im Toleranzband"
     if zahlen.ohne_wert:
         unterzeile += f"; {zahlen.ohne_wert} Plätze ohne Wert"
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
-    kasten = achse.inset_axes([1.03, 0, 0.18 / max(breite, 4), 1])
-    legende = bild.colorbar(zellen, cax=kasten, ticks=grenzen, extend=pfeile)
-    legende.outline.set_visible(False)
-    legende.ax.set_title(einheit, color=_NEBENTEXT, fontsize=9, loc="left")
-    legende.ax.set_yticklabels([_dezimal(g, _stellen(grenzen)) for g in grenzen])
-    legende.ax.tick_params(colors=_NEBENTEXT, labelsize=8, length=0)
-    if einfarbig:
-        # Auf dem Farbbalken und mit genauen Grenzen unter der Karte
-        for (von, bis), farbe in (
-            ((unten, oben), toleranzband.farbe),
-            ((-np.inf, unten), toleranzband.farbe_unter),
-            ((oben, np.inf), toleranzband.farbe_ueber),
-        ):
-            von, bis = max(von, grenzen[0]), min(bis, grenzen[-1])
-            if farbe is not None and von < bis:
-                legende.ax.axhspan(von, bis, color=farbe, linewidth=0, zorder=5)
-        achse.legend(
-            handles=[Patch(color=farbe, label=text) for _, farbe, text in einfarbig],
-            loc="upper left", bbox_to_anchor=(0, -0.55 / hoehe), ncols=3, frameon=False,
-            borderaxespad=0, fontsize=9, labelcolor=_NEBENTEXT, handlelength=1.2,
-        )  # fmt: skip
+    farben.zeichne_legende(achse, 0.18 / max(breite, 4), -0.55 / hoehe)
     bild.savefig(pfad, bbox_inches="tight")
 
 

@@ -25,6 +25,7 @@ from weakref import WeakKeyDictionary
 import h5py
 import numpy as np
 
+from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import oktavenergie, oktavmitten
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
 from raumakustik.diagramm import (
@@ -328,6 +329,66 @@ class Projekt:
             titel,
             **{"quellen": self.aktive_quellen(), "raum": self.raum, **angaben},
         )
+
+    def zeichne_ansicht(
+        self,
+        pfad: str | Path,
+        ergebnisse: str | Sequence[str] = (),
+        groesse: Callable | None = None,
+        von_platz: str | None = None,
+        plaetze: bool = False,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        **angaben,
+    ):
+        """3D-Ansicht des Raums mit aktiven Quellen und Karten.
+
+        ergebnisse: Namen von Ergebnissen auf Publikumsflaechen oder Schnittebenen; alle teilen
+            eine Farbskala. Uebrige Publikumsflaechen erscheinen als Umriss.
+        groesse: wie bei `zeichne_differenz`, ohne Angabe der Summenpegel wie bei `zeichne_karte`.
+        von_platz: Blick von diesem Hoerplatz, ohne blickziel_m zur Mitte der aktiven Quellen.
+        plaetze: Hoerplaetze einzeichnen. farbskala: wie bei `zeichne_karte`.
+        angaben: ansicht, ohne, ziellinien, stufe usw. wie bei `ansicht.zeichne_ansicht`.
+        """
+        if self.raum is None:
+            raise ValueError("Eine 3D-Ansicht braucht einen Raum")
+        quellen = self.aktive_quellen()
+        ergebnisse = [ergebnisse] if isinstance(ergebnisse, str) else list(ergebnisse)
+        flaechen, was, belegt = [], set(), set()
+        for name in ergebnisse:
+            e = self._kartenergebnis(name)
+            ort = (e.flaeche, e.schnitt)
+            if ort in belegt:
+                raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
+            belegt.add(ort)
+            if groesse is None:
+                werte, text = _summenpegel(e)
+                was.add(text)
+            else:
+                werte = groesse(e.daten)
+            flaechen.append((self._ort(*ort), werte))
+        if len(was) > 1:
+            raise ValueError(f"Ergebnisse passen nicht zusammen: {'; '.join(sorted(was))}")
+        flaechen += [(p, None) for n, p in self.publikum.items() if (n, "") not in belegt]
+        if von_platz is not None:
+            if von_platz not in self.punkte_m:
+                raise ValueError(f"Hoerplatz '{von_platz}' gibt es nicht")
+            angaben["auge_m"] = self.punkte_m[von_platz]
+            if "blickziel_m" not in angaben:
+                if not quellen:
+                    raise ValueError("Ohne aktive Quelle braucht der Blick ein blickziel_m")
+                angaben["blickziel_m"] = np.mean([q.position_m for q in quellen.values()], axis=0)
+        if titel is None:
+            titel = self.name if von_platz is None else f"{self.name}: Blick von {von_platz}"
+        if ergebnisse and groesse is None:
+            angaben.setdefault("unterzeile", f"{', '.join(ergebnisse)}: {was.pop()}")
+        if ergebnisse:
+            angaben["farbskala"] = self._farbskala(farbskala)
+        zeichne_ansicht(
+            self.raum, pfad, titel, flaechen, quellen,
+            {n: p for n, p in self.punkte_m.items() if n != von_platz} if plaetze else None,
+            **angaben,
+        )  # fmt: skip
 
     def _kartenergebnis(self, name: str) -> Ergebnis:
         e = self.ergebnisse[name]
