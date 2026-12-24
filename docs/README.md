@@ -2,7 +2,7 @@
 
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Validierung mit gemessenen Räumen](validierung.md)
-- [Raummodelle importieren: OBJ, SketchUp und IFC](import-raummodelle.md)
+- [Raummodelle importieren: OBJ, glTF, DXF, SketchUp und IFC](import-raummodelle.md)
 - [Säle ohne 3D-Modell bauen](baukasten.md)
 - [Materialdatenbank](materialien.md)
 - [Lautsprecherdaten importieren: SOFA und CSV](import-lautsprecher.md)

@@ -47,6 +47,24 @@ def y_nach_z(punkte: np.ndarray) -> np.ndarray:
     return punkte[:, [0, 2, 1]] * [1, -1, 1]
 
 
+def vereine_seiten(punkte, flaechen: list[list[int]], stoffe: list[str], namen: list[str]):
+    """Doppelt gezeichnete Flaechen zusammengefasst, Stoffe als (vorn, hinten) fuer `baue_raum`.
+
+    Manche Programme schreiben Vorder- und Rueckseite als zwei Flaechen an derselben Stelle.
+    """
+    ecken = gleiche_punkte(punkte, FANG_IMPORT_M)
+    erste: dict[frozenset, int] = {}
+    ergebnis: list[list] = []
+    for folge, stoff, name in zip(flaechen, stoffe, namen, strict=True):
+        nummern = ecken[folge].tolist()
+        i = erste.setdefault(frozenset(nummern), len(ergebnis))
+        if i == len(ergebnis):
+            ergebnis.append([folge, (stoff, stoff), name, _ab_kleinster(nummern)])
+        elif _ab_kleinster(nummern) != ergebnis[i][3]:
+            ergebnis[i][1] = (ergebnis[i][1][0], stoff)
+    return tuple([e[k] for e in ergebnis] for k in range(3))
+
+
 def baue_raum(
     punkte: np.ndarray,
     flaechen: list[list[int]],

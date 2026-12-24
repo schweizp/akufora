@@ -42,6 +42,8 @@ Die Zahlen für die Materialien sind Beispiele, echte stehen in der
   der zweiten Ecke. Bei `rechteck` ist das die Seite mit dem kleinsten y, danach geht es reihum weiter.
 - `rechteck(x, y, laenge, breite, drehung_grad)` ist eine Abkürzung. Jede andere Form ist eine Liste von
   Ecken `[(x, y), …]`. Runde Wände mit kurzen geraden Stücken annähern.
+- Gibt es einen CAD-Plan, liefert `dxf_grundrisse` die Ecken, siehe
+  [Grundrisse aus DXF](import-raummodelle.md#grundrisse-aus-einem-2d-plan).
 - Winkel (`richtung_grad`): 0 ist die x-Achse, 90 die y-Achse. Beim Dach ist es die Richtung quer zum First,
   bei Rang und Tribüne die Richtung, in der sie ansteigen.
 

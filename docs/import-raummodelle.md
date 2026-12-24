@@ -92,6 +92,69 @@ meldet `Raum.pruefe` je drei offene Kanten. Ein echter Saal und Dateien aus Arch
 fehlen noch. Für den Test das Modell `Duplex_A` nach `ifc/Duplex_A.ifc` im Ordner von
 `RAUMAKUSTIK_DATEN` legen.
 
+## glTF-Dateien (.glb, .gltf)
+
+```python
+from raumakustik import lade_gltf
+
+raum = lade_gltf("saal.glb", {"Putz": Material("Putz", 0.03), "": Material("ohne", 0.1)}, ohne=["Stühle"])
+```
+
+- Kein zusätzliches Paket nötig. glTF misst immer in Metern mit y nach oben, der Import dreht das Modell.
+  Hält sich ein Programm nicht daran, hilft `einheit_m`.
+- `ohne` lässt Objekte (samt Unterobjekten) oder Materialien weg, etwa Möbel.
+- Dateien mit Draco- oder Meshopt-Kompression werden abgelehnt; im 3D-Programm ohne Kompression
+  exportieren.
+- Ein eigener [3D-Export](export-gltf.md) lässt sich wieder einlesen. Lautsprecher und Hörplätze dabei
+  mit `ohne` weglassen, Karten am besten gar nicht erst mit exportieren.
+- Schön anzusehende Modelle aus Spielen oder Visualisierungen taugen selten zum Rechnen: Sie haben
+  Hunderttausende Dreiecke und keine geschlossene Hülle.
+
+## DXF-Dateien aus CAD-Programmen (optional)
+
+```
+pip install -e "./python[dxf]"
+```
+
+```python
+from raumakustik import lade_dxf
+
+raum = lade_dxf("saal.dxf", {"WAENDE": Material("Putz", 0.03), "BODEN": Material("Parkett", 0.07)})
+```
+
+Das Lesen übernimmt [ezdxf](https://ezdxf.mozman.at/) (MIT).
+
+- **Material:** Es zählt der Layer. Objekte eines Blocks auf Layer 0 gehören zum Layer, auf dem der Block
+  eingefügt ist. Ausgeschaltete und gefrorene Layer bleiben weg, weitere über `ohne`.
+- **Einheit:** Sie kommt aus der Datei. Fehlt sie dort, `einheit_m` angeben, z. B. `0.001` bei Millimetern.
+- **Gelesen werden** 3D-Flächen (3DFACE), Netze (Polyface, Polygonnetz, MESH) und Linien oder Linienzüge
+  mit Objekthöhe.
+- **Volumenkörper** (3DSOLID, REGION, Flächen) stehen in DXF nur verschlüsselt, eine Warnung nennt sie. Im
+  CAD-Programm vorher in Netze umwandeln, in AutoCAD etwa mit `_MESHSMOOTH`.
+- DWG-Dateien vorher im CAD-Programm als DXF speichern.
+
+### Grundrisse aus einem 2D-Plan
+
+Die meisten CAD-Pläne sind zweidimensional. Geschlossene Linienzüge daraus passen direkt in den
+[Baukasten](baukasten.md):
+
+```python
+from raumakustik import Saal, dxf_grundrisse
+
+plaene = dxf_grundrisse("grundriss.dxf")     # {"SAAL": [Ecken, …], "STUETZEN": [Ecken, …]} in Metern
+saal = Saal(plaene["SAAL"][0], 6, boden=parkett, waende=putz, decke=decke)
+for nr, ecken in enumerate(plaene["STUETZEN"]):
+    saal.koerper(f"Stütze {nr}", ecken, 0, 7, beton)
+```
+
+Je Layer kommt der größte Linienzug zuerst. Bögen werden zu geraden Stücken (`abweichung_m`, voreingestellt
+5 cm). Wände aus einzelnen Linien ergeben keinen Grundriss: Im CAD-Programm vorher die Innenkontur als
+geschlossene Polylinie nachzeichnen.
+
+Geprüft: Die BRAS-Räume CR2 bis CR4, mit unserem Export bzw. ezdxf als glTF und DXF geschrieben und wieder
+gelesen, haben dieselben Materialflächen wie über OBJ (Abweichung höchstens 0,05 m²). Dazu kommen kleine
+Beispieldateien von Khronos für glTF. Dateien direkt aus AutoCAD, Vectorworks oder Blender fehlen noch.
+
 ## Export aus SketchUp als OBJ
 
 Datei > Exportieren > 3D-Modell > OBJ, dann unter „Optionen“:
