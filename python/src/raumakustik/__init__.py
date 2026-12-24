@@ -3,6 +3,13 @@
 
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
+from raumakustik.diagramm import (
+    zeichne_energie_zeit_kurve,
+    zeichne_frequenzgang,
+    zeichne_impulsantwort,
+    zeichne_nachhallzeit,
+    zeichne_reflektogramm,
+)
 from raumakustik.direktschall import Quelle, kugel, niere, schalldruck, summenpegel, terzpegel
 from raumakustik.farbskala import Farbskala, Toleranzband
 from raumakustik.fdtd import (
@@ -107,6 +114,11 @@ __all__ = [
     "wellenantwort",
     "wellenfeld",
     "zeichne_differenz",
+    "zeichne_energie_zeit_kurve",
+    "zeichne_frequenzgang",
+    "zeichne_impulsantwort",
     "zeichne_karte",
+    "zeichne_nachhallzeit",
+    "zeichne_reflektogramm",
 ]
 __version__ = "0.1.0"

@@ -25,7 +25,15 @@ from weakref import WeakKeyDictionary
 import h5py
 import numpy as np
 
+from raumakustik.baender import oktavenergie, oktavmitten
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
+from raumakustik.diagramm import (
+    zeichne_energie_zeit_kurve,
+    zeichne_frequenzgang,
+    zeichne_impulsantwort,
+    zeichne_nachhallzeit,
+    zeichne_reflektogramm,
+)
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
 from raumakustik.farbskala import VORDEFINIERT, Farbskala
 from raumakustik.farbskala import als_json as farbskala_als_json
@@ -34,13 +42,14 @@ from raumakustik.filter import filter_als_json, filter_aus_json
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
 from raumakustik.karte import zeichne_differenz, zeichne_karte
+from raumakustik.kennwerte import kennwerte
 from raumakustik.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import eintrag_als_json, eintrag_aus_json
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.schnitt import Schnittebene, Schnittraster
-from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
+from raumakustik.spiegelquellen import reflektogramm, terzpegel_mit_reflexionen
 
 FORMAT = "raumakustik-projekt"
 VERSION = 1
@@ -65,6 +74,12 @@ _VERFAHREN = {
     "wellen": (wellenfeld, Wellenfeld),
     "energie_zeit_kurve": (energie_zeit_kurve, EnergieZeitKurve),
     "impulsantwort": (breitband_impulsantwort, Impulsantwort),
+}
+_DIAGRAMME = {
+    "frequenzgang": "Frequenzgang",
+    "nachhallzeit": "Nachhallzeit",
+    "energie_zeit_kurve": "Energie-Zeit-Kurve",
+    "impulsantwort": "Impulsantwort",
 }
 _QUELLENWERTE = (
     "azimut_grad", "elevation_grad", "rollen_grad", "verstaerkung_db", "verzoegerung_s",
@@ -320,9 +335,128 @@ class Projekt:
             raise ValueError(
                 f"Ergebnis '{name}' gilt nicht fuer eine Publikumsflaeche oder Schnittebene"
             )
+        self._pruefe_aktuell(name)
+        return e
+
+    def _pruefe_aktuell(self, name: str):
         if not self.ist_aktuell(name):
             raise ValueError(f"Ergebnis '{name}' in '{self.name}' ist veraltet, neu berechnen")
-        return e
+
+    def zeichne_diagramm(
+        self,
+        ergebnis: str,
+        pfad: str | Path,
+        art: str = "frequenzgang",
+        plaetze: str | int | Sequence[str | int] | None = None,
+        aufloesung: str | None = None,
+        titel: str | None = None,
+        **angaben,
+    ):
+        """Diagramm zu einem oder mehreren Plaetzen eines Ergebnisses.
+
+        art: "frequenzgang" (jedes Ergebnis), "nachhallzeit" (ein Platz: T30, T20 und EDT; mehrere:
+            T30), "energie_zeit_kurve" (ein Platz) oder "impulsantwort" (ein Platz). Nachhallzeit
+            und Energie-Zeit-Kurve gehen mit den Verfahren "energie_zeit_kurve" und
+            "impulsantwort".
+        plaetze: Namen der Hoerplaetze, bei Publikumsflaechen und Schnittebenen Nummern der
+            Rasterplaetze ab 0; ohne Angabe alle.
+        aufloesung: "terz", "oktave" oder beim Frequenzgang einer Impulsantwort "fein" (dort
+            Standard, 1/12 Oktave).
+        angaben: weitere Parameter der Zeichenfunktion, siehe `diagramm`.
+        """
+        e = self.ergebnisse[ergebnis]
+        self._pruefe_aktuell(ergebnis)
+        nummern = self._platznummern(e, plaetze)
+        einer = next(iter(nummern)) if len(nummern) == 1 else None
+        daten = e.daten
+        if art not in _DIAGRAMME:
+            raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_DIAGRAMME)}")
+        titel = titel or f"{_DIAGRAMME[art]}: {f'{einer}, ' if einer else ''}{ergebnis}"
+        if art in {"impulsantwort", "energie_zeit_kurve"}:
+            if einer is None:
+                raise ValueError(f"Diagramm '{art}' zeigt genau einen Platz, plaetze angeben")
+            if aufloesung is not None:
+                raise ValueError(f"Diagramm '{art}' hat keine aufloesung")
+            if art == "impulsantwort":
+                if not isinstance(daten, Impulsantwort):
+                    raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+                zeichne_impulsantwort(daten, pfad, titel, nummern[einer], **angaben)
+            else:
+                kurve = _energiekurve(daten, list(nummern.values()))
+                zeichne_energie_zeit_kurve(kurve, pfad, titel, **angaben)
+            return
+        fein = art == "frequenzgang" and isinstance(daten, Impulsantwort)
+        aufloesung = aufloesung or ("fein" if fein else "terz")
+        if aufloesung not in {"terz", "oktave", *(["fein"] if fein else [])}:
+            raise ValueError(f"Aufloesung '{aufloesung}' gibt es hier nicht")
+        if art == "frequenzgang":
+            daten = _auswahl(daten, list(nummern.values()))
+            if aufloesung == "fein":
+                f, pegel = daten.pegel_db()
+                kurven = {name: (f, p) for name, p in zip(nummern, pegel, strict=True)}
+            else:
+                kurven = dict(zip(nummern, daten.terzpegel_db(), strict=True))
+            if aufloesung == "oktave":
+                kurven = {name: _oktavpegel(p) for name, p in kurven.items()}
+            if einer is not None and "unterzeile" not in angaben:
+                summe, was = _summenpegel(replace(e, daten=daten))
+                angaben["unterzeile"] = f"{was}: {summe[0]:.1f} dB".replace(".", ",")
+            zeichne_frequenzgang(kurven, pfad, titel, **angaben)
+            return
+        kurve = _energiekurve(daten, list(nummern.values()))
+        if aufloesung == "oktave":
+            kurve = replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2))
+        k = kennwerte(kurve)
+        if einer is not None:
+            kurven = {"T30": k.t30_s[0], "T20": k.t20_s[0], "EDT": k.edt_s[0]}
+        else:
+            kurven = dict(zip(nummern, k.t30_s, strict=True))
+            angaben = {"unterzeile": "T30", **angaben}
+        if aufloesung == "oktave":
+            kurven = {name: (oktavmitten(), werte) for name, werte in kurven.items()}
+        zeichne_nachhallzeit(kurven, pfad, titel, **angaben)
+
+    def _platznummern(self, e: Ergebnis, plaetze) -> dict[str, int]:
+        """Name und Nummer der gewaehlten Plaetze eines Ergebnisses."""
+        anzahl = len(next(iter(vars(e.daten).values())))
+        if plaetze is None:
+            plaetze = e.punkte or range(anzahl)
+        elif isinstance(plaetze, str | int):
+            plaetze = [plaetze]
+        nummern = {}
+        for platz in plaetze:
+            if platz in e.punkte:
+                nummern[platz] = e.punkte.index(platz)
+            elif not e.punkte and not isinstance(platz, str) and 0 <= platz < anzahl:
+                nummern[f"{e.flaeche or e.schnitt}, Platz {platz}"] = int(platz)
+            else:
+                raise ValueError(f"Platz '{platz}' gibt es in diesem Ergebnis nicht")
+        if not nummern:
+            raise ValueError("Mindestens ein Platz noetig")
+        return nummern
+
+    def zeichne_reflektogramm(
+        self, platz: str, pfad: str | Path, ordnung: int = 2, titel: str | None = None, **angaben
+    ):
+        """Direktschall und Reflexionen aller aktiven Quellen am Hoerplatz, sofort berechnet.
+
+        ordnung: hoechste Ordnung der Spiegelquellen.
+        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`.
+        """
+        if self.raum is None:
+            raise ValueError("Ein Reflektogramm braucht einen Raum")
+        if platz not in self.punkte_m:
+            raise ValueError(f"Hoerplatz '{platz}' gibt es nicht")
+        zeichne_reflektogramm(
+            {
+                name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
+                for name, q in self.aktive_quellen().items()
+            },
+            pfad,
+            titel or f"Reflektogramm: {platz}",
+            raum=self.raum,
+            **angaben,
+        )
 
     def _farbskala(self, wahl: Farbskala | str | None) -> Farbskala | str:
         if isinstance(wahl, Farbskala):
@@ -517,9 +651,27 @@ def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
     if isinstance(e.daten, Wellenfeld):
         bis = f"{e.angaben['f_max_hz']:g}".replace(".", ",")
         return e.daten.basspegel_db(), f"Summenpegel unbewertet, 20 bis {bis} Hz"
-    if not hasattr(e.daten, "terzpegel_db"):
-        raise ValueError("Impulsantworten haben keinen Terzpegel, Werte selbst angeben")
     return summenpegel(e.daten.terzpegel_db(), "A"), "Summenpegel dB(A), 20 Hz bis 10 kHz"
+
+
+def _auswahl(daten, nummern: list[int]):
+    """Dieselben Daten nur fuer die gewaehlten Plaetze; Felder je Platz haben den Platz vorn."""
+    je_platz = {"pegel_db", "einzelpegel_db", "energie_pa2", "beginn_s", "druck_pa"}
+    return replace(daten, **{k: w[nummern] for k, w in vars(daten).items() if k in je_platz})
+
+
+def _energiekurve(daten, nummern: list[int]) -> EnergieZeitKurve:
+    if not isinstance(daten, EnergieZeitKurve | Impulsantwort):
+        raise ValueError(
+            'Das Diagramm braucht ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
+        )
+    daten = _auswahl(daten, nummern)
+    return daten.energie_zeit_kurve() if isinstance(daten, Impulsantwort) else daten
+
+
+def _oktavpegel(terzpegel_db: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    with np.errstate(divide="ignore"):
+        return oktavmitten(), 10 * np.log10(oktavenergie(10 ** (terzpegel_db / 10)))
 
 
 def _zahlen(wert) -> float | list[float]:

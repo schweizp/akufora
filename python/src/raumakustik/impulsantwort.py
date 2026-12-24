@@ -16,7 +16,7 @@ Grenze: Die FDTD bildet Richtcharakteristiken bis zum Quadrupol ab, siehe `schal
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -24,16 +24,18 @@ from scipy.fft import irfft, next_fast_len, rfft
 from scipy.io import wavfile
 
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
-from raumakustik.direktschall import Quelle, _pruefe
+from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from raumakustik.fdtd import schalldruck_wellen
 from raumakustik.filter import frequenzgang
 from raumakustik.geometrie import Raum
 from raumakustik.luft import Luft
+from raumakustik.messung import kurve_aus_impulsantworten
 from raumakustik.raytracing import EnergieZeitKurve, _dauer, energie_zeit_kurve
 from raumakustik.spiegelquellen import _anteile
 
 HOCHPASS_HZ = 10.0  # Butterworth 2. Ordnung: -0,3 dB bei 20 Hz, unter -0,1 dB ab 26 Hz
 UEBERGANG = 10.0 ** (0.1)  # Breite des Uebergangs zur Geometrie: eine Terz
+DYNAMIK_DB = 90.0  # leisere Zeitschritte der Energie-Zeit-Kurve gelten als leer
 AUSLAUF_S = 0.2  # Reserve hinter dem Ende gegen Ueberlappung in der FFT
 
 
@@ -44,6 +46,55 @@ class Impulsantwort:
     druck_pa: np.ndarray
     abtastrate_hz: int
     f_max_wellen_hz: float
+
+    def terzpegel_db(self) -> np.ndarray:
+        """Wie `EnergieZeitKurve.terzpegel_db`; -inf fuer Terzen ueber der halben Abtastrate."""
+        with np.errstate(divide="ignore"):
+            energie = self._bandmittel(*bandgrenzen(exakte_mittenfrequenzen()))
+            return 10 * np.log10(energie / P_BEZUG_PA**2)
+
+    def pegel_db(self, breite_oktaven: float = 1 / 12) -> tuple[np.ndarray, np.ndarray]:
+        """Frequenzgang: Frequenzen in Hz (F,) und Pegel in dB re 20 uPa (P, F), 20 Hz bis 10 kHz.
+
+        Energetisch gemittelt ueber breite_oktaven, vier Werte je Breite. Je schmaler, desto
+        deutlicher erscheinen Kammfilter und Raummoden.
+        """
+        if breite_oktaven <= 0:
+            raise ValueError("breite_oktaven muss groesser 0 sein")
+        rand = 2 ** (breite_oktaven / 2)
+        bis = min(10_000.0, self.abtastrate_hz / 2 / rand)
+        f = np.geomspace(20, bis, int(np.ceil(np.log2(bis / 20) * 4 / breite_oktaven)) + 1)
+        with np.errstate(divide="ignore"):
+            energie = self._bandmittel(f / rand, f * rand)
+            return f, 10 * np.log10(energie / P_BEZUG_PA**2)
+
+    def energie_zeit_kurve(self, aufloesung_s: float = 1e-3) -> EnergieZeitKurve:
+        """Energie je Terz und Zeitschritt, etwa fuer `kennwerte`; Summe wie `terzpegel_db`."""
+        kurve = kurve_aus_impulsantworten(
+            self.druck_pa, self.abtastrate_hz, aufloesung_s, rauschen=False
+        )
+        energie = kurve.energie_pa2
+        # Numerischer Restschall klingt nicht ab und machte die Nachhallzeit unauswertbar
+        energie[energie < energie.max(axis=1, keepdims=True) * 10 ** (-DYNAMIK_DB / 10)] = 0
+        gesamt = energie.sum(axis=1)
+        soll = P_BEZUG_PA**2 * 10 ** (self.terzpegel_db() / 10)
+        faktor = np.divide(soll, gesamt, out=np.zeros_like(soll), where=gesamt > 0)
+        return replace(kurve, energie_pa2=energie * faktor[:, None])
+
+    def _bandmittel(self, unten_hz: np.ndarray, oben_hz: np.ndarray) -> np.ndarray:
+        """Mittel von |p(f)|^2 in Pa^2 je Band, (P, Baender); 0 ueber der halben Abtastrate."""
+        # Mit Nullen auf mindestens 4 s verlaengert: auch schmale Baender im Bass sind aufgeloest
+        laenge = next_fast_len(max(self.druck_pa.shape[1], 4 * self.abtastrate_hz), real=True)
+        abstand = self.abtastrate_hz / laenge
+        raender = (np.arange(laenge // 2 + 2) - 0.5) * abstand
+        ergebnis = np.empty((len(self.druck_pa), len(unten_hz)))
+        for zeile, h in zip(ergebnis, self.druck_pa, strict=True):  # spart Speicher
+            summe = np.cumsum(np.abs(rfft(h.astype(float), laenge)) ** 2) * abstand
+            summe = np.append(0, summe)
+            zeile[:] = np.interp(oben_hz, raender, summe) - np.interp(unten_hz, raender, summe)
+        ergebnis /= oben_hz - unten_hz
+        ergebnis[:, oben_hz > self.abtastrate_hz / 2 * (1 + 1e-9)] = 0
+        return ergebnis
 
     def speichere_wav(self, pfad: str | Path, punkt: int = 0) -> float:
         """Schreibt einen Punkt als WAV (32 Bit Gleitkomma), auf Spitze 1 normiert.

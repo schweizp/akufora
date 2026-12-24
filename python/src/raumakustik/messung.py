@@ -14,12 +14,16 @@ RAUSCHABSTAND_DB = 5.0  # Kurve endet, wo sie dem Rauschen so nahe kommt
 
 
 def kurve_aus_impulsantworten(
-    impulsantworten: Sequence[np.ndarray], abtastrate_hz: float, aufloesung_s: float = 1e-3
+    impulsantworten: Sequence[np.ndarray],
+    abtastrate_hz: float,
+    aufloesung_s: float = 1e-3,
+    rauschen: bool = True,
 ) -> EnergieZeitKurve:
     """Terzgefilterte Energie je Zeitschritt fuer gleich lange Impulsantworten in Pa.
 
     Das Grundrauschen (letzte 10 % der Messung) wird je Band abgezogen und die Kurve dort
-    beendet, wo sie im Rauschen verschwindet. Baender oberhalb der halben Abtastrate sind 0.
+    beendet, wo sie im Rauschen verschwindet; rauschen=False laesst das weg, fuer berechnete
+    Impulsantworten. Baender oberhalb der halben Abtastrate sind 0.
     """
     h = np.atleast_2d(np.asarray(impulsantworten, dtype=float))
     mitten = exakte_mittenfrequenzen()
@@ -34,11 +38,16 @@ def kurve_aus_impulsantworten(
         summe = np.cumsum(sosfiltfilt(filter_, h, axis=1) ** 2, axis=1) / abtastrate_hz
         summe = np.pad(summe, ((0, 0), (1, 0)))
         energie[:, :, b] = np.diff(summe[:, grenzen], axis=1)
-        for zeile in energie[:, :, b]:
+        for zeile in energie[:, :, b] if rauschen else ():
             _entferne_rauschen(zeile, max(1, round(0.03 / aufloesung_s)))
-    schwelle = np.abs(h).max(axis=1, keepdims=True) * 10 ** (BEGINN_DB / 20)
-    beginn = np.argmax(np.abs(h) >= schwelle, axis=1) / abtastrate_hz
-    return EnergieZeitKurve(energie, aufloesung_s, beginn, 0.0)
+    return EnergieZeitKurve(energie, aufloesung_s, ankunft_s(h, abtastrate_hz), 0.0)
+
+
+def ankunft_s(impulsantworten: np.ndarray, abtastrate_hz: float) -> np.ndarray:
+    """Erste Ankunft je Impulsantwort (P, T): 20 dB unter der Spitze, siehe ISO 3382-1."""
+    betrag = np.abs(impulsantworten)
+    schwelle = betrag.max(axis=1, keepdims=True) * 10 ** (BEGINN_DB / 20)
+    return np.argmax(betrag >= schwelle, axis=1) / abtastrate_hz
 
 
 def _entferne_rauschen(energie: np.ndarray, fenster: int):

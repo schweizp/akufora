@@ -22,6 +22,20 @@ def bandgrenzen(mitten: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return mitten / faktor, mitten * faktor
 
 
+def oktavenergie(terzenergie) -> np.ndarray:
+    """Energie der neun Oktaven 31,5 Hz bis 8 kHz als Summe ihrer Terzen, (..., 28) -> (..., 9).
+
+    Die 20-Hz-Terz gehoert zu keiner vollstaendigen Oktave und entfaellt.
+    """
+    energie = np.asarray(terzenergie, dtype=float)[..., 1:]
+    return energie.reshape(*energie.shape[:-1], 9, 3).sum(axis=-1)
+
+
+def oktavmitten() -> np.ndarray:
+    """Exakte Mittenfrequenzen zu `oktavenergie`."""
+    return exakte_mittenfrequenzen()[2::3]
+
+
 def terzwerte_bei(werte, frequenz_hz: np.ndarray) -> np.ndarray:
     """Terzbandwerte (Zahl oder 28 Werte) bei beliebigen Frequenzen, linear ueber log(f).
 
