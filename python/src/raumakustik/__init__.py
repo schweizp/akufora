@@ -56,6 +56,7 @@ from raumakustik.statistik import (
     nachhallzeit_sabine,
     schroeder_frequenz,
 )
+from raumakustik.texte import textsprache
 
 __all__ = [
     "Benutzerdatenbank",
@@ -114,6 +115,7 @@ __all__ = [
     "terzpegel",
     "terzpegel_mit_reflexionen",
     "terzpegel_wellen",
+    "textsprache",
     "wellenantwort",
     "wellenfeld",
     "zeichne_ansicht",

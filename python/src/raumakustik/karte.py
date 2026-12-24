@@ -20,6 +20,7 @@ from raumakustik.farbskala import (
 from raumakustik.geometrie import Raum
 from raumakustik.publikum import Publikumsflaeche, flaechenstatistik
 from raumakustik.schnitt import Schnittraster
+from raumakustik.texte import uebersetze, zahlentext
 
 MAX_STUFEN = 8
 ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
@@ -27,7 +28,7 @@ _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d
 
 
 def _dezimal(wert: float, stellen: int) -> str:
-    return f"{wert:.{stellen}f}".replace(".", ",").replace("-", "\N{MINUS SIGN}")
+    return zahlentext(f"{wert:.{stellen}f}")
 
 
 def _grenzen(werte: np.ndarray, stufe: float, hoechster: float | None = None):
@@ -68,9 +69,13 @@ class Einfaerbung:
             klein, gross = werte < unten - 1e-9, werte > oben + 1e-9
             self.im_band = ~klein & ~gross & ~np.isnan(werte)
             self.einfarbig = [
-                (self.im_band, toleranzband.farbe, f"{von} bis {bis}{e}"),
-                (klein, toleranzband.farbe_unter, f"unter {von}{e}"),
-                (gross, toleranzband.farbe_ueber, f"über {bis}{e}"),
+                (
+                    self.im_band,
+                    toleranzband.farbe,
+                    uebersetze("{unten} bis {oben}", unten=von, oben=bis) + e,
+                ),
+                (klein, toleranzband.farbe_unter, uebersetze("unter {grenze}", grenze=von) + e),
+                (gross, toleranzband.farbe_ueber, uebersetze("über {grenze}", grenze=bis) + e),
             ]
             self.einfarbig = [x for x in self.einfarbig if x[1] is not None]
         # Werte mit eigener Farbe brauchen keinen Pfeil am Farbbalken
@@ -275,7 +280,7 @@ def zeichne_karte(
     teilung = MaxNLocator(8, steps=[1, 2, 5, 10]).tick_values(0, spanne.max())
     for eine in (achse.xaxis, achse.yaxis):
         eine.set_major_locator(MultipleLocator(teilung[1] - teilung[0]))
-        eine.set_major_formatter(lambda x, _: f"{x:g}".replace(".", ","))
+        eine.set_major_formatter(lambda x, _: zahlentext(f"{x:g}"))
     achse.set_xlabel(flaeche.achsennamen[0], color=_NEBENTEXT)
     achse.set_ylabel(flaeche.achsennamen[1], color=_NEBENTEXT)
     achse.tick_params(colors=_NEBENTEXT, labelsize=8)
@@ -283,21 +288,28 @@ def zeichne_karte(
         seite.set_visible(False)
 
     text = [_dezimal(z, stellen) for z in (zahlen.mittel, zahlen.minimum, zahlen.maximum)]
-    unterzeile = f"Mittel {text[0]}{e}; Bereich {text[1]} bis {text[2]}{e}"
+    unterzeile = uebersetze(
+        "Mittel {mittel}{e}; Bereich {unten} bis {oben}{e}",
+        mittel=text[0], unten=text[1], oben=text[2], e=e,
+    )  # fmt: skip
     if ziel is not None:
         bereich = [_dezimal(z, _stellen(np.array([z]))) if np.isfinite(z) else "" for z in ziel]
-        bereich = (
-            " bis ".join(bereich)
-            if all(bereich)
-            else ("ab " if bereich[0] else "bis ") + (bereich[0] or bereich[1])
-        )
+        if all(bereich):
+            bereich = uebersetze("{unten} bis {oben}", unten=bereich[0], oben=bereich[1])
+        elif bereich[0]:
+            bereich = uebersetze("ab {unten}", unten=bereich[0])
+        else:
+            bereich = uebersetze("bis {oben}", oben=bereich[1])
         anteil = _dezimal(100 * zahlen.anteil_im_ziel, 0)
-        unterzeile += f"; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert"
+        unterzeile += uebersetze(
+            "; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert",
+            anteil=anteil, bereich=bereich, e=e,
+        )  # fmt: skip
     if toleranzband is not None:
         anteil = np.count_nonzero(farben.im_band) / len(werte)
-        unterzeile += f"; {_dezimal(100 * anteil, 0)} % im Toleranzband"
+        unterzeile += uebersetze("; {anteil} % im Toleranzband", anteil=_dezimal(100 * anteil, 0))
     if zahlen.ohne_wert:
-        unterzeile += f"; {zahlen.ohne_wert} Plätze ohne Wert"
+        unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)

@@ -52,6 +52,7 @@ from raumakustik.publikum import Publikumsflaeche
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from raumakustik.schnitt import Schnittebene, Schnittraster
 from raumakustik.spiegelquellen import reflektogramm, terzpegel_mit_reflexionen
+from raumakustik.texte import uebersetze, zahlentext
 
 FORMAT = "raumakustik-projekt"
 VERSION = 1
@@ -321,7 +322,10 @@ class Projekt:
             raise ValueError("Die Varianten haben verschiedene Plaetze")
         if titel is None:
             was = ergebnis if groesse else f"{ergebnis}, {_summenpegel(e)[1].split(', ')[0]}"
-            titel = f"{e.flaeche or e.schnitt}: {was}, „{self.name}“ minus „{vergleich.name}“"
+            titel = uebersetze(
+                "{ort}: {was}, „{name}“ minus „{vergleich}“",
+                ort=e.flaeche or e.schnitt, was=was, name=self.name, vergleich=vergleich.name,
+            )  # fmt: skip
         zeichne_differenz(
             flaeche,
             groesse(e.daten) if groesse else _summenpegel(e)[0],
@@ -364,7 +368,9 @@ class Projekt:
                     raise ValueError("Ohne aktive Quelle braucht der Blick ein blickziel_m")
                 angaben["blickziel_m"] = np.mean([q.position_m for q in quellen.values()], axis=0)
         if titel is None:
-            titel = self.name if von_platz is None else f"{self.name}: Blick von {von_platz}"
+            titel = self.name
+            if von_platz is not None:
+                titel = uebersetze("{projekt}: Blick von {platz}", projekt=titel, platz=von_platz)
         angaben = {"unterzeile": unterzeile, **angaben}
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala)
@@ -404,7 +410,8 @@ class Projekt:
         """PDF mit Raum, Lautsprechern, Materialien, Karten, Kennwerten und Diagrammen.
 
         ergebnisse: ohne Angabe alle, die noch zum Modell passen. angaben: titel, bearbeiter,
-        karten, ansicht und weitere_bilder wie bei `report.erstelle_report`.
+        karten, ansicht, weitere_bilder und sprache ("de" oder "en") wie bei
+        `report.erstelle_report`.
         """
         from raumakustik.report import erstelle_report  # braucht seinerseits dieses Modul
 
@@ -477,7 +484,7 @@ class Projekt:
         daten = e.daten
         if art not in _DIAGRAMME:
             raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_DIAGRAMME)}")
-        titel = titel or f"{_DIAGRAMME[art]}: {f'{einer}, ' if einer else ''}{ergebnis}"
+        titel = titel or f"{uebersetze(_DIAGRAMME[art])}: {f'{einer}, ' if einer else ''}{ergebnis}"
         if art in {"impulsantwort", "energie_zeit_kurve"}:
             if einer is None:
                 raise ValueError(f"Diagramm '{art}' zeigt genau einen Platz, plaetze angeben")
@@ -506,7 +513,7 @@ class Projekt:
                 kurven = {name: _oktavpegel(p) for name, p in kurven.items()}
             if einer is not None and "unterzeile" not in angaben:
                 summe, was = _summenpegel(replace(e, daten=daten))
-                angaben["unterzeile"] = f"{was}: {summe[0]:.1f} dB".replace(".", ",")
+                angaben["unterzeile"] = f"{was}: {zahlentext(f'{summe[0]:.1f}')} dB"
             zeichne_frequenzgang(kurven, pfad, titel, **angaben)
             return
         kurve = _energiekurve(daten, list(nummern.values()))
@@ -534,7 +541,8 @@ class Projekt:
             if platz in e.punkte:
                 nummern[platz] = e.punkte.index(platz)
             elif not e.punkte and not isinstance(platz, str) and 0 <= platz < anzahl:
-                nummern[f"{e.flaeche or e.schnitt}, Platz {platz}"] = int(platz)
+                name = uebersetze("{ort}, Platz {nummer}", ort=e.flaeche or e.schnitt, nummer=platz)
+                nummern[name] = int(platz)
             else:
                 raise ValueError(f"Platz '{platz}' gibt es in diesem Ergebnis nicht")
         if not nummern:
@@ -559,7 +567,7 @@ class Projekt:
                 for name, q in self.aktive_quellen().items()
             },
             pfad,
-            titel or f"Reflektogramm: {platz}",
+            titel or uebersetze("Reflektogramm: {platz}", platz=platz),
             raum=self.raum,
             **angaben,
         )
@@ -755,9 +763,11 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
 def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
     """Summenpegel je Platz und seine Beschriftung."""
     if isinstance(e.daten, Wellenfeld):
-        bis = f"{e.angaben['f_max_hz']:g}".replace(".", ",")
-        return e.daten.basspegel_db(), f"Summenpegel unbewertet, 20 bis {bis} Hz"
-    return summenpegel(e.daten.terzpegel_db(), "A"), "Summenpegel dB(A), 20 Hz bis 10 kHz"
+        bis = zahlentext(f"{e.angaben['f_max_hz']:g}")
+        was = uebersetze("Summenpegel unbewertet, 20 bis {bis} Hz", bis=bis)
+        return e.daten.basspegel_db(), was
+    was = uebersetze("Summenpegel dB(A), 20 Hz bis 10 kHz")
+    return summenpegel(e.daten.terzpegel_db(), "A"), was
 
 
 def _auswahl(daten, nummern: list[int]):

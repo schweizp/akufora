@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from raumakustik.geometrie import Raum
+from raumakustik.texte import uebersetze, zahlentext
 
 _AUF_ACHSE = 1e-9
 
@@ -62,7 +63,10 @@ class Schnittraster:
             von = np.array([*ebene.von_m, 0.0])
             u = np.array([*ebene.bis_m, 0.0]) - von
             u /= np.linalg.norm(u)
-            name = f"Strecke ab ({von[0]:g} m; {von[1]:g} m) in m".replace(".", ",")
+            name = uebersetze(
+                "Strecke ab ({x} m; {y} m) in m",
+                x=zahlentext(f"{von[0]:g}"), y=zahlentext(f"{von[1]:g}"),
+            )  # fmt: skip
             for achse in (0, 1):
                 if abs(u[1 - achse]) < _AUF_ACHSE:  # Beschriftung mit der Raumkoordinate
                     u, name = np.eye(3)[achse], f"{'xy'[achse]} in m"

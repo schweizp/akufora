@@ -20,6 +20,7 @@ from raumakustik.kennwerte import abklingkurve_db, kennwerte
 from raumakustik.messung import ankunft_s
 from raumakustik.raytracing import EnergieZeitKurve
 from raumakustik.spiegelquellen import Ankunft
+from raumakustik.texte import uebersetze, zahlentext
 
 # Reihenfolge so gewaehlt, dass Nachbarn auch bei Farbenfehlsichtigkeit unterscheidbar sind
 FARBEN = (
@@ -51,7 +52,9 @@ def zeichne_frequenzgang(
     if grenzen_db is None:
         unten, oben = _pegelbereich(werte[np.isfinite(werte)], 60)
         grenzen_db = min(unten, oben - 30), oben
-    _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, "Pegel in dB re 20 µPa", grenzen_db)
+    _zeichne_ueber_frequenz(
+        kurven, pfad, titel, unterzeile, uebersetze("Pegel in dB re 20 µPa"), grenzen_db
+    )
 
 
 def zeichne_nachhallzeit(
@@ -64,7 +67,9 @@ def zeichne_nachhallzeit(
     kurven = _frequenzkurven(kurven)
     werte = np.concatenate([w for _, w in kurven.values()])
     oben = werte[np.isfinite(werte)].max() * 1.1
-    _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, "Nachhallzeit in s", (0, oben))
+    _zeichne_ueber_frequenz(
+        kurven, pfad, titel, unterzeile, uebersetze("Nachhallzeit in s"), (0, oben)
+    )
 
 
 def zeichne_impulsantwort(
@@ -84,13 +89,15 @@ def zeichne_impulsantwort(
     spitze = int(np.argmax(np.abs(h)))
     bild, achse = _bild(
         titel,
-        f"Erste Ankunft nach {_dezimal(beginn * 1e3, 1)} ms; "
-        f"Spitze {_dezimal(zeit[spitze], 1)} ms danach",
+        uebersetze("Erste Ankunft nach {beginn} ms", beginn=_dezimal(beginn * 1e3, 1))
+        + uebersetze("; Spitze {spitze} ms danach", spitze=_dezimal(zeit[spitze], 1)),
     )
     achse.axhline(0, color=_LINIE, linewidth=0.8, zorder=1)
     achse.plot(zeit[wahl], h[wahl], color=FARBEN[0], linewidth=0.9)
     achse.set_xlim(zeit[wahl][0], zeit[wahl][-1])
-    _beschrifte(achse, "Zeit nach der ersten Ankunft in ms", "Schalldruck in Pa")
+    _beschrifte(
+        achse, uebersetze("Zeit nach der ersten Ankunft in ms"), uebersetze("Schalldruck in Pa")
+    )
     bild.savefig(pfad, bbox_inches="tight")
 
 
@@ -122,27 +129,36 @@ def zeichne_energie_zeit_kurve(
     with np.errstate(divide="ignore"):
         pegel = 10 * np.log10(energie / energie.max())
 
-    unterzeile = "Alle Terzen, unbewertet" if band_hz is None else f"Terz {_hertz(band_hz)}Hz"
+    unterzeile = uebersetze("Alle Terzen, unbewertet")
     if band_hz is not None:
+        unterzeile = uebersetze("Terz {band}Hz", band=_hertz(band_hz))
         k = kennwerte(EnergieZeitKurve(energie[None, :, None], dt, np.array([beginn]), 0.0))
         for name, wert, stellen, einheit in (
             ("T30", k.t30_s, 2, "s"), ("EDT", k.edt_s, 2, "s"), ("C80", k.c80_db, 1, "dB"),
         ):  # fmt: skip
             wert = wert[0, 0]
-            text = f"{_dezimal(wert, stellen)} {einheit}" if np.isfinite(wert) else "ohne Wert"
+            text = (
+                f"{_dezimal(wert, stellen)} {einheit}"
+                if np.isfinite(wert)
+                else uebersetze("ohne Wert")
+            )
             unterzeile += f"; {name} {text}"
     bild, achse = _bild(titel, unterzeile)
     achse.stairs(
         np.maximum(pegel, -2 * bereich_db), raender, baseline=-2 * bereich_db, fill=True,
-        color="#c4c4c4", linewidth=0, label="Energie je Zeitschritt",
+        color="#c4c4c4", linewidth=0, label=uebersetze("Energie je Zeitschritt"),
     )  # fmt: skip
     achse.plot(
         raender, np.maximum(abklingen, -2 * bereich_db),
-        color=FARBEN[0], linewidth=2, label="Abklingkurve",
+        color=FARBEN[0], linewidth=2, label=uebersetze("Abklingkurve"),
     )  # fmt: skip
     achse.set_xlim(-VORLAUF_MS, bis_ms)
     achse.set_ylim(-bereich_db, 3)
-    _beschrifte(achse, "Zeit nach der ersten Ankunft in ms", "Pegel in dB, Höchstwert = 0")
+    _beschrifte(
+        achse,
+        uebersetze("Zeit nach der ersten Ankunft in ms"),
+        uebersetze("Pegel in dB, Höchstwert = 0"),
+    )
     _legende(achse)
     bild.savefig(pfad, bbox_inches="tight")
 
@@ -184,11 +200,11 @@ def zeichne_reflektogramm(
     unten, oben = _pegelbereich(np.array([a[1] for a in alle]), bereich_db)
     sichtbar = [a for a in alle if a[0] <= bis_ms and a[1] >= unten]
 
-    unterzeile = f"Erste Ankunft nach {_dezimal(beginn * 1e3, 1)} ms"
+    unterzeile = uebersetze("Erste Ankunft nach {beginn} ms", beginn=_dezimal(beginn * 1e3, 1))
     if not any(a[2] == 0 for a in alle):
-        unterzeile += "; kein Direktschall"
+        unterzeile += uebersetze("; kein Direktschall")
     if fehlen := len(alle) - len(sichtbar):
-        unterzeile += f"; {fehlen} Ankünfte außerhalb des Bildes"
+        unterzeile += uebersetze("; {anzahl} Ankünfte außerhalb des Bildes", anzahl=fehlen)
     bild, achse = _bild(titel, unterzeile)
     for ordnung in range(4):
         gruppe = [a for a in sichtbar if min(a[2], 3) == ordnung]
@@ -201,12 +217,15 @@ def zeichne_reflektogramm(
         achse.vlines(zeit, unten, pegel, color=farbe, linewidth=1.5, zorder=ebene)
         achse.plot(
             zeit, pegel, _ZEICHEN[ordnung], color=farbe, markeredgecolor="white", markersize=8,
-            label=text, zorder=ebene + 0.5,
+            label=uebersetze(text), zorder=ebene + 0.5,
         )  # fmt: skip
     achse.set_xlim(-0.03 * bis_ms, bis_ms)
     achse.set_ylim(unten, oben)
-    was = "dB(A)" if band_hz is None else f"dB, Terz {_hertz(band_hz)}Hz"
-    _beschrifte(achse, "Zeit nach der ersten Ankunft in ms", f"Pegel in {was}")
+    if band_hz is None:
+        was = uebersetze("Pegel in dB(A)")
+    else:
+        was = uebersetze("Pegel in dB, Terz {band}Hz", band=_hertz(band_hz))
+    _beschrifte(achse, uebersetze("Zeit nach der ersten Ankunft in ms"), was)
     _legende(achse)
     _benenne(achse, sichtbar)
     bild.savefig(pfad, bbox_inches="tight")
@@ -234,7 +253,7 @@ def _benenne(achse, ankuenfte):
             color=_TEXT, fontsize=8, fontweight="bold", zorder=8,
         )  # fmt: skip
         namen = list(gruppen[zeit, pegel, reflexion])
-        text = ", ".join(namen[:2]) + (" u. a." if len(namen) > 2 else "")
+        text = ", ".join(namen[:2]) + (uebersetze(" u. a.") if len(namen) > 2 else "")
         zeilen.append(f"{nr}  {text}\n    {_dezimal(zeit, 1)} ms, {_dezimal(pegel, 1)} dB")
     achse.annotate(
         "\n".join(zeilen), (1, 1), (8, -72), xycoords="axes fraction",
@@ -274,7 +293,7 @@ def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen
     achse.set_ylim(grenzen)
     achse.set_xticks(_FREQUENZEN, [_hertz(f).strip() for f in _FREQUENZEN])
     achse.set_xticks([], minor=True)
-    _beschrifte(achse, "Frequenz in Hz", achsenname, zeitachse=False)
+    _beschrifte(achse, uebersetze("Frequenz in Hz"), achsenname, zeitachse=False)
     if len(kurven) > 1:
         _legende(achse)
     bild.savefig(pfad, bbox_inches="tight")
@@ -305,9 +324,7 @@ def _beschrifte(achse, x: str, y: str, zeitachse: bool = True):
     achse.grid(color="#e6e6e6", linewidth=0.7)
     achse.set_axisbelow(True)
     for eine in (achse.xaxis, achse.yaxis) if zeitachse else (achse.yaxis,):
-        eine.set_major_formatter(
-            lambda w, _: f"{w:.6g}".replace(".", ",").replace("-", "\N{MINUS SIGN}")
-        )
+        eine.set_major_formatter(lambda w, _: zahlentext(f"{w:.6g}"))
     for seite in achse.spines.values():
         seite.set_visible(False)
 
@@ -340,4 +357,4 @@ def _band(band_hz: float) -> int:
 
 
 def _hertz(f: float) -> str:
-    return (f"{f / 1000:g} k" if f >= 1000 else f"{f:g} ").replace(".", ",")
+    return zahlentext(f"{f / 1000:g}") + " k" if f >= 1000 else zahlentext(f"{f:g}") + " "

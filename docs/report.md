@@ -1,6 +1,6 @@
 # Report als PDF
 
-Ein Projekt als Dokument zum Weitergeben, A4 hochkant, auf Deutsch. Benötigt matplotlib:
+Ein Projekt als Dokument zum Weitergeben, A4 hochkant, auf Deutsch oder Englisch. Benötigt matplotlib:
 `pip install "raumakustik[karte]"`.
 
 ```python
@@ -9,6 +9,7 @@ projekt.berechne("Rang", flaeche="Rang")
 projekt.berechne("Hörplätze")
 
 projekt.erstelle_report("saal.pdf", bearbeiter="Technikteam")
+projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 ```
 
 | Abschnitt | Inhalt |
@@ -43,6 +44,25 @@ projekt.erstelle_report(
   dieselbe Skala: Gleiche Farbe heißt gleicher Wert.
 - **`ansicht`** nimmt die Angaben der [3D-Ansicht](ansicht.md).
 - **`weitere_bilder`** hängt Bilddateien (PNG, JPEG) an, etwa Differenzkarten oder Reflektogramme.
+
+## Englisch
+
+`sprache="en"` stellt alle Beschriftungen um, auch in Karten und Diagrammen, dazu Dezimalpunkt und
+Datum (2026-12-24). Was aus dem Projekt stammt, bleibt unverändert: Titel, Beschreibung, Namen von
+Lautsprechern, Plätzen, Flächen und Ergebnissen, Materialnamen und Quellenangaben.
+
+Einzelne Bilder auf Englisch:
+
+```python
+from raumakustik import textsprache
+
+with textsprache("en"):
+    projekt.zeichne_karte("Parkett", "map.png")
+    projekt.zeichne_diagramm("Hörplätze", "response.png")
+```
+
+Im [3D-Modell](export-gltf.md) bleiben die Objektnamen deutsch. Neue Beschriftungen im Programm
+brauchen einen Eintrag in `raumakustik/texte.py`, sonst schlägt ein Test fehl.
 
 ## Hinweise
 

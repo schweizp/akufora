@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Report eines Projekts als PDF (Pflichtenheft F15), auf Deutsch.
+"""Report eines Projekts als PDF (Pflichtenheft F15), auf Deutsch oder Englisch.
 
 A4-Seiten mit Raumdaten, Lautsprecher- und Materialliste, Karten, Kennwerten je Hoerplatz,
 Diagrammen sowie Annahmen und Grenzen. Tabellen und Texte sind durchsuchbar, Karten, Ansicht und
@@ -30,6 +30,8 @@ from raumakustik.kennwerte import kennwerte
 from raumakustik.projekt import Ergebnis, Projekt, _programmversion, _summenpegel
 from raumakustik.raytracing import EnergieZeitKurve
 from raumakustik.sprache import ERSTE_TERZ, sti
+from raumakustik.texte import textsprache, zahlentext
+from raumakustik.texte import uebersetze as _t
 
 BREITE_PT, HOEHE_PT = 595.3, 841.9  # A4
 RAND_PT = 45.0
@@ -102,6 +104,7 @@ def erstelle_report(
     karten: Mapping[str, Mapping] | None = None,
     ansicht: Mapping | None = None,
     weitere_bilder: Mapping[str, str | Path] | None = None,
+    sprache: str = "de",
 ):
     """Schreibt den Report als PDF; bei einem Fehler bleibt eine vorhandene Datei unversehrt.
 
@@ -113,6 +116,7 @@ def erstelle_report(
     ansicht: Angaben fuer die 3D-Ansicht, etwa {"ohne": ["Decke"]}, siehe
         `Projekt.zeichne_ansicht`.
     weitere_bilder: Bildunterschrift und Bilddatei (PNG, JPEG), etwa Differenzkarten.
+    sprache: "de" oder "en"; Namen aus dem Projekt und Quellenangaben bleiben unveraendert.
     """
     try:
         from matplotlib import rc_context
@@ -130,7 +134,8 @@ def erstelle_report(
         raise ValueError("Pegelkarten im Report nehmen keine eigenen Werte, siehe weitere_bilder")
     titel = titel or projekt.name
     # Namen mit $ sind keine Formeln; Schrift als TrueType einbetten, damit der Text suchbar ist
-    with rc_context({"text.parse_math": False, "pdf.fonttype": 42, "savefig.dpi": BILD_DPI}):
+    schrift = {"text.parse_math": False, "pdf.fonttype": 42, "savefig.dpi": BILD_DPI}
+    with textsprache(sprache), rc_context(schrift):
         seiten = _Seiten(titel)
         _deckblatt(seiten, projekt, titel, bearbeiter, wahl, dict(ansicht or {}))
         _lautsprecher(seiten, projekt)
@@ -139,7 +144,7 @@ def erstelle_report(
         _flaechen(seiten, projekt, wahl, karten)
         _hoerplaetze(seiten, projekt, wahl)
         if weitere_bilder:
-            seiten.ueberschrift("Weitere Bilder")
+            seiten.ueberschrift(_t("Weitere Bilder"))
             for text, datei in weitere_bilder.items():
                 seiten.bild(datei, text)
         _annahmen(seiten, wahl)
@@ -204,7 +209,7 @@ def _kurve(e: Ergebnis) -> EnergieZeitKurve | None:
 
 def _deckblatt(seiten, projekt, titel, bearbeiter, wahl, ansicht):
     seiten.text(titel, groesse=20, fett=True, abstand=4)
-    zeile = f"Raumakustik-Simulation, {date.today():%d.%m.%Y}"
+    zeile = _t("Raumakustik-Simulation, {tag:%d.%m.%Y}", tag=date.today())
     seiten.text(zeile + (f", {bearbeiter}" if bearbeiter else ""), farbe=_NEBENTEXT, abstand=10)
     if projekt.beschreibung:
         seiten.text(projekt.beschreibung, abstand=10)
@@ -217,68 +222,89 @@ def _deckblatt(seiten, projekt, titel, bearbeiter, wahl, ansicht):
                 flaechen.setdefault(e.flaeche, name)
         seiten.zeichne(
             projekt.zeichne_ansicht,
-            **{"ergebnisse": list(flaechen.values()), "plaetze": True, "titel": "Raum", **ansicht},
+            **{
+                "ergebnisse": list(flaechen.values()),
+                "plaetze": True,
+                "titel": _t("Raum"),
+                **ansicht,
+            },
         )
-    seiten.ueberschrift("Projekt und Raum")
+    seiten.ueberschrift(_t("Projekt und Raum"))
     zeilen = [*_raumdaten(projekt.raum)] if projekt.raum else []
     luft = projekt.luft
     zeilen.append(
         (
-            "Luft",
-            f"{_kurz(luft.temperatur_c)} °C, {_kurz(luft.feuchte_prozent)} % relative Feuchte, "
-            f"{_kurz(luft.druck_kpa)} kPa",
+            _t("Luft"),
+            _t(
+                "{temperatur} °C, {feuchte} % relative Feuchte, {druck} kPa",
+                temperatur=_kurz(luft.temperatur_c),
+                feuchte=_kurz(luft.feuchte_prozent),
+                druck=_kurz(luft.druck_kpa),
+            ),
         )
     )
     for name, p in projekt.publikum.items():
         zeilen.append(
             (
-                f"Publikumsfläche {name}",
-                f"{_dezimal(p.flaeche_m2, 0)} m², Ohrhöhe {_kurz(p.hoehe_m)} m über dem Boden, "
-                f"Raster {_kurz(p.raster_m)} m",
+                _t("Publikumsfläche {name}", name=name),
+                _t(
+                    "{flaeche} m², Ohrhöhe {hoehe} m über dem Boden, Raster {raster} m",
+                    flaeche=_dezimal(p.flaeche_m2, 0),
+                    hoehe=_kurz(p.hoehe_m),
+                    raster=_kurz(p.raster_m),
+                ),
             )
         )
     seiten.tabelle(None, zeilen, [150, NUTZBREITE_PT - 150])
     if wahl:
-        seiten.ueberschrift("Berechnungen")
+        seiten.ueberschrift(_t("Berechnungen"))
         zeilen = []
         for name, e in wahl.items():
-            was = [_VERFAHREN[e.verfahren]]
+            was = [_t(_VERFAHREN[e.verfahren])]
             for angabe, (text, einheit) in _ANGABEN.items():
                 if (wert := e.angaben.get(angabe)) is not None:
-                    zahl = f"{wert:,}".replace(",", ".") if isinstance(wert, int) else _kurz(wert)
-                    was.append(f"{text} {zahl}{einheit}")
-            ort = e.flaeche or e.schnitt or f"{len(e.punkte)} Hörplätze"
-            tag = date.fromisoformat(e.datum)
-            zeilen.append((name, ort, "; ".join(was), f"{tag:%d.%m.%Y}, {e.programmversion}"))
+                    zahl = zahlentext(f"{wert:,}") if isinstance(wert, int) else _kurz(wert)
+                    was.append(f"{_t(text)} {zahl}{einheit}")
+            ort = e.flaeche or e.schnitt or _t("{anzahl} Hörplätze", anzahl=len(e.punkte))
+            stand = _t(
+                "{tag:%d.%m.%Y}, {version}",
+                tag=date.fromisoformat(e.datum),
+                version=e.programmversion,
+            )
+            zeilen.append((name, ort, "; ".join(was), stand))
         seiten.tabelle(
-            ["Ergebnis", "Plätze", "Verfahren", "Datum, Version"], zeilen, [100, 85, 225, 95]
+            [_t("Ergebnis"), _t("Plätze"), _t("Verfahren"), _t("Datum, Version")],
+            zeilen,
+            [100, 85, 225, 95],
         )
 
 
 def _raumdaten(raum: Raum):
     ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
     masse = " × ".join(_dezimal(m, 2) for m in np.ptp(ecken, axis=0))
-    yield "Äußere Maße (x, y, z)", f"{masse} m"
+    yield _t("Äußere Maße (x, y, z)"), f"{masse} m"
     if raum.pruefe():
-        yield "Volumen", "nicht bestimmbar, das Raummodell ist nicht geschlossen"
+        yield _t("Volumen"), _t("nicht bestimmbar, das Raummodell ist nicht geschlossen")
     else:
-        yield "Volumen", f"{_dezimal(raum.volumen_m3, 0)} m³"
-    yield "Oberfläche", f"{_dezimal(sum(f.flaeche_m2 for f in raum.flaechen), 0)} m²"
+        yield _t("Volumen"), f"{_dezimal(raum.volumen_m3, 0)} m³"
+    yield _t("Oberfläche"), f"{_dezimal(sum(f.flaeche_m2 for f in raum.flaechen), 0)} m²"
 
 
 def _lautsprecher(seiten, projekt):
     if not projekt.quellen:
         return
-    seiten.ueberschrift("Lautsprecher")
+    seiten.ueberschrift(_t("Lautsprecher"))
     zeilen = []
     for name, q in projekt.quellen.items():
         ausrichtung = f"{_kurz(q.azimut_grad)}° / {_kurz(q.elevation_grad)}°"
         if q.rollen_grad:
-            ausrichtung += f", gerollt {_kurz(q.rollen_grad)}°"
-        eq = [_filtertext(f) for f in q.filter] + (["Polarität gedreht"] if q.invertiert else [])
+            ausrichtung += _t(", gerollt {winkel}°", winkel=_kurz(q.rollen_grad))
+        eq = [_filtertext(f) for f in q.filter] + (
+            [_t("Polarität gedreht")] if q.invertiert else []
+        )
         zeilen.append(
             (
-                name + (" (stumm)" if name in projekt.stumm else ""),
+                _t("{name} (stumm)", name=name) if name in projekt.stumm else name,
                 _typ(q),
                 " / ".join(_dezimal(x, 2) for x in q.position_m),
                 ausrichtung,
@@ -289,14 +315,16 @@ def _lautsprecher(seiten, projekt):
             )
         )
     seiten.tabelle(
-        ["Name", "Typ", "x / y / z in m", "Azimut / Neigung", "dB(A) in 1 m", "Gain in dB",
-         "Delay in ms", "EQ und Weichen"],
+        [_t("Name"), _t("Typ"), _t("x / y / z in m"), _t("Azimut / Neigung"), _t("dB(A) in 1 m"),
+         _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
         zeilen, [68, 72, 88, 62, 40, 35, 38, 102], rechts={4, 5, 6},
     )  # fmt: skip
     seiten.text(
-        "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel gilt "
-        "auf Achse im Freifeld einschließlich Gain und EQ."
-        + (" Stumme Lautsprecher sind in keinem Ergebnis enthalten." if projekt.stumm else ""),
+        _t(
+            "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel "
+            "gilt auf Achse im Freifeld einschließlich Gain und EQ."
+        )
+        + (_t(" Stumme Lautsprecher sind in keinem Ergebnis enthalten.") if projekt.stumm else ""),
         groesse=7.5, farbe=_NEBENTEXT,
     )  # fmt: skip
 
@@ -313,16 +341,21 @@ def _typ(q: Quelle) -> str:
     if box is not None and q.richtcharakteristik is box.richtcharakteristik:
         return box.name + (f" ({box.hersteller})" if box.hersteller else "")
     ideal = {kugel: "Kugel (ideal)", niere: "Niere (ideal)"}
-    return ideal.get(q.richtcharakteristik, "eigene Richtcharakteristik")
+    return _t(ideal.get(q.richtcharakteristik, "eigene Richtcharakteristik"))
 
 
 def _filtertext(f) -> str:
     if isinstance(f, Glocke):
         db = ("+" if f.verstaerkung_db > 0 else "") + _dezimal(f.verstaerkung_db, 1)
-        return f"Glocke {_hertz(f.frequenz_hz)}Hz, {db} dB, Q {_kurz(f.guete)}"
-    art = "Hochpass" if isinstance(f, Hochpass) else "Tiefpass"
+        return _t(
+            "Glocke {f}Hz, {db} dB, Q {guete}",
+            f=_hertz(f.frequenz_hz), db=db, guete=_kurz(f.guete),
+        )  # fmt: skip
     bauart = {"linkwitz-riley": "Linkwitz-Riley", "butterworth": "Butterworth"}[f.bauart]
-    return f"{art} {_hertz(f.frequenz_hz)}Hz, {bauart} {6 * f.ordnung} dB/Okt."
+    werte = {"f": _hertz(f.frequenz_hz), "bauart": bauart, "db": 6 * f.ordnung}
+    if isinstance(f, Hochpass):
+        return _t("Hochpass {f}Hz, {bauart} {db} dB/Okt.", **werte)
+    return _t("Tiefpass {f}Hz, {bauart} {db} dB/Okt.", **werte)
 
 
 def _materialien(seiten, raum: Raum):
@@ -336,20 +369,24 @@ def _materialien(seiten, raum: Raum):
     for (name, alpha, herkunft), groessen in sorted(gruppen.items(), key=lambda g: -sum(g[1])):
         alpha = [_dezimal(np.mean(alpha[t - 1 : t + 2]), 2) for t in OKTAVEN.values()]
         zeilen.append((name, _dezimal(sum(groessen), 1), *alpha, herkunft))
-    seiten.ueberschrift("Materialien")
+    seiten.ueberschrift(_t("Materialien"))
     seiten.tabelle(
-        ["Material", "Fläche in m²", *(_hertz(f).strip() for f in OKTAVEN), "Quelle der Daten"],
+        [_t("Material"), _t("Fläche in m²"), *(_hertz(f).strip() for f in OKTAVEN),
+         _t("Quelle der Daten")],
         zeilen, [110, 45, *[29] * 6, 176], rechts=set(range(1, 8)),
     )  # fmt: skip
     seiten.text(
-        "Absorptionsgrad je Oktave in Hz, Mittel der drei Terzen. Gerechnet wird mit Terzwerten.",
+        _t(
+            "Absorptionsgrad je Oktave in Hz, Mittel der drei Terzen. Gerechnet wird mit "
+            "Terzwerten."
+        ),
         groesse=7.5, farbe=_NEBENTEXT,
     )  # fmt: skip
 
 
 def _herkunft(m: Material) -> str:
     if m.eintrag is None:
-        return "eigene Angabe, ohne Quelle"
+        return _t("eigene Angabe, ohne Quelle")
     return ", ".join(filter(None, [m.eintrag.hersteller, m.eintrag.herkunft]))
 
 
@@ -357,7 +394,7 @@ def _flaechen(seiten, projekt, wahl, karten):
     wahl = {n: e for n, e in wahl.items() if _auf_flaeche(e)}
     if not wahl:
         return
-    seiten.ueberschrift("Karten")
+    seiten.ueberschrift(_t("Karten"))
     skala = projekt._farbskala(None)
     if isinstance(skala, Farbskala) and skala.werte is not None:
         skala = STANDARD  # feste Werte der eigenen Skala meinen Pegel
@@ -373,8 +410,8 @@ def _flaechen(seiten, projekt, wahl, karten):
         gleiche = [n for n, f in flaechen.items() if e.flaeche and _vergleichbar(e, f)]
         for groesse, text, angaben in (
             ("Pegel", _summenpegel(e)[1], {"stufe": 3.0}),
-            ("C80", "C80, Mittel 500 Hz und 1 kHz", {"stufe": 1.0}),
-            ("STI", "STI ohne Störgeräusch", {"stufe": 0.05, "einheit": "", "stellen": 2}),
+            ("C80", _t("C80, Mittel 500 Hz und 1 kHz"), {"stufe": 1.0}),
+            ("STI", _t("STI ohne Störgeräusch"), {"stufe": 0.05, "einheit": "", "stellen": 2}),
         ):
             je_ergebnis = (
                 pegel if groesse == "Pegel" else {n: w.get(groesse) for n, w in werte.items()}
@@ -393,14 +430,14 @@ def _flaechen(seiten, projekt, wahl, karten):
             zeile.append(_spanne(werte[name][groesse], stellen) if da else "–")
         zeilen.append(zeile)
     seiten.tabelle(
-        ["Ergebnis", "Ort", "Pegel in dB", "T30 in s", "C80 in dB", "STI"],
+        [_t("Ergebnis"), _t("Ort"), _t("Pegel in dB"), _t("T30 in s"), _t("C80 in dB"), "STI"],
         zeilen, [85, 70, 94, 88, 84, 84],
     )  # fmt: skip
-    text = "Mittel über die Fläche, in Klammern kleinster und größter Wert."
+    text = _t("Mittel über die Fläche, in Klammern kleinster und größter Wert.")
     if any(isinstance(e.daten, Wellenfeld) for e in wahl.values()):
-        text += " Pegel in dB(A), bei Wellenrechnungen unbewertet und nur für den Bassbereich."
+        text += _t(" Pegel in dB(A), bei Wellenrechnungen unbewertet und nur für den Bassbereich.")
     else:
-        text += " Pegel in dB(A)."
+        text += _t(" Pegel in dB(A).")
     seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
 
 
@@ -409,14 +446,14 @@ def _spanne(werte: np.ndarray, stellen: int) -> str:
     if not len(werte):
         return "–"
     mittel, unten, oben = (_dezimal(w, stellen) for w in (werte.mean(), werte.min(), werte.max()))
-    return f"{mittel} ({unten} bis {oben})"
+    return _t("{mittel} ({unten} bis {oben})", mittel=mittel, unten=unten, oben=oben)
 
 
 def _hoerplaetze(seiten, projekt, wahl):
     wahl = {n: e for n, e in wahl.items() if not _auf_flaeche(e)}
     if not wahl:
         return
-    seiten.ueberschrift("Hörplätze")
+    seiten.ueberschrift(_t("Hörplätze"))
     for name, e in wahl.items():
         seiten.ueberschrift(name, ebene=2)
         kurve = _kurve(e)
@@ -431,15 +468,15 @@ def _hoerplaetze(seiten, projekt, wahl):
             ]
             for i, platz in enumerate(e.punkte)
         ]
-        kopf = ["Platz", "x / y / z in m", "Pegel in dB"]
+        kopf = [_t("Platz"), _t("x / y / z in m"), _t("Pegel in dB")]
         breiten = [140, 100, 45]
         if werte:
-            kopf += ["T30 in s", "EDT in s", "C80 in dB", "D50", "STI"]
+            kopf += [_t("T30 in s"), _t("EDT in s"), _t("C80 in dB"), "D50", "STI"]
             breiten += [44] * 5
         seiten.tabelle(kopf, zeilen, breiten, rechts=set(range(2, len(kopf))))
         text = f"{was}."
         if werte:
-            text += (
+            text += _t(
                 " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz. STI ohne "
                 "Störgeräusch."
             )
@@ -462,10 +499,10 @@ def _hoerplaetze(seiten, projekt, wahl):
 
 
 def _annahmen(seiten, wahl):
-    seiten.ueberschrift("Annahmen und Grenzen")
+    seiten.ueberschrift(_t("Annahmen und Grenzen"))
     verfahren = dict.fromkeys(e.verfahren for e in wahl.values())
     for text in [*_ALLGEMEIN, *(t for v in verfahren for t in _GRENZEN[v])]:
-        seiten.text(text, einzug=10, zeichen="•", abstand=4)
+        seiten.text(_t(text), einzug=10, zeichen="•", abstand=4)
 
 
 def _zahl(wert: float, stellen: int) -> str:
@@ -475,7 +512,7 @@ def _zahl(wert: float, stellen: int) -> str:
 def _kurz(wert: float) -> str:
     """Hoechstens zwei Nachkommastellen, ohne ueberfluessige Nullen."""
     text = _dezimal(round(float(wert), 2) + 0.0, 2)
-    return text.rstrip("0").rstrip(",")
+    return text.rstrip("0").rstrip(",.")
 
 
 # Seitenaufbau
@@ -500,7 +537,7 @@ class _Seiten:
         """Alle Seiten, mit Fusszeile."""
         for nr, bild in enumerate(self.bilder, 1):
             fuss = dict(fontsize=7.5, color=_NEBENTEXT, va="baseline")
-            nummer = f"Seite {nr} von {len(self.bilder)}"
+            nummer = _t("Seite {nr} von {anzahl}", nr=nr, anzahl=len(self.bilder))
             platz = NUTZBREITE_PT - 80
             titel = umbruch(self.titel, platz, 7.5)
             text = titel[0] + (" …" if len(titel) > 1 else "")
