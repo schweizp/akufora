@@ -29,7 +29,7 @@ jobs:
         run: |
           cmake --preset release-msvc
           cmake --build --preset release-msvc
-          ctest --test-dir build/release-msvc --output-on-failure
+          ctest --preset release-msvc
 
   python:
     strategy:
@@ -53,6 +53,7 @@ jobs:
         run: |
           cmake --preset ${{ runner.os == 'Windows' && 'python-msvc' || 'python' }} -DPython_EXECUTABLE=${{ env.pythonLocation }}/${{ runner.os == 'Windows' && 'python.exe' || 'bin/python' }}
           cmake --build --preset ${{ runner.os == 'Windows' && 'python-msvc' || 'python' }}
+          ctest --preset ${{ runner.os == 'Windows' && 'python-msvc' || 'python' }}
       - name: Tests mit Rechenkern
         env:
           RAUMAKUSTIK_KERN: cpp

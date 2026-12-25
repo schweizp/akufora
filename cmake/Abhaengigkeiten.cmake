@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Laedt die offiziellen Pakete mit Pruefsumme, einmal fuer alle Presets:
 #   Intel Embree 4.5.0 (Apache-2.0), oneTBB 2023.3.0 (Apache-2.0), pybind11 3.1.0 (BSD-3-Clause)
+# oneTBB fuer Apple Silicon entsteht aus dem Quelltext, dafuer gibt es kein Paket.
 include(FetchContent)
 if(NOT DEFINED FETCHCONTENT_BASE_DIR OR FETCHCONTENT_BASE_DIR STREQUAL "${CMAKE_BINARY_DIR}/_deps")
   set(FETCHCONTENT_BASE_DIR "${CMAKE_SOURCE_DIR}/build/_pakete" CACHE PATH "Ordner der Pakete" FORCE)
@@ -28,20 +29,50 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_SYSTEM_PROCESSOR STREQUAL "x
   set(tbb_summe 1a85f2debbf02021d786bbdb5ecc0b242751306fe27780c09155fea0df02ee69)
 endif()
 
+# Das Paket von oneTBB fuer macOS enthaelt nur Programme fuer Intel-Prozessoren
+set(tbb_aus_quelltext OFF)
+if(APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+  set(tbb_aus_quelltext ON)
+endif()
+option(RAUMAKUSTIK_TBB_QUELLTEXT "oneTBB aus dem Quelltext bauen" ${tbb_aus_quelltext})
+
 if(embree_datei)
   FetchContent_Declare(embree
     URL "https://github.com/RenderKit/embree/releases/download/v4.5.0/${embree_datei}"
     URL_HASH SHA256=${embree_summe} DOWNLOAD_EXTRACT_TIMESTAMP ON
     SOURCE_SUBDIR kein_cmake)
-  FetchContent_Declare(tbb
-    URL "https://github.com/uxlfoundation/oneTBB/releases/download/v2023.3.0/${tbb_datei}"
-    URL_HASH SHA256=${tbb_summe} DOWNLOAD_EXTRACT_TIMESTAMP ON
-    SOURCE_SUBDIR kein_cmake)
-  FetchContent_MakeAvailable(embree tbb)
-  # Ohne Paket fuer das System (z. B. Linux auf ARM) sucht CMake installierte Bibliotheken
-  list(PREPEND CMAKE_PREFIX_PATH "${embree_SOURCE_DIR}" "${tbb_SOURCE_DIR}")
+  FetchContent_MakeAvailable(embree)
+  # Unter Linux liegen die CMake-Dateien in lib64, dort sucht CMake unter Debian und Ubuntu nicht
+  file(GLOB embree_DIR "${embree_SOURCE_DIR}/lib*/cmake/embree-4.5.0")
+  if(NOT WIN32)
+    # Embree bringt ein aelteres oneTBB mit; es soll dasselbe laden wie der Rechenkern
+    file(GLOB embree_tbb "${embree_SOURCE_DIR}/lib*/libtbb*")
+    if(embree_tbb)
+      file(REMOVE ${embree_tbb})
+    endif()
+  endif()
+  if(RAUMAKUSTIK_TBB_QUELLTEXT)
+    set(TBB_TEST OFF CACHE BOOL "" FORCE)
+    set(TBB_STRICT OFF CACHE BOOL "" FORCE)
+    set(TBB_INSTALL OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(tbb_quelltext
+      URL "https://github.com/uxlfoundation/oneTBB/archive/refs/tags/v2023.3.0.tar.gz"
+      URL_HASH SHA256=f2d7d19d8ae965723bf28d39325c29b1eee4c2f7529adbd8a5853017014e0c20
+      DOWNLOAD_EXTRACT_TIMESTAMP ON SYSTEM)
+    FetchContent_MakeAvailable(tbb_quelltext)
+  else()
+    FetchContent_Declare(tbb
+      URL "https://github.com/uxlfoundation/oneTBB/releases/download/v2023.3.0/${tbb_datei}"
+      URL_HASH SHA256=${tbb_summe} DOWNLOAD_EXTRACT_TIMESTAMP ON
+      SOURCE_SUBDIR kein_cmake)
+    FetchContent_MakeAvailable(tbb)
+    list(PREPEND CMAKE_PREFIX_PATH "${tbb_SOURCE_DIR}")
+  endif()
 endif()
-find_package(TBB REQUIRED COMPONENTS tbb)
+# Ohne Paket fuer das System (z. B. Linux auf ARM) sucht CMake installierte Bibliotheken
+if(NOT TARGET TBB::tbb)
+  find_package(TBB REQUIRED COMPONENTS tbb)
+endif()
 find_package(embree 4 REQUIRED)
 
 if(RAUMAKUSTIK_PYTHON)
@@ -51,6 +82,9 @@ if(RAUMAKUSTIK_PYTHON)
       set(Python_EXECUTABLE "${CMAKE_SOURCE_DIR}/.venv/${python}")
     endif()
   endforeach()
+  if(DEFINED Python_EXECUTABLE)  # auch mit Rueckstrichen, wie sie Windows liefert
+    file(TO_CMAKE_PATH "${Python_EXECUTABLE}" Python_EXECUTABLE)
+  endif()
   set(PYBIND11_FINDPYTHON ON)
   FetchContent_Declare(pybind11
     URL "https://github.com/pybind/pybind11/archive/refs/tags/v3.1.0.tar.gz"

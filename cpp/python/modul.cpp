@@ -231,7 +231,9 @@ void binde_wellenrechnung(py::module_& m, const char* name) {
                     throw py::value_error("anregung braucht die Form (Schritte, Quellzellen)");
                 }
                 const py::ssize_t schritte = anregung.shape(0);
-                py::array_t<Zahl> druck({(schritte + jeder - 1) / jeder, empfaenger});
+                // std::int64_t und py::ssize_t sind unter macOS verschiedene Typen
+                const auto zeilen = static_cast<py::ssize_t>((schritte + jeder - 1) / jeder);
+                py::array_t<Zahl> druck({zeilen, empfaenger});
                 const std::span<Zahl> aus(druck.mutable_data(),
                                           static_cast<std::size_t>(druck.size()));
                 {

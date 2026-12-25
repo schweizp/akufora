@@ -26,6 +26,19 @@ cmake --preset python-msvc && cmake --build --preset python-msvc && ctest --pres
 cmake --preset python && cmake --build --preset python && ctest --preset python                  # Linux/macOS
 ```
 
+Stand der Prüfung:
+
+| System | Kern und C++-Tests | Python-Modul und Python-Tests |
+| --- | --- | --- |
+| Windows (MSVC) | bestanden | bestanden |
+| Linux (Debian 12, GCC 12, Python 3.11) | bestanden | bestanden |
+| macOS (Apple Silicon und Intel) | nur übersetzt, nicht ausgeführt | nur übersetzt, nicht ausgeführt |
+
+- **Apple Silicon:** Das oneTBB-Paket für macOS enthält nur Programme für Intel. CMake baut oneTBB dort aus dem
+  Quelltext. Auf anderen Systemen geht das mit `-DRAUMAKUSTIK_TBB_QUELLTEXT=ON`.
+- **CI:** `.github/workflows` baut und testet auf allen drei Systemen. Sie ist noch nie gelaufen, weil das
+  Repository noch nicht auf GitHub liegt.
+
 Das Modul `_kern` landet mit seinen Bibliotheken in `python/src/raumakustik/` und wird nicht eingecheckt.
 Nach einem Wechsel der Python-Version muss es neu gebaut werden.
 
