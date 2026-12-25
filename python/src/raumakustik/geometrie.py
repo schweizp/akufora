@@ -17,6 +17,7 @@ from scipy.spatial import cKDTree
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 
 if TYPE_CHECKING:
+    from raumakustik.beugung import Kanten
     from raumakustik.materialien import Eintrag
 
 EBENHEIT_M = 1e-3  # zulaessige Abweichung der Eckpunkte von der Ebene
@@ -352,6 +353,18 @@ class Raum:
     @cached_property
     def _tafel(self) -> _Kantentafel:
         return _Kantentafel(self.flaechen)
+
+    @cached_property
+    def _ebenen(self) -> np.ndarray:
+        from raumakustik.beugung import finde_ebenen
+
+        return finde_ebenen(self)
+
+    @cached_property
+    def _beugungskanten(self) -> "Kanten":
+        from raumakustik.beugung import finde_kanten
+
+        return finde_kanten(self)
 
     @property
     def volumen_m3(self) -> float:

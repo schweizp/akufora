@@ -308,7 +308,7 @@ Mittlerer Betrag der Abweichung von der Messung je Weg, Oktaven 125 Hz bis 4 kHz
 
 | Programm | T30 | EDT | C80 | D50 |
 | --- | --- | --- | --- | --- |
-| Dieses Projekt | 4,3 % | 7,1 % | 1,4 dB | 0,05 |
+| Dieses Projekt | 4,3 % | 7,2 % | 1,5 dB | 0,05 |
 | ODEON | 5,1 % | 6,4 % | 1,4 dB | 0,06 |
 | TREBLE | 3,5 % | 7,5 % | 1,6 dB | 0,05 |
 
@@ -317,8 +317,8 @@ Mittel je Quelle bei 1 kHz:
 | Größe | Quelle | Messung | Dieses Projekt | ODEON | TREBLE |
 | --- | --- | --- | --- | --- | --- |
 | T30 | S1 / S2 / S3 | 4,42 / 4,49 / 4,61 s | 4,29 / 4,28 / 4,29 s | 4,44 / 4,41 / 4,45 s | 4,42 / 4,42 / 4,41 s |
-| EDT | S1 / S2 / S3 | 3,97 / 3,89 / 4,79 s | 3,98 / 3,89 / 4,57 s | 4,15 / 4,03 / 4,59 s | 4,13 / 4,07 / 4,61 s |
-| C80 | S1 / S2 / S3 | −2,8 / −4,6 / −11,6 dB | −2,9 / −3,8 / −11,5 dB | −2,1 / −3,6 / −10,4 dB | −3,1 / −4,0 / −9,4 dB |
+| EDT | S1 / S2 / S3 | 3,97 / 3,89 / 4,79 s | 3,98 / 3,89 / 4,55 s | 4,15 / 4,03 / 4,59 s | 4,13 / 4,07 / 4,61 s |
+| C80 | S1 / S2 / S3 | −2,8 / −4,6 / −11,6 dB | −2,9 / −3,8 / −10,8 dB | −2,1 / −3,6 / −10,4 dB | −3,1 / −4,0 / −9,4 dB |
 | G | S1 / S2 / S3 | nicht veröffentlicht | 17,1 / 16,8 / 14,5 dB | 16,7 / 16,2 / 14,4 dB | 15,9 / 15,5 / 13,7 dB |
 
 - **Der Nachhall ist keine unabhängige Prüfung:** Die Autoren haben die Absorptionsgrade in ODEON an T30 und
@@ -329,9 +329,11 @@ Mittel je Quelle bei 1 kHz:
 - **Der Vergleich hat einen Fehler aufgedeckt:** Ist der Direktschall verdeckt, begannen die Kennwerte erst mit
   der ersten Reflexion, bei S3 nach 64 bis 96 ms. Gemessen kommt der über die Brüstung gebeugte Schall
   schon nach 30 bis 43 ms an, 0 bis 9 ms nach der Laufzeit auf der Luftlinie. C80 lag dadurch bei S3 rund
-  4 dB zu hoch. Seitdem beginnt die Auswertung bei verdeckten Plätzen mit der Laufzeit auf der Luftlinie.
-  Die Energie des gebeugten Schalls selbst fehlt weiterhin. Liegt eine große Wand dazwischen, ist der
-  Umweg länger und der Beginn entsprechend zu früh. In den drei BRAS-Räumen ist kein Direktschall verdeckt.
+  4 dB zu hoch. Seitdem rechnet das Programm den [gebeugten Schall](#beugung-an-kanten) mit und beginnt die
+  Auswertung mit ihm; findet es keinen Weg, zählt die Laufzeit auf der Luftlinie. In den drei
+  BRAS-Räumen CR2 bis CR4 ist kein Direktschall verdeckt.
+- **Die Energie des gebeugten Schalls verbessert C80 hier nicht:** Bei S3 rückt er von −11,5 auf −10,8 dB, also
+  näher an ODEON und weiter weg von der Messung (−11,6 dB). Ohne sie glichen sich zwei Fehler teilweise aus.
 
 ### Breitband-Impulsantwort in CR2
 
@@ -603,6 +605,35 @@ einzelnen Treibern, Terzen von 31,5 bis 125 Hz, Mittel über je vier Punkte:
 - Näher als etwa eine Viertel Wellenlänge gilt das Nahfeld einer Punktquelle, nicht das des Gehäuses.
 - Quadrupole weniger als eine halbe Zelle vor einer Wand sind ungenau (rund 20 % Fehler bei 5 cm).
 
+### Beugung an Kanten
+
+Sieht ein Platz eine Quelle nicht, ersetzt gebeugter Schall den Direktschall (`beugung.py`, UTD nach Kouyoumjian
+und Pathak): über eine Kante oder über zwei parallele Kanten derselben Fläche, etwa eine Brüstung oder einen
+eckigen Pfeiler. Für die ebene Welle an einer Halbebene stimmt die Rechnung mit der exakten Lösung von
+Sommerfeld überein.
+
+Messungen aus BRAS im reflexionsarmen Raum mit hartem Boden: RS5 ist eine 2,07 m hohe und 25 mm dünne Trennwand,
+RS6 ein Quader mit 0,72 m Kantenlänge und 4,14 m Breite. Nur Kombinationen ohne freie Sicht,
+`validierung/bras_beugung.py`, 250 Hz bis 10 kHz in Terzen:
+
+| Szene | Wege | mittlere Abweichung | mittlerer Betrag je Terz |
+| --- | --- | --- | --- |
+| RS5, Trennwand | 11 | +3,0 dB | 3,1 dB |
+| RS6, Quader | 8 | +0,5 dB | 1,9 dB |
+
+- **Vermutlich fehlt bei RS5 vor allem die Richtwirkung des Lautsprechers.** Sie ist nicht gerechnet, betrifft
+  aber den Umweg über den Boden. Am größten ist die Abweichung beim schräg nach oben gerichteten Lautsprecher
+  LS4, am kleinsten hoch über dem Boden (LS2 nach MP3 im Mittel gut 1 dB).
+- **Unter 250 Hz** weichen bei RS6 alle Wege gleich ab (125 Hz −4,5 dB, 160 und 200 Hz gut +4 dB). Das deutet auf
+  die Bezugsmessung des Lautsprechers hin, nicht auf die Beugung.
+- **Dünn oder dick:** Zwei Kanten wirken getrennt, wenn ihr Abstand größer ist als etwa ein Sechstel der
+  Wellenlänge; darunter rechnet das Programm sie als eine. Dieser Übergang ist an RS5 und RS6 abgeglichen, dort
+  aber unkritisch: Ab 400 Hz ändern der doppelte und der vierfache Wert die Mittel um höchstens 0,5 dB.
+- **Es fehlen** gebeugte Reflexionen, runde Säulen und Wege über mehr als zwei Kanten. Schallschluckende
+  Flächen rechnet die Beugung als hart, der Schatten ist dort also etwas zu laut. An sichtbaren Plätzen
+  fehlt der Einfluss naher Kanten; direkt an der Schattengrenze springt der Pegel deshalb um rund 6 dB.
+- **Aufwand:** rund 1 s je Quelle bei 2.000 Plätzen in der [Nikolauskapelle](#vergleich-mit-odeon-und-treble-nikolauskapelle-aachen).
+
 ### Gegenrechnung mit pyroomacoustics
 
 Gleiche Geometrie, gleiche Absorptions- und Streugrade (1 kHz), ohne Luftdämpfung, Quelle 1, Mittel
@@ -726,6 +757,9 @@ Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien
 
 Die Arni-Messungen lädt `python validierung/arni_laden.py` selbst (210 Impulsantworten, rund 90 MB, 5 Minuten).
 Der Vergleich `python validierung/arni.py` dauert rund 17 Minuten.
+
+Die Beugungsszenen von BRAS (26 MB) lädt `python validierung/bras_beugung.py laden`; der Vergleich dauert wenige
+Sekunden.
 
 Die Daten der Nikolauskapelle (270 MB) lädt `python validierung/nikolauskapelle.py laden`; der Vergleich
 `python validierung/nikolauskapelle.py` dauert gut eine Minute.

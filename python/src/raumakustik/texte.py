@@ -270,12 +270,13 @@ ENGLISCH = {
         "The actual room is louder, but quieter behind columns or under balconies."
     ),
     "Direktschall und frühe Reflexionen ohne Nachhall: In halligen Räumen ist der "
-    "Gesamtpegel vor allem auf den hinteren Plätzen höher. Beugung um Kanten fehlt, der "
-    "Schatten hinter Hindernissen ist deshalb schärfer als in Wirklichkeit.": (
+    "Gesamtpegel vor allem auf den hinteren Plätzen höher. Gebeugter Schall ersetzt nur "
+    "verdeckten Direktschall; hinter runden Säulen und bei Reflexionen fehlt er.": (
         "Direct sound and early reflections without reverberation: in reverberant rooms the "
-        "overall level is higher, especially in the rear seats. Diffraction around edges is "
-        "missing, so shadows behind obstacles are sharper than in reality."
+        "overall level is higher, especially in the rear seats. Diffracted sound only "
+        "replaces blocked direct sound; it is missing behind round columns and for reflections."
     ),
+    "Beugung an Kante": "Diffraction at edge",
     "Die Wellenrechnung gilt nur bis zur angegebenen Grenzfrequenz. Einzelne Raummoden "
     "bestimmen dort Pegel und Nachhall; wenige Zentimeter oder Prozent bei den Raummaßen "
     "verschieben sie.": (
@@ -285,10 +286,12 @@ ENGLISCH = {
     ),
     "Spiegelquellen und Ray Tracing addieren Energien ohne Phase, nur Elemente "
     "eines Line-Arrays oder einer Gruppe wirken phasenrichtig zusammen. Unterhalb der "
-    "Schröder-Frequenz des Raums gilt das nur eingeschränkt, Beugung fehlt.": (
+    "Schröder-Frequenz des Raums gilt das nur eingeschränkt. Beugung um Kanten ist nur für "
+    "den Direktschall enthalten.": (
         "Image sources and ray tracing add energies without phase, only elements of a line "
         "array or group combine with phase. Below the Schroeder "
-        "frequency of the room this is of limited validity; diffraction is missing."
+        "frequency of the room this is of limited validity. Diffraction around edges is included "
+        "for the direct sound only."
     ),
     "Ray Tracing ist ein Zufallsverfahren. Je weniger Strahlen und je kleiner die "
     "Empfangskugeln, desto stärker streuen die Werte, am meisten Nachhallzeit und C80. Große "
@@ -299,10 +302,10 @@ ENGLISCH = {
     ),
     "Die Impulsantwort setzt sich aus Wellenrechnung und geometrischer Rechnung zusammen. "
     "Oberhalb der Grenzfrequenz ist ihr Nachhall statistisch nachgebildet, einzelne "
-    "Ausschläge darin haben keine Entsprechung im Raum. Beugung fehlt dort.": (
+    "Ausschläge darin haben keine Entsprechung im Raum.": (
         "The impulse response combines wave simulation and geometrical calculation. Above the "
         "frequency limit its reverberation is modelled statistically; individual peaks in it have "
-        "no counterpart in the room. Diffraction is missing there."
+        "no counterpart in the room."
     ),
     # Richtcharakteristik
     "Richtcharakteristik: {name}": "Directivity: {name}",

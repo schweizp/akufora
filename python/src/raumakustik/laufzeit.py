@@ -27,7 +27,8 @@ def ankunftszeiten_s(
         if raum is None:
             teile = [_anteil(quelle, punkte, mitten, luft)]
         else:
-            teile = [(a, zeit) for _, a, zeit in _anteile(quelle, punkte, raum, 0, mitten, luft)]
+            anteile = _anteile(quelle, punkte, raum, 0, mitten, luft, mit_beugung=False)
+            teile = [(a, zeit) for _, a, zeit in anteile]
         for amplitude, zeit in teile:
             da = np.any(amplitude != 0, axis=1)
             ergebnis[da, q] = zeit[da]

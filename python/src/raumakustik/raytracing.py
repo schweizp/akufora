@@ -51,8 +51,8 @@ class EnergieZeitKurve:
     """Energie je Zeitschritt als Quadrat des Schalldrucks in Pa^2, Form (P, T, 28).
 
     Zeit 0 ist der Zeitpunkt des Signals; `beginn_s` ist die erste Ankunft je Punkt. Ist der
-    Direktschall aller Quellen verdeckt, steht dort seine Laufzeit auf der Luftlinie: Gebeugter
-    Schall trifft kurz danach ein und damit vor der ersten Reflexion. Seine Energie fehlt.
+    Direktschall verdeckt, beginnt die Kurve mit dem gebeugten Schall. Findet sich auch dafuer kein
+    Weg, etwa hinter runden Saeulen, steht dort die Laufzeit auf der Luftlinie.
     `verlorener_anteil` ist der Anteil der Strahlen, die den Raum verlassen haben. Bei
     geschlossener Huelle sollte er 0 sein.
     `seitlich_pa2` ist die Energie, die ein Achtermikrofon quer zur Blickrichtung aufnimmt, in
@@ -320,14 +320,18 @@ def _fernfeldenergie(verbund: Sequence[Quelle], richtung: np.ndarray, c: float) 
 def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int, luft: Luft):
     """Energie (P, 28) in Pa^2, Ankunftszeit (P,) und Bildort (3,) je Spiegelquelle eines Verbunds.
 
+    Bei gebeugtem Schall steht statt des Bildorts der letzte Beugungspunkt je Platz, (P, 3).
+
     Die Energie der kohaerenten Summe verteilt sich auf die Ankuenfte der einzelnen Quellen im
     Verhaeltnis ihrer eigenen Energien.
     """
     mitten = exakte_mittenfrequenzen()
-    je_folge: dict[tuple[int, ...], list] = {}
+    je_folge: dict[tuple, list] = {}
     for q in verbund:
         for sq, amplitude, zeit in _anteile(q, punkte, raum, ordnung, mitten, luft):
-            je_folge.setdefault(sq.folge, []).append((amplitude, zeit, q.filter, sq.position_m))
+            je_folge.setdefault(sq.schluessel, []).append(
+                (amplitude, zeit, q.filter, sq.position_m)
+            )
     for anteile in je_folge.values():
         einzeln = [np.abs(a) ** 2 * bandenergie(f) for a, _, f, _ in anteile]
         faktor = 1.0
@@ -418,7 +422,7 @@ def energie_zeit_kurve(
     schritte = int(np.ceil(dauer_s / aufloesung_s))
     kurve = np.zeros((len(punkte), schritte, anzahl_baender))
     beginn, luftlinie = np.full((2, len(punkte)), np.inf)
-    frei = np.zeros(len(punkte), dtype=bool)  # Direktschall mindestens einer Quelle
+    frei = np.zeros(len(punkte), dtype=bool)
     querachse = None if blick_m is None else _querachsen(punkte, blick_m)
     seitlich = None if blick_m is None else np.zeros_like(kurve)
 
@@ -490,14 +494,16 @@ def energie_zeit_kurve(
         if spiegelordnung >= 0 and mit_spiegelquellen:
             for energie, zeit, bild in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
                 hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
-                frei[hoerbar] |= any(np.array_equal(bild, q.position_m) for q in verbund)
+                # Direktschall oder statt seiner gebeugter Schall
+                if np.ndim(bild) == 2 or any(np.array_equal(bild, q.position_m) for q in verbund):
+                    frei[hoerbar] = True
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
                 ok = schritt < schritte
                 teil = energie[np.ix_(hoerbar[ok], auswahl)]
                 kurve[hoerbar[ok, None], schritt[ok, None], auswahl] += teil
                 if seitlich is not None:
-                    her = punkte[hoerbar[ok]] - bild
+                    her = (punkte - bild)[hoerbar[ok]]
                     her /= np.linalg.norm(her, axis=1, keepdims=True)
                     quer = np.sum(her * querachse[hoerbar[ok]], axis=1) ** 2
                     seitlich[hoerbar[ok, None], schritt[ok, None], auswahl] += teil * quer[:, None]

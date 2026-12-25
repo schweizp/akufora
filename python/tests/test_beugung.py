@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Beugung gegen die exakte Loesung der Halbebene und auf Stetigkeit und Umkehrbarkeit."""
+
+import numpy as np
+import pytest
+from scipy.special import modfresnelm
+
+from raumakustik.beugung import beugungskoeffizient, beugungswege
+from raumakustik.direktschall import Quelle, terzpegel
+from raumakustik.geometrie import Material, Polygon, Raum, quader
+from raumakustik.laufzeit import ankunftszeiten_s
+from raumakustik.luft import Luft
+from raumakustik.raytracing import energie_zeit_kurve
+from raumakustik.spiegelquellen import reflektogramm, schalldruck_mit_reflexionen
+
+HART = Material("", 0.0)
+K = np.array([2.0, 10.0, 60.0])  # Wellenzahlen, rund 110 Hz, 550 Hz und 3,3 kHz
+
+
+def block(x, y, z, stoff=HART):
+    """Quader im freien Feld, von aussen beschallt; je Achse von und bis."""
+    unten, oben = np.array([x, y, z], dtype=float).T
+    innen = quader(*(oben - unten), stoff)
+    return Raum([Polygon(f.ecken_m[::-1] + unten, f.material) for f in innen.flaechen])
+
+
+def druck(raum, s, r, k=K):
+    """Betrag der phasenrichtigen Summe aller gebeugten Wege; Punktquelle mit Druck 1 in 1 m."""
+    w = beugungswege(raum, s, np.array([r], dtype=float), k)
+    erster = np.linalg.norm(w.orte_m[:, 0] - s, axis=1)
+    phase = np.exp(-1j * np.outer(erster + w.rest_m, k))
+    return np.sum(w.faktor * phase / erster[:, None], axis=0)
+
+
+@pytest.mark.parametrize("winkel", [10, 100, 200, 239, 241, 300, 359])
+def test_halbebene_exakt(winkel):
+    # Sommerfeld: ebene Welle unter 60 Grad, Schattengrenze bei 240 Grad
+    def fresnel(x):
+        ganz = np.sqrt(np.pi) * np.exp(-0.25j * np.pi)
+        return modfresnelm(x)[0] if x >= 0 else ganz - modfresnelm(-x)[0]
+
+    k, r, ein, aus = 5.0, 3.0, np.radians(60), np.radians(winkel)
+    exakt = geometrisch = 0
+    for beta in (aus - ein, aus + ein):
+        welle = np.exp(1j * k * r * np.cos(beta))
+        exakt += np.exp(0.25j * np.pi) / np.sqrt(np.pi) * welle
+        exakt += (fresnel(-np.sqrt(2 * k * r) * np.cos(beta / 2)) - 1) * (
+            np.exp(0.25j * np.pi) / np.sqrt(np.pi) * welle
+        )
+        geometrisch += welle * (beta < np.pi)
+    d = beugungskoeffizient(*np.array([[2 * np.pi], [ein], [aus], [r], [1.0]]), np.array([k]))
+    ist = geometrisch + d[0, 0] * np.exp(-1j * k * r) / np.sqrt(r)
+    assert ist == pytest.approx(exakt, abs=1e-6)
+
+
+def test_schattengrenze_minus_6_db():
+    # Genau auf der Grenze kommt an einer Halbebene der halbe Schalldruck an
+    werte = np.array([[2 * np.pi], [np.pi / 2], [1.5 * np.pi], [1.0], [1.0]])
+    k = np.array([1e6])  # der reflektierte Anteil ist dann vernachlaessigbar
+    d = beugungskoeffizient(*werte, k)[0, 0] / np.sqrt(1.0)
+    assert abs(d) == pytest.approx(0.5, abs=1e-3)
+
+
+def test_wege_um_einen_langen_quader():
+    raum = block((-0.5, 0.5), (-50, 50), (-50, 0))
+    assert len(raum._beugungskanten.laenge_m) == 12
+    s, r = np.array([-4.0, 1, -1]), np.array([[3.0, 3, -2], [3, 3, 9]])
+    w = beugungswege(raum, s, r, K)
+    assert w.punkt.tolist().count(0) >= 1
+    oben = np.flatnonzero((w.punkt == 0) & np.all(np.abs(w.orte_m[:, :, 2]) < 1e-3, axis=1))
+    assert len(oben) == 1 and w.zweifach[oben[0]]
+    # In die Ebene abgewickelt ist der Weg gerade
+    quer = np.hypot(3.5, 1) + 1 + np.hypot(2.5, 2)
+    weit = np.linalg.norm(w.orte_m[oben[0], 0] - s) + w.rest_m[oben[0]]
+    assert weit == pytest.approx(np.hypot(quer, 2), abs=1e-3)
+
+
+@pytest.mark.parametrize("dicke", [0.02, 0.3, 2.0])
+def test_umkehrbar_und_stetig(dicke):
+    raum = block((-dicke / 2, dicke / 2), (-200, 200), (-200, 0))
+    s, r = np.array([-4.0, 0, -1]), np.array([3.0, 1, -0.7])
+    np.testing.assert_allclose(druck(raum, s, r), druck(raum, r, s), rtol=1e-3)
+    # Quelle knapp unter und knapp ueber der Oberseite: gleicher Schalldruck
+    unter, ueber = (druck(raum, np.array([-4.0, 0, z]), r) for z in (-1e-3, 1e-3))
+    np.testing.assert_allclose(np.abs(unter), np.abs(ueber), rtol=0.02)
+
+
+def test_duenne_wand_wie_halbebene():
+    raum = block((-1e-3, 1e-3), (-200, 200), (-200, 0))
+    s, r = np.array([-3.0, 0, -1]), np.array([4.0, 0, -2])
+    weit_s, weit_r = np.hypot(3, 1), np.hypot(4, 2)
+    ein, aus = np.arctan2(3, 1), 2 * np.pi - np.arctan2(4, 2)
+    laenge = weit_s * weit_r / (weit_s + weit_r)
+    d = beugungskoeffizient(*np.array([[2 * np.pi], [ein], [aus], [laenge], [1.0]]), K)[0]
+    soll = np.abs(d) / np.sqrt(weit_s * weit_r * (weit_s + weit_r))
+    np.testing.assert_allclose(np.abs(druck(raum, s, r)), soll, rtol=0.03)
+
+
+def test_nur_an_verdeckten_plaetzen():
+    raum, luft = block((-0.1, 0.1), (-50, 50), (-50, 0)), Luft()
+    c = luft.schallgeschwindigkeit_m_s
+    q, sicht, schatten = Quelle((-4, 0, -1), verzoegerung_s=0.01), [4, 0, 3], [4, 0, -1]
+    frei, um_die_kante = (reflektogramm(q, p, raum, 0) for p in (sicht, schatten))
+    assert [a.gebeugt for a in frei] == [False]
+    np.testing.assert_allclose(frei[0].pegel_db, terzpegel([q], [sicht])[0], atol=1e-6)
+    erste = um_die_kante[0]
+    assert erste.gebeugt and erste.folge == () and erste.weg_m.shape == (4, 3)
+    laenge = np.linalg.norm(np.diff(erste.weg_m, axis=0), axis=1).sum()
+    assert erste.zeit_s == pytest.approx(0.01 + laenge / c)
+    # Hinter der Wand leiser als ohne sie, bei hohen Frequenzen staerker
+    fehlt = terzpegel([q], [schatten])[0] - erste.pegel_db
+    assert np.all(fehlt > 4) and fehlt[26] > fehlt[17] + 6 > fehlt[8] + 9
+    # Der Direktschall im Sinn der Delays bleibt verdeckt
+    assert np.isnan(ankunftszeiten_s([q], [schatten], raum)[0, 0])
+    p = schalldruck_mit_reflexionen([q], [sicht, schatten], 1000.0, raum, 0)
+    assert np.all(np.abs(p) > 0)
+
+
+def test_ray_tracing_enthaelt_die_beugung():
+    stoff = Material("", 0.9, 0.0)
+    saal = quader(12, 10, 6, stoff)
+    wand = block((5.9, 6.1), (0, 10), (0, 3), stoff)
+    raum = Raum([*saal.flaechen, *wand.flaechen])
+    q, p = Quelle((2, 5, 1.5)), [[10, 5, 1.5]]
+    kurve = energie_zeit_kurve([q], p, raum, 500, spiegelordnung=0, dauer_s=0.2)
+    wege = reflektogramm(q, p[0], raum, 0)
+    assert wege and all(a.gebeugt for a in wege)
+    assert kurve.beginn_s[0] == pytest.approx(wege[0].zeit_s)
+    schritt = int(wege[0].zeit_s / kurve.aufloesung_s)
+    pegel = 10 * np.log10(kurve.energie_pa2[0, schritt] / 4e-10)
+    np.testing.assert_allclose(pegel, wege[0].pegel_db, atol=0.2)

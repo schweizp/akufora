@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from raumakustik import raytracing
+from raumakustik.baukasten import Saal
 from raumakustik.direktschall import Quelle, niere, terzpegel
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.kennwerte import kennwerte
@@ -210,19 +211,30 @@ def test_beginn_bei_verdecktem_direktschall():
     punkte = [[2, 8, 2], [2, 2, 2]]  # um die Ecke und mit freier Sicht
     verdeckt, sichtbar = Quelle((8, 2, 2)), Quelle((2, 5, 2), verzoegerung_s=0.1)
     kurve = energie_zeit_kurve([verdeckt], punkte, raum, 2000, dauer_s=0.5)
-    np.testing.assert_allclose(kurve.beginn_s, [np.sqrt(72) / c, 6 / c])
-    # Der gebeugte Schall selbst fehlt: Vor der ersten Reflexion ist die Kurve leer
-    erste = np.flatnonzero(kurve.energie_pa2[0].any(axis=1))[0] * kurve.aufloesung_s
-    assert erste > kurve.beginn_s[0] + 1e-3
-    # C80 zaehlt ab der Luftlinie, nicht ab der ersten Reflexion
+    # Der Schall wird an der Ecke bei (4, 4) gebeugt
+    umweg = 2 * np.sqrt(20) / c
+    np.testing.assert_allclose(kurve.beginn_s, [umweg, 6 / c])
+    # C80 zaehlt ab dem gebeugten Schall, nicht ab der ersten Reflexion
     energie = kurve.energie_pa2[0, :, 17]
     raender = np.arange(len(energie) + 1) * kurve.aufloesung_s
-    frueh = np.interp(np.sqrt(72) / c + 0.08, raender, np.r_[0, np.cumsum(energie)])
+    frueh = np.interp(umweg + 0.08, raender, np.r_[0, np.cumsum(energie)])
     soll = 10 * np.log10(frueh / (energie.sum() - frueh))
     assert kennwerte(kurve).c80_db[0, 17] == pytest.approx(soll)
-    # Sieht der Platz eine andere Quelle, bestimmt der hoerbare Schall den Beginn
     beide = energie_zeit_kurve([verdeckt, sichtbar], punkte[:1], raum, 2000, dauer_s=0.5)
-    assert beide.beginn_s[0] > np.sqrt(72) / c
+    assert beide.beginn_s[0] == pytest.approx(umweg)
+
+
+def test_beginn_ohne_beugungsweg_auf_der_luftlinie():
+    # Dicht um eine runde Saeule fuehrt kein Weg mit nur ein oder zwei Kanten
+    stoff = Material("", 0.2, 0.3)
+    saal = Saal([(0, 0), (12, 0), (12, 10), (0, 10)], 5, stoff, stoff, stoff)
+    saal.stuetze("Saeule", (6, 5), 2.0, stoff, rund=True)
+    quelle, punkt = Quelle((4.5, 5, 2)), [7.5, 5, 2]
+    kurve = energie_zeit_kurve([quelle], punkt, saal.raum(), 2000, radius_m=0.3, dauer_s=0.5)
+    c = Luft().schallgeschwindigkeit_m_s
+    assert kurve.beginn_s[0] == pytest.approx(3 / c)
+    erste = np.flatnonzero(kurve.energie_pa2[0].any(axis=1))[0] * kurve.aufloesung_s
+    assert erste > kurve.beginn_s[0] + 1e-3
 
 
 def test_offener_raum_verliert_strahlen():

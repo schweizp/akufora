@@ -23,7 +23,7 @@ NAMENSLAENGE = 45
 
 @dataclass(frozen=True, eq=False)
 class Weg:
-    """Direktschall (ordnung 0) oder Reflexion an einem Hoerplatz.
+    """Direktschall (ordnung 0), Reflexion oder gebeugter Schall an einem Hoerplatz.
 
     nummer: 0 ohne Nummer; gleichzeitige und gleich laute Wege teilen sich eine.
     zeit_ms: nach der ersten Ankunft am Platz. pegel_db: dieses Wegs allein, in einheit.
@@ -81,9 +81,12 @@ def waehle_wege(
                 continue
             flaechen = [raum.flaechen[nr] for nr in a.folge] if raum else []
             name = " + ".join(filter(None, (f.name or f.material.name for f in flaechen)))
+            ordnung = len(a.folge)
+            if a.gebeugt:
+                name, ordnung = uebersetze("Beugung an Kante"), len(a.weg_m) - 2
             einheit = "dB(A)" if band_hz is None else "dB"
             weg = Weg(
-                a.zeit_s, float(pegel), len(a.folge), name if a.folge else quelle, quelle,
+                a.zeit_s, float(pegel), ordnung, name if ordnung else quelle, quelle,
                 a.weg_m, einheit,
             )  # fmt: skip
             alle.append(weg)

@@ -3,7 +3,8 @@
 
 Ordnung 0 ist der Direktschall, hier mit Abschattung durch die Raumflaechen. Annahmen:
 Der Reflexionsfaktor ist reell und winkelunabhaengig, sqrt((1 - alpha) * (1 - s)); der gestreute
-Anteil s gehoert zu Stufe 3. Beugung an Kanten wird vernachlaessigt.
+Anteil s gehoert zu Stufe 3. Sieht ein Platz die Quelle nicht, tritt an die Stelle des Direktschalls
+der an Kanten gebeugte (`beugung`); gebeugte Reflexionen fehlen.
 """
 
 from collections.abc import Sequence
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from raumakustik.baender import exakte_mittenfrequenzen, terzwerte_bei
+from raumakustik.beugung import Beugung, gebeugter_schall
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _anteil, _bandpegel, _pruefe
 from raumakustik.filter import bandenergie, frequenzgang
 from raumakustik.geometrie import EBENHEIT_M, EPS_EBENE_M, Raum, gleiche_punkte
@@ -33,18 +35,25 @@ class Spiegelquelle:
     def ordnung(self) -> int:
         return len(self.folge)
 
+    @property
+    def schluessel(self) -> tuple:
+        return self.folge
+
 
 @dataclass(frozen=True, eq=False)
 class Ankunft:
     """Ein Schallanteil am Hoerplatz; Pegel je Terzband in dB re 20 uPa.
 
     weg_m: Quelle, Reflexionspunkte in der Reihenfolge von folge und Hoerplatz, (ordnung + 2, 3).
+    gebeugt: Schall um Kanten herum statt des Direktschalls; folge ist leer und weg_m enthaelt die
+        Beugungspunkte.
     """
 
     zeit_s: float
     pegel_db: np.ndarray
     folge: tuple[int, ...]
     weg_m: np.ndarray | None = None
+    gebeugt: bool = False
 
 
 class _Suche:
@@ -197,10 +206,13 @@ def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[S
     return ergebnis
 
 
-def _anteile(quelle: Quelle, punkte, raum: Raum, ordnung: int, f, luft: Luft):
+def _anteile(
+    quelle: Quelle, punkte, raum: Raum, ordnung: int, f, luft: Luft, mit_beugung: bool = True
+):
     """Liste (Spiegelquelle, Amplitude (P, F), Ankunftszeit (P,)); unsichtbar = Amplitude 0.
 
-    Wie bei `_anteil` ohne die Filter der Quelle.
+    Fuer Plaetze ohne Sicht zur Quelle folgen Eintraege mit `Beugung` statt Spiegelquelle. Wie bei
+    `_anteil` ohne die Filter der Quelle.
     """
     # Reflexionsfaktor des Schalldrucks je Flaeche und Frequenz
     faktor = np.array(
@@ -212,7 +224,7 @@ def _anteile(quelle: Quelle, punkte, raum: Raum, ordnung: int, f, luft: Luft):
             for p in raum.flaechen
         ]
     )
-    ergebnis = []
+    ergebnis, verdeckt = [], np.ones(len(punkte), dtype=bool)
     for sq in spiegelquellen(quelle, punkte, raum, ordnung):
         amplitude = np.zeros((len(punkte), len(f)), dtype=complex)
         zeit = np.zeros(len(punkte))
@@ -221,6 +233,10 @@ def _anteile(quelle: Quelle, punkte, raum: Raum, ordnung: int, f, luft: Luft):
         )
         amplitude[sq.sichtbar] = teil * np.prod(faktor[list(sq.folge)], axis=0)
         ergebnis.append((sq, amplitude, zeit))
+        if not sq.folge:
+            verdeckt = ~sq.sichtbar
+    if mit_beugung:
+        ergebnis += gebeugter_schall(quelle, punkte, raum, verdeckt, f, luft)
     return ergebnis
 
 
@@ -282,7 +298,10 @@ def reflektogramm(
                 float(zeit[0]),
                 20 * np.log10(np.abs(amplitude[0]) * gang / P_BEZUG_PA),
                 sq.folge,
-                schallweg_m(sq.folge, quelle.position_m, punkte[0], raum),
+                sq.weg_m(quelle, punkte, 0)
+                if isinstance(sq, Beugung)
+                else schallweg_m(sq.folge, quelle.position_m, punkte[0], raum),
+                isinstance(sq, Beugung),
             )
             for sq, amplitude, zeit in anteile
         ]
