@@ -509,7 +509,7 @@ Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: ein
 - „Vorher“ gilt für eine Kugelquelle ohne Publikum.
 - Alle Zeiten gelten für den Python-Prototyp. Mit dem [Rechenkern in C++](rechenkern.md) braucht das Ray Tracing
   0,6 s für eine Kugelquelle und 2,2 s für vier Lautsprecher mit Publikum. Die ganze Rechnung mit einer
-  Kugelquelle dauert 56 s, der Bass davon 54 s.
+  Kugelquelle dauert 35 s, der Bass davon 33 s.
 
 Das Ziel des Pflichtenhefts (unter 10 min) ist in allen vier Fällen erreicht. Eine Ausnahme bleibt:
 

@@ -2,6 +2,7 @@
 add_library(raumakustik_kern STATIC
   src/fdtd.cpp
   src/geometrie.cpp
+  src/gitter.cpp
   src/raytracing.cpp
   src/statistik.cpp)
 

@@ -9,8 +9,9 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `raumakustik` von selbst
 | Freie Sicht, nächste getroffene Fläche, Punkt in Fläche | ja | nutzen Spiegelquellen, Beugung, Ray Tracing und die FDTD bei gerichteten Quellen |
 | Statistik: Sabine, Eyring, Schröder-Frequenz | ja | noch nicht an Python angebunden |
 | Ray Tracing: Strahlen verfolgen, Energie in den Empfangskugeln | ja | `raytracing.hpp`; Startrichtungen, Richtwirkung und Pendelwege kommen aus Python |
-| FDTD: Zeitschritte mit Wandkreisen, Schwingern, Quellen und Empfängern | ja | `fdtd.hpp`; das Gitter und die Koeffizienten kommen aus Python |
-| Spiegelquellen, Beugung, Pendelwege, Aufbau des FDTD-Gitters | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
+| FDTD: Zeitschritte mit Wandkreisen, Schwingern, Quellen und Empfängern | ja | `fdtd.hpp` |
+| FDTD-Gitter: Zellen mit dem Raum schneiden, Wandflächen zuordnen | ja | `gitter.hpp`; dünne Hindernisse, Stabilitätsgrenze und Koeffizienten rechnet Python |
+| Spiegelquellen, Beugung, Pendelwege | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
 
 ## Bauen
 
@@ -49,7 +50,8 @@ Beim Ray Tracing würfelt der Kern anders als Python, sobald Flächen streuen:
 
 Die FDTD rechnet im Kern in derselben Reihenfolge wie in Python. In einem Saal mit schrägen Wänden, Wandkreisen und
 Schwingern waren die Druckverläufe unter Windows Bit für Bit gleich, mit 32 und mit 64 Bit. Die Zahl der Threads
-ändert nichts.
+ändert nichts. Auch das Gitter ist dasselbe: In einem Saal mit 40 Stützen waren Volumen, Öffnungen und Wandflächen
+aller Zellen gleich.
 
 ## Tempo
 
@@ -77,8 +79,8 @@ Zeitschritte der FDTD im fächerförmigen Saal, bis 250 Hz (`validierung/fdtd_au
 | 4.100 m³ | 2,3 Mio. | 0,8 min | 4 s |
 | 12.500 m³ | 6,9 Mio. | 2,2 min | 6 s |
 
-Die ganze Simulation des großen Saals (eine Kugelquelle, 4,4 s Schall im Bass) dauert damit 56 s statt rund
-7 min. Davon entfallen 54 s auf den Bass, ein großer Teil davon auf den Aufbau des Gitters in Python.
+Die ganze Simulation des großen Saals (eine Kugelquelle, 4,4 s Schall im Bass) dauert damit 35 s statt rund
+7 min, davon entfallen 33 s auf den Bass. Der Aufbau des Gitters braucht davon rund 5 s (nur Python: 21 s).
 
 Bei der FDTD bremst der Arbeitsspeicher. Der Kern lässt deshalb mehrere Zeitschritte dicht hintereinander durch den
 Raum laufen, solange die Werte noch im Cache liegen: Zeitschritt n + 1 folgt eine Ebene hinter Zeitschritt n. Die

@@ -438,6 +438,9 @@ class Gitter:
             self.ursprung_m[a] + (np.asarray(w) + VERSATZ[a]) * self.h_m[a]
             for a, w in zip(quer, (x, y), strict=True)
         )
+        if raum._kern:
+            linie, ort, normale = raum._kern.schnitte(achse, x, y)
+            return linie, (ort - self.ursprung_m[achse]) / self.h_m[achse], normale
         linien, orte, normalen = [np.empty(0, dtype=int)], [np.empty(0)], [np.empty(0)]
         for flaeche in raum.flaechen:
             n, ecken = flaeche.normale, flaeche.ecken_m
@@ -473,6 +476,14 @@ class Gitter:
         if 0 in form:
             return np.zeros((2, *form, self.form[2]))
         je_x = len(x) // form[0]
+        if raum._kern:
+            x, y = (
+                self.ursprung_m[a] + (np.asarray(w) + VERSATZ[a]) * self.h_m[a]
+                for a, w in enumerate((x, y))
+            )
+            return raum._kern.linienanteile(
+                x, y, je_x, len(y) // form[1], self.ursprung_m[2], self.h_m[2], self.form[2]
+            )
         dicke = max(1, LINIEN_JE_BLOCK // (je_x * len(y)))  # in Scheiben, spart Speicher
         teile = [
             self._linienscheibe(raum, x[i * je_x : (i + dicke) * je_x], y, je_x, form[1])
@@ -639,6 +650,8 @@ class Gitter:
 
 def _naechste_flaeche(punkte: np.ndarray, raum: Raum, nummern, nah_m: float) -> np.ndarray:
     """Je Punkt die Nummer der naechsten Flaeche aus `nummern`, ohne Flaechen -1."""
+    if raum._kern:
+        return raum._kern.naechste_zum_punkt(punkte, np.asarray(nummern, dtype=int), nah_m)
     folge = np.argsort(punkte[:, 0])
     punkte = punkte[folge]
     bester = np.full(len(punkte), np.inf)

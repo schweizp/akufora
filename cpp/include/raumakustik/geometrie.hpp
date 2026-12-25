@@ -38,6 +38,9 @@ public:
     /// Ob ein Punkt der Ebene im Polygon oder auf seinem Rand liegt.
     bool enthaelt(const Vektor& punkt) const;
 
+    /// Kuerzeste Entfernung eines beliebigen Punkts zum Polygon selbst (nicht zur Ebene).
+    double entfernung_m(const Vektor& punkt) const;
+
 private:
     struct Kante {  // in den Koordinaten u, v der Ebene
         double u, v, du, dv, unten, oben;

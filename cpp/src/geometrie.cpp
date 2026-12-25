@@ -87,6 +87,25 @@ bool Polygon::enthaelt(const Vektor& punkt) const {
     return innen;
 }
 
+double Polygon::entfernung_m(const Vektor& punkt) const {
+    const Vektor lokal = punkt - ecken_[0];
+    const double u = skalar(lokal, u_), v = skalar(lokal, v_);
+    bool innen = false;
+    double rand2 = std::numeric_limits<double>::infinity();
+    for (const Kante& k : kanten_) {
+        const double ru = u - k.u, rv = v - k.v;
+        if ((rv < 0) != (rv < k.dv) && ((k.du * rv - k.dv * ru > 0) == (k.dv > 0))) {
+            innen = !innen;
+        }
+        const double laenge2 = std::max(k.du * k.du + k.dv * k.dv, 1e-30);
+        const double t = std::clamp((ru * k.du + rv * k.dv) / laenge2, 0.0, 1.0);
+        const double au = ru - t * k.du, av = rv - t * k.dv;
+        rand2 = std::min(rand2, au * au + av * av);
+    }
+    const double ebene = abstand_m(punkt);
+    return innen ? std::abs(ebene) : std::sqrt(ebene * ebene + rand2);
+}
+
 // Embree rechnet mit einfacher Genauigkeit. Es sucht deshalb nur die Flaechen, deren Huellquader
 // der Strahl trifft; den Schnitt selbst rechnen die Rueckrufe mit doppelter. Die Zugabe der Quader
 // (2 mm) ist viel groesser als der Rundungsfehler. Der liegt bei Orten nahe am Ursprung unter

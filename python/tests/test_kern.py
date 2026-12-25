@@ -8,7 +8,7 @@ import pytest
 
 from raumakustik import kern
 from raumakustik.direktschall import Quelle
-from raumakustik.fdtd import wellenantwort
+from raumakustik.fdtd import Gitter, wellenantwort
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
 from raumakustik.raytracing import _naechste_flaeche, energie_zeit_kurve
 from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
@@ -37,6 +37,16 @@ def saal(ort=(0, 0, 0)) -> Raum:
     stern = np.column_stack([radius * np.cos(winkel), radius * np.sin(winkel), 0 * winkel])
     flaechen.append(Polygon(stern[::-1] + [7, 2, 5], M))
     return Raum([Polygon(f.ecken_m + ort, M) for f in flaechen])
+
+
+def bloecke() -> list[Polygon]:
+    """Zwoelf freie Quader im Raum von 6 x 5 x 3 m, darunter duenne Platten."""
+    flaechen = []
+    for i in range(12):
+        ecke = np.array([0.4 + 1.4 * (i % 4), 0.5 + 1.5 * (i // 4), 0.3 + 0.1 * i])
+        masse = (0.9, 0.05 + 0.07 * i, 1.1)
+        flaechen += [Polygon(f.ecken_m[::-1] + ecke, M) for f in quader(*masse, M).flaechen]
+    return flaechen
 
 
 @pytest.mark.parametrize("ort", [(0, 0, 0), (2.6e6, 1.2e6, 400)], ids=["ursprung", "weit_weg"])
@@ -108,6 +118,30 @@ def test_streuung_wie_in_python():
         ist, ziel = (x.sum(axis=0).reshape(4, 100, 28).sum(axis=1) for x in (ist, ziel))
         np.testing.assert_allclose(10 * np.log10(ist / ziel), 0, atol=0.5)
     assert mit_kern.verlorener_anteil == soll.verlorener_anteil == 0
+
+
+@pytest.mark.parametrize("winkel", [0.0, 0.3])
+def test_gitter_wie_in_python(winkel):
+    # Freie Bloecke, duenne Platte und gedrehte Waende: Zellanteile und Zuordnung der Wandflaechen
+    c, s = np.cos(winkel), np.sin(winkel)
+    drehung = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+    raum = Raum(
+        [
+            Polygon(f.ecken_m @ drehung.T, Material(f"M{i}", 0.01 + 0.0015 * i))
+            for i, f in enumerate(quader(6, 5, 3, M).flaechen + tuple(bloecke()))
+        ]
+    )
+    ist, soll = (Gitter(r, 0.17, 200.0) for r in (raum, nur_python(raum)))
+    np.testing.assert_allclose(ist.volumen, soll.volumen, atol=1e-9)
+    np.testing.assert_array_equal(ist.mitte_frei, soll.mitte_frei)
+    for achse in range(3):
+        np.testing.assert_allclose(ist.offen[achse], soll.offen[achse], atol=1e-9)
+        np.testing.assert_allclose(ist.kanal[achse], soll.kanal[achse], atol=1e-9)
+    assert len(ist.waende) == len(soll.waende) == 6
+    for (_, zellen, leitwert, anteil), (_, *erwartet) in zip(ist.waende, soll.waende, strict=True):
+        np.testing.assert_array_equal(zellen, erwartet[0])
+        np.testing.assert_allclose(leitwert, erwartet[1], rtol=1e-12)
+        np.testing.assert_allclose(anteil, erwartet[2], atol=1e-9)
 
 
 @pytest.mark.parametrize("doppelt", [False, True])

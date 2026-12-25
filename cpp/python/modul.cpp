@@ -8,6 +8,7 @@
 
 #include "raumakustik/fdtd.hpp"
 #include "raumakustik/geometrie.hpp"
+#include "raumakustik/gitter.hpp"
 #include "raumakustik/raytracing.hpp"
 
 namespace py = pybind11;
@@ -184,6 +185,59 @@ PYBIND11_MODULE(_kern, m) {
                 return ergebnis;
             },
             py::arg("nummer"), py::arg("punkte_m"))
+        .def(
+            "schnitte",
+            [](const Raum& r, int achse, const Felder& x, const Felder& y) {
+                std::vector<raumakustik::Schnittpunkt> punkte_;
+                {
+                    py::gil_scoped_release frei;
+                    punkte_ = raumakustik::schnitte(r, {achse, feld(x), feld(y)});
+                }
+                const auto anzahl = static_cast<py::ssize_t>(punkte_.size());
+                py::array_t<std::int64_t> linie(anzahl);
+                py::array_t<double> ort(anzahl), normale(anzahl);
+                for (std::size_t i = 0; i < punkte_.size(); ++i) {
+                    linie.mutable_data()[i] = punkte_[i].linie;
+                    ort.mutable_data()[i] = punkte_[i].ort_m;
+                    normale.mutable_data()[i] = punkte_[i].normale;
+                }
+                return py::make_tuple(linie, ort, normale);
+            },
+            py::arg("achse"), py::arg("x_m"), py::arg("y_m"))
+        .def(
+            "linienanteile",
+            [](const Raum& r, const Felder& x, const Felder& y, std::int64_t je_x,
+               std::int64_t je_y, double unten, double zelle, std::int64_t zellen_z) {
+                if (je_x < 1 || je_y < 1) {
+                    throw py::value_error("Je Zelle ist mindestens eine Linie noetig");
+                }
+                const std::array<py::ssize_t, 3> form{static_cast<py::ssize_t>(x.size() / je_x),
+                                                      static_cast<py::ssize_t>(y.size() / je_y),
+                                                      static_cast<py::ssize_t>(zellen_z)};
+                Ziel anteil(form), unterseite(form);
+                {
+                    const auto a = ziel(anteil), u = ziel(unterseite);
+                    py::gil_scoped_release frei;
+                    raumakustik::linienanteile(r, feld(x), feld(y), je_x, je_y, unten, zelle,
+                                               zellen_z, a, u);
+                }
+                return py::make_tuple(anteil, unterseite);
+            },
+            py::arg("x_m"), py::arg("y_m"), py::arg("je_x"), py::arg("je_y"), py::arg("unten_m"),
+            py::arg("zelle_m"), py::arg("zellen_z"))
+        .def(
+            "naechste_zum_punkt",
+            [](const Raum& r, const Punkte& punkte_m, const Nummern& nummern, double nah) {
+                const auto p = punkte(punkte_m);
+                py::array_t<std::int64_t> ergebnis(static_cast<py::ssize_t>(p.size()));
+                {
+                    const std::span<std::int64_t> aus(ergebnis.mutable_data(), p.size());
+                    py::gil_scoped_release frei;
+                    raumakustik::naechste_zum_punkt(r, p, feld(nummern), nah, aus);
+                }
+                return ergebnis;
+            },
+            py::arg("punkte_m"), py::arg("nummern"), py::arg("nah_m"))
         .def(
             "verfolge",
             [](const Raum& r, const Punkte& ort, const Punkte& richtung, const Felder& energie,
