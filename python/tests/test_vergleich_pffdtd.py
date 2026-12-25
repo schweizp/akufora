@@ -24,7 +24,8 @@ def test_gleiches_gitter_gleicher_zeitverlauf(alpha, grenze, monkeypatch):
     h, c = 0.125, Luft().schallgeschwindigkeit_m_s
     quelle, punkte = (0.8125, 1.3125, 1.1875), [(2.4375, 1.6875, 1.3125), (2.0625, 0.5625, 0.5625)]
     raum = quader(3, 2.5, 2, Material("Wand", alpha))
-    unser = fdtd.wellenantwort(quelle, punkte, raum, 0.5, 250.0, c / 250 / h * 0.999999).druck
+    aufloesung = c / 250 / h * 0.999999
+    unser = fdtd.wellenantwort(quelle, punkte, raum, 0.5, 250.0, aufloesung, doppelt=True).druck
     fremd = pffdtd.wellenantwort_pffdtd(quelle, punkte, raum, 0.5, h, alle_seiten=True).druck
     schritte = min(unser.shape[1], fremd.shape[1])
     fehler = np.abs(unser[:, :schritte] - fremd[:, :schritte]).max() / np.abs(unser).max()

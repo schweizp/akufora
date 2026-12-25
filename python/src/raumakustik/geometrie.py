@@ -22,6 +22,7 @@ EBENHEIT_M = 1e-3  # zulaessige Abweichung der Eckpunkte von der Ebene
 FANG_M = 1e-3  # Eckpunkte in diesem Abstand gelten als identisch
 EPS_EBENE_M = 1e-6  # naeher an der Ebene gilt ein Punkt als auf ihr liegend
 EPS_RAND_M = 1e-7  # Polygonrand zaehlt mit dieser Toleranz zur Flaeche
+PAARE_JE_BLOCK = 100_000  # Punkte mal Kanten, die auf einmal gerechnet werden
 
 
 def gleiche_punkte(punkte_m: np.ndarray, toleranz_m: float) -> np.ndarray:
@@ -113,30 +114,76 @@ class Polygon:
 
     def enthaelt(self, punkte_m: np.ndarray) -> np.ndarray:
         """Ob Punkte der Ebene, Form (P, 3), im Polygon oder auf seinem Rand liegen."""
-        innen, randabstand = self._lage(punkte_m)
-        return innen | (randabstand <= EPS_RAND_M)
+        x = (punkte_m - self.ecken_m[0]) @ self._achsen
+        if len(x) * len(self.ecken_m) > PAARE_JE_BLOCK and len(self.ecken_m) > 8:
+            return self._enthaelt_viele(x)
+        innen = self._innen(x)
+        innen[~innen] = self._randabstand_m(x[~innen]) <= EPS_RAND_M
+        return innen
 
     def entfernung_m(self, punkte_m: np.ndarray) -> np.ndarray:
         """Kuerzeste Entfernung der Punkte (P, 3) zum Polygon selbst (nicht zur Ebene)."""
-        innen, randabstand = self._lage(punkte_m)
-        return np.hypot(self.abstand_m(punkte_m), np.where(innen, 0.0, randabstand))
+        x = (punkte_m - self.ecken_m[0]) @ self._achsen
+        aussen = ~self._innen(x)
+        rand = np.zeros(len(x))
+        rand[aussen] = self._randabstand_m(x[aussen])
+        return np.hypot(self.abstand_m(punkte_m), rand)
 
-    def _lage(self, punkte_m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Ob die Projektion auf die Ebene im Polygon liegt, und ihr Abstand zum Rand in m."""
-        x = ((punkte_m - self.ecken_m[0]) @ self._achsen)[:, None, :]
+    def _kanten(self) -> tuple[np.ndarray, np.ndarray]:
+        """Anfang und Richtung aller Kanten (E, 2) in der Ebene."""
         a = (self.ecken_m - self.ecken_m[0]) @ self._achsen
-        kante = np.roll(a, -1, axis=0) - a
-        rel = x - a  # (P, E, 2)
+        return a, np.roll(a, -1, axis=0) - a
 
-        # Gerade-Ungerade-Regel: Strahl in Richtung der ersten Achse
-        ueber_a, ueber_b = rel[..., 1] < 0, rel[..., 1] < kante[:, 1]
-        kreuz = kante[:, 0] * rel[..., 1] - kante[:, 1] * rel[..., 0]
-        schnitt = (ueber_a != ueber_b) & ((kreuz > 0) == (kante[:, 1] > 0))
-        innen = np.count_nonzero(schnitt, axis=1) % 2 == 1
+    def _bloecke(self, anzahl: int) -> list[slice]:
+        """Punkte in Bloecken: Zwischenwerte je Punkt und Kante brauchen sonst zu viel Speicher."""
+        block = max(1, PAARE_JE_BLOCK // len(self.ecken_m))
+        return [slice(i, i + block) for i in range(0, anzahl, block)]
 
-        laenge2 = np.maximum(np.sum(kante**2, axis=1), 1e-30)
-        t = np.clip(np.sum(rel * kante, axis=2) / laenge2, 0, 1)
-        return innen, np.linalg.norm(rel - t[..., None] * kante, axis=2).min(axis=1)
+    def _innen(self, x: np.ndarray) -> np.ndarray:
+        """Ob Punkte (P, 2) der Ebene im Polygon liegen."""
+        a, kante = self._kanten()
+        innen = np.empty(len(x), dtype=bool)
+        for teil in self._bloecke(len(x)):
+            innen[teil] = np.count_nonzero(_kreuzt(x[teil, None] - a, kante), axis=1) % 2 == 1
+        return innen
+
+    def _randabstand_m(self, x: np.ndarray) -> np.ndarray:
+        a, kante = self._kanten()
+        abstand = np.empty(len(x))
+        for teil in self._bloecke(len(x)):
+            abstand[teil] = _kantenabstand_m(x[teil, None] - a, kante).min(axis=1)
+        return abstand
+
+    def _enthaelt_viele(self, x: np.ndarray) -> np.ndarray:
+        """Wie `enthaelt`, aber je Kante nur mit den Punkten auf ihrer Hoehe."""
+        folge = np.argsort(x[:, 1])
+        x = x[folge]
+        a, kante = self._kanten()
+        hoehen = np.sort([a[:, 1], a[:, 1] + kante[:, 1]], axis=0) + [[-1e-6], [1e-6]]
+        innen, rand = np.zeros((2, len(x)), dtype=bool)
+        for nr, (von, bis) in enumerate(np.searchsorted(x[:, 1], hoehen).T):
+            rel = x[von:bis] - a[nr]
+            innen[von:bis] ^= _kreuzt(rel, kante[nr])
+            rand[von:bis] |= _kantenabstand_m(rel, kante[nr]) <= EPS_RAND_M
+        ergebnis = np.empty(len(x), dtype=bool)
+        ergebnis[folge] = innen | rand
+        return ergebnis
+
+
+def _kreuzt(rel: np.ndarray, kante: np.ndarray) -> np.ndarray:
+    """Ob der Strahl in Richtung der ersten Achse die Kante schneidet (Gerade-Ungerade-Regel).
+
+    rel: Punkte (..., 2) relativ zum Anfang der Kante.
+    """
+    ueber_a, ueber_b = rel[..., 1] < 0, rel[..., 1] < kante[..., 1]
+    kreuz = kante[..., 0] * rel[..., 1] - kante[..., 1] * rel[..., 0]
+    return (ueber_a != ueber_b) & ((kreuz > 0) == (kante[..., 1] > 0))
+
+
+def _kantenabstand_m(rel: np.ndarray, kante: np.ndarray) -> np.ndarray:
+    laenge2 = np.maximum(np.sum(kante**2, axis=-1), 1e-30)
+    t = np.clip(np.sum(rel * kante, axis=-1) / laenge2, 0, 1)
+    return np.linalg.norm(rel - t[..., None] * kante, axis=-1)
 
 
 class Raum:
@@ -156,9 +203,7 @@ class Raum:
     def volumen_m3(self) -> float:
         """Volumen nach dem Gaussschen Satz; nur fuer geschlossene Huellen gueltig."""
         ursprung = self.flaechen[0].ecken_m[0]
-        return -sum(
-            f.flaeche_m2 * f.normale @ (f.ecken_m[0] - ursprung) for f in self.flaechen
-        ) / 3
+        return -sum(f.flaeche_m2 * f.normale @ (f.ecken_m[0] - ursprung) for f in self.flaechen) / 3
 
     def pruefe(self) -> list[str]:
         """Fehler der Huelle als Klartext; leere Liste, wenn die Huelle in Ordnung ist.

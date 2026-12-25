@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import tracemalloc
 from dataclasses import replace
 from itertools import product
 
@@ -10,6 +11,7 @@ from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
 from raumakustik.fdtd import (
     Gitter,
     _multipole,
+    _naechste_flaeche,
     absorption_diffus,
     admittanz_aus_absorption,
     multipolanteile,
@@ -161,10 +163,11 @@ def test_reziprozitaet_und_threads():
     raum = extrusion(L_FORM, 5, Material("", 0.2))
     a, b = [8.1, 2.3, 1.4], [2.2, 7.9, 3.1]
     f = np.linspace(20, 100, 30)
-    hin = wellenantwort(a, b, raum, 0.5, 100, kerne=1)
-    zurueck = wellenantwort(b, a, raum, 0.5, 100, kerne=4)
+    hin = wellenantwort(a, b, raum, 0.5, 100, kerne=1, doppelt=True)
+    zurueck = wellenantwort(b, a, raum, 0.5, 100, kerne=4, doppelt=True)
     np.testing.assert_allclose(hin.uebertragung(f), zurueck.uebertragung(f), rtol=1e-6)
-    assert np.array_equal(hin.druck, wellenantwort(a, b, raum, 0.5, 100, kerne=4).druck)
+    einer, vier = (wellenantwort(a, b, raum, 0.5, kerne=k, doppelt=False).druck for k in (1, 4))
+    assert np.array_equal(einer, vier)
 
 
 def test_quellenparameter():
@@ -363,9 +366,7 @@ def test_duenne_trennwand_ist_dicht(tausch, dicke, winkel):
 
     gitter = Gitter(raum, C / 2000, 200)
     assert gitter.volumen_m3 == pytest.approx(raum.volumen_m3, rel=3e-3)
-    ist = sum(
-        w.sum() * np.prod(gitter.h_m) / gitter.h_m[achse] for achse, _, _, w in gitter.waende
-    )
+    ist = sum(w.sum() * np.prod(gitter.h_m) / gitter.h_m[achse] for achse, _, _, w in gitter.waende)
     soll = sum(f.flaeche_m2 * np.abs(f.normale).sum() for f in flaechen)
     assert ist == pytest.approx(soll, rel=0.02)
 
@@ -453,3 +454,50 @@ def test_niere_gegen_monopolpaar():
     dipol = 1j * C / (2 * np.pi * f) * (hinten - vorn) / (2 * d)
     soll = (mitte + dipol) / 2
     assert np.max(np.abs(ist - soll)) < 0.03 * np.max(np.abs(soll))
+
+
+@pytest.mark.parametrize(
+    "alpha, grenze", [(0.0, 3e-5), (np.repeat([0, 0.3], (6, 22)), 3e-5), (FALLEND, 1e-5)]
+)
+def test_einfache_genauigkeit(alpha, grenze):
+    # Ohne Verluste bei tiefsten Frequenzen summiert sich die Rundung am staerksten
+    raum = quader(8, 7, 5, Material("", tuple(np.broadcast_to(alpha, 28))))
+    einfach, doppelt = (
+        wellenantwort([1.2, 1.7, 1.1], [3.4, 5.2, 1.5], raum, 1.0, doppelt=d).druck[0]
+        for d in (False, True)
+    )
+    assert einfach.dtype == np.float32 and doppelt.dtype == np.float64
+    assert np.max(np.abs(einfach - doppelt)) < grenze * np.max(np.abs(doppelt))
+
+
+def test_genauigkeit_wird_gewaehlt():
+    # Kleiner, tieffrequent verlustfreier Raum: Schaetzung zu gross, also doppelte Genauigkeit
+    ort, punkt = [1, 1, 1], [2, 2, 1]
+    klein = wellenantwort(ort, punkt, quader(3, 2.5, 2, HART), 1.0)
+    gross = wellenantwort(ort, punkt, quader(12, 10, 5, Material("", 0.2)), 0.1)
+    assert klein.druck.dtype == np.float64 and gross.druck.dtype == np.float32
+
+
+def test_speicher_bei_vielen_ecken():
+    # Boden mit 400 Ecken: Punkte mal Kanten auf einmal waeren rund 7 GB
+    winkel = np.linspace(0, 2 * np.pi, 400, endpoint=False)
+    radius = 6 + 0.3 * np.cos(40 * winkel)
+    umriss = np.column_stack([radius * np.cos(winkel), radius * np.sin(winkel)])
+    raum = extrusion(umriss, 3, HART)
+    tracemalloc.start()
+    gitter = Gitter(raum, 0.14, 250)
+    spitze = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert spitze < 150e6
+    assert gitter.volumen_m3 == pytest.approx(raum.volumen_m3, rel=1e-3)
+
+
+def test_naechste_flaeche():
+    raum = extrusion(L_FORM, 5, HART)
+    punkte = np.random.default_rng(1).uniform(-1, 11, (500, 3))
+    nummern = [0, 2, 3, 5, 6]
+    abstand = np.array([raum.flaechen[n].entfernung_m(punkte) for n in nummern])
+    nummer = _naechste_flaeche(punkte, raum, nummern, 0.5)
+    ist = abstand[[nummern.index(n) for n in nummer], np.arange(500)]
+    np.testing.assert_allclose(ist, abstand.min(axis=0), atol=1e-8)
+    assert np.all(_naechste_flaeche(punkte, raum, [], 0.5) == -1)

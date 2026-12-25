@@ -22,6 +22,7 @@ auf etwa eine halbe Zelle genau.
 """
 
 import os
+import threading
 import warnings
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -39,8 +40,10 @@ from raumakustik.luft import Luft
 from raumakustik.statistik import SABINE_KONSTANTE
 
 SICHERHEIT = 0.995  # Zeitschritt relativ zur Stabilitaetsgrenze
-WANDSEITEN_JE_BLOCK = 20_000  # dasselbe fuer die Resonanzkreise der Waende
+LINIEN_JE_BLOCK = 300_000  # Abtastlinien, die auf einmal geschnitten werden
 ZELLEN_JE_BLOCK = 100_000  # Bloecke passen in den Cache und werden parallel gerechnet
+EINZELNE_JE_BLOCK = 20_000  # dasselbe fuer geschnittene Zellen
+WANDSEITEN_JE_BLOCK = 20_000  # und fuer die Resonanzkreise der Waende
 UNTERTEILUNG = 8  # Abtastung geschnittener Zellen in x und y
 VOLUMEN_MIN = 0.02  # kleinere Zellreste entfallen
 # Kleiner Versatz in Zellen, damit keine Abtastlinie genau durch eine Kante laeuft
@@ -63,6 +66,7 @@ QUADRUPOLE = (
         ]
     )
 )
+RUNDUNG_MAX = 3e-5  # darueber mit doppelter Genauigkeit
 MULTIPOL_MIN = 1e-4  # schwaechere Anteile der Richtcharakteristik entfallen
 GUETE = 3.0  # der Resonanzkreise; schmalere lassen den Absorptionsgrad zwischen Terzen wellen
 IMPEDANZ_MIN = 1.567  # groesster Diffusfeld-Absorptionsgrad reeller Impedanzen (0,951)
@@ -420,18 +424,27 @@ class Gitter:
         Linie und Ort: Nummer der Linie, Ort laengs der Achse in Zellen, |Normale| in Achsrichtung.
         """
         quer = [a for a in range(3) if a != achse]
-        xy = np.stack(np.meshgrid(x, y, indexing="ij"), axis=-1).reshape(-1, 2)
-        xy = self.ursprung_m[quer] + (xy + VERSATZ[quer]) * self.h_m[quer]
+        x, y = (
+            self.ursprung_m[a] + (np.asarray(w) + VERSATZ[a]) * self.h_m[a]
+            for a, w in zip(quer, (x, y), strict=True)
+        )
         linien, orte, normalen = [np.empty(0, dtype=int)], [np.empty(0)], [np.empty(0)]
         for flaeche in raum.flaechen:
             n, ecken = flaeche.normale, flaeche.ecken_m
             if abs(n[achse]) < 1e-9:
                 continue
             unten, oben = ecken[:, quer].min(axis=0), ecken[:, quer].max(axis=0)
-            nahe = np.flatnonzero(np.all((xy >= unten) & (xy <= oben), axis=1))
+            i, j = (
+                np.arange(np.searchsorted(w, u), np.searchsorted(w, o, side="right"))
+                for w, u, o in zip((x, y), unten, oben, strict=True)
+            )
+            if not (len(i) and len(j)):
+                continue
+            nahe = np.add.outer(i * len(y), j).ravel()
             punkte = np.empty((len(nahe), 3))
-            punkte[:, quer] = xy[nahe]
-            punkte[:, achse] = ecken[0, achse] - (xy[nahe] - ecken[0, quer]) @ n[quer] / n[achse]
+            punkte[:, quer] = np.column_stack([np.repeat(x[i], len(j)), np.tile(y[j], len(i))])
+            hoehe = (punkte[:, quer] - ecken[0, quer]) @ n[quer] / n[achse]
+            punkte[:, achse] = ecken[0, achse] - hoehe
             treffer = flaeche.enthaelt(punkte)
             linien.append(nahe[treffer])
             orte.append(punkte[treffer, achse])
@@ -447,7 +460,18 @@ class Gitter:
         Rueckgabe: Anteil der Linien im Raum je Zelle und Anteil, der ihre Unterseite im Raum
         durchstoesst.
         """
-        nz = self.form[2]
+        if 0 in form:
+            return np.zeros((2, *form, self.form[2]))
+        je_x = len(x) // form[0]
+        dicke = max(1, LINIEN_JE_BLOCK // (je_x * len(y)))  # in Scheiben, spart Speicher
+        teile = [
+            self._linienscheibe(raum, x[i * je_x : (i + dicke) * je_x], y, je_x, form[1])
+            for i in range(0, form[0], dicke)
+        ]
+        return tuple(np.concatenate(t) for t in zip(*teile, strict=True))
+
+    def _linienscheibe(self, raum: Raum, x, y, je_x: int, ny: int):
+        form, nz = (len(x) // je_x, ny), self.form[2]
         linie, hoehe, _ = self._schnitte(raum, 2, x, y)
         linie, hoehe = linie[::-1], hoehe[::-1]
         # Von oben gezaehlt beginnt mit jedem ungeraden Schnittpunkt der Raum und endet mit jedem
@@ -456,7 +480,7 @@ class Gitter:
         rang = np.arange(len(linie)) - rang
         zeichen = np.where(rang % 2 == 0, 1.0, -1.0)
         zelle = np.clip(np.floor(hoehe).astype(int), 0, nz - 1)
-        je_x, je_y = len(x) // form[0], len(y) // form[1]
+        je_y = len(y) // ny
         saeule = linie // len(y) // je_x * form[1] + linie % len(y) // je_y
         index, anzahl = saeule * nz + zelle, form[0] * form[1] * nz
         zeichen /= je_x * je_y
@@ -481,15 +505,15 @@ class Gitter:
                 for i, m in stoffe.items()
             }
         # Treppenflaeche / wahre Flaeche
-        treppe = np.array([np.abs(f.normale).sum() for f in raum.flaechen])
+        normalen = np.array([f.normale for f in raum.flaechen])
+        treppe = np.abs(normalen).sum(axis=1)
         admittanz = np.array([rest[id(f.material)].leitwert for f in raum.flaechen]) / treppe
-        staerke = np.array([rest[id(f.material)].staerke for f in raum.flaechen]).T / treppe
-        staerke = np.column_stack([staerke, np.zeros(len(staerke))])
         #: Resonanzfrequenzen (K,) der Kreise aller Waende
         self.kreise_hz = next(iter(rest.values())).resonanz_hz
         #: Liste (Achse, Zellindizes (W, 3), Leitwert (W,), Anteil der Zellflaeche (W,))
         self.waende = []
-        #: Je Wandrichtung mit Kreisen (Achse, Zellindizes (W, 3), Staerke (K, W) mal Anteil)
+        #: Je Wandrichtung und Material mit Kreisen (Achse, Zellindizes (W, 3), Anteil der
+        #: Zellflaeche / Treppenfaktor (W,), Staerke (K,))
         self.kreise = []
         #: Je Schwinger und Wandrichtung (Achse, Zellindizes (W, 3), Anteil der Zellflaeche,
         #: 1 / Treppenfaktor, Schwinger)
@@ -507,27 +531,26 @@ class Gitter:
                 flaechenanteil = wand[tuple(zellen.T)]
                 punkte = self.ursprung_m + (zellen + 0.5) * self.h_m
                 punkte[:, achse] += seite * self.h_m[achse] / 2
-                bester = np.full(len(zellen), np.inf)
-                nummer = np.full(len(zellen), -1)
-                for nr, flaeche in enumerate(raum.flaechen):
-                    if flaeche.normale[achse] * seite > -1e-9:
-                        continue  # Flaeche zeigt nicht zu dieser Zellseite
-                    entfernung = flaeche.entfernung_m(punkte)
-                    naeher = entfernung < bester
-                    bester[naeher], nummer[naeher] = entfernung[naeher], nr
+                # Nur Flaechen, die zu dieser Zellseite zeigen
+                nummer = _naechste_flaeche(
+                    punkte,
+                    raum,
+                    [nr for nr, n in enumerate(normalen) if n[achse] * seite <= -1e-9],
+                    2 * self.h_m.max(),
+                )
                 # Zellen ohne passende Flaeche (-1) bekommen eine harte Wand
                 self.waende.append(
                     (achse, zellen, np.append(admittanz, 0.0)[nummer], flaechenanteil)
                 )
-                kreis = np.any(staerke > 0, axis=0)[nummer]
-                if kreis.any():
-                    self.kreise.append(
-                        (achse, zellen[kreis], staerke[:, nummer[kreis]] * flaechenanteil[kreis])
-                    )
                 stoff = np.array([id(f.material) for f in raum.flaechen] + [0])[nummer]
                 for i, material in stoffe.items():
-                    if material.schwinger is not None and np.any(stoff == i):
-                        w = stoff == i
+                    w = np.flatnonzero(stoff == i)
+                    if not len(w):
+                        continue
+                    if np.any(rest[i].staerke > 0):
+                        anteil = flaechenanteil[w] / treppe[nummer[w]]
+                        self.kreise.append((achse, zellen[w], anteil, rest[i].staerke))
+                    if material.schwinger is not None:
                         self.schwinger.append(
                             (
                                 achse,
@@ -604,6 +627,36 @@ class Gitter:
         return self.raum.freie_sicht(von, mitten) | ~self.mitte_frei[tuple(zellen.T)]
 
 
+def _naechste_flaeche(punkte: np.ndarray, raum: Raum, nummern, nah_m: float) -> np.ndarray:
+    """Je Punkt die Nummer der naechsten Flaeche aus `nummern`, ohne Flaechen -1."""
+    folge = np.argsort(punkte[:, 0])
+    punkte = punkte[folge]
+    bester = np.full(len(punkte), np.inf)
+    ergebnis = np.full(len(punkte), -1)
+    # Erst nur Punkte, die hoechstens nah_m vom Huellquader entfernt liegen. Wer dort keine Flaeche
+    # innerhalb von nah_m findet, wird danach mit allen verglichen.
+    for abstand in (nah_m, np.inf):
+        offen = bester > nah_m
+        if not offen.any():
+            break
+        for nr in nummern:
+            flaeche = raum.flaechen[nr]
+            unten = flaeche.ecken_m.min(axis=0) - abstand
+            oben = flaeche.ecken_m.max(axis=0) + abstand
+            von = np.searchsorted(punkte[:, 0], unten[0])
+            bis = np.searchsorted(punkte[:, 0], oben[0], side="right")
+            p = punkte[von:bis, 1:]
+            wahl = np.all((p >= unten[1:]) & (p <= oben[1:]), axis=1) & offen[von:bis]
+            wahl = von + np.flatnonzero(wahl)
+            entfernung = flaeche.entfernung_m(punkte[wahl])
+            # Bei gleichem Abstand gilt die erste Flaeche, unabhaengig von der Rundung
+            naeher = entfernung < bester[wahl] - 1e-9
+            bester[wahl[naeher]], ergebnis[wahl[naeher]] = entfernung[naeher], nr
+    nummer = np.empty(len(punkte), dtype=int)
+    nummer[folge] = ergebnis
+    return nummer
+
+
 @dataclass(frozen=True, eq=False)
 class WellenAntwort:
     """Antwort auf eine Punktquelle, deren Freifelddruck in 1 m Abstand `anregung` ist."""
@@ -641,6 +694,7 @@ def wellenantwort(
     kerne: int | None = None,
     mittelung_hz: tuple[float, float] | None = None,
     multipol: Sequence[float] | None = None,
+    doppelt: bool | None = None,
 ) -> WellenAntwort:
     """FDTD-Rechnung fuer eine Punktquelle; das Ergebnis gilt von 20 Hz bis f_max_hz.
 
@@ -653,10 +707,13 @@ def wellenantwort(
         gemittelt ueber die Terzmittenfrequenzen in diesem Bereich.
     multipol: statt der Punktquelle ein Dipol (3 Werte) oder Quadrupol (5 Werte, Reihenfolge wie in
         `_multipole`). Sein Fernfeld ist (-j*k)^l * q(Richtung) mal dem der Punktquelle.
+    doppelt: Zahlen mit 64 statt 32 Bit, braucht etwa doppelt so viel Speicher und Zeit. Ohne Angabe
+        nur, wenn die Rundung sonst stoeren wuerde (`_rundungsfehler`), also in kleinen Raeumen.
     """
     rechnung = _Wellenrechnung(
-        raum, punkte_m, dauer_s, f_max_hz, punkte_je_wellenlaenge, luft, mittelung_hz
-    )
+        raum, punkte_m, dauer_s, f_max_hz, punkte_je_wellenlaenge, luft, mittelung_hz,
+        doppelt=doppelt,
+    )  # fmt: skip
     return rechnung.antwort(position_m, multipol, kerne)
 
 
@@ -670,8 +727,9 @@ class _Wellenrechnung:
 
     def __init__(
         self, raum, punkte_m, dauer_s=None, f_max_hz=250.0, punkte_je_wellenlaenge=10.0,
-        luft=None, mittelung_hz=None, abtastrate_hz=None, luecken=False,
+        luft=None, mittelung_hz=None, abtastrate_hz=None, luecken=False, doppelt=None,
     ):  # fmt: skip
+        self.doppelt = doppelt
         if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
             raise ValueError(
                 "f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge"
@@ -724,9 +782,14 @@ class _Wellenrechnung:
         anregung = (1 - 2 * a) * np.exp(-a)
 
         courant = c * dt / gitter.h_m
-        kreise = _Kreise(gitter, courant, dt)
-        wandverlust = _verlust(gitter, courant) + kreise.verlust
-        alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust)
+        verlust = _verlust(gitter, courant)
+        doppelt = self.doppelt
+        if doppelt is None:
+            doppelt = _rundungsfehler(gitter, verlust, self.schritte) > RUNDUNG_MAX
+        art = np.float64 if doppelt else np.float32
+        kreise = _Kreise(gitter, courant, dt, verlust, art)
+        wandverlust = kreise.verlust
+        alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust, art)
         schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
         if multipol is None:
             quell_zellen, quell_gewicht = gitter.gewichte(position_m)
@@ -740,16 +803,17 @@ class _Wellenrechnung:
 
         gespeichert = anregung[:: self.jeder]
         # Wenige Zeilen (je Zeitpunkt eine) sind schneller beschrieben als viele Spalten
-        art = float if self.jeder == 1 else np.float32
-        druck = np.zeros((len(gespeichert), len(self.fehlt)), dtype=art)
-        kerne = kerne or min(8, os.cpu_count() or 1)
+        druck = np.zeros(
+            (len(gespeichert), len(self.fehlt)), dtype=art if self.jeder == 1 else np.float32
+        )
+        kerne = kerne or min(4, os.cpu_count() or 1)  # mehr bremst der Speicher
         with ThreadPoolExecutor(kerne) as pool:
             for n in range(self.schritte):
                 if n % self.jeder == 0:
                     druck[n // self.jeder] = self.empfang @ neu.take(self.empfangszellen)
                 kreise.vor_schritt(pool, neu, alt)
                 rechne(pool, neu, alt)
-                kreise.nach_schritt(alt, wandverlust)
+                kreise.nach_schritt(alt)
                 schwinger(neu, alt)
                 alt[quell_index] += quell_faktor * anregung[n]
                 alt, neu = neu, alt
@@ -890,6 +954,18 @@ def _dauer(raum: Raum, f_max_hz: float) -> float:
     return float(np.clip(SABINE_KONSTANTE * raum.volumen_m3 / max(absorption, 1e-9), 0.5, 5.0))
 
 
+def _rundungsfehler(gitter: Gitter, verlust: np.ndarray, schritte: int) -> float:
+    """Geschaetzter Druckversatz durch Rundung auf 32 Bit, bezogen auf das Signal am Anfang.
+
+    Den mittleren Druck im Raum bremst nur der Leitwert der Waende (`verlust`). Zufaellige Fehler
+    von rund 2^-24 je Zelle und Schritt verstellen seine Aenderung je Schritt und summieren sich
+    so zweifach; ueber die Zellen mitteln sie sich.
+    """
+    daempfung = np.sum(verlust * gitter.volumen) / np.sum(gitter.volumen)
+    gedaechtnis = min(schritte, 1 / max(2 * daempfung, 1e-30))
+    return 2.0**-24 * gedaechtnis * np.sqrt(schritte / np.count_nonzero(gitter.innen))
+
+
 def _verlust(gitter: Gitter, courant: np.ndarray) -> np.ndarray:
     """Verlustterm je Zelle: Summe ueber ihre Wandseiten von courant * Leitwert / 2."""
     verlust = np.zeros(gitter.form)
@@ -897,6 +973,35 @@ def _verlust(gitter: Gitter, courant: np.ndarray) -> np.ndarray:
         index = tuple(zellen.T)
         verlust[index] += courant[achse] * admittanz * anteil / 2 / gitter.volumen[index]
     return verlust
+
+
+class _Kreisblock:
+    """Kreise mehrerer Wandseiten aus demselben Material, siehe `_Kreise`.
+
+    faktor: Druckaenderung der Zelle je Aenderung von h; b, a1, a2: je Kreis (K,), b fuer eine
+        voll belegte Wandseite.
+    """
+
+    def __init__(self, zellen, faktor, b, a1, a2, art):
+        self.zellen, self.faktor = zellen, faktor.astype(art)
+        self.a1, self.a2 = a1[:, None].astype(art), a2[:, None].astype(art)
+        self.b1, self.b2 = (-a1 * b).astype(art), (-(1 + a2) * b).astype(art)
+        self.w1, self.w2, self.hilfe = np.zeros((3, len(b), len(zellen)), dtype=art)
+        self.h, self.aenderung = np.zeros((2, len(zellen)), dtype=art)
+
+    def vor_schritt(self, p: np.ndarray, p_alt: np.ndarray):
+        q = p.take(self.zellen)
+        q += p_alt.take(self.zellen)
+        q *= 0.5
+        w1, w2 = self.w1, self.w2
+        w2 *= -self.a2  # wird zu w+ = q - a1 * w- - a2 * w--
+        w2 += q
+        w2 -= np.multiply(self.a1, w1, out=self.hilfe)
+        h = np.einsum("k,kw->w", self.b1, w2)
+        h += np.einsum("k,kw->w", self.b2, w1)
+        self.w1, self.w2 = w2, w1
+        np.subtract(h, self.h, out=self.aenderung)
+        self.h = h
 
 
 class _Kreise:
@@ -910,67 +1015,47 @@ class _Kreise:
     Druck um courant * (h+ - h-) / (1 + g).
     """
 
-    def __init__(self, gitter: Gitter, courant: np.ndarray, dt: float):
-        self.verlust = np.zeros(gitter.form)
-        self.leer = not gitter.kreise
-        if self.leer:
-            return
+    def __init__(self, gitter: Gitter, courant: np.ndarray, dt: float, verlust: np.ndarray, art):
+        """verlust: der Leitwerte, siehe `_verlust`. art: Zahlentyp der Zustaende."""
+        self.verlust = verlust.copy()
         t = 2 * np.tan(np.pi * gitter.kreise_hz * dt)
         beta = 1 / (GUETE / t + 0.5 + GUETE * t / 4)
-        staerke = np.concatenate(
-            [s / gitter.volumen[tuple(z.T)] for _, z, s in gitter.kreise], axis=1
-        )
-        belegt = np.any(staerke > 0, axis=1)
-        self.b = (staerke * beta[:, None] / 2)[belegt]
-        self.a1 = ((GUETE * t / 2 - 2 * GUETE / t) * beta)[belegt, None]
-        self.a2 = ((GUETE / t - 0.5 + GUETE * t / 4) * beta)[belegt, None]
-        zahl = self.b.shape[1]
-        self.h, self.aenderung = np.zeros((2, zahl))
-        self.bloecke = []
-        for von in range(0, zahl, WANDSEITEN_JE_BLOCK):
-            teil = slice(von, min(von + WANDSEITEN_JE_BLOCK, zahl))
-            b = self.b[:, teil]
-            zustand = list(np.zeros((4, *b.shape)))
-            self.bloecke.append((teil, -self.a1 * b, -(1 + self.a2) * b, zustand))
-        # Zellen kommen je Wandrichtung nur einmal vor, in Ecken aber in mehreren Richtungen
-        self.richtungen = []
-        anfang = 0
-        for achse, zellen, _ in gitter.kreise:
-            teil = slice(anfang, anfang + len(zellen))
-            anfang = teil.stop
+        a1 = (GUETE * t / 2 - 2 * GUETE / t) * beta
+        a2 = (GUETE / t - 0.5 + GUETE * t / 4) * beta
+        seiten = []
+        for achse, zellen, anteil, staerke in gitter.kreise:
             index = tuple(zellen.T)
-            self.verlust[index] += courant[achse] * self.b[:, teil].sum(axis=0) / 2
-            self.richtungen.append((teil, index, tuple(i + 1 for i in index), courant[achse]))
-        alle = np.concatenate([z for _, z, _ in gitter.kreise]) + 1
-        self.flach = np.ravel_multi_index(tuple(alle.T), tuple(gitter.form + 2))
+            faktor = courant[achse] * anteil / gitter.volumen[index]
+            self.verlust[index] += faktor * np.sum(staerke * beta) / 4
+            seiten.append((index, faktor, staerke))
+        je_stoff: dict[bytes, list] = {}
+        for index, faktor, staerke in seiten:
+            flach = np.ravel_multi_index([i + 1 for i in index], gitter.form + 2)
+            liste = je_stoff.setdefault(staerke.tobytes(), [staerke, [], []])
+            liste[1].append(flach)
+            liste[2].append(faktor / (1 + self.verlust[index]))
+        self.bloecke = []
+        for staerke, flach, faktor in je_stoff.values():
+            an = staerke > 0
+            b = staerke[an] * beta[an] / 2
+            flach, faktor = np.concatenate(flach), np.concatenate(faktor)
+            for von in range(0, len(flach), WANDSEITEN_JE_BLOCK):
+                teil = slice(von, von + WANDSEITEN_JE_BLOCK)
+                block = _Kreisblock(flach[teil], faktor[teil], b, a1[an], a2[an], art)
+                self.bloecke.append(block)
+        self.klein = sum(len(b.zellen) for b in self.bloecke) <= WANDSEITEN_JE_BLOCK
 
     def vor_schritt(self, pool: ThreadPoolExecutor, p: np.ndarray, p_alt: np.ndarray):
         """Bringt die Kreise auf den Stand zwischen p_alt und p."""
-        if self.leer:
-            return
-        if len(self.bloecke) == 1:
-            self._block(*self.bloecke[0], p, p_alt)
-        else:
-            list(pool.map(lambda block: self._block(*block, p, p_alt), self.bloecke))
+        p, p_alt = p.reshape(-1), p_alt.reshape(-1)
+        verteile = map if self.klein else pool.map
+        list(verteile(lambda block: block.vor_schritt(p, p_alt), self.bloecke))
 
-    def _block(self, teil, b1, b2, zustand, p, p_alt):
-        w1, w2, neu, hilfe = zustand
-        zellen = self.flach[teil]
-        q = (p.take(zellen) + p_alt.take(zellen)) / 2
-        np.multiply(w1, self.a1, out=neu)
-        np.multiply(w2, self.a2, out=hilfe)
-        neu += hilfe
-        np.subtract(q, neu, out=neu)
-        zustand[:3] = neu, w1, w2
-        h = np.einsum("kw,kw->w", b1, neu) + np.einsum("kw,kw->w", b2, w1)
-        self.aenderung[teil] = h - self.h[teil]
-        self.h[teil] = h
-
-    def nach_schritt(self, ziel: np.ndarray, verlust: np.ndarray):
-        if self.leer:
-            return
-        for teil, index, rand, zahl in self.richtungen:
-            ziel[rand] -= zahl * self.aenderung[teil] / (1 + verlust[index])
+    def nach_schritt(self, ziel: np.ndarray):
+        flach = ziel.reshape(-1)
+        for block in self.bloecke:
+            # Zellen in Ecken kommen mehrfach vor
+            np.subtract.at(flach, block.zellen, block.faktor * block.aenderung)
 
 
 def _schwingerfunktion(
@@ -1023,72 +1108,95 @@ def _schwingerfunktion(
     return rechne
 
 
-def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray):
+def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
     """Zwei Druckfelder mit Randzelle und die Funktion fuer einen Zeitschritt.
 
     Aussenzellen bleiben immer 0; harte Waende entstehen, indem ihr Nachbarbeitrag entfaellt:
     p(n+1) * (1 + g) = 2 p(n) + Summe_Nachbarn(C * (p_nb - p)) - (1 - g) * p(n-1)
-    mit C = courant^2 * offener Anteil der Zellflaeche / Volumenanteil der Zelle
+    mit C = courant^2 * offener Anteil der Zellflaeche / Volumenanteil der Zelle. Gerechnet wird
+    p(n+1) = p(n-1) + (Summe_Nachbarn(C * (p_nb - p(n))) + 2 * (p(n) - p(n-1))) / (1 + g)
+    Bei gleichmaessigem Druck ist die Summe so exakt 0. Sonst wuerde die Rundung der Koeffizienten
+    auf 32 Bit den mittleren Druck im Raum aufschaukeln.
+    art: Zahlentyp der Druckfelder und Koeffizienten.
     """
     quadrat = courant**2
-    innen = np.pad(gitter.innen, 1)
-    nachbarn = np.zeros(gitter.form)
+    form = gitter.form + 2
+    fehlend = np.zeros(gitter.form)  # Summe(C) der Seiten ohne Nachbar
     # Geschnittene Zellen: Volumen oder Verbindung zu einer Nachbarzelle nur teilweise vorhanden
-    volumen = np.where(gitter.innen, gitter.volumen, 1.0)
-    geschnitten = volumen != 1
-    kopplung = []
+    geschnitten = gitter.innen & (gitter.volumen != 1)
+    seiten = []
     for achse, offen in enumerate(gitter.kanal):
         offen = np.moveaxis(offen, achse, 0)
         for seite, werte in ((-1, offen[:-1]), (1, offen[1:])):
             werte = np.moveaxis(werte, 0, achse)
             geschnitten |= (werte > 0) & (werte != 1)
-            faktor = quadrat[achse] * werte / volumen
-            nachbarn += faktor
-            kopplung.append((achse, seite, faktor))
-    k_nachbar = gitter.innen / (1 + g)
-    k_mitte = (2 - nachbarn) * k_nachbar
-    k_alt = (1 - g) * k_nachbar
+            fehlend += quadrat[achse] * (werte == 0)
+            seiten.append((achse, seite, werte))
     # Ihre Nachbarn haben verschiedene Gewichte und werden einzeln addiert
     zellen = np.nonzero(geschnitten)
-    ziel_index = np.ravel_multi_index([i + 1 for i in zellen], innen.shape)
-    schritt = np.array([innen.shape[1] * innen.shape[2], innen.shape[2], 1])
-    paare = [
-        (ziel_index + seite * schritt[achse], faktor[zellen] * k_nachbar[zellen])
-        for achse, seite, faktor in kopplung
+    volumen, nenner = gitter.volumen[zellen], 1 + g[zellen]
+    ziel_index = np.ravel_multi_index([i + 1 for i in zellen], form)
+    schritt = np.array([form[1] * form[2], form[2], 1])
+    einzeln = [
+        (ziel_index + seite * schritt[achse], quadrat[achse] * werte[zellen] / volumen / nenner)
+        for achse, seite, werte in seiten
     ]
-    k_nachbar[zellen] = 0
+    einzeln = [(index, faktor.astype(art)) for index, faktor in einzeln]
+    einzeln_zeit = (2 / nenner).astype(art)
 
-    m = slice(1, -1)
-    dicke = max(1, ZELLEN_JE_BLOCK // int(gitter.form[1] * gitter.form[2]))
-    bloecke = [(i, min(i + dicke, gitter.form[0])) for i in range(0, gitter.form[0], dicke)]
-    puffer = [np.empty((2, bis - von, *gitter.form[1:])) for von, bis in bloecke]
+    kern = (slice(1, -1),) * 3
+    k, wand = np.zeros((2, *form), dtype=art)
+    k[kern] = np.where(geschnitten, 0, gitter.innen / (1 + g))
+    wand[kern] = fehlend
+    k, wand = k.reshape(-1), wand.reshape(-1)
+    # Zusammenhaengende Bereiche des Speichers, die Zellen im Raum enthalten
+    belegt = np.flatnonzero(k)
+    bloecke = [
+        (belegt[i], belegt[min(i + ZELLEN_JE_BLOCK, len(belegt)) - 1] + 1)
+        for i in range(0, len(belegt), ZELLEN_JE_BLOCK)
+    ]
+    del belegt
+    qx, qy, qz = (art(q) for q in quadrat)
+    sx, sy, sz = (int(s) for s in schritt)
+    puffer = threading.local()
 
-    def block(nr: int, p: np.ndarray, ziel: np.ndarray):
+    def block(teil: tuple[int, int], p: np.ndarray, ziel: np.ndarray):
         """Rechnet in `ziel`, das vorher p(n-1) enthaelt."""
-        von, bis = bloecke[nr]
-        s, t = puffer[nr]
-        x = slice(von + 1, bis + 1)
-        np.add(p[von:bis, m, m], p[von + 2 : bis + 2, m, m], out=s)
-        s *= quadrat[0]
-        np.add(p[x, :-2, m], p[x, 2:, m], out=t)
-        t *= quadrat[1]
+        von, bis = teil
+        if not hasattr(puffer, "feld") or puffer.feld.shape[1] < bis - von:
+            puffer.feld = np.empty((3, bis - von), dtype=art)
+        s, t, doppelt = puffer.feld[:, : bis - von]
+        z, mitte = ziel[von:bis], p[von:bis]
+        np.add(mitte, mitte, out=doppelt)
+        np.multiply(mitte, wand[von:bis], out=s)
+        for q, versatz in ((qx, sx), (qy, sy), (qz, sz)):
+            np.add(p[von - versatz : bis - versatz], p[von + versatz : bis + versatz], out=t)
+            t -= doppelt
+            t *= q
+            s += t
+        np.subtract(mitte, z, out=t)
         s += t
-        np.add(p[x, m, :-2], p[x, m, 2:], out=t)
-        t *= quadrat[2]
         s += t
-        s *= k_nachbar[von:bis]
-        np.multiply(p[x, m, m], k_mitte[von:bis], out=t)
-        s += t
-        z = ziel[x, m, m]
-        z *= k_alt[von:bis]
-        np.subtract(s, z, out=z)
+        s *= k[von:bis]
+        z += s
+
+    def einzelne(teil: slice, p: np.ndarray, ziel: np.ndarray):
+        hier = ziel_index[teil]
+        mitte, alt = p.take(hier), ziel.take(hier)
+        wert = (mitte - alt) * einzeln_zeit[teil]
+        for index, faktor in einzeln:
+            wert += (p.take(index[teil]) - mitte) * faktor[teil]
+        ziel[hier] = alt + wert
+
+    stuecke = [
+        slice(i, i + EINZELNE_JE_BLOCK) for i in range(0, len(ziel_index), EINZELNE_JE_BLOCK)
+    ]
 
     def rechne(pool: ThreadPoolExecutor, p: np.ndarray, ziel: np.ndarray):
-        if len(bloecke) == 1:
-            block(0, p, ziel)
-        else:
-            list(pool.map(lambda nr: block(nr, p, ziel), range(len(bloecke))))
-        if len(ziel_index):
-            ziel.reshape(-1)[ziel_index] += sum(p.take(i) * k for i, k in paare)
+        p, ziel = p.reshape(-1), ziel.reshape(-1)
+        # Nacheinander: Die Bloecke schreiben auch geschnittene Zellen, unveraendert
+        for funktion, teile in (block, bloecke), (einzelne, stuecke):
+            verteile = map if len(teile) == 1 else pool.map
+            list(verteile(lambda teil, f=funktion: f(teil, p, ziel), teile))
 
-    return np.zeros(innen.shape), np.zeros(innen.shape), rechne
+    return np.zeros(form, dtype=art), np.zeros(form, dtype=art), rechne

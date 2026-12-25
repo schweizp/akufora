@@ -341,6 +341,35 @@ Abschnitt „Bassbereich“ den Terzpegel je Position mit der Messung:
 - PFFDTD hallt vermutlich wegen der fehlenden Wandflächen an Kanten länger nach. In CR2 ist das nicht
   einzeln geprüft.
 
+### Rechenzeit und Speicherbedarf der FDTD
+
+Fächerförmiger Saal mit Satteldach, Bühne und Rang, frequenzabhängige Wände, bis 250 Hz mit 10 Punkten
+je Wellenlänge, auf einem i5-13500 (`python validierung/fdtd_aufwand.py`, rund 1 Minute). „Vorher“ ist
+die Fassung bis 24.12.2026:
+
+| Saal | Zellen | Gitter aufbauen, vorher | jetzt | Rechnen je Sekunde Schall, vorher | jetzt | Speicher, vorher | jetzt |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1.000 m³ | 0,6 Mio. | 4 s | 2 s | 0,7 min | 0,3 min | 0,8 GB | 0,2 GB |
+| 4.100 m³ | 2,3 Mio. | 9 s | 5 s | 2,3 min | 0,8 min | 2,0 GB | 0,6 GB |
+| 12.500 m³ | 6,9 Mio. | 20 s | 10 s | 5,9 min | 2,2 min | 4,2 GB | 1,8 GB |
+
+- **Ganze Rechnung:** Im größten Saal dauert eine Quelle mit 1.000 Empfangspunkten und 4,4 s Schall
+  8 Minuten und braucht 2,0 GB. Jeder weitere Quellenort kostet noch einmal fast so viel Zeit, eine
+  gerichtete Quelle ein Mehrfaches (Niere 2, höchstens 9 Rechnungen).
+- **Viele Flächen:** 1.500 m³ mit 40 Stützen (538 Flächen) brach früher mit Speichermangel ab, das
+  Gitter braucht jetzt 3 s. Im größten Saal mit 150 Stützen (1.968 Flächen) sind es 20 s.
+- **Genauigkeit der Zahlen:** Gerechnet wird mit 32 statt 64 Bit. Die Rundung verstellt vor allem den
+  mittleren Druck im Raum, am stärksten in kleinen Räumen mit langem Nachhall und im Tiefbass harten
+  Wänden. Das Programm schätzt diesen Fehler vorab und rechnet mit 64 Bit, wenn er über 3·10⁻⁵ des
+  Anfangssignals läge (−90 dB). In neun Vergleichsrechnungen lag der gemessene Fehler stets unter der
+  Schätzung. `doppelt=True` erzwingt 64 Bit; so stimmt die Rechnung mit der früheren Fassung auf 6·10⁻¹⁵
+  überein (gleiche Zuordnung der Wandflächen).
+- **Gleich weit entfernte Flächen:** Einzelne Zellen am Übergang zweier Materialien sind von beiden gleich
+  weit entfernt. Dort entschied früher die Rundung, jetzt gilt die erste Fläche. Das ändert die
+  Druckverläufe in solchen Räumen um weniger als ein Tausendstel.
+- **Threads:** Voreingestellt sind höchstens 4. Mehr brachten auf dem Testrechner nichts, weil dort der
+  Arbeitsspeicher die Rechnung bremst.
+
 ### Dünne Hindernisse in der FDTD
 
 Reflektoren, Brüstungen und Trennwände sind oft dünner als eine Zelle (10 cm bei 14 Punkten je

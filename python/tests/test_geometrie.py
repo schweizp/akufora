@@ -67,3 +67,20 @@ def test_koerper_beruehren_sich_an_einer_kante():
     raum = Raum([*quader(10, 8, 4, m).flaechen, *bloecke])
     assert raum.pruefe() == []
     assert raum.volumen_m3 == pytest.approx(318)
+
+
+def test_enthaelt_bei_vielen_punkten_und_ecken():
+    # Viele Punkte nehmen einen anderen Rechenweg als wenige
+    winkel = np.linspace(0, 2 * np.pi, 60, endpoint=False)
+    radius = np.where(np.arange(60) % 2, 3.0, 5.0)  # Stern
+    ecken = np.column_stack([radius * np.cos(winkel), radius * np.sin(winkel), 0 * winkel])
+    stern = Polygon(ecken, M)
+    rand = (ecken + np.roll(ecken, -1, axis=0)) / 2
+    innen = np.random.default_rng(1).uniform(-5, 5, (5000, 3)) * [1, 1, 0]
+    punkte = np.concatenate([ecken, rand, innen])
+    alle = stern.enthaelt(punkte)
+    assert alle[:120].all()
+    einzeln = np.concatenate([stern.enthaelt(p) for p in np.array_split(punkte, 100)])
+    np.testing.assert_array_equal(alle, einzeln)
+    flaeche = np.count_nonzero(alle[120:]) / 5000 * 100
+    assert flaeche == pytest.approx(stern.flaeche_m2, rel=0.05)
