@@ -123,7 +123,7 @@ def test_gemeinsame_strahlwege_gleichen_getrennten(monkeypatch):
     def energie():
         kurven = [
             energie_zeit_kurve(
-                [quelle], punkte, raum, 4000, dauer_s=0.4, seed=s, baender=baender,
+                [quelle], punkte, raum, 16_000, dauer_s=0.4, seed=s, baender=baender,
                 spiegelordnung=1, mit_spiegelquellen=False,
             ).energie_pa2
             for s in range(4)

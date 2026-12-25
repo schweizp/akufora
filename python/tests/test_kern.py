@@ -61,22 +61,52 @@ def test_geometrie_und_strahlen(ort):
     np.testing.assert_allclose(weite, weite_soll, rtol=1e-9)
 
 
-def test_simulation_wie_in_python():
+def test_spiegelquellen_wie_in_python():
     raum = saal()
-    ohne = nur_python(raum)
     q, punkte = [Quelle((8, 2, 1.5))], np.array([[3.5, 7, 1.2], [6, 1, 1.2], [3.5, 9.5, 5]])
     np.testing.assert_allclose(
         terzpegel_mit_reflexionen(q, punkte, raum, 1),
-        terzpegel_mit_reflexionen(q, punkte, ohne, 1), atol=1e-6,
+        terzpegel_mit_reflexionen(q, punkte, nur_python(raum), 1), atol=1e-6,
     )  # fmt: skip
+
+
+@pytest.mark.parametrize("spiegelordnung", [-1, 2])
+def test_strahlen_wie_in_python(spiegelordnung):
+    # Ohne Streuung entscheidet kein Zufall: dieselben Wege, dieselben Kurven
+    alpha = tuple(np.linspace(0.05, 0.5, 28))
+    raum = quader(9, 7, 4, Material("", alpha, 0.0))
+    quellen = [Quelle((8, 2, 1.5)), Quelle((2, 3, 1.5), verzoegerung_s=0.01)]
+    punkte = np.random.default_rng(1).uniform([0.6] * 3, [8.4, 6.4, 3.4], (12, 3))
     mit_kern, soll = (
         energie_zeit_kurve(
-            q, punkte, r, strahlen=4000, spiegelordnung=1, radius_m=0.15, dauer_s=0.3
+            quellen, punkte, r, 3000, spiegelordnung, radius_m=0.5, dauer_s=0.4, blick_m=(0, 3, 1),
+            verbuende=[(0, 1)] if spiegelordnung < 0 else None, baender=range(5, 27),
         )
-        for r in (raum, ohne)
+        for r in (raum, nur_python(raum))
+    )  # fmt: skip
+    assert np.count_nonzero(soll.energie_pa2) > 10_000
+    np.testing.assert_allclose(mit_kern.energie_pa2, soll.energie_pa2, rtol=1e-6, atol=1e-15)
+    np.testing.assert_allclose(mit_kern.seitlich_pa2, soll.seitlich_pa2, rtol=1e-6, atol=1e-15)
+
+
+def test_streuung_wie_in_python():
+    # Andere Zufallszahlen, im Mittel dieselbe Energie je Zeitabschnitt
+    streu = Material("", 0.3, tuple(np.linspace(0.3, 0.7, 28)))
+    raum = quader(12, 6, 5, [Material("", 0.1, 0.1)] * 4 + [streu] * 2)
+    punkte = [[x, y, z] for x in (4, 7, 10) for y in (1.5, 4.5) for z in (1.5, 3.5)]
+    mit_kern, soll = (
+        energie_zeit_kurve(
+            [Quelle((1.5, 2.5, 2))], punkte, r, 30_000, dauer_s=0.4, blick_m=(0, 3, 1)
+        )
+        for r in (raum, nur_python(raum))
     )
-    np.testing.assert_allclose(mit_kern.energie_pa2, soll.energie_pa2, rtol=1e-6, atol=1e-20)
-    assert mit_kern.verlorener_anteil == soll.verlorener_anteil
+    for ist, ziel in (
+        (mit_kern.energie_pa2, soll.energie_pa2),
+        (mit_kern.seitlich_pa2, soll.seitlich_pa2),
+    ):
+        ist, ziel = (x.sum(axis=0).reshape(4, 100, 28).sum(axis=1) for x in (ist, ziel))
+        np.testing.assert_allclose(10 * np.log10(ist / ziel), 0, atol=0.5)
+    assert mit_kern.verlorener_anteil == soll.verlorener_anteil == 0
 
 
 def test_raum_bleibt_uebertragbar():

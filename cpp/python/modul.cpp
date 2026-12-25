@@ -4,7 +4,10 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <optional>
+
 #include "raumakustik/geometrie.hpp"
+#include "raumakustik/raytracing.hpp"
 
 namespace py = pybind11;
 using raumakustik::Polygon;
@@ -23,6 +26,19 @@ std::span<const Vektor> punkte(const Punkte& feld) {
     return {reinterpret_cast<const Vektor*>(feld.data()), static_cast<std::size_t>(feld.shape(0))};
 }
 
+using Felder = py::array_t<double, py::array::c_style | py::array::forcecast>;
+using Arten = py::array_t<std::int16_t, py::array::c_style | py::array::forcecast>;
+using Ziel = py::array_t<double, py::array::c_style>;  // nie umwandeln, sonst ginge es verloren
+
+template <class T, int Flags>
+std::span<const T> feld(const py::array_t<T, Flags>& f) {
+    return {f.data(), static_cast<std::size_t>(f.size())};
+}
+
+std::span<double> ziel(Ziel& f) {
+    return {f.mutable_data(), static_cast<std::size_t>(f.size())};
+}
+
 // numpy speichert bool als ein Byte
 std::span<std::uint8_t> bytes(py::array_t<bool>& feld) {
     static_assert(sizeof(bool) == 1);
@@ -32,7 +48,7 @@ std::span<std::uint8_t> bytes(py::array_t<bool>& feld) {
 }  // namespace
 
 PYBIND11_MODULE(_kern, m) {
-    m.doc() = "Rechenkern in C++: Geometrie und Strahl-Schnitte";
+    m.doc() = "Rechenkern in C++: Geometrie, Strahl-Schnitte und Ray Tracing";
     py::class_<Raum>(m, "Raum")
         .def(py::init([](const std::vector<Punkte>& ecken) {
                  std::vector<Polygon> flaechen;
@@ -106,5 +122,59 @@ PYBIND11_MODULE(_kern, m) {
                 }
                 return ergebnis;
             },
-            py::arg("nummer"), py::arg("punkte_m"));
+            py::arg("nummer"), py::arg("punkte_m"))
+        .def(
+            "verfolge",
+            [](const Raum& r, const Punkte& ort, const Punkte& richtung, const Felder& energie,
+               const Felder& absorption, const Felder& streugrad,
+               const std::optional<Felder>& gewichte, const Felder& daempfung,
+               const Nummern& baender, const Punkte& punkte_m, Ziel kurve,
+               std::optional<Ziel> seitlich, const std::optional<Punkte>& querachse,
+               const Arten& pendel, double radius, double c, double start, double aufloesung,
+               int spiegelordnung, int pendel_ab_ordnung, std::uint64_t startwert, int threads) {
+                if (kurve.ndim() != 3 || kurve.shape(0) != punkte_m.shape(0)) {
+                    throw py::value_error("kurve braucht die Form (Punkte, Schritte, Baender)");
+                }
+                raumakustik::Strahlauftrag a;
+                a.ort_m = punkte(ort);
+                a.richtung = punkte(richtung);
+                a.energie = feld(energie);
+                a.absorption = feld(absorption);
+                a.streugrad = feld(streugrad);
+                if (gewichte) {
+                    a.gewichte = feld(*gewichte);
+                }
+                a.daempfung_db_m = feld(daempfung);
+                a.baender = feld(baender);
+                a.punkte_m = punkte(punkte_m);
+                if (querachse) {
+                    a.querachse = punkte(*querachse);
+                }
+                a.pendel = feld(pendel);
+                a.radius_m = radius;
+                a.schallgeschwindigkeit_m_s = c;
+                a.start_s = start;
+                a.aufloesung_s = aufloesung;
+                a.spiegelordnung = spiegelordnung;
+                a.pendel_ab_ordnung = pendel_ab_ordnung;
+                a.startwert = startwert;
+                a.threads = threads;
+                raumakustik::Kurven k;
+                k.energie = ziel(kurve);
+                if (seitlich) {
+                    k.seitlich = ziel(*seitlich);
+                }
+                k.schritte = kurve.shape(1);
+                k.baender_gesamt = kurve.shape(2);
+                py::gil_scoped_release frei;
+                return raumakustik::verfolge(r, a, k);
+            },
+            "Addiert die Energie der Strahlen in kurve und seitlich; Rueckgabe: Zahl der verlorenen",
+            py::kw_only(), py::arg("ort_m"), py::arg("richtung"), py::arg("energie"),
+            py::arg("absorption"), py::arg("streugrad"), py::arg("gewichte"),
+            py::arg("daempfung_db_m"), py::arg("baender"), py::arg("punkte_m"),
+            py::arg("kurve").noconvert(), py::arg("seitlich").noconvert(), py::arg("querachse"),
+            py::arg("pendel"), py::arg("radius_m"), py::arg("schallgeschwindigkeit_m_s"),
+            py::arg("start_s"), py::arg("aufloesung_s"), py::arg("spiegelordnung"),
+            py::arg("pendel_ab_ordnung"), py::arg("startwert"), py::arg("threads"));
 }

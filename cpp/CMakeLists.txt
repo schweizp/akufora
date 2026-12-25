@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_library(raumakustik_kern STATIC
   src/geometrie.cpp
+  src/raytracing.cpp
   src/statistik.cpp)
 
 target_include_directories(raumakustik_kern PUBLIC

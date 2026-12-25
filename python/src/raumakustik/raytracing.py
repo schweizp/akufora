@@ -392,7 +392,10 @@ def energie_zeit_kurve(
         Uebrige Quellen addieren sich energetisch.
     blick_m: Punkt, zu dem alle Hoerer schauen, etwa die Buehnenmitte. Nur damit entsteht der
         seitliche Anteil fuer `kennwerte.seitenschallgrad`; doppelter Speicherbedarf.
-    kerne: Zahl der Threads, voreingestellt hoechstens 4; aendert das Ergebnis nicht.
+    kerne: Zahl der Threads; aendert das Ergebnis nicht. Voreingestellt nutzt der C++-Kern alle
+        Prozessorkerne, Python hoechstens 4.
+    seed: Startwert der Zufallszahlen. Streuen Flaechen, wuerfelt der C++-Kern anders als Python;
+        die Ergebnisse unterscheiden sich dann im Rahmen des Rauschens.
     mit_pendelwegen: Flatterechos zwischen parallelen Flaechen aus exakten Spiegelquellen statt aus
         Strahlen (`pendelwege`); entfaellt bei spiegelordnung -1 und bei zu grossem Aufwand.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
@@ -450,34 +453,58 @@ def energie_zeit_kurve(
         with _Ablage(nummer, reihe, fertig) as ablage:
             return strahlen_block(ablage, *auftrag)
 
-    def strahlen_block(ablage, verbund, orte, verzoegerung, richtung, gruppe, zufall):
-        teil, q, gewichte = gruppe
+    def anfang(verbund, orte, verzoegerung, richtung, gruppe, zufall):
         rng = np.random.default_rng(zufall)
-        teil = auswahl[teil]
         energie = 4 * np.pi / strahlen * _fernfeldenergie(verbund, richtung, c)
         # Strahlen eines Verbunds starten zufaellig verteilt an seinen Quellen
         start_bei = rng.integers(len(orte), size=len(richtung)) if len(orte) > 1 else 0
         ort = np.broadcast_to(orte[start_bei], richtung.shape).copy()
+        return ort, richtung, energie[:, auswahl[gruppe[0]]], rng
+
+    def strahlen_block(ablage, *auftrag):
+        _, _, verzoegerung, _, (teil, q, gewichte), _ = auftrag
+        ort, richtung, energie, rng = anfang(*auftrag)
+        teil = auswahl[teil]
         return _verfolge(
-            ort, richtung, energie[:, teil], alpha[:, teil], q, gewichte, daempfung[teil], punkte,
+            ort, richtung, energie, alpha[:, teil], q, gewichte, daempfung[teil], punkte,
             radius_m, raum, c, verzoegerung, aufloesung_s, kurve, teil, spiegelordnung, rng,
             seitlich, querachse, ablage, art,
         )  # fmt: skip
 
-    auftraege = []
+    def im_kern(pool, bloecke):
+        _, _, verzoegerung, _, (teil, q, gewichte), zufall = bloecke[0]
+        ort, richtung, energie, _ = zip(*pool.map(lambda a: anfang(*a), bloecke), strict=True)
+        teil = auswahl[teil]
+        return raum._kern.verfolge(
+            ort_m=np.concatenate(ort), richtung=np.concatenate(richtung),
+            energie=np.concatenate(energie), absorption=alpha[:, teil], streugrad=q,
+            gewichte=gewichte, daempfung_db_m=daempfung[teil], baender=teil, punkte_m=punkte,
+            kurve=kurve, seitlich=seitlich, querachse=querachse, pendel=art, radius_m=radius_m,
+            schallgeschwindigkeit_m_s=c, start_s=verzoegerung, aufloesung_s=aufloesung_s,
+            spiegelordnung=spiegelordnung,
+            pendel_ab_ordnung=max(spiegelordnung + 1, MINDESTORDNUNG),
+            startwert=int(zufall.generate_state(1, np.uint64)[0]), threads=kerne or 0,
+        )  # fmt: skip
+
+    auftraege = []  # je Verbund und Gruppe eine Folge von Bloecken
     for verbund in verbuende:
         orte = np.array([q.position_m for q in verbund], dtype=float)
         verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))
         for gruppe in gruppen:
             richtungen = _startrichtungen(strahlen, np.random.default_rng(folge.spawn(1)[0]))
+            auftraege.append([])
             for start in range(0, strahlen, STRAHLEN_JE_BLOCK):
                 richtung = richtungen[start : start + STRAHLEN_JE_BLOCK]
                 zufall = folge.spawn(1)[0]
-                auftraege.append((verbund, orte, verzoegerung, richtung, gruppe, zufall))
+                auftraege[-1].append((verbund, orte, verzoegerung, richtung, gruppe, zufall))
     # Vorab, sonst legen mehrere Threads sie zugleich an
     raum._kern, raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
     with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
-        verloren = sum(pool.map(block, range(len(auftraege)), auftraege))
+        if raum._kern:
+            verloren = sum(im_kern(pool, bloecke) for bloecke in auftraege)
+        else:
+            einzeln = [auftrag for bloecke in auftraege for auftrag in bloecke]
+            verloren = sum(pool.map(block, range(len(einzeln)), einzeln))
 
     for verbund in verbuende if pendel else ():
         verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))

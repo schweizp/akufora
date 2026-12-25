@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Zugang zum Rechenkern in C++ (`cpp/`), wenn er gebaut ist.
 
-Ohne ihn rechnet der Python-Prototyp mit denselben Ergebnissen, nur langsamer. Die Umgebungsvariable
+Ohne ihn rechnet der Python-Prototyp, nur langsamer. Die Ergebnisse sind dieselben, beim Ray Tracing
+mit Streuung bis auf das Rauschen, weil die Zufallszahlen andere sind. Die Umgebungsvariable
 RAUMAKUSTIK_KERN=python schaltet ihn ab, RAUMAKUSTIK_KERN=cpp verlangt ihn.
 """
 

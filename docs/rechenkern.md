@@ -8,7 +8,8 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `raumakustik` von selbst
 | Geometrie: Polygon, Raum, Volumen | ja | `geometrie.hpp` |
 | Freie Sicht, nächste getroffene Fläche, Punkt in Fläche | ja | nutzen Spiegelquellen, Beugung, Ray Tracing und die FDTD bei gerichteten Quellen |
 | Statistik: Sabine, Eyring, Schröder-Frequenz | ja | noch nicht an Python angebunden |
-| Spiegelquellen, Beugung, Ray Tracing (Energie), FDTD | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
+| Ray Tracing: Strahlen verfolgen, Energie in den Empfangskugeln | ja | `raytracing.hpp`; Startrichtungen, Richtwirkung und Pendelwege kommen aus Python |
+| Spiegelquellen, Beugung, Pendelwege, FDTD | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
 
 ## Bauen
 
@@ -34,6 +35,17 @@ den Schnitt selbst rechnet der Kern mit doppelter Genauigkeit und denselben Tole
 `python/tests/test_kern.py` vergleicht beide Wege: 20.000 Strecken und Strahlen je Raum ergeben dieselben Flächen,
 auch bei einem Modell in Landeskoordinaten weit weg vom Ursprung.
 
+Beim Ray Tracing würfelt der Kern anders als Python, sobald Flächen streuen:
+
+- **Ohne Streuung** ergeben beide Wege dieselben Kurven (Test auf 10⁻⁶).
+- **Mit Streuung** stimmen sie im Mittel überein. In einem Quader mit je Terz verschiedener Streuung (674 Läufe
+  im Kern, 318 in Python) weicht die Energie je Zeitabschnitt und Terz um höchstens 0,25 % ab, das liegt innerhalb
+  der Schwankung.
+- **Großer Saal mit vier Lautsprechern und Publikum:** Mittel aus 5 Läufen im Kern gegen einen Lauf in Python.
+  T30 weicht in fünf Terzen von 125 Hz bis 4 kHz um höchstens 1,7 % ab, C80 und Pegel um höchstens 0,1 dB.
+- **Wiederholbar:** Gleiche Angaben und gleicher Startwert ergeben auf demselben Rechner Bit für Bit dasselbe,
+  unabhängig von der Zahl der Threads. Ein Startwert liefert mit und ohne Kern verschiedene Zufallszahlen.
+
 ## Tempo
 
 Audimax aus BRAS (CR4, 1.677 Flächen), i5-13500:
@@ -49,8 +61,8 @@ Die ganze Rechnung wird weniger schneller, weil ihr Rest noch in Python läuft. 
 | Stufe | Python | mit Kern |
 | --- | --- | --- |
 | Spiegelquellen, eine Kugelquelle | 3,1 s | 1,6 s |
-| Ray Tracing, eine Kugelquelle | 12,5 s | 4,6 s |
-| Ray Tracing, vier Lautsprecher mit Publikum | 135 s | 48 s |
+| Ray Tracing, eine Kugelquelle | 12,5 s | 0,6 s |
+| Ray Tracing, vier Lautsprecher mit Publikum | 135 s | 2,2 s |
 
-Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne, unabhängig von der Einstellung `kerne` des
-Ray Tracings.
+Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Beim Ray Tracing begrenzt die Einstellung
+`kerne` die Zahl der Threads.

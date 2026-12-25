@@ -505,6 +505,8 @@ Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: ein
 - Publikum (`--publikum`): Parkett und Rang streuen wie besetzte Stuhlreihen, je Terz verschieden (0,3 bis
   0,7). Der Bass kennt keinen Streugrad, seine Zeit ist deshalb aus der Rechnung ohne Publikum übernommen.
 - „Vorher“ gilt für eine Kugelquelle ohne Publikum.
+- Alle Zeiten gelten für den Python-Prototyp. Mit dem [Rechenkern in C++](rechenkern.md) braucht das Ray Tracing
+  0,6 s für eine Kugelquelle und 2,2 s für vier Lautsprecher mit Publikum.
 
 Das Ziel des Pflichtenhefts (unter 10 min) ist in allen vier Fällen erreicht. Eine Ausnahme bleibt:
 

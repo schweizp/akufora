@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "pruefung.hpp"
+#include "raeume.hpp"
 
 using raumakustik::Polygon;
 using raumakustik::Raum;
@@ -17,23 +18,6 @@ using raumakustik::Vektor;
 
 namespace {
 constexpr double kFrei = std::numeric_limits<double>::infinity();
-
-/// Je Grundrisskante eine Wand, dann Boden und Decke; Grundriss gegen den Uhrzeigersinn.
-std::vector<Polygon> extrusion(const std::vector<Vektor>& grundriss, double hoehe, Vektor ort = {}) {
-    std::vector<Vektor> unten, oben;
-    for (const Vektor& p : grundriss) {
-        unten.push_back(p + ort);
-        oben.push_back(p + ort + Vektor{0, 0, hoehe});
-    }
-    std::vector<Polygon> flaechen;
-    for (std::size_t i = 0; i < unten.size(); ++i) {
-        const std::size_t j = (i + 1) % unten.size();
-        flaechen.emplace_back(std::vector<Vektor>{unten[j], unten[i], oben[i], oben[j]});
-    }
-    flaechen.emplace_back(unten);
-    flaechen.emplace_back(std::vector<Vektor>(oben.rbegin(), oben.rend()));
-    return flaechen;
-}
 
 const std::vector<Vektor> kQuader{{0, 0, 0}, {10, 0, 0}, {10, 8, 0}, {0, 8, 0}};
 const std::vector<Vektor> kLForm{{0, 0, 0}, {10, 0, 0}, {10, 4, 0},
