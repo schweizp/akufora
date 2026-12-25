@@ -28,7 +28,7 @@ import numpy as np
 
 from raumakustik.abstrahlung import BEREICH_DB
 from raumakustik.ansicht import zeichne_ansicht
-from raumakustik.baender import oktavenergie, oktavmitten
+from raumakustik.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
 from raumakustik.diagramm import (
     _hertz,
@@ -52,6 +52,7 @@ from raumakustik.groessen import groesse as finde_groesse
 from raumakustik.gruppe import Gruppe, LineArray, fernfeld
 from raumakustik.import_xld import lade_xld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
+from raumakustik.kalibrierung import Kalibrierung, kalibriere
 from raumakustik.karte import _dezimal, zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import kennwerte
 from raumakustik.laufzeit import ankunftszeiten_s, erste_ankunft_s
@@ -246,6 +247,28 @@ class Projekt:
             if isinstance(wert, dict | set) and feld != "ergebnisse"
         }
         return replace(self, **{**kopien, "name": name, "ergebnisse": {}, **aenderungen})
+
+    def kalibriert(
+        self, name: str, nachhallzeit_s: Mapping[float, float], **angaben
+    ) -> tuple["Projekt", Kalibrierung]:
+        """Variante, deren Absorptionsgrade an gemessene Nachhallzeiten angepasst sind.
+
+        nachhallzeit_s: T20 oder T30 in s je Terzmittenfrequenz, etwa {125: 1.8, 160: 1.6}.
+        angaben: weitere Parameter von `kalibriere`. Gerechnet wird mit den aktiven Quellen und den
+        Hoerplaetzen; sie sollten etwa dort liegen, wo gemessen wurde.
+        """
+        if self.raum is None:
+            raise ValueError("Zum Kalibrieren braucht das Projekt einen Raum")
+        quellen = list(self.aktive_quellen().values())
+        if not quellen or not self.punkte_m:
+            raise ValueError("Zum Kalibrieren braucht das Projekt aktive Quellen und Hoerplaetze")
+        if fremd := set(nachhallzeit_s) - set(TERZ_MITTENFREQUENZEN):
+            raise ValueError(f"Keine Terzmittenfrequenzen: {', '.join(map(str, sorted(fremd)))}")
+        soll = [nachhallzeit_s.get(f, np.nan) for f in TERZ_MITTENFREQUENZEN]
+        stand = kalibriere(
+            [(self.raum, soll)], quellen, list(self.punkte_m.values()), self.luft, **angaben
+        )
+        return self.variante(name, raum=stand.auf(self.raum)), stand
 
     def berechne(
         self,

@@ -256,6 +256,38 @@ Was bei einer Messung deshalb genau aufzunehmen ist, steht in [Einen Saal messen
 Messungen sind vorerst nicht vorgesehen. Dieselbe Rangfolge gilt aber für die Auswahl veröffentlichter
 Daten: Positionen, Maße und Angaben zu den Oberflächen müssen dabei sein.
 
+### Kalibrierung und Vorhersage: Messraum Arni
+
+[Arni](https://zenodo.org/records/6985104) (Aalto-Universität, 8,9 × 6,3 × 3,6 m, CC BY 4.0) hat 55 Elemente
+an Wänden und Decke, die sich öffnen (schluckend) und schließen (hart) lassen. `validierung/arni.py` passt
+die drei Materialien (Element offen, Element zu, übrige Hülle) mit `kalibriere` nur an „alle zu“ und „alle
+offen“ an und sagt dann T20 in 40 anderen gemessenen Zuständen voraus. Startwerte sind die veröffentlichten
+Tabellenwerte. Median des Fehlers je Zustand und Terz:
+
+| Bereich | Simulation, Tabellenwerte | Simulation, kalibriert | Eyring, Tabellenwerte | Eyring, kalibriert |
+| --- | --- | --- | --- | --- |
+| 50–200 Hz (FDTD) | 49 % | **16 %** | 37 % | 18 % |
+| 250–1250 Hz (Ray Tracing) | 59 % | **13 %** | 39 % | 12 % |
+| 1,6–8 kHz (Ray Tracing) | 51 % | **5 %** | 36 % | 3 % |
+
+- **Die Kalibrierung lohnt sich.** Zwei gemessene Zustände senken den Fehler der Vorhersage auf ein Drittel
+  bis ein Zehntel. Das Ziel von 5 % wird aber nur ab 1,6 kHz und nur im Median erreicht.
+- **Im Durchschnitt ist die Simulation hier nicht besser als die Eyring-Formel,** wenn beide gleich
+  kalibriert sind. In einem kleinen Quader mit meist verteilter Absorption ist das plausibel.
+- **Der Unterschied liegt bei ungleich verteilter Absorption.** Sind nur Ost- und Westwand hart, entsteht ein
+  Flatterecho: bei 1 kHz gemessen 1,8 s, mehr als mit allen Elementen geschlossen (1,2 s). Die Simulation
+  ergibt 0,8 s, Eyring 0,4 s. Sind nur Süd- und Nordwand hart: gemessen 0,46 s, Simulation 0,55 s,
+  Eyring 0,39 s. Die Simulation erkennt also, welches Wandpaar flattert, unterschätzt aber die Dauer.
+- **Flatterechos brauchen viele Strahlen.** Mit 2.000 Strahlen schwankte T20 in diesen Fällen je nach
+  Startwert um bis zu 60 %, selbst mit 50.000 noch um rund 50 %, wenn die Wände wenig streuen. Auch der
+  Streugrad wirkt stark: 0,03 statt 0,1 verdoppelt T20.
+- **Angepasste Werte sind Rechengrößen.** Die Hülle kommt auf 0,03 bis 0,2, weil in ihr auch Vorhänge, Tür,
+  Heizung und die Seiten der Elemente stecken, die das Modell nicht einzeln kennt. Offene Elemente stoßen von
+  160 bis 500 Hz an die Grenze von 0,95.
+- **Grenzen:** ein kleiner Raum; Temperatur und Feuchte sind angenommen, ebenso der Streugrad (Vorgabe 0,05
+  für glatte Flächen). Bei 50 Hz ist die Messung mit allen Elementen offen (1,57 s) länger als geschlossen
+  (0,88 s); solche Werte bildet kein Absorptionsgrad ab.
+
 ### Breitband-Impulsantwort in CR2
 
 `breitband_impulsantwort` verbindet FDTD (bis 198 Hz allein), Spiegelquellen und Ray Tracing (ab
@@ -628,6 +660,9 @@ Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien
 | `materialien/fitted/mat_CRx_*.csv` | `3_surface_descriptions.zip`, `_csv/fitted_estimates` |
 | `materialien/beschreibung/mat_CRx.txt` | `3_surface_descriptions.zip`, `_descr` |
 | `konvertierung/obj/CRx.obj` | `1_scene_descriptions-CRx.zip`, `Geometry/CRx.skp`, als OBJ mit Materialnamen, m, y oben |
+
+Die Arni-Messungen lädt `python validierung/arni_laden.py` selbst (210 Impulsantworten, rund 90 MB, 5 Minuten).
+Der Vergleich `python validierung/arni.py` dauert rund 17 Minuten.
 
 Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 

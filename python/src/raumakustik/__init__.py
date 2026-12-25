@@ -38,6 +38,7 @@ from raumakustik.import_skp import lade_skp
 from raumakustik.import_sofa import lade_sofa
 from raumakustik.import_xld import XldLautsprecher, lade_xld, lies_xld
 from raumakustik.impulsantwort import Impulsantwort, breitband_impulsantwort
+from raumakustik.kalibrierung import Kalibrierung, kalibriere, mit_materialien
 from raumakustik.karte import zeichne_differenz, zeichne_karte
 from raumakustik.kennwerte import Kennwerte, kennwerte, seitenschallgrad
 from raumakustik.laufzeit import ankunftszeiten_s
@@ -90,6 +91,7 @@ __all__ = [
     "lies_xld",
     "Hochpass",
     "Impulsantwort",
+    "Kalibrierung",
     "Kennwerte",
     "Lautsprecher",
     "Luft",
@@ -120,6 +122,7 @@ __all__ = [
     "extrusion",
     "flaechenstatistik",
     "haeufigkeit",
+    "kalibriere",
     "kennwerte",
     "seitenschallgrad",
     "kugel",
@@ -138,6 +141,7 @@ __all__ = [
     "lade_ifc",
     "lade_skp",
     "lade_sofa",
+    "mit_materialien",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",
