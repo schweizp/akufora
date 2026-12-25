@@ -9,7 +9,8 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `raumakustik` von selbst
 | Freie Sicht, nächste getroffene Fläche, Punkt in Fläche | ja | nutzen Spiegelquellen, Beugung, Ray Tracing und die FDTD bei gerichteten Quellen |
 | Statistik: Sabine, Eyring, Schröder-Frequenz | ja | noch nicht an Python angebunden |
 | Ray Tracing: Strahlen verfolgen, Energie in den Empfangskugeln | ja | `raytracing.hpp`; Startrichtungen, Richtwirkung und Pendelwege kommen aus Python |
-| Spiegelquellen, Beugung, Pendelwege, FDTD | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
+| FDTD: Zeitschritte mit Wandkreisen, Schwingern, Quellen und Empfängern | ja | `fdtd.hpp`; das Gitter und die Koeffizienten kommen aus Python |
+| Spiegelquellen, Beugung, Pendelwege, Aufbau des FDTD-Gitters | nein | rechnen in Python, fragen den Kern nur nach Strahlen |
 
 ## Bauen
 
@@ -46,6 +47,10 @@ Beim Ray Tracing würfelt der Kern anders als Python, sobald Flächen streuen:
 - **Wiederholbar:** Gleiche Angaben und gleicher Startwert ergeben auf demselben Rechner Bit für Bit dasselbe,
   unabhängig von der Zahl der Threads. Ein Startwert liefert mit und ohne Kern verschiedene Zufallszahlen.
 
+Die FDTD rechnet im Kern in derselben Reihenfolge wie in Python. In einem Saal mit schrägen Wänden, Wandkreisen und
+Schwingern waren die Druckverläufe unter Windows Bit für Bit gleich, mit 32 und mit 64 Bit. Die Zahl der Threads
+ändert nichts.
+
 ## Tempo
 
 Audimax aus BRAS (CR4, 1.677 Flächen), i5-13500:
@@ -64,5 +69,21 @@ Die ganze Rechnung wird weniger schneller, weil ihr Rest noch in Python läuft. 
 | Ray Tracing, eine Kugelquelle | 12,5 s | 0,6 s |
 | Ray Tracing, vier Lautsprecher mit Publikum | 135 s | 2,2 s |
 
-Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Beim Ray Tracing begrenzt die Einstellung
-`kerne` die Zahl der Threads.
+Zeitschritte der FDTD im fächerförmigen Saal, bis 250 Hz (`validierung/fdtd_aufwand.py`):
+
+| Saal | Zellen | Rechnen je Sekunde Schall, Python | mit Kern |
+| --- | --- | --- | --- |
+| 1.000 m³ | 0,6 Mio. | 0,3 min | 1 s |
+| 4.100 m³ | 2,3 Mio. | 0,8 min | 4 s |
+| 12.500 m³ | 6,9 Mio. | 2,2 min | 6 s |
+
+Die ganze Simulation des großen Saals (eine Kugelquelle, 4,4 s Schall im Bass) dauert damit 56 s statt rund
+7 min. Davon entfallen 54 s auf den Bass, ein großer Teil davon auf den Aufbau des Gitters in Python.
+
+Bei der FDTD bremst der Arbeitsspeicher. Der Kern lässt deshalb mehrere Zeitschritte dicht hintereinander durch den
+Raum laufen, solange die Werte noch im Cache liegen: Zeitschritt n + 1 folgt eine Ebene hinter Zeitschritt n. Die
+Größe dieses Fensters (`kFensterBytes` in `cpp/src/fdtd.cpp`) ist auf dem i5-13500 mit 24 MB L3-Cache gemessen. Auf
+anderen Prozessoren kann ein anderer Wert schneller sein, das Ergebnis ändert er nicht.
+
+Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Bei Ray Tracing und FDTD begrenzt die
+Einstellung `kerne` die Zahl der Threads.

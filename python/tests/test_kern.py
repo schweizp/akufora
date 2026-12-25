@@ -8,7 +8,8 @@ import pytest
 
 from raumakustik import kern
 from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
+from raumakustik.fdtd import wellenantwort
+from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
 from raumakustik.raytracing import _naechste_flaeche, energie_zeit_kurve
 from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
 
@@ -107,6 +108,28 @@ def test_streuung_wie_in_python():
         ist, ziel = (x.sum(axis=0).reshape(4, 100, 28).sum(axis=1) for x in (ist, ziel))
         np.testing.assert_allclose(10 * np.log10(ist / ziel), 0, atol=0.5)
     assert mit_kern.verlorener_anteil == soll.verlorener_anteil == 0
+
+
+@pytest.mark.parametrize("doppelt", [False, True])
+def test_wellen_wie_in_python(doppelt):
+    # Schraege Waende (geschnittene Zellen), Kreise, Schwinger und Dipol, ueber mehrere Abschnitte
+    materialien = [
+        Material("Holz", tuple(np.linspace(0.3, 0.05, 28)), schwinger=Schwinger(12, 60)),
+        Material("Teppich", tuple(np.linspace(0.02, 0.5, 28))),
+        Material("Putz", 0.03),
+    ]
+    flaechen = extrusion([(0, 0), (8, 1), (7, 6), (1, 5)], 3, M).flaechen
+    raum = Raum([Polygon(f.ecken_m, materialien[i % 3]) for i, f in enumerate(flaechen)])
+    antworten = [
+        wellenantwort(
+            (2, 2.5, 1.2), [(5, 4, 1.5), (6, 2, 1)], r, 0.3, multipol=[1, 0.5, 0], doppelt=doppelt,
+            kerne=3,
+        )
+        for r in (raum, nur_python(raum))
+    ]  # fmt: skip
+    ist, soll = (a.druck for a in antworten)
+    assert soll.shape[1] > 1100 and np.abs(soll).max() > 1e-4
+    np.testing.assert_allclose(ist, soll, atol=(1e-12 if doppelt else 1e-5) * np.abs(soll).max())
 
 
 def test_raum_bleibt_uebertragbar():

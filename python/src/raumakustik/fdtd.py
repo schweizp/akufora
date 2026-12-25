@@ -27,12 +27,14 @@ import warnings
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft, rfftfreq
 from scipy.optimize import brentq, least_squares
 from scipy.sparse import csr_array
 
+from raumakustik import kern
 from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from raumakustik.filter import frequenzgang
@@ -45,6 +47,7 @@ LINIEN_JE_BLOCK = 300_000  # Abtastlinien, die auf einmal geschnitten werden
 ZELLEN_JE_BLOCK = 100_000  # Bloecke passen in den Cache und werden parallel gerechnet
 EINZELNE_JE_BLOCK = 20_000  # dasselbe fuer geschnittene Zellen
 WANDSEITEN_JE_BLOCK = 20_000  # und fuer die Resonanzkreise der Waende
+SCHRITTE_JE_AUFRUF = 512  # so viele rechnet der C++-Kern mindestens am Stueck
 UNTERTEILUNG = 8  # Abtastung geschnittener Zellen in x und y
 VOLUMEN_MIN = 0.02  # kleinere Zellreste entfallen
 # Kleiner Versatz in Zellen, damit keine Abtastlinie genau durch eine Kante laeuft
@@ -709,7 +712,8 @@ def wellenantwort(
         am Ende nicht abgeklungen, sind schmale Resonanzen im Spektrum verbreitert.
     punkte_je_wellenlaenge: bei f_max_hz; mit 10 ist die Welle bei f_max_hz bis zu 1,1 % zu
         langsam, der Fehler sinkt quadratisch mit der Frequenz und der Punktzahl.
-    kerne: Zahl der Threads, aendert das Ergebnis nicht.
+    kerne: Zahl der Threads, aendert das Ergebnis nicht. Voreingestellt nutzt der C++-Kern alle
+        Prozessorkerne, Python hoechstens 4.
     mittelung_hz: ohne Angabe gilt der Absorptionsgrad je Terz; mit Angabe ein fester Wert,
         gemittelt ueber die Terzmittenfrequenzen in diesem Bereich.
     multipol: statt der Punktquelle ein Dipol (3 Werte) oder Quadrupol (5 Werte, Reihenfolge wie in
@@ -814,8 +818,8 @@ class _Wellenrechnung:
         art = np.float64 if doppelt else np.float32
         kreise = _Kreise(gitter, courant, dt, verlust, art)
         wandverlust = kreise.verlust
-        alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust, art)
-        schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
+        aufbau = _koeffizienten(gitter, courant, wandverlust, art)
+        schwinger = _schwingergruppen(gitter, courant, dt, luft, wandverlust)
         # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
         zellen, spalten, faktoren = [], [], []
         for nr, (position_m, multipol) in enumerate(strahler):
@@ -833,23 +837,27 @@ class _Wellenrechnung:
             shape=(len(quellzellen), len(strahler)),
         )
         je_schritt = np.ascontiguousarray(signale.T)
+        if gitter.raum._kern:
+            rechne = _im_kern(
+                aufbau, kreise, schwinger, quellzellen, self.empfangszellen, art, self.jeder, kerne
+            )
+        else:
+            rechne = _in_python(
+                aufbau, kreise, schwinger, quellzellen, self.empfangszellen, art, self.jeder, kerne
+            )
+        del aufbau, kreise
 
         gespeichert = anregung[:: self.jeder]
         # Wenige Zeilen (je Zeitpunkt eine) sind schneller beschrieben als viele Spalten
         druck = np.zeros(
             (len(gespeichert), len(self.fehlt)), dtype=art if self.jeder == 1 else np.float32
         )
-        kerne = kerne or min(4, os.cpu_count() or 1)  # mehr bremst der Speicher
-        with ThreadPoolExecutor(kerne) as pool:
-            for n in range(schritte):
-                if n % self.jeder == 0:
-                    druck[n // self.jeder] = self.empfang @ neu.take(self.empfangszellen)
-                kreise.vor_schritt(pool, neu, alt)
-                rechne(pool, neu, alt)
-                kreise.nach_schritt(alt)
-                schwinger(neu, alt)
-                alt.reshape(-1)[quellzellen] += einspeisung @ je_schritt[n]
-                alt, neu = neu, alt
+        # Abschnitte: Der Druck aller Empfangszellen braeuchte sonst viel Speicher
+        abschnitt = self.jeder * -(-SCHRITTE_JE_AUFRUF // self.jeder)
+        for von in range(0, schritte, abschnitt):
+            werte = rechne((einspeisung @ je_schritt[von : von + abschnitt].T).T)
+            zeile = von // self.jeder
+            druck[zeile : zeile + len(werte)] = (self.empfang @ werte.T).T
         druck[:, self.fehlt] = np.nan
         return WellenAntwort(druck.T, gespeichert, dt * self.jeder, self.f_max_hz)
 
@@ -1143,16 +1151,14 @@ def _verlust(gitter: Gitter, courant: np.ndarray) -> np.ndarray:
 class _Kreisblock:
     """Kreise mehrerer Wandseiten aus demselben Material, siehe `_Kreise`.
 
-    faktor: Druckaenderung der Zelle je Aenderung von h; b, a1, a2: je Kreis (K,), b fuer eine
-        voll belegte Wandseite.
+    faktor: Druckaenderung der Zelle je Aenderung von h; a1, a2, b1, b2: je Kreis (K,).
     """
 
-    def __init__(self, zellen, faktor, b, a1, a2, art):
-        self.zellen, self.faktor = zellen, faktor.astype(art)
-        self.a1, self.a2 = a1[:, None].astype(art), a2[:, None].astype(art)
-        self.b1, self.b2 = (-a1 * b).astype(art), (-(1 + a2) * b).astype(art)
-        self.w1, self.w2, self.hilfe = np.zeros((3, len(b), len(zellen)), dtype=art)
-        self.h, self.aenderung = np.zeros((2, len(zellen)), dtype=art)
+    def __init__(self, zellen, faktor, a1, a2, b1, b2):
+        self.zellen, self.faktor = zellen, faktor
+        self.a1, self.a2, self.b1, self.b2 = a1[:, None], a2[:, None], b1, b2
+        self.w1, self.w2, self.hilfe = np.zeros((3, len(b1), len(zellen)), dtype=faktor.dtype)
+        self.h, self.aenderung = np.zeros((2, len(zellen)), dtype=faktor.dtype)
 
     def vor_schritt(self, p: np.ndarray, p_alt: np.ndarray):
         q = p.take(self.zellen)
@@ -1199,38 +1205,46 @@ class _Kreise:
             liste = je_stoff.setdefault(staerke.tobytes(), [staerke, [], []])
             liste[1].append(flach)
             liste[2].append(faktor / (1 + self.verlust[index]))
-        self.bloecke = []
+        #: Je Material Zellen (W,), Druckaenderung je Aenderung von h (W,), Filter a1, a2, b1, b2
+        #: je Kreis, mit b fuer eine voll belegte Wandseite
+        self.stoffe = []
         for staerke, flach, faktor in je_stoff.values():
             an = staerke > 0
             b = staerke[an] * beta[an] / 2
-            flach, faktor = np.concatenate(flach), np.concatenate(faktor)
-            for von in range(0, len(flach), WANDSEITEN_JE_BLOCK):
-                teil = slice(von, von + WANDSEITEN_JE_BLOCK)
-                block = _Kreisblock(flach[teil], faktor[teil], b, a1[an], a2[an], art)
-                self.bloecke.append(block)
-        self.klein = sum(len(b.zellen) for b in self.bloecke) <= WANDSEITEN_JE_BLOCK
+            filter_ = a1[an], a2[an], -a1[an] * b, -(1 + a2[an]) * b
+            werte = np.concatenate(faktor), *filter_
+            self.stoffe.append((np.concatenate(flach), *(w.astype(art) for w in werte)))
+        self.klein = sum(len(flach) for flach, *_ in self.stoffe) <= WANDSEITEN_JE_BLOCK
+
+    @cached_property
+    def bloecke(self) -> list[_Kreisblock]:
+        return [
+            _Kreisblock(flach[i : i + WANDSEITEN_JE_BLOCK], faktor[i : i + WANDSEITEN_JE_BLOCK], *f)
+            for flach, faktor, *f in self.stoffe
+            for i in range(0, len(flach), WANDSEITEN_JE_BLOCK)
+        ]
 
     def vor_schritt(self, pool: ThreadPoolExecutor, p: np.ndarray, p_alt: np.ndarray):
         """Bringt die Kreise auf den Stand zwischen p_alt und p."""
-        p, p_alt = p.reshape(-1), p_alt.reshape(-1)
         verteile = map if self.klein else pool.map
         list(verteile(lambda block: block.vor_schritt(p, p_alt), self.bloecke))
 
     def nach_schritt(self, ziel: np.ndarray):
-        flach = ziel.reshape(-1)
         for block in self.bloecke:
             # Zellen in Ecken kommen mehrfach vor
-            np.subtract.at(flach, block.zellen, block.faktor * block.aenderung)
+            np.subtract.at(ziel, block.zellen, block.faktor * block.aenderung)
 
 
-def _schwingerfunktion(
+def _schwingergruppen(
     gitter: Gitter, courant: np.ndarray, dt: float, luft: Luft, verlust: np.ndarray
-):
+) -> list[tuple[np.ndarray, ...]]:
     """Zeitschritt der Schwinger: Schnelle zwischen, Auslenkung auf den Druckzeitpunkten.
 
     M * (v+ - v-) / dt + R * (v+ + v-) / 2 + K * s = p(n), Druck in Pa und Schnelle mal rho*c.
     Der Druck p(n+1) sinkt dadurch um courant * (v+ - v-) / (1 + g). p gilt in der Zellmitte; die
     halbe Zelle Luft bis zur Wand schwingt als Zusatzmasse mit.
+    Rueckgabe je Gruppe, alles (W,): Zellen; Druckaenderung je Aenderung von v; Faktoren von v- und
+    p(n) fuer v+; Feder.
     """
     dichte = luft.kennimpedanz_pa_s_m / luft.schallgeschwindigkeit_m_s
     gruppen = []
@@ -1253,18 +1267,21 @@ def _schwingerfunktion(
         feder = wand * (2 * np.pi * s.resonanz_hz * dt) ** 2  # fuer Auslenkung in v * dt
         gruppen.append(
             (
-                tuple(i + 1 for i in index),
+                np.ravel_multi_index([i + 1 for i in index], gitter.form + 2),
                 courant[achse] * anteil * faktor / (1 + verlust[index]),
                 (masse - reibung) / (masse + reibung),
                 1 / (masse + reibung),
-                feder,
-                np.zeros((2, len(zellen))),
+                np.full(len(zellen), feder),
             )
         )
+    return gruppen
+
+
+def _schwingerfunktion(gruppen):
+    zustaende = [np.zeros((2, len(index))) for index, *_ in gruppen]
 
     def rechne(p: np.ndarray, ziel: np.ndarray):
-        for index, faktor, k_alt, k_druck, feder, zustand in gruppen:
-            v, s = zustand
+        for (index, faktor, k_alt, k_druck, feder), (v, s) in zip(gruppen, zustaende, strict=True):
             neu = k_alt * v + k_druck * (p[index] - feder * s)
             ziel[index] -= faktor * (neu - v)
             s += neu
@@ -1273,8 +1290,21 @@ def _schwingerfunktion(
     return rechne
 
 
-def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
-    """Zwei Druckfelder mit Randzelle und die Funktion fuer einen Zeitschritt.
+@dataclass(eq=False)
+class _Koeffizienten:
+    """Angaben fuer den Zeitschritt, siehe `_koeffizienten`. Felder flach, mit Randzelle."""
+
+    form: np.ndarray  # mit Randzellen, (3,)
+    quadrat: np.ndarray  # (3,)
+    k: np.ndarray  # 1 / (1 + g); 0: Zelle ausserhalb oder geschnitten
+    wand: np.ndarray  # Summe(courant^2) der Seiten ohne Nachbar
+    geschnitten: np.ndarray  # (G,) Nummern der Zellen
+    nachbarn: np.ndarray  # (6, G) Gewichte: -x, +x, -y, +y, -z, +z
+    zeit: np.ndarray  # (G,) 2 / (1 + g)
+
+
+def _koeffizienten(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art) -> _Koeffizienten:
+    """Koeffizienten fuer einen Zeitschritt.
 
     Aussenzellen bleiben immer 0; harte Waende entstehen, indem ihr Nachbarbeitrag entfaellt:
     p(n+1) * (1 + g) = 2 p(n) + Summe_Nachbarn(C * (p_nb - p)) - (1 - g) * p(n-1)
@@ -1292,28 +1322,80 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
     seiten = []
     for achse, offen in enumerate(gitter.kanal):
         offen = np.moveaxis(offen, achse, 0)
-        for seite, werte in ((-1, offen[:-1]), (1, offen[1:])):
+        for werte in (offen[:-1], offen[1:]):
             werte = np.moveaxis(werte, 0, achse)
             geschnitten |= (werte > 0) & (werte != 1)
             fehlend += quadrat[achse] * (werte == 0)
-            seiten.append((achse, seite, werte))
+            seiten.append((achse, werte))
     # Ihre Nachbarn haben verschiedene Gewichte und werden einzeln addiert
     zellen = np.nonzero(geschnitten)
     volumen, nenner = gitter.volumen[zellen], 1 + g[zellen]
-    ziel_index = np.ravel_multi_index([i + 1 for i in zellen], form)
-    schritt = np.array([form[1] * form[2], form[2], 1])
-    einzeln = [
-        (ziel_index + seite * schritt[achse], quadrat[achse] * werte[zellen] / volumen / nenner)
-        for achse, seite, werte in seiten
-    ]
-    einzeln = [(index, faktor.astype(art)) for index, faktor in einzeln]
-    einzeln_zeit = (2 / nenner).astype(art)
+    nachbarn = np.array(
+        [quadrat[achse] * werte[zellen] / volumen / nenner for achse, werte in seiten], dtype=art
+    )
 
     kern = (slice(1, -1),) * 3
     k, wand = np.zeros((2, *form), dtype=art)
     k[kern] = np.where(geschnitten, 0, gitter.innen / (1 + g))
     wand[kern] = fehlend
-    k, wand = k.reshape(-1), wand.reshape(-1)
+    return _Koeffizienten(
+        form, quadrat.astype(art), k.reshape(-1), wand.reshape(-1),
+        np.ravel_multi_index([i + 1 for i in zellen], form), nachbarn, (2 / nenner).astype(art),
+    )  # fmt: skip
+
+
+def _im_kern(
+    aufbau: _Koeffizienten, kreise: _Kreise, schwinger, quellzellen, empfangszellen, art,
+    jeder: int, kerne: int | None,
+):  # fmt: skip
+    """Funktion, die im C++-Kern um die Zeilen von anregung (Schritte, Quellzellen) weiterrechnet.
+
+    Sie gibt den Druck der Empfangszellen vor jedem jeder-ten Schritt zurueck, je Zeitpunkt eine
+    Zeile.
+    """
+    klasse = kern.modul.Wellenrechnung64 if art == np.float64 else kern.modul.Wellenrechnung32
+    rechnung = klasse(
+        **vars(aufbau), kreise=kreise.stoffe, schwinger=schwinger, quellzellen=quellzellen,
+        empfangszellen=empfangszellen,
+    )  # fmt: skip
+    return lambda anregung: rechnung.rechne(anregung, len(empfangszellen), jeder, kerne or 0)
+
+
+def _in_python(
+    aufbau: _Koeffizienten, kreise: _Kreise, schwinger, quellzellen, empfangszellen, art,
+    jeder: int, kerne: int | None,
+):  # fmt: skip
+    """Wie `_im_kern`, mit NumPy."""
+    schritt = _schrittfunktion(aufbau, art)
+    schwinge = _schwingerfunktion(schwinger)
+    felder = [np.zeros(len(aufbau.k), dtype=art) for _ in range(2)]
+    kerne = kerne or min(4, os.cpu_count() or 1)  # mehr bremst der Speicher
+
+    def rechne(anregung):
+        alt, neu = felder
+        druck = np.zeros((-(-len(anregung) // jeder), len(empfangszellen)), dtype=art)
+        with ThreadPoolExecutor(kerne) as pool:
+            for n, zeile in enumerate(anregung):
+                if n % jeder == 0:
+                    druck[n // jeder] = neu.take(empfangszellen)
+                kreise.vor_schritt(pool, neu, alt)
+                schritt(pool, neu, alt)
+                kreise.nach_schritt(alt)
+                schwinge(neu, alt)
+                alt[quellzellen] += zeile
+                alt, neu = neu, alt
+        felder[:] = alt, neu
+        return druck
+
+    return rechne
+
+
+def _schrittfunktion(aufbau: _Koeffizienten, art):
+    """Zeitschritt der Zellen mit NumPy, blockweise in Threads."""
+    k, wand, ziel_index = aufbau.k, aufbau.wand, aufbau.geschnitten
+    schritt = np.array([aufbau.form[1] * aufbau.form[2], aufbau.form[2], 1])
+    versatz = np.outer(schritt, [-1, 1]).ravel()
+    einzeln = [(ziel_index + v, f) for v, f in zip(versatz, aufbau.nachbarn, strict=True)]
     # Zusammenhaengende Bereiche des Speichers, die Zellen im Raum enthalten
     belegt = np.flatnonzero(k)
     bloecke = [
@@ -1321,7 +1403,7 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
         for i in range(0, len(belegt), ZELLEN_JE_BLOCK)
     ]
     del belegt
-    qx, qy, qz = (art(q) for q in quadrat)
+    qx, qy, qz = aufbau.quadrat
     sx, sy, sz = (int(s) for s in schritt)
     puffer = threading.local()
 
@@ -1348,7 +1430,7 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
     def einzelne(teil: slice, p: np.ndarray, ziel: np.ndarray):
         hier = ziel_index[teil]
         mitte, alt = p.take(hier), ziel.take(hier)
-        wert = (mitte - alt) * einzeln_zeit[teil]
+        wert = (mitte - alt) * aufbau.zeit[teil]
         for index, faktor in einzeln:
             wert += (p.take(index[teil]) - mitte) * faktor[teil]
         ziel[hier] = alt + wert
@@ -1358,10 +1440,9 @@ def _schrittfunktion(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art):
     ]
 
     def rechne(pool: ThreadPoolExecutor, p: np.ndarray, ziel: np.ndarray):
-        p, ziel = p.reshape(-1), ziel.reshape(-1)
         # Nacheinander: Die Bloecke schreiben auch geschnittene Zellen, unveraendert
         for funktion, teile in (block, bloecke), (einzelne, stuecke):
             verteile = map if len(teile) == 1 else pool.map
             list(verteile(lambda teil, f=funktion: f(teil, p, ziel), teile))
 
-    return np.zeros(form, dtype=art), np.zeros(form, dtype=art), rechne
+    return rechne

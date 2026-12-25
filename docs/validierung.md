@@ -486,6 +486,8 @@ die Fassung bis 24.12.2026:
   Druckverläufe in solchen Räumen um weniger als ein Tausendstel.
 - **Threads:** Voreingestellt sind höchstens 4. Mehr brachten auf dem Testrechner nichts, weil dort der
   Arbeitsspeicher die Rechnung bremst.
+- **Mit dem Rechenkern:** Die Tabelle gilt für den Python-Prototyp. Der [Rechenkern in C++](rechenkern.md) braucht
+  im größten Saal 6 s statt 2,2 min je Sekunde Schall.
 
 ### Rechenzeit der ganzen Simulation
 
@@ -506,12 +508,14 @@ Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: ein
   0,7). Der Bass kennt keinen Streugrad, seine Zeit ist deshalb aus der Rechnung ohne Publikum übernommen.
 - „Vorher“ gilt für eine Kugelquelle ohne Publikum.
 - Alle Zeiten gelten für den Python-Prototyp. Mit dem [Rechenkern in C++](rechenkern.md) braucht das Ray Tracing
-  0,6 s für eine Kugelquelle und 2,2 s für vier Lautsprecher mit Publikum.
+  0,6 s für eine Kugelquelle und 2,2 s für vier Lautsprecher mit Publikum. Die ganze Rechnung mit einer
+  Kugelquelle dauert 56 s, der Bass davon 54 s.
 
 Das Ziel des Pflichtenhefts (unter 10 min) ist in allen vier Fällen erreicht. Eine Ausnahme bleibt:
 
 - **Breitband-Impulsantwort:** Sie rechnet den Bass über das 1,5-Fache der längsten Nachhallzeit. In diesem
-  sehr halligen Saal sind das 6 s Schall, also hochgerechnet rund 13 min nur für den Bass.
+  sehr halligen Saal sind das 6 s Schall, also hochgerechnet rund 13 min nur für den Bass. Mit dem Rechenkern
+  sind es hochgerechnet rund 1 min.
 
 Die Ergebnisse bleiben gleich: In den Vergleichsräumen sind alle Spiegelquellen identisch, bis zu 538
 Flächen. Beim Ray Tracing stimmen die Wege der Strahlen auf 10⁻¹¹ überein. Derselbe Startwert liefert jetzt

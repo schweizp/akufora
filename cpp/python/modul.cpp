@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "raumakustik/fdtd.hpp"
 #include "raumakustik/geometrie.hpp"
 #include "raumakustik/raytracing.hpp"
 
@@ -45,10 +46,70 @@ std::span<std::uint8_t> bytes(py::array_t<bool>& feld) {
     return {reinterpret_cast<std::uint8_t*>(feld.mutable_data()),
             static_cast<std::size_t>(feld.size())};
 }
+template <class Zahl>
+void binde_wellenrechnung(py::module_& m, const char* name) {
+    using raumakustik::Wellenrechnung;
+    using Zahlen = py::array_t<Zahl, py::array::c_style | py::array::forcecast>;
+    py::class_<Wellenrechnung<Zahl>>(m, name)
+        .def(py::init([](const std::array<std::int64_t, 3>& form,
+                         const std::array<Zahl, 3>& quadrat, const Zahlen& k, const Zahlen& wand,
+                         const Nummern& geschnitten, const Zahlen& nachbarn, const Zahlen& zeit,
+                         const std::vector<std::tuple<Nummern, Zahlen, Zahlen, Zahlen, Zahlen,
+                                                      Zahlen>>& kreise,
+                         const std::vector<std::tuple<Nummern, Felder, Felder, Felder, Felder>>&
+                             schwinger,
+                         const Nummern& quellzellen, const Nummern& empfangszellen) {
+                 raumakustik::Wellenaufbau<Zahl> a;
+                 a.form = form;
+                 a.quadrat = quadrat;
+                 a.k = feld(k);
+                 a.wand = feld(wand);
+                 a.geschnitten = feld(geschnitten);
+                 a.nachbarn = feld(nachbarn);
+                 a.zeit = feld(zeit);
+                 for (const auto& [zellen, faktor, a1, a2, b1, b2] : kreise) {
+                     a.kreise.push_back({feld(zellen), feld(faktor), feld(a1), feld(a2), feld(b1),
+                                         feld(b2)});
+                 }
+                 for (const auto& [zellen, faktor, k_alt, k_druck, feder] : schwinger) {
+                     a.schwinger.push_back(
+                         {feld(zellen), feld(faktor), feld(k_alt), feld(k_druck), feld(feder)});
+                 }
+                 a.quellzellen = feld(quellzellen);
+                 a.empfangszellen = feld(empfangszellen);
+                 py::gil_scoped_release frei;
+                 return std::make_unique<Wellenrechnung<Zahl>>(a);
+             }),
+             py::kw_only(), py::arg("form"), py::arg("quadrat"), py::arg("k"), py::arg("wand"),
+             py::arg("geschnitten"), py::arg("nachbarn"), py::arg("zeit"), py::arg("kreise"),
+             py::arg("schwinger"), py::arg("quellzellen"), py::arg("empfangszellen"))
+        .def(
+            "rechne",
+            [](Wellenrechnung<Zahl>& w, const Felder& anregung, py::ssize_t empfaenger,
+               std::int64_t jeder, int threads) {
+                if (anregung.ndim() != 2 || jeder < 1) {
+                    throw py::value_error("anregung braucht die Form (Schritte, Quellzellen)");
+                }
+                const py::ssize_t schritte = anregung.shape(0);
+                py::array_t<Zahl> druck({(schritte + jeder - 1) / jeder, empfaenger});
+                const std::span<Zahl> aus(druck.mutable_data(),
+                                          static_cast<std::size_t>(druck.size()));
+                {
+                    py::gil_scoped_release frei;
+                    w.rechne(schritte, feld(anregung), aus, jeder, threads);
+                }
+                return druck;
+            },
+            "Rechnet weiter; Rueckgabe: Druck der Empfangszellen vor jedem jeder-ten Schritt",
+            py::arg("anregung"), py::arg("empfaenger"), py::arg("jeder") = 1,
+            py::arg("threads") = 0);
+}
 }  // namespace
 
 PYBIND11_MODULE(_kern, m) {
-    m.doc() = "Rechenkern in C++: Geometrie, Strahl-Schnitte und Ray Tracing";
+    m.doc() = "Rechenkern in C++: Geometrie, Strahl-Schnitte, Ray Tracing und FDTD";
+    binde_wellenrechnung<float>(m, "Wellenrechnung32");
+    binde_wellenrechnung<double>(m, "Wellenrechnung64");
     py::class_<Raum>(m, "Raum")
         .def(py::init([](const std::vector<Punkte>& ecken) {
                  std::vector<Polygon> flaechen;
