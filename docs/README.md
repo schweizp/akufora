@@ -1,6 +1,7 @@
 # Dokumentation
 
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
+- [Rechenkern in C++ bauen](rechenkern.md)
 - [Validierung mit gemessenen Räumen](validierung.md)
 - [Einen Saal für den Vergleich messen](messung.md)
 - [Raummodelle importieren: OBJ, glTF, DXF, SketchUp und IFC](import-raummodelle.md)

@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(RAUMAKUSTIK_BUILD_TESTS "Tests bauen" ON)
+option(RAUMAKUSTIK_PYTHON "Python-Modul raumakustik._kern bauen" OFF)
 
 if(MSVC)
   add_compile_options(/W4 /permissive- /utf-8)
@@ -19,6 +20,7 @@ else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+include(cmake/Abhaengigkeiten.cmake)
 add_subdirectory(cpp)
 
 if(RAUMAKUSTIK_BUILD_TESTS)

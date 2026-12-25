@@ -44,4 +44,16 @@ jobs:
           python-version: "3.12"
       - run: pip install -e "./python[dev]"
       - run: ruff check python
-      - run: pytest python/tests
+      - name: Tests ohne Rechenkern
+        run: pytest python/tests
+      - uses: seanmiddleditch/gha-setup-ninja@v5
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      - name: Rechenkern bauen
+        run: |
+          cmake --preset ${{ runner.os == 'Windows' && 'python-msvc' || 'python' }} -DPython_EXECUTABLE=${{ env.pythonLocation }}/${{ runner.os == 'Windows' && 'python.exe' || 'bin/python' }}
+          cmake --build --preset ${{ runner.os == 'Windows' && 'python-msvc' || 'python' }}
+      - name: Tests mit Rechenkern
+        env:
+          RAUMAKUSTIK_KERN: cpp
+        run: pytest python/tests

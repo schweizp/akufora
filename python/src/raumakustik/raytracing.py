@@ -83,6 +83,8 @@ def _startrichtungen(anzahl: int, rng: np.random.Generator) -> np.ndarray:
 
 def _naechste_flaeche(ort, richtung, raum: Raum) -> tuple[np.ndarray, np.ndarray]:
     """Index der getroffenen Flaeche (-1: verloren) und Entfernung in m (inf: ins Freie)."""
+    if raum._kern:
+        return raum._kern.naechste_flaeche(ort, richtung)
     strahl, nr = raum._baum.kandidaten(ort, richtung, np.inf)
     n = raum._normalen[nr]
     abstand = np.einsum("ij,ij->i", ort[strahl], n) - raum._versatz[nr]
@@ -473,7 +475,7 @@ def energie_zeit_kurve(
                 zufall = folge.spawn(1)[0]
                 auftraege.append((verbund, orte, verzoegerung, richtung, gruppe, zufall))
     # Vorab, sonst legen mehrere Threads sie zugleich an
-    raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
+    raum._kern, raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
     with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
         verloren = sum(pool.map(block, range(len(auftraege)), auftraege))
 

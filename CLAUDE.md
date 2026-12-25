@@ -80,7 +80,9 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 
 **Offen:**
 
-- C++-Kern: bisher nur `cpp/src/statistik.cpp` (Sabine, Eyring, Schröder-Frequenz).
+- C++-Kern: bisher Statistik, Geometrie und Strahl-Schnitte (Embree, oneTBB). Python nutzt ihn, wenn er gebaut
+  ist ([`docs/rechenkern.md`](docs/rechenkern.md)); Spiegelquellen, Beugung, Ray Tracing und FDTD rechnen noch in
+  Python.
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
@@ -113,6 +115,7 @@ C++:
 ```
 cmake --preset debug-msvc && cmake --build --preset debug-msvc && ctest --preset debug-msvc   # Windows, aus der Developer PowerShell for VS 2022
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug                  # Linux/macOS
+# Preset python-msvc bzw. python: Release und Python-Modul raumakustik._kern
 ```
 
 ## Regeln für Code und Beiträge

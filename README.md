@@ -36,6 +36,11 @@ Lizenz: GPL-3.0-or-later (siehe [LICENSE](LICENSE)).
    Unter Windows VS Code dafür aus der „Developer PowerShell for VS 2022“ starten oder in
    CMake Tools das Preset `debug-msvc` wählen.
 
+## Rechenkern
+
+Der Python-Prototyp läuft auch ohne C++. Der gebaute Kern beschleunigt ihn: siehe
+[docs/rechenkern.md](docs/rechenkern.md).
+
 ## Mitarbeit
 
 Siehe [CONTRIBUTING.md](CONTRIBUTING.md).

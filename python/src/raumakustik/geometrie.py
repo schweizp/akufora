@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.spatial import cKDTree
 
+from raumakustik import kern
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 
 if TYPE_CHECKING:
@@ -351,8 +352,18 @@ class Raum:
         return Huellbaum(self._unten, self._oben)
 
     @cached_property
-    def _tafel(self) -> _Kantentafel:
-        return _Kantentafel(self.flaechen)
+    def _kern(self):
+        """Derselbe Raum im Rechenkern (C++), None ohne ihn."""
+        return kern.modul and kern.modul.Raum([f.ecken_m for f in self.flaechen])
+
+    @cached_property
+    def _tafel(self):
+        """Hat die Methode enthaelt(nummer, punkte_m), siehe `_Kantentafel`."""
+        return self._kern or _Kantentafel(self.flaechen)
+
+    def __getstate__(self) -> dict:
+        # Der Kern laesst sich nicht an andere Prozesse schicken, dort entsteht er neu
+        return {k: v for k, v in self.__dict__.items() if k not in ("_kern", "_tafel")}
 
     @cached_property
     def _ebenen(self) -> np.ndarray:
@@ -429,6 +440,8 @@ class Raum:
 
         Flaechen sperren von beiden Seiten. Endpunkte auf einer Flaeche sperren nicht.
         """
+        if self._kern:
+            return self._kern.freie_sicht(von_m, nach_m)
         frei = np.ones(len(von_m), dtype=bool)
         for i in range(0, len(von_m), STRAHLEN_JE_BLOCK):
             von, nach = von_m[i : i + STRAHLEN_JE_BLOCK], nach_m[i : i + STRAHLEN_JE_BLOCK]

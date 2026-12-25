@@ -36,17 +36,34 @@
       "name": "release-msvc",
       "displayName": "Release (Windows, MSVC)",
       "inherits": ["msvc", "release"]
+    },
+    {
+      "name": "python",
+      "displayName": "Release mit Python-Modul",
+      "inherits": ["release"],
+      "cacheVariables": { "RAUMAKUSTIK_PYTHON": "ON" }
+    },
+    {
+      "name": "python-msvc",
+      "displayName": "Release mit Python-Modul (Windows, MSVC)",
+      "inherits": ["msvc", "release"],
+      "cacheVariables": { "RAUMAKUSTIK_PYTHON": "ON" }
     }
   ],
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
     { "name": "debug-msvc", "configurePreset": "debug-msvc" },
-    { "name": "release-msvc", "configurePreset": "release-msvc" }
+    { "name": "release-msvc", "configurePreset": "release-msvc" },
+    { "name": "python", "configurePreset": "python" },
+    { "name": "python-msvc", "configurePreset": "python-msvc" }
   ],
   "testPresets": [
     { "name": "debug", "configurePreset": "debug", "output": { "outputOnFailure": true } },
     { "name": "release", "configurePreset": "release", "output": { "outputOnFailure": true } },
-    { "name": "debug-msvc", "configurePreset": "debug-msvc", "output": { "outputOnFailure": true } }
+    { "name": "debug-msvc", "configurePreset": "debug-msvc", "output": { "outputOnFailure": true } },
+    { "name": "release-msvc", "configurePreset": "release-msvc", "output": { "outputOnFailure": true } },
+    { "name": "python", "configurePreset": "python", "output": { "outputOnFailure": true } },
+    { "name": "python-msvc", "configurePreset": "python-msvc", "output": { "outputOnFailure": true } }
   ]
 }

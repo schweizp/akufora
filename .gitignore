@@ -26,3 +26,7 @@ __pycache__/
 # Betriebssysteme
 .DS_Store
 Thumbs.db
+
+# Gebauter Kern mit seinen Bibliotheken
+/python/src/raumakustik/_kern*
+/python/src/raumakustik/*.dll

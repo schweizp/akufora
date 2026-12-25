@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Minimaler Test ohne externe Abhaengigkeit; spaeter z. B. durch Catch2 oder GoogleTest ersetzen.
-add_executable(kern_tests test_statistik.cpp)
-target_link_libraries(kern_tests PRIVATE raumakustik_kern)
-add_test(NAME kern_tests COMMAND kern_tests)
+# Tests ohne externe Abhaengigkeit; ein Programm je Datei, Rueckgabe 0 heisst bestanden.
+foreach(name statistik geometrie)
+  add_executable(test_${name} test_${name}.cpp)
+  target_link_libraries(test_${name} PRIVATE raumakustik_kern)
+  raumakustik_bibliotheken_daneben(test_${name})
+  add_test(NAME ${name} COMMAND test_${name})
+endforeach()
