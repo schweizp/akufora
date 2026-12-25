@@ -1,6 +1,32 @@
 # Pflichtenheft: Raumakustik-Simulation für Veranstaltungssäle
 
-Stand: 24.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+Stand: 25.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+
+**Inhalt**
+
+- [Zielsetzung und Abgrenzung](#zielsetzung-und-abgrenzung)
+- [Nutzergruppen und Anwendungsfälle](#nutzergruppen-und-anwendungsfälle)
+- [Funktionale Anforderungen](#funktionale-anforderungen)
+- [Berechnungsverfahren](#berechnungsverfahren)
+- [Inputdaten: Raumgeometrie](#inputdaten-raumgeometrie)
+- [Inputdaten: Lautsprecher](#inputdaten-lautsprecher)
+- [Inputdaten: Materialien](#inputdaten-materialien)
+  - [Umgang mit Herstellerdaten](#umgang-mit-herstellerdaten)
+- [Ergebnisse und Kennwerte](#ergebnisse-und-kennwerte)
+  - [Darstellungsformen](#darstellungsformen)
+  - [Mappings im Detail](#mappings-im-detail)
+  - [Bedienung der 3D-Ansicht](#bedienung-der-3d-ansicht)
+  - [Report, Bild- und 3D-Export](#report-bild--und-3d-export)
+- [Nichtfunktionale Anforderungen](#nichtfunktionale-anforderungen)
+- [Technologie und Architektur](#technologie-und-architektur)
+  - [Plattformen](#plattformen)
+  - [Lizenz des Projekts](#lizenz-des-projekts)
+- [Validierung und Referenzdaten](#validierung-und-referenzdaten)
+- [Abkürzungen, Formelzeichen und Kennwerte](#abkürzungen-formelzeichen-und-kennwerte)
+  - [Raumakustische Kennwerte](#raumakustische-kennwerte)
+  - [Formelzeichen](#formelzeichen)
+  - [Abkürzungen](#abkürzungen)
+- [Quellen](#quellen)
 
 ## Zielsetzung und Abgrenzung
 
@@ -341,6 +367,84 @@ Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Obe
 | Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen |
 | Eigene Messung | ein realer Saal, Impulsantworten nach ISO 3382 (z. B. mit REW, Sweep-Messung) | Abnahmetest der ersten Version |
 | Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme |
+
+## Abkürzungen, Formelzeichen und Kennwerte
+
+### Raumakustische Kennwerte
+
+| Kennwert | Bedeutung | Einheit | Norm |
+| --- | --- | --- | --- |
+| C50 | Klarheitsmaß für Sprache: Verhältnis der Schallenergie in den ersten 50 ms zur später eintreffenden Energie | dB | ISO 3382-1 |
+| C80 | Klarheitsmaß für Musik: wie C50, Grenze bei 80 ms | dB | ISO 3382-1 |
+| D50 | Deutlichkeit: Anteil der Schallenergie in den ersten 50 ms an der gesamten Energie | % bzw. 0–1 | ISO 3382-1 |
+| EDT | Early Decay Time, Anfangsnachhallzeit: aus dem Abfall der ersten 10 dB auf 60 dB hochgerechnet | s | ISO 3382-1 |
+| G | Stärkemaß: Pegel im Raum bezogen auf den Pegel derselben Quelle im Freifeld in 10 m Abstand | dB | ISO 3382-1 |
+| IACC | Interaural Cross Correlation: Ähnlichkeit der Signale an beiden Ohren, Maß für Räumlichkeit | 0–1 | ISO 3382-1 |
+| JND | Just Noticeable Difference: kleinster hörbarer Unterschied eines Kennwerts (z. B. 5 % bei T30, 1 dB bei C80) | – | ISO 3382-1 |
+| LF | Seitenschallgrad: Anteil der früh seitlich eintreffenden Schallenergie | 0–1 | ISO 3382-1 |
+| SPL | Sound Pressure Level, Schalldruckpegel; bezogen auf 20 µPa, A- oder Z-bewertet (dB(A), dB(Z)) | dB | – |
+| STI | Speech Transmission Index, Sprachübertragungsindex: Sprachverständlichkeit von 0 (unverständlich) bis 1 (ideal) | 0–1 | IEC 60268-16 |
+| T20, T30 | Nachhallzeit: Zeit für 60 dB Pegelabfall, hochgerechnet aus dem Abfall von −5 bis −25 dB (T20) bzw. −5 bis −35 dB (T30) | s | ISO 3382-1/-2 |
+| Ts | Schwerpunktzeit: zeitlicher Schwerpunkt der Energie der Impulsantwort | ms | ISO 3382-1 |
+
+### Formelzeichen
+
+| Zeichen | Bedeutung | Einheit |
+| --- | --- | --- |
+| A | äquivalente Absorptionsfläche, Summe aus Fläche mal Absorptionsgrad | m² |
+| α | Absorptionsgrad einer Fläche, je Frequenzband | 0–1 |
+| α<sub>w</sub> | bewerteter Absorptionsgrad, Einzahlwert nach ISO 11654 | 0–1 |
+| f | Frequenz; Terz- bzw. Oktavbänder nach IEC 61260 | Hz |
+| f<sub>S</sub> | Schröder-Frequenz, Übergang zwischen wellenbasierter und geometrischer Berechnung | Hz |
+| λ | Wellenlänge | m |
+| s | Streugrad einer Fläche nach ISO 17497-1 | 0–1 |
+| S | Fläche | m² |
+| T | Nachhallzeit | s |
+| V | Raumvolumen | m³ |
+
+### Abkürzungen
+
+| Abkürzung | Bedeutung |
+| --- | --- |
+| AES, AES69 | Audio Engineering Society; AES69 ist der Standard für das SOFA-Format |
+| AFMG | Ahnert Feistel Media Group, Hersteller von EASE und EASE Focus |
+| BEM | Boundary Element Method, Randelementmethode |
+| BIM | Building Information Modeling, digitales Gebäudemodell |
+| BRAS | Benchmark for Room Acoustical Simulation (TU Berlin, RWTH Aachen) |
+| CF1, CF2 | Dateiformate des Common Loudspeaker Format |
+| CLF | Common Loudspeaker Format, offenes Lautsprecher-Datenformat |
+| CPU, GPU | Prozessor bzw. Grafikprozessor |
+| CSV | Comma-Separated Values, Tabellen als Text |
+| CUDA | Programmierschnittstelle für NVIDIA-GPUs (nicht verwendet) |
+| DCO | Developer Certificate of Origin, Herkunftsbestätigung für Beiträge |
+| DG | Discontinuous Galerkin, wellenbasiertes Rechenverfahren |
+| DSP | Digital Signal Processor, Lautsprecher-Controller |
+| DXF | Drawing Exchange Format, CAD-Austauschformat |
+| E57, LAS | Dateiformate für Punktwolken aus Laserscans |
+| EASE | Simulationssoftware von AFMG; EASE Focus ist die kostenlose Variante |
+| EQ | Equalizer, Frequenzgangkorrektur |
+| FDTD | Finite-Difference Time-Domain, wellenbasiertes Verfahren im Zeitbereich |
+| FEM | Finite-Elemente-Methode |
+| GLL, XGLC | proprietäre Lautsprecher-Datenformate von AFMG |
+| glTF | GL Transmission Format, offenes 3D-Austauschformat |
+| GPL, LGPL | GNU General Public License bzw. Lesser GPL |
+| GRAP | Ground Truth on Room Acoustical Analysis and Perception (TU Berlin) |
+| HDF5 | Hierarchical Data Format, Dateiformat für große Datenmengen |
+| HRTF | Head-Related Transfer Function, Übertragungsfunktion des Kopfes für binaurales Hören |
+| IEC | International Electrotechnical Commission |
+| IFC | Industry Foundation Classes, offenes BIM-Format (ISO 16739) |
+| ISO | International Organization for Standardization |
+| JSON | JavaScript Object Notation, strukturiertes Textformat |
+| MIT, BSD, MPL, Apache 2.0 | freizügige Open-Source-Lizenzen |
+| MoSCoW | Priorisierung nach Muss, Soll, Kann |
+| OBJ | Wavefront OBJ, einfaches 3D-Austauschformat |
+| PTB | Physikalisch-Technische Bundesanstalt |
+| SDK | Software Development Kit |
+| SKP | Dateiformat von SketchUp |
+| SOFA | Spatially Oriented Format for Acoustics (AES69) |
+| SPDX | Software Package Data Exchange; SPDX-Kennungen bezeichnen Lizenzen in Quelldateien |
+| UTD | Uniform Theory of Diffraction, Verfahren zur Berechnung von Kantenbeugung |
+| XLD | dokumentiertes Textformat von AFMG für Lautsprecher-Konfigurationen |
 
 ## Quellen
 
