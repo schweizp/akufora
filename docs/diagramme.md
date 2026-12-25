@@ -29,7 +29,8 @@ projekt.zeichne_reflektogramm("Reihe 5", "r.png")
 - **Auflösung:** `aufloesung="terz"` (Standard) oder `"oktave"`, bei Frequenzgang und
   Nachhallzeit. Der Frequenzgang aus einer Impulsantwort ist ohne Angabe fein aufgelöst. Erst dort
   sind Kammfilter und einzelne Raummoden zu sehen; ein Terzpegel mittelt sie weg.
-- **Zeiten** zählen ab der ersten Ankunft am Platz. Ihre Laufzeit steht unter dem Titel.
+- **Zeiten** zählen ab der ersten Ankunft am Platz. Ihre Laufzeit steht unter dem Titel. Verdeckt ein
+  Hindernis den Direktschall, zählen Abklingkurve und Kennwerte ab seiner Laufzeit auf der Luftlinie.
 - **Rasterplätze:** Bei Ergebnissen auf einer [Publikumsfläche](publikum.md) oder
   [Schnittebene](schnittebene.md) sind die Plätze Nummern ab 0, etwa `plaetze=[0, 12]`. Ihre Orte
   stehen in derselben Reihenfolge in `punkte_m` der Fläche.

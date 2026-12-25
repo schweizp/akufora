@@ -50,7 +50,9 @@ PRUEFABSTAND = 8  # Restenergie nur nach jeder achten Reflexion pruefen (teuer)
 class EnergieZeitKurve:
     """Energie je Zeitschritt als Quadrat des Schalldrucks in Pa^2, Form (P, T, 28).
 
-    Zeit 0 ist der Zeitpunkt des Signals; `beginn_s` ist die erste Ankunft je Punkt.
+    Zeit 0 ist der Zeitpunkt des Signals; `beginn_s` ist die erste Ankunft je Punkt. Ist der
+    Direktschall aller Quellen verdeckt, steht dort seine Laufzeit auf der Luftlinie: Gebeugter
+    Schall trifft kurz danach ein und damit vor der ersten Reflexion. Seine Energie fehlt.
     `verlorener_anteil` ist der Anteil der Strahlen, die den Raum verlassen haben. Bei
     geschlossener Huelle sollte er 0 sein.
     `seitlich_pa2` ist die Energie, die ein Achtermikrofon quer zur Blickrichtung aufnimmt, in
@@ -415,7 +417,8 @@ def energie_zeit_kurve(
         dauer_s += max(q.verzoegerung_s for q in quellen)
     schritte = int(np.ceil(dauer_s / aufloesung_s))
     kurve = np.zeros((len(punkte), schritte, anzahl_baender))
-    beginn = np.full(len(punkte), np.inf)
+    beginn, luftlinie = np.full((2, len(punkte)), np.inf)
+    frei = np.zeros(len(punkte), dtype=bool)  # Direktschall mindestens einer Quelle
     querachse = None if blick_m is None else _querachsen(punkte, blick_m)
     seitlich = None if blick_m is None else np.zeros_like(kurve)
 
@@ -487,6 +490,7 @@ def energie_zeit_kurve(
         if spiegelordnung >= 0 and mit_spiegelquellen:
             for energie, zeit, bild in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
                 hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
+                frei[hoerbar] |= any(np.array_equal(bild, q.position_m) for q in verbund)
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
                 ok = schritt < schritte
@@ -498,9 +502,14 @@ def energie_zeit_kurve(
                     quer = np.sum(her * querachse[hoerbar[ok]], axis=1) ** 2
                     seitlich[hoerbar[ok, None], schritt[ok, None], auswahl] += teil * quer[:, None]
 
-    # Ohne hoerbare Spiegelquelle zaehlt der erste Zeitschritt mit Energie.
+    if spiegelordnung >= 0 and mit_spiegelquellen:
+        for q in quellen:
+            weg = np.linalg.norm(punkte - np.asarray(q.position_m, dtype=float), axis=1)
+            luftlinie = np.minimum(luftlinie, q.verzoegerung_s + weg / c)
+        beginn = np.where(frei, beginn, luftlinie)
+    # Ohne Spiegelquellen zaehlt der erste Zeitschritt mit Energie.
     belegt = np.any(kurve > 0, axis=2)
     erster = np.where(belegt.any(axis=1), belegt.argmax(axis=1) * aufloesung_s, np.inf)
-    beginn = np.where(np.isfinite(beginn), beginn, erster)
+    beginn = np.where(np.isfinite(beginn) & np.isfinite(erster), beginn, erster)
     anteil = verloren / (strahlen * len(verbuende) * len(gruppen))
     return EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil, seitlich)

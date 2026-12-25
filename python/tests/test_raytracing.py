@@ -200,8 +200,29 @@ def test_konkaver_raum_und_reproduzierbarkeit():
     assert laeufe[0].verlorener_anteil == 0
     assert np.array_equal(laeufe[0].energie_pa2, laeufe[1].energie_pa2)
     assert not np.array_equal(laeufe[0].energie_pa2, laeufe[2].energie_pa2)
-    # Direktschall verdeckt: erste Ankunft spaeter als die Luftlinie
-    assert laeufe[0].beginn_s[0] > np.sqrt(72) / 343.2
+
+
+def test_beginn_bei_verdecktem_direktschall():
+    raum = extrusion(
+        [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)], 5, Material("", 0.2, 0.3)
+    )
+    c = Luft().schallgeschwindigkeit_m_s
+    punkte = [[2, 8, 2], [2, 2, 2]]  # um die Ecke und mit freier Sicht
+    verdeckt, sichtbar = Quelle((8, 2, 2)), Quelle((2, 5, 2), verzoegerung_s=0.1)
+    kurve = energie_zeit_kurve([verdeckt], punkte, raum, 2000, dauer_s=0.5)
+    np.testing.assert_allclose(kurve.beginn_s, [np.sqrt(72) / c, 6 / c])
+    # Der gebeugte Schall selbst fehlt: Vor der ersten Reflexion ist die Kurve leer
+    erste = np.flatnonzero(kurve.energie_pa2[0].any(axis=1))[0] * kurve.aufloesung_s
+    assert erste > kurve.beginn_s[0] + 1e-3
+    # C80 zaehlt ab der Luftlinie, nicht ab der ersten Reflexion
+    energie = kurve.energie_pa2[0, :, 17]
+    raender = np.arange(len(energie) + 1) * kurve.aufloesung_s
+    frueh = np.interp(np.sqrt(72) / c + 0.08, raender, np.r_[0, np.cumsum(energie)])
+    soll = 10 * np.log10(frueh / (energie.sum() - frueh))
+    assert kennwerte(kurve).c80_db[0, 17] == pytest.approx(soll)
+    # Sieht der Platz eine andere Quelle, bestimmt der hoerbare Schall den Beginn
+    beide = energie_zeit_kurve([verdeckt, sichtbar], punkte[:1], raum, 2000, dauer_s=0.5)
+    assert beide.beginn_s[0] > np.sqrt(72) / c
 
 
 def test_offener_raum_verliert_strahlen():
