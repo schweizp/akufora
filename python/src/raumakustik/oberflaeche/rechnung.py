@@ -3,6 +3,7 @@
 
 import multiprocessing
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 
@@ -34,38 +35,45 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
     return min(RADIUS_M, 0.99 * float(abstand))
 
 
-def _rechne(rohr, projekt: Projekt, name: str, angaben: dict):
+def _rechne(projekt: Projekt, name: str, angaben: dict) -> Ergebnis:
+    return projekt.berechne(name, **angaben)
+
+
+def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
+    # Die Kopie hat bei Boxdaten eine andere Pruefsumme; alle Ergebnisse hier sind aktuell
+    for name, e in projekt.ergebnisse.items():
+        eingabe = projekt.pruefsumme(e.flaeche or None, e.schnitt or None)
+        projekt.ergebnisse[name] = replace(e, eingabe=eingabe)
+    projekt.erstelle_report(pfad, list(projekt.ergebnisse), **angaben)
+    return pfad
+
+
+def _fuehre_aus(rohr, aufgabe, werte):
     try:
-        rohr.send(("fertig", projekt.berechne(name, **angaben)))
+        rohr.send(("fertig", aufgabe(*werte)))
     except MemoryError:
         rohr.send(("fehler", "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."))
     except Exception as fehler:
         rohr.send(("fehler", str(fehler) or type(fehler).__name__))
 
 
-class Rechnung:
-    """Laufende Rechnung `Projekt.berechne(name, **angaben)`.
+class _Auftrag:
+    """Eine Aufgabe im eigenen Prozess; sie bekommt Kopien der Werte vom Zeitpunkt des Starts."""
 
-    Es gilt der Stand des Projekts beim Start. Aendert es sich danach, ist das Ergebnis veraltet.
-    """
-
-    def __init__(self, projekt: Projekt, name: str, **angaben):
-        self.projekt, self.name = projekt, name
-        # Schon hier: Nach dem Kopieren ergaeben Boxdaten eine andere Pruefsumme
-        self._eingabe = projekt.pruefsumme(angaben.get("flaeche"), angaben.get("schnitt"))
+    def __init__(self, name: str, aufgabe, *werte):
+        self.name = name
         umgebung = multiprocessing.get_context("spawn")  # auf allen Systemen gleich
         self._rohr, anderes = umgebung.Pipe(duplex=False)
         self._prozess = umgebung.Process(
-            target=_rechne, args=(anderes, replace(projekt, ergebnisse={}), name, angaben),
-            daemon=True,
-        )  # fmt: skip
+            target=_fuehre_aus, args=(anderes, aufgabe, werte), daemon=True
+        )
         self._prozess.start()
         anderes.close()
 
-    def abfrage(self) -> Ergebnis | None:
-        """None, solange gerechnet wird; legt sonst das Ergebnis im Projekt ab.
+    def abfrage(self):
+        """Rueckgabe der Aufgabe, None, solange sie laeuft.
 
-        Scheitert die Rechnung, folgt ein RuntimeError mit dem Grund.
+        Scheitert sie, folgt ein RuntimeError mit dem Grund.
         """
         lebt = self._prozess.is_alive()  # vor dem Blick ins Rohr, sonst ginge ein Ergebnis verloren
         try:
@@ -84,10 +92,38 @@ class Rechnung:
         self._rohr.close()
         if art == "fehler":
             raise RuntimeError(inhalt)
-        self.projekt.ergebnisse[self.name] = replace(inhalt, eingabe=self._eingabe)
-        return self.projekt.ergebnisse[self.name]
+        return inhalt
 
     def brich_ab(self):
         self._prozess.terminate()
         self._prozess.join(ENDE_S)
         self._rohr.close()
+
+
+class Rechnung(_Auftrag):
+    """Laufende Rechnung `Projekt.berechne(name, **angaben)`.
+
+    Es gilt der Stand des Projekts beim Start. Aendert es sich danach, ist das Ergebnis veraltet.
+    """
+
+    def __init__(self, projekt: Projekt, name: str, **angaben):
+        self.projekt = projekt
+        # Schon hier: Nach dem Kopieren ergaeben Boxdaten eine andere Pruefsumme
+        self._eingabe = projekt.pruefsumme(angaben.get("flaeche"), angaben.get("schnitt"))
+        super().__init__(name, _rechne, replace(projekt, ergebnisse={}), name, angaben)
+
+    def abfrage(self) -> Ergebnis | None:
+        """Legt das fertige Ergebnis auch im Projekt ab."""
+        ergebnis = super().abfrage()
+        if ergebnis is not None:
+            ergebnis = replace(ergebnis, eingabe=self._eingabe)
+            self.projekt.ergebnisse[self.name] = ergebnis
+        return ergebnis
+
+
+class Reportlauf(_Auftrag):
+    """Schreibt den Report mit den genannten, noch aktuellen Ergebnissen; Rueckgabe: sein Pfad."""
+
+    def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
+        wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
+        super().__init__("Report", _berichte, replace(projekt, ergebnisse=wahl), pfad, angaben)

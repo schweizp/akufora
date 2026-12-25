@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Dialoge zum Bearbeiten: Material waehlen, Rechtecksaal, Angaben zu OBJ-Dateien."""
+"""Dialoge: Material waehlen, Rechtecksaal, Angaben zu Importen und zum Report."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QTableWidget,
@@ -89,6 +91,50 @@ class Boxangaben(_Dialog):
         form.addRow("Hersteller", self.hersteller)
         form.addRow(QLabel("Leere Felder: Es gelten die Angaben der Datei."))
         form.addRow(self.knoepfe)
+
+
+class Reportangaben(_Dialog):
+    """Was im Report steht. ergebnisse: Name und ob es noch zum Projekt passt."""
+
+    def __init__(self, titel: str, ergebnisse: dict[str, bool], eltern=None):
+        super().__init__("Report erstellen", eltern)
+        form = QFormLayout(self)
+        self.titel, self.bearbeiter = QLineEdit(titel), QLineEdit()
+        self.sprache = QComboBox()
+        self.sprache.addItem("Deutsch", "de")
+        self.sprache.addItem("Englisch", "en")
+        self.liste = QListWidget()
+        for name, aktuell in ergebnisse.items():
+            eintrag = QListWidgetItem(name if aktuell else f"{name} (veraltet)", self.liste)
+            eintrag.setData(Qt.ItemDataRole.UserRole, name)
+            eintrag.setCheckState(Qt.CheckState.Checked if aktuell else Qt.CheckState.Unchecked)
+            if not aktuell:
+                eintrag.setFlags(Qt.ItemFlag.NoItemFlags)
+        self.flatterechos = QCheckBox("Flatterechos suchen (dauert bis zu einer Minute)")
+        form.addRow("Titel", self.titel)
+        form.addRow("Bearbeitet von", self.bearbeiter)
+        form.addRow("Sprache", self.sprache)
+        form.addRow("Ergebnisse", self.liste)
+        form.addRow(self.flatterechos)
+        form.addRow(self.knoepfe)
+        self.resize(480, 360)
+
+    def ergebnisse(self) -> list[str]:
+        eintraege = (self.liste.item(i) for i in range(self.liste.count()))
+        return [
+            e.data(Qt.ItemDataRole.UserRole)
+            for e in eintraege
+            if e.checkState() == Qt.CheckState.Checked
+        ]
+
+    def angaben(self) -> dict:
+        """Parameter fuer `report.erstelle_report`."""
+        return {
+            "titel": self.titel.text().strip() or None,
+            "bearbeiter": self.bearbeiter.text().strip(),
+            "sprache": self.sprache.currentData(),
+            "flatterechos": self.flatterechos.isChecked(),
+        }
 
 
 class Materialwahl(_Dialog):

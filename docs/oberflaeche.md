@@ -27,6 +27,21 @@ unter *Karte* die Größe wechseln.
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
 
+## Ergebnisse ausgeben
+
+Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben, sie müssen neu gerechnet werden.
+
+| Eintrag | Inhalt |
+| --- | --- |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Reflektogramm, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
+| Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
+| Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
+| 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
+
+Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines. Farben,
+Stufen und Differenzkarten lassen sich bisher nur über [Python](diagramme.md) einstellen.
+
 ## Was geht
 
 | Bereich | Inhalt |
@@ -46,7 +61,7 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 
 ## Was noch fehlt
 
-Diagramme, Report und Export, Filter (EQ), Line-Arrays und Anlagen aus XLD gehen bisher nur über
+Filter (EQ), Line-Arrays, Variantenvergleich und Anlagen aus XLD gehen bisher nur über
 [Python](projektdatei.md). Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
 öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
@@ -62,5 +77,6 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | `eigenschaften.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis |
-| `rechnung.py` | rechnet in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `beispiel.py` | Beispielsaal |

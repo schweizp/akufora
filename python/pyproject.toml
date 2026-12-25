@@ -26,8 +26,12 @@ baukasten = ["manifold3d>=4.0"]
 ifc = ["ifcopenshell>=0.8.4", "manifold3d>=4.0"]
 # Lautsprecherdaten im SOFA-Format (MIT)
 sofa = ["sofar>=1.3"]
-# Desktop-Oberflaeche: Qt 6 (LGPL-3.0), VTK (BSD-3-Clause), dazu "karte" und "baukasten"
-desktop = ["PySide6-Essentials>=6.8", "vtk>=9.4", "matplotlib>=3.8", "manifold3d>=4.0"]
+# Desktop-Oberflaeche: Qt 6 (LGPL-3.0), VTK (BSD-3-Clause), dazu "karte", "baukasten", "dxf",
+# "ifc" und "sofa"
+desktop = [
+  "PySide6-Essentials>=6.8", "vtk>=9.4", "matplotlib>=3.8", "manifold3d>=4.0", "ezdxf>=1.3",
+  "ifcopenshell>=0.8.4", "sofar>=1.3",
+]
 # Karten als Bild (PSF-aehnliche Lizenz)
 karte = ["matplotlib>=3.8"]
 dev = [

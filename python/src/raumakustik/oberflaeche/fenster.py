@@ -9,8 +9,8 @@ from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator
-from PySide6.QtGui import QAction, QColor, QKeySequence, QPixmap
+from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -37,15 +37,24 @@ from raumakustik import kern
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.direktschall import Quelle
+from raumakustik.export_daten import _dateinamen
 from raumakustik.geometrie import Raum
 from raumakustik.groessen import GROESSEN
 from raumakustik.import_ifc import ifc_raeume
-from raumakustik.oberflaeche import bearbeiten
+from raumakustik.impulsantwort import Impulsantwort
+from raumakustik.oberflaeche import ausgabe, bearbeiten
 from raumakustik.oberflaeche.beispiel import beispielprojekt
-from raumakustik.oberflaeche.dialoge import Boxangaben, Materialwahl, Objangaben, Rechtecksaal
+from raumakustik.oberflaeche.bilder import Bilder
+from raumakustik.oberflaeche.dialoge import (
+    Boxangaben,
+    Materialwahl,
+    Objangaben,
+    Rechtecksaal,
+    Reportangaben,
+)
 from raumakustik.oberflaeche.eigenschaften import Eigenschaften
 from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, karte, tabelle
-from raumakustik.oberflaeche.rechnung import Rechnung, empfangsradius_m
+from raumakustik.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
 from raumakustik.projekt import Projekt, lade_projekt
 from raumakustik.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from raumakustik.schnitt import Schnittebene
@@ -90,7 +99,8 @@ class Fenster(QMainWindow):
         self.projekt = projekt or Projekt(OHNE_NAMEN)
         self.pfad: Path | None = None
         self.geaendert = False
-        self.rechnung: Rechnung | None = None
+        self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
+        self.bilder: Bilder | None = None
         self._ergebnis: str | None = None  # angezeigtes
         self._tafelergebnis: str | None = None  # zuletzt angezeigtes an Hoerplaetzen
         self._ansicht = ansicht
@@ -151,6 +161,16 @@ class Fenster(QMainWindow):
             ("&Publikumsfläche …", None, self._neue_flaeche),
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
             ("Schnittebene, &senkrecht", None, lambda: self._neuer_schnitt(False)),
+        )
+        self._menue(
+            "Aus&gabe",
+            ("&Diagramme und Bilder …", "Ctrl+B", self._zeige_bilder),
+            ("&Report erstellen (PDF) …", "Ctrl+R", self._erstelle_report),
+            None,
+            ("&Tabelle (CSV) …", None, self._exportiere_csv),
+            ("Impulsantworten als &WAV …", None, self._exportiere_wav),
+            ("Impulsantworten als &SOFA …", None, self._exportiere_sofa),
+            ("&3D-Modell (glTF) …", None, self._exportiere_gltf),
         )
         self._ansichtsmenue = self.menuBar().addMenu("&Ansicht")
         for name, text in ANSICHTEN.items():
@@ -326,6 +346,8 @@ class Fenster(QMainWindow):
         if not self._darf_verwerfen():
             ereignis.ignore()
             return
+        if self.bilder is not None:
+            self.bilder.close()
         if self._ansicht is not None:
             self._ansicht.schliesse()
         super().closeEvent(ereignis)
@@ -347,6 +369,7 @@ class Fenster(QMainWindow):
         self._zeige_erklaerung()
         self._fuelle_tabelle()
         self._zeige_auswahl()
+        self._frische_bilder_auf()
 
     def _zeige_auswahl(self):
         self.eigenschaften.zeige(self.projekt, self.auswahl)
@@ -787,6 +810,120 @@ class Fenster(QMainWindow):
             self._ansicht.szene.zeige_karte(*((bild.zellen_m, bild.farben) if bild else (None,)))
             self._ansicht.aktualisiere()
 
+    # Ausgabe
+
+    def _zeige_bilder(self):
+        if self.bilder is None:
+            self.bilder = Bilder(self)
+        self.bilder.show()
+        self.bilder.raise_()
+        self.bilder.zeige_projekt(self.projekt, self._ergebnis)
+
+    def _frische_bilder_auf(self):
+        if self.bilder is not None and self.bilder.isVisible():
+            self.bilder.zeige_projekt(self.projekt)
+
+    def _erstelle_report(self):
+        if self.rechnung is not None:
+            self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
+            return
+        p = self.projekt
+        dialog = Reportangaben(p.name, {n: p.ist_aktuell(n) for n in p.ergebnisse}, self)
+        if not dialog.exec():
+            return
+        pfad = self._frage_ziel("Report speichern", f"{p.name} - Report", ".pdf", "PDF (*.pdf)")
+        if pfad:
+            self.rechnung = Reportlauf(p, pfad, dialog.ergebnisse(), **dialog.angaben())
+            self._beginne_lauf()
+
+    def _exportiere_csv(self):
+        name = self._frage_ergebnis("Tabelle exportieren")
+        if name is None:
+            return
+        arten = {"Übersicht: eine Zeile je Platz": "uebersicht", "Alle Werte je Terz": "terzwerte"}
+        if isinstance(self.projekt.ergebnisse[name].daten, Impulsantwort):
+            arten["Frequenzgang, 1/12 Oktave"] = "frequenzgang"
+        text, ok = QInputDialog.getItem(
+            self, "Tabelle exportieren", "Inhalt:", list(arten), 0, False
+        )
+        if ok:
+            art = arten[text]
+            pfad = self._frage_ziel(
+                "Tabelle speichern", f"{name} - {art}", ".csv", "Tabelle für Excel (*.csv)"
+            )
+            self._schreibe(pfad, self.projekt.exportiere_csv, name, pfad, art)
+
+    def _exportiere_wav(self):
+        name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
+        if name is None:
+            return
+        oben = QFileDialog.getExistingDirectory(self, "Ordner für die WAV-Dateien")
+        if not oben:
+            return
+        ordner = Path(oben) / _dateinamen([f"{self.projekt.name} - {name}"])[0]
+        if ordner.exists():
+            frage = f"Diesen Ordner gibt es schon, gleichnamige Dateien darin ersetzen?\n{ordner}"
+            if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+                return
+        self._schreibe(ordner, self.projekt.exportiere_wav, name, ordner)
+
+    def _exportiere_sofa(self):
+        name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
+        if name is not None:
+            pfad = self._frage_ziel("SOFA-Datei speichern", name, ".sofa", "SOFA (*.sofa)")
+            self._schreibe(pfad, self.projekt.exportiere_sofa, name, pfad)
+
+    def _exportiere_gltf(self):
+        """Mit der Karte, die gerade zu sehen ist."""
+        if self.projekt.raum is None:
+            self._melde("Ein 3D-Modell braucht einen Raum.")
+            return
+        angaben, e = {}, self.projekt.ergebnisse.get(self._ergebnis)
+        if e is not None and (e.flaeche or e.schnitt) and self.projekt.ist_aktuell(self._ergebnis):
+            groesse = self.groesse.currentData()
+            band_hz = None if groesse in OHNE_BAND else self.band.currentData()
+            angaben = {"ergebnisse": self._ergebnis, "groesse": groesse, "band_hz": band_hz}
+        pfad = self._frage_ziel(
+            "3D-Modell speichern", self.projekt.name, ".glb", "3D-Modell (*.glb)"
+        )
+        self._schreibe(pfad, self.projekt.exportiere_gltf, pfad, **angaben)
+
+    def _frage_ergebnis(self, titel: str, daten: type = object) -> str | None:
+        """Ein aktuelles Ergebnis mit solchen Daten; fragt nur, wenn es mehrere gibt."""
+        ergebnisse = self.projekt.ergebnisse
+        namen = [
+            n for n in ausgabe.aktuelle(self.projekt) if isinstance(ergebnisse[n].daten, daten)
+        ]
+        if not namen:
+            was = ""
+            if daten is Impulsantwort:
+                was = f" mit dem Verfahren „{VERFAHREN['impulsantwort']}“"
+            self._melde(f"Dafür braucht es ein aktuelles Ergebnis{was}. Bitte erst rechnen.")
+            return None
+        if len(namen) == 1:
+            return namen[0]
+        vorne = namen.index(self._ergebnis) if self._ergebnis in namen else 0
+        name, ok = QInputDialog.getItem(self, titel, "Ergebnis:", namen, vorne, False)
+        return name if ok else None
+
+    def _frage_ziel(self, titel: str, name: str, endung: str, filter_: str) -> Path | None:
+        ordner = self.pfad.parent if self.pfad else Path()
+        vorschlag = str(ordner / (_dateinamen([name])[0] + endung))
+        pfad, _ = QFileDialog.getSaveFileName(self, titel, vorschlag, filter_)
+        if not pfad:
+            return None
+        return Path(pfad if Path(pfad).suffix.lower() == endung else pfad + endung)
+
+    def _schreibe(self, ziel: Path | None, aufgabe, *werte, **angaben):
+        if ziel is None:
+            return
+        try:
+            self._warte_auf(aufgabe, *werte, **angaben)
+        except (OSError, ValueError, ImportError) as fehler:
+            self._melde(f"Das Speichern ist fehlgeschlagen:\n{ziel}\n\n{fehler}")
+        else:
+            self.statusBar().showMessage(f"Gespeichert: {ziel}")
+
     # Rechnen
 
     def _zeige_erklaerung(self):
@@ -821,6 +958,9 @@ class Fenster(QMainWindow):
         except (ValueError, OSError) as fehler:
             self._melde(str(fehler))
             return
+        self._beginne_lauf()
+
+    def _beginne_lauf(self):
         self._start = time.monotonic()
         self._zeige_lauf(True)
         self._takt.start()
@@ -830,10 +970,11 @@ class Fenster(QMainWindow):
         self.rechnung.brich_ab()
         self.rechnung = None
         self._zeige_lauf(False)
-        self.statusBar().showMessage("Rechnung abgebrochen", 5000)
+        self.statusBar().showMessage("Abgebrochen", 5000)
 
     def _zeige_lauf(self, laeuft: bool):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
+        self.knopf.setEnabled(laeuft or self.ort.count() > 0)
         self._balken.setVisible(laeuft)
         for auswahl in (self.verfahren, self.ort, self.genauigkeit):
             auswahl.setEnabled(not laeuft)
@@ -847,19 +988,29 @@ class Fenster(QMainWindow):
             ergebnis = rechnung.abfrage()
         except RuntimeError as fehler:
             self._beende_rechnung()
-            self._melde(f"Die Rechnung ist fehlgeschlagen:\n{fehler}")
+            self._melde(f"{rechnung.name}: fehlgeschlagen\n\n{fehler}")
             return
         if ergebnis is None:
-            self.statusBar().showMessage(f"{rechnung.name}: rechnet seit {dauer:.0f} s")
+            self.statusBar().showMessage(f"{rechnung.name}: läuft seit {dauer:.0f} s")
             return
         self._beende_rechnung()
+        if isinstance(rechnung, Reportlauf):
+            self._biete_an(ergebnis)
+            return
         self.geaendert = True
         self._ergebnis = rechnung.name
         self._zeige_titel()
         self._fuelle_baum()
         self.zeige_ergebnis(rechnung.name)
+        self._frische_bilder_auf()
         dauer = zahlentext(f"{dauer:.1f}")
         self.statusBar().showMessage(f"{rechnung.name}: fertig nach {dauer} s")
+
+    def _biete_an(self, pfad: Path):
+        self.statusBar().showMessage(f"Gespeichert: {pfad}")
+        wahl = QMessageBox.question(self, PROGRAMM, f"Der Report ist fertig:\n{pfad}\n\nÖffnen?")
+        if wahl == QMessageBox.StandardButton.Yes:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(pfad)))
 
     def _beende_rechnung(self):
         self._takt.stop()

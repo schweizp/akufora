@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fenster mit Diagrammen, Karten und Abstrahlung zum Ansehen, Speichern und Kopieren."""
+
+import io
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QSizePolicy,
+    QWidget,
+)
+
+from raumakustik.baender import TERZ_MITTENFREQUENZEN
+from raumakustik.groessen import GROESSEN
+from raumakustik.oberflaeche.ausgabe import (
+    BILDARTEN,
+    OHNE_ERGEBNIS,
+    aktuelle,
+    bildarten,
+    orte,
+    zeichne,
+)
+from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve
+from raumakustik.projekt import Projekt
+from raumakustik.texte import zahlentext
+
+FORMATE = "PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)"
+
+
+class Bildfeld(QLabel):
+    """Zeigt ein Bild so gross, wie das Fenster es erlaubt."""
+
+    def __init__(self):
+        super().__init__(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
+        self.setMinimumSize(480, 320)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.bild = QPixmap()
+
+    def zeige(self, bild: QPixmap):
+        self.bild = bild
+        self._passe_an()
+
+    def zeige_text(self, text: str):
+        self.bild = QPixmap()
+        self.setText(text)
+
+    def resizeEvent(self, ereignis):
+        super().resizeEvent(ereignis)
+        self._passe_an()
+
+    def _passe_an(self):
+        if self.bild.isNull():
+            return
+        dichte = self.devicePixelRatioF()
+        platz = (self.size() * dichte).boundedTo(self.bild.size())
+        art = Qt.AspectRatioMode.KeepAspectRatio
+        klein = self.bild.scaled(platz, art, Qt.TransformationMode.SmoothTransformation)
+        klein.setDevicePixelRatio(dichte)
+        self.setPixmap(klein)
+
+
+class Bilder(QDialog):
+    """Bleibt neben dem Hauptfenster offen; `zeige_projekt` nach jeder Aenderung aufrufen."""
+
+    def __init__(self, eltern=None):
+        super().__init__(eltern)
+        self.setWindowTitle("Diagramme und Bilder")
+        self.projekt = Projekt("")
+        self.art, self.ergebnis, self.ort = QComboBox(), QComboBox(), QComboBox()
+        self.groesse, self.band = QComboBox(), QComboBox()
+        self.band.addItem("Alle", None)
+        for f in TERZ_MITTENFREQUENZEN:
+            self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
+        self.ergebnis.currentIndexChanged.connect(self._fuelle_arten)
+        self.art.currentIndexChanged.connect(self._fuelle_orte)
+        for auswahl in (self.ort, self.groesse, self.band):
+            auswahl.currentIndexChanged.connect(self._zeichne)
+        self.feld = Bildfeld()
+        self._speichern = QPushButton("Speichern unter …", autoDefault=False)
+        self._speichern.clicked.connect(self._frage_pfad)
+        self._kopieren = QPushButton("In die Zwischenablage", autoDefault=False)
+        self._kopieren.clicked.connect(lambda: QApplication.clipboard().setPixmap(self.feld.bild))
+        links = QWidget()
+        links.setFixedWidth(270)
+        self._form = QFormLayout(links)
+        for text, auswahl in (
+            ("Ergebnis", self.ergebnis), ("Bild", self.art), ("Ort", self.ort),
+            ("Größe", self.groesse), ("Terz", self.band),
+        ):  # fmt: skip
+            auswahl.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            auswahl.setMinimumContentsLength(10)
+            self._form.addRow(text, auswahl)
+        self._form.addRow(self._speichern)
+        self._form.addRow(self._kopieren)
+        reihe = QHBoxLayout(self)
+        reihe.addWidget(links)
+        reihe.addWidget(self.feld, 1)
+        self.resize(1150, 600)
+
+    def zeige_projekt(self, projekt: Projekt, ergebnis: str | None = None):
+        """Fuellt die Auswahl neu; ergebnis waehlt eines aus, sonst bleibt das bisherige."""
+        self.projekt = projekt
+        namen = aktuelle(projekt)
+        vorher = ergebnis if ergebnis in namen else self.ergebnis.currentData()
+        _fuelle(self.ergebnis, {n: n for n in namen} or {"(noch keines)": None}, vorher)
+        self._fuelle_arten()
+
+    def angaben(self) -> dict:
+        """Parameter fuer `ausgabe.zeichne`."""
+        return {
+            "art": self.art.currentData(), "ergebnis": self.ergebnis.currentData(),
+            "ort": self.ort.currentData(), "groesse": self.groesse.currentData() or "pegel",
+            "band_hz": self.band.currentData(),
+        }  # fmt: skip
+
+    def speichere(self, pfad: str | Path) -> bool:
+        try:
+            zeichne(self.projekt, ziel=pfad, **self.angaben())
+        except (OSError, ValueError) as fehler:
+            text = f"Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}"
+            QMessageBox.warning(self, self.windowTitle(), text)
+            return False
+        return True
+
+    def _fuelle_arten(self):
+        arten = bildarten(self.projekt, self.ergebnis.currentData())
+        _fuelle(self.art, {BILDARTEN[a].name: a for a in arten}, self.art.currentData())
+        self._fuelle_orte()
+
+    def _fuelle_orte(self):
+        art, ergebnis = self.art.currentData(), self.ergebnis.currentData()
+        self._speichern.setEnabled(art is not None)
+        if art is None:
+            self.feld.zeige_text("Noch kein Bild möglich: Es fehlen Lautsprecher und Ergebnisse.")
+            return
+        was = BILDARTEN[art]
+        _fuelle(self.ort, orte(self.projekt, ergebnis, art), self.ort.currentData())
+        self._form.setRowVisible(self.ort, bool(was.ort))
+        self._form.labelForField(self.ort).setText(
+            "Lautsprecher" if was.ort == "quelle" else "Hörplatz"
+        )
+        self.ergebnis.setEnabled(art not in OHNE_ERGEBNIS or self.ergebnis.count() > 1)
+        mit_groesse = art in {"karte", "ansicht"}
+        self._form.setRowVisible(self.groesse, mit_groesse)
+        if mit_groesse:
+            groessen = GROESSEN if hat_kurve(self.projekt, ergebnis) else ["pegel"]
+            _fuelle(
+                self.groesse, {GROESSEN[g].name: g for g in groessen}, self.groesse.currentData()
+            )
+        self._form.setRowVisible(self.band, was.band)
+        self.band.setItemText(0, was.ohne)
+        self._zeichne()
+
+    def _zeichne(self):
+        angaben = self.angaben()
+        self.band.setEnabled(
+            angaben["art"] not in {"karte", "ansicht"} or angaben["groesse"] not in OHNE_BAND
+        )
+        puffer, bild = io.BytesIO(), QPixmap()
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            zeichne(self.projekt, ziel=puffer, **angaben)
+            bild.loadFromData(puffer.getvalue())
+            self.feld.zeige(bild)
+        except (ValueError, ImportError) as fehler:
+            self.feld.zeige_text(str(fehler))
+        finally:
+            QApplication.restoreOverrideCursor()
+        for knopf in (self._speichern, self._kopieren):
+            knopf.setEnabled(not self.feld.bild.isNull())
+
+    def _frage_pfad(self):
+        from raumakustik.export_daten import _dateinamen
+
+        teile = (self.projekt.name, self.art.currentText(), self.ergebnis.currentData())
+        ohne = self.art.currentData() in OHNE_ERGEBNIS
+        name = " - ".join([*teile[:2], self.ort.currentText() if ohne else teile[2]])
+        pfad, _ = QFileDialog.getSaveFileName(
+            self, "Bild speichern", f"{_dateinamen([name])[0]}.png", FORMATE
+        )
+        if pfad:
+            self.speichere(pfad if Path(pfad).suffix else f"{pfad}.png")
+
+
+def _fuelle(auswahl: QComboBox, eintraege: dict[str, object], vorher):
+    """Neue Eintraege, ohne Signale; was gewaehlt war, bleibt gewaehlt, wenn es noch geht."""
+    auswahl.blockSignals(True)
+    auswahl.clear()
+    for text, wert in eintraege.items():
+        auswahl.addItem(text, wert)
+    werte = list(eintraege.values())
+    auswahl.setCurrentIndex(werte.index(vorher) if vorher in werte else 0)
+    auswahl.blockSignals(False)
