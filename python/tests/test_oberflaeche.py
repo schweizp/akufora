@@ -183,10 +183,6 @@ def test_szene():
     szene.zeige(p)
     grenzen = np.reshape(szene._teile["raum"][0].GetBounds(), (3, 2))
     np.testing.assert_allclose(grenzen, [[0, 24], [0, 16], [0, 9]], atol=1e-9)
-    ganz = szene.bild.GetActors().GetNumberOfItems()
-    p.stumm = {"Links"}
-    szene.zeige(p)
-    assert szene.bild.GetActors().GetNumberOfItems() == ganz - 3  # Gehaeuse, Front, Schild
     zellen = p.publikum["Parkett"].zellen_m
     szene.zeige_karte(zellen, np.ones((len(zellen), 3)))
     netz = szene._teile["karte"][0].GetMapper().GetInput()

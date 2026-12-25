@@ -11,11 +11,28 @@ Unter Windows und Linux liegt `raumakustik` in der Umgebung, also `.venv\Scripts
 **Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Parkett* wählen, *Rechnen* drücken und danach
 unter *Karte* die Größe wechseln.
 
+## Einen eigenen Saal anlegen
+
+1. **Raum:** *Datei → Raummodell importieren* (OBJ, glTF, DXF, IFC, mit Zusatzpaket SKP) oder *Rechtecksaal
+   anlegen*. Links steht danach, ob die Hülle geschlossen ist. Eine offene Hülle lässt sich nur mit dem
+   Direktschall rechnen; sie muss im 3D-Programm geschlossen werden.
+2. **Materialien:** Jede Schicht des Modells steht links unter *Materialien*. Anklicken, dann *Material
+   zuweisen*. Bis dahin gilt ein Platzhalter mit Absorptionsgrad 0,10, die Schicht ist rot markiert.
+   Die Suche versteht gängige deutsche Begriffe auch bei englisch benannten Einträgen.
+3. **Lautsprecher, Hörplätze, Flächen:** über *Einfügen*. Alle Werte stehen unter *Eigenschaften*, eigene
+   Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren.
+4. **Verschieben in 3D:** Lautsprecher oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
+   Umschalttaste nur nach oben und unten, in Schritten von 10 cm.
+
+*Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
+vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
+
 ## Was geht
 
 | Bereich | Inhalt |
 | --- | --- |
-| Projekt (links) | Raum, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
+| Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
+| Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen |
 | Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Mittel und Bereich |
@@ -29,9 +46,10 @@ unter *Karte* die Größe wechseln.
 
 ## Was noch fehlt
 
-Raummodelle importieren, Lautsprecher und Plätze setzen und verschieben, Materialien zuweisen, Diagramme und
-Report gehen bisher nur über [Python](projektdatei.md). Die Projektdatei ist dieselbe: In Python vorbereitete
-Projekte lassen sich hier öffnen und rechnen. Die Oberfläche gibt es nur auf Deutsch.
+Diagramme, Report und Export, Filter (EQ), Line-Arrays und Anlagen aus XLD gehen bisher nur über
+[Python](projektdatei.md). Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
+öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
+3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
 ## Aufbau
 
@@ -39,7 +57,9 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 
 | Datei | Aufgabe |
 | --- | --- |
-| `fenster.py` | Hauptfenster; ruft nur Methoden von `Projekt` auf |
+| `fenster.py` | Hauptfenster |
+| `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
+| `eigenschaften.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis |
 | `rechnung.py` | rechnet in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

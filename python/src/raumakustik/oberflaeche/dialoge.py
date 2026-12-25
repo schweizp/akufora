@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dialoge zum Bearbeiten: Material waehlen, Rechtecksaal, Angaben zu OBJ-Dateien."""
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+)
+
+from raumakustik.benutzerdatenbank import Benutzerdatenbank
+from raumakustik.materialien import Eintrag, enthaelt
+from raumakustik.texte import zahlentext
+
+OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Hz -> Nummer der Terz
+EINHEITEN = {"Meter": 1.0, "Zentimeter": 0.01, "Millimeter": 0.001, "Zoll": 0.0254, "Fuß": 0.3048}
+
+
+def zahlenfeld(wert: float, von: float, bis: float, stellen=2, schritt=0.1, einheit="") -> (
+    QDoubleSpinBox
+):  # fmt: skip
+    feld = QDoubleSpinBox(minimum=von, maximum=bis, decimals=stellen, singleStep=schritt)
+    feld.setSuffix(f" {einheit}" if einheit else "")
+    feld.setKeyboardTracking(False)  # erst die fertige Zahl zaehlt
+    feld.setValue(wert)
+    return feld
+
+
+class _Dialog(QDialog):
+    def __init__(self, titel: str, eltern=None):
+        super().__init__(eltern)
+        self.setWindowTitle(titel)
+        art = QDialogButtonBox.StandardButton
+        self.knoepfe = QDialogButtonBox(art.Ok | art.Cancel)
+        self.knoepfe.accepted.connect(self.accept)
+        self.knoepfe.rejected.connect(self.reject)
+
+
+class Rechtecksaal(_Dialog):
+    def __init__(self, eltern=None):
+        super().__init__("Rechtecksaal anlegen", eltern)
+        form = QFormLayout(self)
+        self.masse = [zahlenfeld(w, 1, 200, schritt=0.5, einheit="m") for w in (20, 12, 6)]
+        for text, feld in zip(("Länge", "Breite", "Höhe"), self.masse, strict=True):
+            form.addRow(text, feld)
+        form.addRow(self.knoepfe)
+
+    def masse_m(self) -> tuple[float, ...]:
+        return tuple(feld.value() for feld in self.masse)
+
+
+class Objangaben(_Dialog):
+    """OBJ-Dateien nennen weder ihre Einheit noch die Richtung nach oben."""
+
+    def __init__(self, eltern=None):
+        super().__init__("OBJ-Datei importieren", eltern)
+        form = QFormLayout(self)
+        self.einheit = QComboBox()
+        for text, wert in EINHEITEN.items():
+            self.einheit.addItem(text, wert)
+        self.y_oben = QCheckBox("y-Achse zeigt nach oben (statt z)")
+        form.addRow("Eine Einheit ist ein", self.einheit)
+        form.addRow(self.y_oben)
+        form.addRow(self.knoepfe)
+
+
+class Boxangaben(_Dialog):
+    """Name und Hersteller fehlen in SOFA-Dateien oft."""
+
+    def __init__(self, datei: str, eltern=None):
+        super().__init__(f"{datei} importieren", eltern)
+        form = QFormLayout(self)
+        self.name, self.hersteller = QLineEdit(), QLineEdit()
+        form.addRow("Name", self.name)
+        form.addRow("Hersteller", self.hersteller)
+        form.addRow(QLabel("Leere Felder: Es gelten die Angaben der Datei."))
+        form.addRow(self.knoepfe)
+
+
+class Materialwahl(_Dialog):
+    """Sucht in der mitgelieferten und der eigenen Materialdatenbank."""
+
+    def __init__(self, schicht: str, eltern=None):
+        super().__init__(f"Material für „{schicht}“", eltern)
+        self.resize(900, 560)
+        self.suche = QLineEdit(placeholderText="Suchen, z. B. Vorhang")
+        self.kategorie = QComboBox()
+        self.liste = QTableWidget(0, 2 + len(OKTAVEN))
+        koepfe = [f"{f} Hz" if f < 1000 else f"{f // 1000} kHz" for f in OKTAVEN]
+        self.liste.setHorizontalHeaderLabels(["Material", "Kategorie", *koepfe])
+        self.liste.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.liste.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.liste.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.liste.verticalHeader().hide()
+        kopf = self.liste.horizontalHeader()
+        kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        kopf.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.herkunft = QLabel(wordWrap=True)
+        importieren = QPushButton("Eigene Materialien importieren …")
+        oben, unten, alles = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
+        oben.addWidget(self.suche, 2)
+        oben.addWidget(self.kategorie, 1)
+        unten.addWidget(importieren)
+        unten.addWidget(self.knoepfe, 1)
+        alles.addLayout(oben)
+        alles.addWidget(self.liste, 1)
+        alles.addWidget(self.herkunft)
+        alles.addLayout(unten)
+        self._lade()
+        self.suche.textChanged.connect(self._filtere)
+        self.kategorie.currentIndexChanged.connect(self._filtere)
+        self.liste.itemSelectionChanged.connect(self._zeige_herkunft)
+        self.liste.itemDoubleClicked.connect(lambda _: self.accept())
+        importieren.clicked.connect(self._importiere)
+        self._zeige_herkunft()
+
+    @property
+    def eintrag(self) -> Eintrag | None:
+        zeile = self.liste.currentRow()
+        if zeile < 0 or not self.liste.selectedItems():
+            return None
+        return self._datenbank[self.liste.item(zeile, 0).data(Qt.ItemDataRole.UserRole)]
+
+    def _lade(self):
+        self._datenbank = {e.kennung: e for e in Benutzerdatenbank().alle_materialien().suche()}
+        self.kategorie.blockSignals(True)
+        self.kategorie.clear()
+        self.kategorie.addItem("Alle Kategorien", None)
+        for kategorie in sorted({e.kategorie for e in self._datenbank.values() if e.kategorie}):
+            self.kategorie.addItem(kategorie, kategorie)
+        self.kategorie.blockSignals(False)
+        self.liste.setRowCount(len(self._datenbank))
+        for i, e in enumerate(sorted(self._datenbank.values(), key=lambda e: e.name.casefold())):
+            alpha = e.material().absorptionsgrad
+            werte = [zahlentext(f"{alpha[nr]:.2f}") for nr in OKTAVEN.values()]
+            for j, text in enumerate([e.name, e.kategorie, *werte]):
+                self.liste.setItem(i, j, QTableWidgetItem(text))
+            self.liste.item(i, 0).setData(Qt.ItemDataRole.UserRole, e.kennung)
+        self._filtere()
+
+    def _filtere(self):
+        suchtext, kategorie = self.suche.text(), self.kategorie.currentData()
+        for i in range(self.liste.rowCount()):
+            e = self._datenbank[self.liste.item(i, 0).data(Qt.ItemDataRole.UserRole)]
+            text = f"{e.name} {e.kategorie} {e.hersteller} {e.bemerkung} {e.kennung}"
+            passt = kategorie in (None, e.kategorie) and enthaelt(text, suchtext)
+            self.liste.setRowHidden(i, not passt)
+
+    def _zeige_herkunft(self):
+        e = self.eintrag
+        self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setEnabled(e is not None)
+        text = "Werte: Absorptionsgrad je Terz"
+        if e is not None:
+            von, bis = (zahlentext(f"{f:g}") for f in e.bereich_hz)
+            text = f"Gemessen von {von} bis {bis} Hz. Quelle: {e.herkunft}"
+            text += f"\n{e.bemerkung}" if e.bemerkung else ""
+        self.herkunft.setText(text)
+
+    def _importiere(self):
+        pfad, _ = QFileDialog.getOpenFileName(
+            self, "Materialien importieren", "", "Materialien (*.csv *.json)"
+        )
+        if not pfad:
+            return
+        try:
+            Benutzerdatenbank().importiere_materialien(pfad)
+        except (OSError, ValueError, KeyError) as fehler:
+            QMessageBox.warning(self, self.windowTitle(), str(fehler))
+            return
+        self._lade()

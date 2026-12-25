@@ -97,7 +97,7 @@ def baue_raum(
     _richte_aus(netz, punkte)
     gedreht = [bool(_flaechenvektor(f, punkte) @ v < 0) for f, v in zip(netz, vorher, strict=True)]
     stoff = [stoffe[nr][seite] for nr, seite in zip(herkunft, gedreht, strict=True)]
-    fehlend = sorted(set(stoff) - set(materialien))
+    fehlend = sorted(name for name in set(stoff) if name not in materialien)
     if fehlend:
         raise ValueError(f"Materialien ohne Zuordnung: {', '.join(map(repr, fehlend))}")
     return Raum(

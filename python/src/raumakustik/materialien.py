@@ -130,6 +130,59 @@ def eintrag_aus_json(daten: dict) -> Eintrag:
     return Eintrag(**{**daten, **grade})
 
 
+#: Deutsche Wortanfaenge und wie dasselbe in den englisch benannten Eintraegen heisst
+ENGLISCH = {
+    "akustikdecke": ("ceiling tile", "ceiling on battens"),
+    "akustikputz": ("acoustic plaster", "spray"),
+    "backstein": ("brick",),
+    "bestuhlung": ("chair", "seat", "gestühl"),
+    "beton": ("concrete",),
+    "bühne": ("stage ",),
+    "decke": ("ceiling",),
+    "dielen": ("floors, wood", "floors: wood", "wood boards"),
+    "estrich": ("concrete floor",),
+    "fenster": ("window", "glazing", "pane"),
+    "fliese": ("tile", "terrazzo"),
+    "gestühl": ("chair", "seat"),
+    "gips": ("gypsum", "plasterboard"),
+    "glaswolle": ("glass wool", "fiberglass"),
+    "holz": ("wood",),
+    "kork": ("cork",),
+    "marmor": ("marble",),
+    "mauerwerk": ("brick", "masonry"),
+    "metall": ("metal", "steel"),
+    "mineralwolle": ("mineral wool", "mineralfaser", "rockwool"),
+    "orchester": ("orchestra",),
+    "parkett": ("parquet", "floors, wood", "floors: wood", "holzboden"),
+    "putz": ("plaster ", "plastered"),
+    "rigips": ("gipskarton", "plasterboard", "gypsum board"),
+    "schaumstoff": ("foam",),
+    "sperrholz": ("plywood",),
+    "steinwolle": ("rockwool", "mineral wool"),
+    "stein": ("stone",),
+    "stuhl": ("chair", "seat", "gestühl"),
+    "stühle": ("chair", "seat", "gestühl"),
+    "teppich": ("carpet",),
+    "tür": ("door",),
+    "vorhang": ("curtain", "drape"),
+    "vorhänge": ("curtain", "drape", "vorhang"),
+    "wand": ("wall",),
+    "zuschauer": ("audience", "publikum"),
+    "publikum": ("audience",),
+    "ziegel": ("brick",),
+}
+
+
+def enthaelt(inhalt: str, suchtext: str) -> bool:
+    """Ob alle Woerter des Suchtexts vorkommen, selbst oder in einer Uebersetzung."""
+    inhalt = inhalt.casefold()
+    for wort in suchtext.casefold().split():
+        anfang = max((a for a in ENGLISCH if wort.startswith(a)), key=len, default="")
+        if not any(w in inhalt for w in (wort, *ENGLISCH.get(anfang, ()))):
+            return False
+    return True
+
+
 class Materialdatenbank(Mapping[str, Eintrag]):
     """Eintraege nach Kennung; zwei Datenbanken lassen sich mit `|` verbinden."""
 
@@ -153,16 +206,15 @@ class Materialdatenbank(Mapping[str, Eintrag]):
         return Materialdatenbank([*self.values(), *andere.values()])
 
     def suche(self, text: str = "", kategorie: str | None = None) -> list[Eintrag]:
-        """Eintraege, deren Name, Hersteller, Bemerkung oder Kennung alle Woerter enthaelt."""
-        woerter = text.casefold().split()
+        """Eintraege, deren Name, Hersteller, Bemerkung oder Kennung alle Woerter enthaelt.
+
+        Deutsche Begriffe finden auch englisch benannte Eintraege, siehe `ENGLISCH`.
+        """
         return [
             e
             for e in self.values()
             if (kategorie is None or e.kategorie == kategorie)
-            and all(
-                w in f"{e.name} {e.hersteller} {e.bemerkung} {e.kennung}".casefold()
-                for w in woerter
-            )
+            and enthaelt(f"{e.name} {e.hersteller} {e.bemerkung} {e.kennung}", text)
         ]
 
     def speichere(self, pfad: str | Path):

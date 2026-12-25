@@ -156,3 +156,13 @@ def test_im_raum():
     assert flaeche == pytest.approx(340)
     ist = nachhallzeit_sabine(raum.volumen_m3, [flaeche], [alpha[17]])
     assert ist == pytest.approx(55.3 / 343.2 * 400 / (340 * 0.03), rel=0.01)
+
+
+@pytest.mark.parametrize(
+    ("deutsch", "gesucht"),
+    [("Parkett", "parquet"), ("beton glatt", None), ("Betonboden", "concrete"),
+     ("Vorhänge", "curtain"), ("Sperrholz", "plywood"), ("Holz Bühne", "stage floor")],
+)  # fmt: skip
+def test_deutsche_suche_findet_englische_namen(deutsch, gesucht):
+    namen = [e.name.casefold() for e in lade_materialien().suche(deutsch)]
+    assert any(gesucht in n for n in namen) if gesucht else not namen

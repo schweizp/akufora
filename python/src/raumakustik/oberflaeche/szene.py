@@ -22,6 +22,10 @@ from raumakustik.geometrie import Raum
 from raumakustik.projekt import Projekt
 
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
+GEWAEHLT = "#d1395a"
+GEWAEHLTE_WAND = "#f3b6c3"
+FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
+BOX_STUMM = "#a9afb6"
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
@@ -71,28 +75,35 @@ class Szene:
         self._raum: Raum | None = None
         self._teile: dict[str, list] = {"raum": [], "projekt": [], "karte": []}
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
+        self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
+        self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
+        self.auswahl: tuple[str, str] | None = None
 
     @property
     def groesse_m(self) -> float:
         return float(np.max(self._oben - self._unten))  # laengste Seite
 
     def zeige(self, projekt: Projekt):
-        """Zeichnet Raum, aktive Quellen, Plaetze und Umrisse; die Karte entfaellt."""
+        """Zeichnet Raum, Quellen, Plaetze und Umrisse neu, `auswahl` farbig; ohne Karte."""
         if projekt.raum is not self._raum or projekt.raum is None:
             self._raum = projekt.raum
             self._zeichne_raum(projekt)
         self.zeige_karte(None)
         self._ersetze("projekt", [])
+        self._ziele = {}
+        self._zeichne_auswahl()
         self._zeichne_quellen(projekt)
         for name, ort in projekt.punkte_m.items():
             halb = max(0.1, 0.004 * self.groesse_m)
             wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
-            self._lege("projekt", _koerper(_netz(wuerfel, 3), PLATZ))
+            self._ziele["platz", name] = np.asarray(ort, dtype=float)
+            self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
             self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
-        for flaeche in projekt.publikum.values():
+        for name, flaeche in projekt.publikum.items():
             ecken = flaeche.ecken_m + [0, 0, ANHEBEN_M]
             strecken = np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
-            self._lege("projekt", _koerper(_netz(strecken, 2), UMRISS, 2))
+            farbe = self._farbe("flaeche", name, UMRISS)
+            self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
 
     def zeige_karte(self, zellen_m: np.ndarray | None, farben: np.ndarray | None = None):
         """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle."""
@@ -119,6 +130,81 @@ class Szene:
         grenzen = np.column_stack([self._unten, self._oben]).ravel()
         self.bild.ResetCamera(grenzen.tolist())
 
+    # Klicken und Ziehen: x und y im Bild von -1 bis 1, rechts und oben positiv
+
+    def strahl(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[np.ndarray, np.ndarray]:
+        """Anfang und Richtung des Sehstrahls durch einen Bildpunkt."""
+        matrix = np.linalg.inv(self._abbildung(seitenverhaeltnis))
+        nah, fern = (matrix @ [x, y, tiefe, 1] for tiefe in (-1, 1))
+        nah, fern = nah[:3] / nah[3], fern[:3] / fern[3]
+        return nah, (fern - nah) / np.linalg.norm(fern - nah)
+
+    def bildlage(self, punkte_m, seitenverhaeltnis: float) -> np.ndarray:
+        """Lage (P, 2) der Punkte (P, 3) im Bild, nan hinter der Kamera."""
+        punkte = np.asarray(punkte_m, dtype=float).reshape(-1, 3)
+        bild = np.column_stack([punkte, np.ones(len(punkte))])
+        bild = bild @ self._abbildung(seitenverhaeltnis).T
+        return np.where(bild[:, 3:] > 0, bild[:, :2] / bild[:, 3:], np.nan)
+
+    def treffer(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[str, str] | None:
+        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, sonst die Schicht."""
+        if self._ziele:
+            lage = self.bildlage(np.array(list(self._ziele.values())), seitenverhaeltnis)
+            abstand = np.hypot((lage[:, 0] - x) * seitenverhaeltnis, lage[:, 1] - y)
+            abstand = np.nan_to_num(abstand, nan=np.inf)
+            if abstand.min() < FANG:
+                art, name = list(self._ziele)[int(np.argmin(abstand))]
+                return art, name.split("\0")[0]
+        ort, richtung = self.strahl(x, y, seitenverhaeltnis)
+        nr = _erstes_dreieck(self._dreiecke, ort, richtung)
+        return None if nr is None else ("schicht", self._schicht[nr])
+
+    def zieh_ort(
+        self, ort_m, x: float, y: float, seitenverhaeltnis: float, senkrecht: bool
+    ) -> np.ndarray | None:
+        """Wohin ein Objekt am Bildpunkt gehoert: auf gleicher Hoehe oder nur senkrecht versetzt.
+
+        None, wenn der Blick dafuer zu flach ist.
+        """
+        ort_m = np.asarray(ort_m, dtype=float)
+        anfang, richtung = self.strahl(x, y, seitenverhaeltnis)
+        normale = np.array([0.0, 0.0, 1.0])
+        if senkrecht:
+            normale = np.array([richtung[0], richtung[1], 0.0])
+            if np.linalg.norm(normale) < 0.05:
+                return None
+            normale /= np.linalg.norm(normale)
+        if abs(richtung @ normale) < 0.05:
+            return None
+        ziel = anfang + richtung * ((ort_m - anfang) @ normale / (richtung @ normale))
+        return np.array([*ort_m[:2], ziel[2]]) if senkrecht else np.array([*ziel[:2], ort_m[2]])
+
+    def ort(self, ziel: tuple[str, str]) -> np.ndarray:
+        """Ort einer Quelle oder eines Hoerplatzes in m."""
+        return self._ziele[ziel]
+
+    def _abbildung(self, seitenverhaeltnis: float) -> np.ndarray:
+        matrix = self.bild.GetActiveCamera().GetCompositeProjectionTransformMatrix(
+            seitenverhaeltnis, -1, 1
+        )
+        return np.array([[matrix.GetElement(i, j) for j in range(4)] for i in range(4)])
+
+    def _farbe(self, art: str, name: str, sonst: str) -> str:
+        return GEWAEHLT if self.auswahl == (art, name) else sonst
+
+    def _zeichne_auswahl(self):
+        art, name = self.auswahl or ("", "")
+        gewaehlt = self._dreiecke[self._schicht == name] if art == "schicht" else ()
+        if len(gewaehlt):
+            koerper = _koerper(_netz(gewaehlt, 3), GEWAEHLTE_WAND)
+            koerper.GetProperty().BackfaceCullingOn()
+            koerper.GetProperty().SetAmbient(0.6)
+            koerper.GetProperty().SetDiffuse(0.45)
+            abbildung = koerper.GetMapper()  # vor der Wand, nicht in ihr
+            abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+            abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(-2, -2)
+            self._lege("projekt", koerper)
+
     def _lege(self, gruppe: str, teil):
         self._teile[gruppe].append(teil)
         self.bild.AddActor(teil)
@@ -132,6 +218,7 @@ class Szene:
 
     def _zeichne_raum(self, projekt: Projekt):
         self._ersetze("raum", [])
+        self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         if projekt.raum is None:
             orte = [q.position_m for q in projekt.alle_quellen().values()]
             orte += list(projekt.punkte_m.values())
@@ -141,7 +228,13 @@ class Szene:
             return
         ecken = np.concatenate([f.ecken_m for f in projekt.raum.flaechen])
         self._unten, self._oben = ecken.min(axis=0), ecken.max(axis=0)
-        netz = _netz(np.concatenate([f.ecken_m[dreiecke(f)] for f in projekt.raum.flaechen]), 3)
+        netze = [f.ecken_m[dreiecke(f)] for f in projekt.raum.flaechen]
+        self._dreiecke = np.concatenate(netze)
+        self._schicht = np.array(
+            [f.material.name for f, n in zip(projekt.raum.flaechen, netze, strict=True) for _ in n],
+            dtype=object,
+        )
+        netz = _netz(self._dreiecke, 3)
         waende = _koerper(netz, WAND)
         waende.GetProperty().BackfaceCullingOn()
         waende.GetProperty().SetAmbient(0.6)
@@ -156,8 +249,16 @@ class Szene:
 
     def _zeichne_quellen(self, projekt: Projekt):
         ueblich, symbole = boxmasse_m(self.groesse_m), projekt._symbole()
-        beschriftet = set()
-        for name, quelle in projekt.aktive_quellen().items():
+        beschriftet, aktiv = set(), projekt.aktive_quellen()
+        herkunft = {n: ("quelle", n) for n in projekt.quellen}
+        for gruppe in projekt.gruppen:
+            herkunft |= {n: ("gruppe", gruppe) for n in projekt._elemente(gruppe)}
+        for name, quelle in projekt.alle_quellen().items():
+            art, objekt = herkunft[name]
+            # Elemente einer Gruppe brauchen je einen eigenen Schluessel
+            ziel = objekt if art == "quelle" else f"{objekt}\0{name}"
+            self._ziele[art, ziel] = np.asarray(quelle.position_m, dtype=float)
+            gehaeuse = self._farbe(art, objekt, BOX if name in aktiv else BOX_STUMM)
             symbol = symbole.get(name)
             masse = np.asarray(ueblich if symbol is None else symbol.masse_m(ueblich), dtype=float)
             achsen, ort = quelle.drehmatrix(), np.asarray(quelle.position_m, dtype=float)
@@ -167,7 +268,10 @@ class Szene:
             front = np.concatenate(
                 [_quader(_WUERFEL * masse, [(0, 1)])[0], _quader(schaft, _SEITEN)[0]]
             )
-            for teil, farbe in ((box, BOX), (front, BOX_FRONT)):
+            for teil, farbe in (
+                (box, gehaeuse),
+                (front, BOX_FRONT if name in aktiv else BOX_STUMM),
+            ):
                 punkte = np.asarray(teil).reshape(-1, 3) @ np.asarray(achsen).T + ort
                 self._lege("projekt", _koerper(_netz(punkte, 3), farbe))
             text = name if symbol is None else symbol.beschriftung
@@ -184,6 +288,24 @@ class Szene:
         art.SetColor(*_rgb(TEXT))
         art.SetJustificationToCentered()
         self._lege("projekt", schild)
+
+
+def _erstes_dreieck(dreiecke_m: np.ndarray, ort, richtung) -> int | None:
+    """Nummer des ersten Dreiecks (D, 3, 3), dessen Vorderseite ein Strahl trifft."""
+    if not len(dreiecke_m):
+        return None
+    a, b, c = np.moveaxis(dreiecke_m, 1, 0)
+    normale = np.cross(b - a, c - a)
+    steigung = normale @ richtung
+    with np.errstate(divide="ignore", invalid="ignore"):
+        weite = np.einsum("ij,ij->i", a - ort, normale) / steigung
+        punkt = ort + weite[:, None] * richtung
+        innen = steigung < 0
+        for p, q in ((a, b), (b, c), (c, a)):
+            innen &= np.einsum("ij,ij->i", np.cross(q - p, punkt - p), normale) >= 0
+    weite = np.where(innen & (weite > 0), weite, np.inf)
+    nr = int(np.argmin(weite))
+    return nr if np.isfinite(weite[nr]) else None
 
 
 _SEITEN = [(achse, vorzeichen) for achse in range(3) for vorzeichen in (-1, 1)]

@@ -11,8 +11,9 @@ raum = lade_obj("saal.obj", {"Wand": daten["ptb-280"].material(),
                              "Decke": daten["ptb-275"].material()})
 ```
 
-Die Namen stehen in der Sprache der Quelle, deutsch oder englisch. Bei der Suche daher beides
-versuchen, zum Beispiel „Vorhang“ und „curtain“. `suche(kategorie="Holz")` zeigt eine ganze Gruppe.
+Die Namen stehen in der Sprache der Quelle, deutsch oder englisch. Für gängige Begriffe kennt die
+Suche beide: „Vorhang“ findet auch „curtain“, „Beton“ auch „concrete“ (Liste `ENGLISCH` in
+[`materialien.py`](../python/src/raumakustik/materialien.py)). `suche(kategorie="Holz")` zeigt eine ganze Gruppe.
 
 ## Herkunft
 
