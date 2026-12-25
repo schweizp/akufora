@@ -354,8 +354,8 @@ die Fassung bis 24.12.2026:
 | 12.500 m³ | 6,9 Mio. | 20 s | 10 s | 5,9 min | 2,2 min | 4,2 GB | 1,8 GB |
 
 - **Ganze Rechnung:** Im größten Saal dauert eine Quelle mit 1.000 Empfangspunkten und 4,4 s Schall
-  8 Minuten und braucht 2,0 GB. Jeder weitere Quellenort kostet noch einmal fast so viel Zeit, eine
-  gerichtete Quelle ein Mehrfaches (Niere 2, höchstens 9 Rechnungen).
+  8 Minuten und braucht 2,0 GB. Weitere oder gerichtete Quellen kosten kaum mehr, siehe
+  [Mehrere Lautsprecher in einem Lauf](#mehrere-lautsprecher-in-einem-lauf).
 - **Viele Flächen:** 1.500 m³ mit 40 Stützen (538 Flächen) brach früher mit Speichermangel ab, das
   Gitter braucht jetzt 3 s. Im größten Saal mit 150 Stützen (1.968 Flächen) sind es 20 s.
 - **Genauigkeit der Zahlen:** Gerechnet wird mit 32 statt 64 Bit. Die Rundung verstellt vor allem den
@@ -376,19 +376,18 @@ Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: ein
 20.000 Strahlen, Spiegelquellen bis zur 2. Ordnung, 4,4 s Schall im Bass
 (`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` rund 20 s):
 
-| Stufe | vorher | jetzt |
-| --- | --- | --- |
-| Direktschall | unter 0,1 s | unter 0,1 s |
-| Spiegelquellen | rund 20 min (hochgerechnet) | 2,5 s |
-| Ray Tracing | rund 7 min (hochgerechnet) | 15 s |
-| Bass (FDTD) | Abbruch schon bei 538 Flächen | 6,9 min |
-| **Summe** | | **7,1 min** |
+| Stufe | vorher | eine Kugelquelle | vier Lautsprecher |
+| --- | --- | --- | --- |
+| Direktschall | unter 0,1 s | unter 0,1 s | unter 0,1 s |
+| Spiegelquellen | rund 20 min (hochgerechnet) | 2,5 s | 9 s |
+| Ray Tracing | rund 7 min (hochgerechnet) | 15 s | 57 s |
+| Bass (FDTD) | Abbruch schon bei 538 Flächen | 6,9 min | 7,0 min |
+| **Summe** | | **7,1 min** | **8,1 min** |
 
-Das Ziel des Pflichtenhefts (unter 10 min) ist damit für eine Kugelquelle erreicht, aber nicht für
-jede Anlage:
+Vier Lautsprecher (`--anlage`): zwei Tops mit Nierencharakteristik und zwei Subwoofer mit Weiche.
+„Vorher“ gilt für eine Kugelquelle. Das Ziel des Pflichtenhefts (unter 10 min) ist in beiden Fällen
+erreicht, aber nicht immer:
 
-- **Mehrere Lautsprecher:** Der Bass rechnet jeden Standort einzeln, gerichtete Quellen mehrfach. Zwei
-  Lautsprecher mit Nierencharakteristik brauchen etwa die vierfache Zeit.
 - **Frequenzabhängiger Streugrad:** Er vervielfacht die Strahlen. Mit Publikum auf dem Boden (10 Gruppen von
   Terzbändern) dauert das Ray Tracing 2 min statt 15 s.
 - **Breitband-Impulsantwort:** Sie rechnet den Bass über das 1,5-Fache der längsten Nachhallzeit. In diesem
@@ -398,6 +397,30 @@ Die Ergebnisse bleiben gleich: In den Vergleichsräumen sind alle Spiegelquellen
 Flächen. Beim Ray Tracing stimmen die Kurven bei gleichen Zufallszahlen auf 10⁻¹¹ überein. Ab 2.000 Strahlen
 verteilt derselbe Startwert die Zufallszahlen jetzt aber anders auf die Strahlen. Frühere Ergebnisse mit
 Streuung lassen sich deshalb nur noch im Rahmen der statistischen Schwankung nachrechnen.
+
+### Mehrere Lautsprecher in einem Lauf
+
+Früher rechnete der Bass jeden Standort einzeln und gerichtete Quellen mehrfach, die vier Lautsprecher
+von oben also sechsmal. Jetzt strahlen alle im selben Lauf, jeder mit einem eigenen Signal, in dem Pegel,
+Filter, Verzögerung und Richtwirkung schon enthalten sind. Vergleich mit einzelnen Läufen in einem Quader
+von 9 × 7 × 4 m, 30 Punkte, 2 s Schall, 20 bis 250 Hz:
+
+| Anlage | Läufe früher | größte Abweichung einer Terz | größte Abweichung einer Frequenz |
+| --- | --- | --- | --- |
+| zwei gleiche Nieren, eine verzögert | 4 | unter 0,001 dB | 0,001 % |
+| Gradienten-Sub (zwei gleiche, einer invertiert und verzögert) | 2 | unter 0,001 dB | 0,001 % |
+| Subwoofer und zwei Tops mit Weiche und EQ | 3 | 0,01 dB | 1,8 % |
+| zwei Tops mit verschiedenen, sehr zackigen Pegelkurven | 2 | 0,05 dB | 1,6 % |
+| ein Lautsprecher mit Terz-EQ, einer ohne | 2 | 0,02 dB | 1,5 % |
+
+- **Woher die Abweichung kommt:** Pegelkurven liegen je Terz vor und haben dort Knicke. Solche Signale
+  klingen langsam ab und werden gekürzt. Was alle Lautsprecher gemeinsam haben, stört dabei nicht,
+  gleiche Boxen rechnen deshalb praktisch exakt.
+- **Grenze:** Das Programm bestimmt den Fehler der Signale vor dem Rechnen und wählt ihre Länge so, dass er
+  je Frequenz unter 1 % der ganzen Anlage bleibt. Gelingt das nicht oder dauert es dadurch länger,
+  rechnet es wie früher einzeln.
+- **Einzelne Lautsprecher:** Der Lauf liefert nur die Summe. Nach `solo` oder `schalte_stumm` und nach
+  Änderungen an Pegel, Filter oder Verzögerung muss der Bass wie bisher neu gerechnet werden.
 
 ### Dünne Hindernisse in der FDTD
 
@@ -442,7 +465,7 @@ einzelnen Treibern, Terzen von 31,5 bis 125 Hz, Mittel über je vier Punkte:
 | ungerichtet, gleicher Pegel auf Achse | 1,4 bis 5,0 dB | 7,1 bis 8,3 dB |
 
 - Der Vergleich prüft das Verfahren, nicht einen echten Lautsprecher: Beide Seiten sind gerechnet.
-- Der Aufwand steigt mit der Zahl der Anteile: Kugel 1 Rechnung je Quellenort, Niere 2, höchstens 9.
+- Alle Anteile rechnen in [einem Lauf](#mehrere-lautsprecher-in-einem-lauf).
 - Feinere Richtcharakteristiken werden vereinfacht. Entfallen mehr als 10 % (bezogen auf
   den lautesten Bereich), erscheint eine Warnung.
 - Näher als etwa eine Viertel Wellenlänge gilt das Nahfeld einer Punktquelle, nicht das des Gehäuses.

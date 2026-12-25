@@ -36,12 +36,14 @@ muss geschlossen sein.
 - **Terz oder Einzelfrequenz:** Ein Terzband mittelt über mehrere Moden und wirkt glatter. Einzelne
   Moden und Auslöschungen zeigt erst ein Sinuston (`frequenz_hz`, höchstens 280 Hz). Er hat den Pegel,
   den die Quelle in seinem Terzband hat.
-- **Dauer:** Jede Quelle braucht eine eigene Rechnung, eine gerichtete mehrere (Niere 2, höchstens 9).
-  In einem Saal mit 11.500 m³ dauert eine Rechnung auf einem i5-13500 rund 1 bis 2 Minuten je Sekunde
+- **Dauer:** Alle Lautsprecher rechnen gemeinsam, ihre Zahl spielt kaum eine Rolle. Nur bei Signalen, die
+  dafür zu lang werden, bekommt jeder eine eigene Rechnung
+  ([Einzelheiten](validierung.md#mehrere-lautsprecher-in-einem-lauf)). In einem Saal mit 11.500 m³
+  dauert eine Rechnung auf einem i5-13500 rund 1 bis 2 Minuten je Sekunde
   Schall, siehe [Rechenzeit](validierung.md#rechenzeit-und-speicherbedarf-der-fdtd).
   Die Größe der Ebene spielt kaum eine Rolle.
 - `f_max_hz=125` rechnet deutlich schneller und reicht für die meisten Subwoofer. Beispiel mit
-  1.440 m³ und 1 s Schall: 2 s statt 9 s je Quelle.
+  1.440 m³ und 1 s Schall: 2 s statt 9 s.
 - `dauer_s`: ohne Angabe die Nachhallzeit nach Sabine, höchstens 5 s. Kürzer rechnen verbreitert schmale
   Resonanzen.
 - Punkte, die in keiner freien Gitterzelle liegen (sehr nahe an schrägen Wänden), bleiben ohne Wert.

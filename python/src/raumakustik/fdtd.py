@@ -29,6 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
+from scipy.fft import irfft, next_fast_len, rfft, rfftfreq
 from scipy.optimize import brentq, least_squares
 from scipy.sparse import csr_array
 
@@ -68,6 +69,12 @@ QUADRUPOLE = (
 )
 RUNDUNG_MAX = 3e-5  # darueber mit doppelter Genauigkeit
 MULTIPOL_MIN = 1e-4  # schwaechere Anteile der Richtcharakteristik entfallen
+# Gemeinsamer Lauf mehrerer Quellen: groesster Fehler der Signale je Frequenz, bezogen auf die
+# ganze Anlage (0,01 entspricht 0,1 dB), und die Laengen in s, die vor und nach dem Puls infrage
+# kommen
+SIGNALFEHLER_MAX = 0.01
+VORLAUF_S = (0.03, 0.06, 0.12, 0.25)
+NACHLAUF_S = (0.03, 0.06, 0.12, 0.25, 0.5, 1.0)
 GUETE = 3.0  # der Resonanzkreise; schmalere lassen den Absorptionsgrad zwischen Terzen wellen
 IMPEDANZ_MIN = 1.567  # groesster Diffusfeld-Absorptionsgrad reeller Impedanzen (0,951)
 
@@ -773,33 +780,59 @@ class _Wellenrechnung:
             shape=(len(punkte), len(self.empfangszellen)),
         )
 
-    def antwort(self, position_m, multipol=None, kerne: int | None = None) -> WellenAntwort:
-        gitter, dt, luft = self.gitter, self.dt, self.luft
-        c = luft.schallgeschwindigkeit_m_s
-        # Ricker-Puls: kein Gleichanteil, sonst bliebe im Raum ein Ueberdruck zurueck
+    def puls(self, schritte: int, vorlauf: int = 0) -> np.ndarray:
+        """Ricker-Puls, um `vorlauf` Zeitschritte verschoben.
+
+        Er hat keinen Gleichanteil, sonst bliebe im Raum ein Ueberdruck zurueck.
+        """
         f_mitte = self.f_max_hz / 2
-        a = (np.pi * f_mitte * (np.arange(self.schritte) * dt - 1.5 / f_mitte)) ** 2
-        anregung = (1 - 2 * a) * np.exp(-a)
+        zeit_s = (np.arange(schritte) - vorlauf) * self.dt - 1.5 / f_mitte
+        a = (np.pi * f_mitte * zeit_s) ** 2
+        return (1 - 2 * a) * np.exp(-a)
+
+    def antwort(self, position_m, multipol=None, kerne: int | None = None) -> WellenAntwort:
+        puls = self.puls(self.schritte)
+        return self.antwort_gemeinsam([(position_m, multipol)], puls[None], puls, kerne)
+
+    def antwort_gemeinsam(
+        self, strahler, signale: np.ndarray, anregung: np.ndarray, kerne: int | None = None
+    ) -> WellenAntwort:
+        """Mehrere Strahler (Position, Multipol oder None) in einem Lauf.
+
+        signale: Zeitsignal je Strahler, (Strahler, Zeitschritte); anregung: Bezug, durch dessen
+        Spektrum `WellenAntwort.uebertragung` teilt, (Zeitschritte,).
+        """
+        gitter, dt, luft = self.gitter, self.dt, self.luft
+        schritte = len(anregung)
+        c = luft.schallgeschwindigkeit_m_s
 
         courant = c * dt / gitter.h_m
         verlust = _verlust(gitter, courant)
         doppelt = self.doppelt
         if doppelt is None:
-            doppelt = _rundungsfehler(gitter, verlust, self.schritte) > RUNDUNG_MAX
+            doppelt = _rundungsfehler(gitter, verlust, schritte) > RUNDUNG_MAX
         art = np.float64 if doppelt else np.float32
         kreise = _Kreise(gitter, courant, dt, verlust, art)
         wandverlust = kreise.verlust
         alt, neu, rechne = _schrittfunktion(gitter, courant, wandverlust, art)
         schwinger = _schwingerfunktion(gitter, courant, dt, luft, wandverlust)
-        if multipol is None:
-            quell_zellen, quell_gewicht = gitter.gewichte(position_m)
-        else:
-            quell_zellen, quell_gewicht = gitter.multipolgewichte(position_m, multipol)
-        verlust = wandverlust[quell_zellen]
-        verlust = (1 + verlust) * gitter.volumen[quell_zellen]
         # Punktquelle: Quellterm 4*pi*S(t)*delta(x), S ist der Freifelddruck in 1 m Abstand
-        quell_faktor = 4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * quell_gewicht / verlust
-        quell_index = tuple(i + 1 for i in quell_zellen)
+        zellen, spalten, faktoren = [], [], []
+        for nr, (position_m, multipol) in enumerate(strahler):
+            if multipol is None:
+                index, gewicht = gitter.gewichte(position_m)
+            else:
+                index, gewicht = gitter.multipolgewichte(position_m, multipol)
+            nenner = (1 + wandverlust[index]) * gitter.volumen[index]
+            faktoren.append(4 * np.pi * (c * dt) ** 2 / np.prod(gitter.h_m) * gewicht / nenner)
+            zellen.append(np.ravel_multi_index([i + 1 for i in index], gitter.form + 2))
+            spalten.append(np.full(len(gewicht), nr))
+        quellzellen, zeilen = np.unique(np.concatenate(zellen), return_inverse=True)
+        einspeisung = csr_array(
+            (np.concatenate(faktoren), (zeilen, np.concatenate(spalten))),
+            shape=(len(quellzellen), len(strahler)),
+        )
+        je_schritt = np.ascontiguousarray(signale.T)
 
         gespeichert = anregung[:: self.jeder]
         # Wenige Zeilen (je Zeitpunkt eine) sind schneller beschrieben als viele Spalten
@@ -808,14 +841,14 @@ class _Wellenrechnung:
         )
         kerne = kerne or min(4, os.cpu_count() or 1)  # mehr bremst der Speicher
         with ThreadPoolExecutor(kerne) as pool:
-            for n in range(self.schritte):
+            for n in range(schritte):
                 if n % self.jeder == 0:
                     druck[n // self.jeder] = self.empfang @ neu.take(self.empfangszellen)
                 kreise.vor_schritt(pool, neu, alt)
                 rechne(pool, neu, alt)
                 kreise.nach_schritt(alt)
                 schwinger(neu, alt)
-                alt[quell_index] += quell_faktor * anregung[n]
+                alt.reshape(-1)[quellzellen] += einspeisung @ je_schritt[n]
                 alt, neu = neu, alt
         druck[:, self.fehlt] = np.nan
         return WellenAntwort(druck.T, gespeichert, dt * self.jeder, self.f_max_hz)
@@ -826,7 +859,9 @@ def schalldruck_wellen(
 ) -> np.ndarray:
     """Komplexer Schalldruck (Effektivwert, Pa), Form (P, F).
 
-    Je Quellenort eine FDTD-Rechnung je unabhaengigem Multipol: Kugel 1, Niere 2, hoechstens 9.
+    Je Quellenort ein Strahler je unabhaengigem Multipol: Kugel 1, Niere 2, hoechstens 9. Alle
+    rechnen gemeinsam in einem Lauf (`_gemeinsame_signale`); nur wenn ihre Signale dafuer zu lang
+    werden, bekommt jeder einen eigenen.
     optionen: siehe `wellenantwort`; mit luecken=True bekommen Punkte ausserhalb des Raums nan
     statt eines Fehlers.
     """
@@ -835,35 +870,15 @@ def schalldruck_wellen(
     f_max = optionen.setdefault("f_max_hz", 250.0)
     if np.any(f <= 0) or np.any(f > 1.13 * f_max):  # obere Grenze des hoechsten Terzbands
         raise ValueError("Frequenzen muessen zwischen 0 und f_max_hz liegen")
-    orte: dict[tuple, list[np.ndarray]] = {}
-    for q in quellen:
-        anteile, rest = multipolanteile(q, f)
-        pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
-        signal = 10 ** (pegel / 20) * frequenzgang(q.filter, f)
-        # Bezogen auf den hoechsten Pegel: Messrauschen in leisen Baendern stoert nicht
-        rest = np.max(rest * np.abs(signal)) / max(np.abs(signal).max(), 1e-300)
-        if rest > 0.1:
-            warnings.warn(
-                f"Richtcharakteristik ist zu fein fuer die FDTD, Rest bis {100 * rest:.0f} % "
-                "entfaellt",
-                stacklevel=2,
-            )
-        signal = signal * P_BEZUG_PA * np.exp(-2j * np.pi * f * q.verzoegerung_s)
-        signal = -signal if q.invertiert else signal
-        ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
-        summe = orte.setdefault(ort, [np.zeros(a.shape, dtype=complex) for a in anteile])
-        for s, a in zip(summe, anteile, strict=True):
-            s += a * signal
-
+    orte = _anteile_je_ort(quellen, f, warnen=True)
     kerne = optionen.pop("kerne", None)
     # Oberhalb von 2,5 * f_max_hz enthaelt der Puls praktisch nichts mehr (unter 1e-9), Spiegelungen
     # der Abtastung landen deshalb erst ausserhalb des ausgewerteten Bereichs
     rechnung = _Wellenrechnung(raum, punkte, abtastrate_hz=4 * f_max, **optionen)
-    k = 2 * np.pi * f / rechnung.luft.schallgeschwindigkeit_m_s
-    ergebnis = np.zeros((len(punkte), len(f)), dtype=complex)
+    c = rechnung.luft.schallgeschwindigkeit_m_s
+    strahler = []  # Ort, Grad, Multipol
     for ort, anteile in orte.items():
-        betrag = np.sqrt(sum(np.sum(np.abs(a) ** 2, axis=0) for a in anteile))
-        betrag = np.where(betrag > 0, betrag, 1.0)
+        betrag = _betrag([anteile])
         for grad, anteil in enumerate(anteile):
             # Wenige reelle Multipole, deren Mischung alle Frequenzen ergibt
             bezogen = anteil / betrag
@@ -871,11 +886,161 @@ def schalldruck_wellen(
                 np.hstack([bezogen.real, bezogen.imag]), full_matrices=False
             )
             for multipol in richtungen.T[staerke > MULTIPOL_MIN * np.sqrt(len(f))]:
-                antwort = rechnung.antwort(ort, multipol if grad else None, kerne)
-                mischung = multipol @ anteil if grad else anteil[0]
-                faktor = (1j / k) ** grad * mischung
-                ergebnis += antwort.uebertragung(f) * faktor
+                strahler.append((ort, grad, multipol if grad else np.ones(1)))
+
+    ergebnis = np.zeros((len(punkte), len(f)), dtype=complex)
+    laeufe = [(ort, multipol if grad else None) for ort, grad, multipol in strahler]
+    gemeinsam = _gemeinsame_signale(quellen, strahler, rechnung, f) if len(strahler) > 1 else None
+    if gemeinsam is not None:
+        signale, anregung, bezug = gemeinsam
+        antwort = rechnung.antwort_gemeinsam(laeufe, signale, anregung, kerne)
+        return antwort.uebertragung(f) * bezug
+    for (ort, grad, multipol), lauf in zip(strahler, laeufe, strict=True):
+        faktor = _fernfeld(grad, f, c) * (multipol @ orte[ort][grad])
+        ergebnis += rechnung.antwort(*lauf, kerne).uebertragung(f) * faktor
     return ergebnis
+
+
+def _fernfeld(grad: int, frequenz_hz: np.ndarray, c_m_s: float) -> np.ndarray:
+    """Staerke (j/k)^l eines Multipols, dessen Fernfeld so gross ist wie das der Punktquelle."""
+    return (1j * c_m_s / (2 * np.pi * frequenz_hz)) ** grad
+
+
+def _betrag(orte) -> np.ndarray:
+    """Effektivwert (F,) aller Anteile, 1 statt 0."""
+    betrag = np.sqrt(sum(np.sum(np.abs(a) ** 2, axis=0) for anteile in orte for a in anteile))
+    return np.where(betrag > 0, betrag, 1.0)
+
+
+def _anteile_je_ort(
+    quellen: Sequence[Quelle], f: np.ndarray, ohne=(), frueher_s: float = 0.0, warnen=False
+) -> dict[tuple, list[np.ndarray]]:
+    """Je Quellenort die `multipolanteile`, mal Signal der Quellen in Pa in 1 m Abstand.
+
+    ohne: Filter, die entfallen. frueher_s: Abzug von allen Verzoegerungen.
+    """
+    orte: dict[tuple, list[np.ndarray]] = {}
+    for q in quellen:
+        anteile, rest = multipolanteile(q, f)
+        pegel = terzwerte_bei(q.pegel_1m_db, f) + q.verstaerkung_db
+        signal = 10 ** (pegel / 20) * frequenzgang(_ohne(q.filter, ohne), f)
+        # Bezogen auf den hoechsten Pegel: Messrauschen in leisen Baendern stoert nicht
+        rest = np.max(rest * np.abs(signal)) / max(np.abs(signal).max(), 1e-300)
+        if warnen and rest > 0.1:
+            warnings.warn(
+                f"Richtcharakteristik ist zu fein fuer die FDTD, Rest bis {100 * rest:.0f} % "
+                "entfaellt",
+                stacklevel=3,
+            )
+        zeit_s = q.verzoegerung_s - frueher_s
+        signal = signal * P_BEZUG_PA * np.exp(-2j * np.pi * f * zeit_s)
+        signal = -signal if q.invertiert else signal
+        ort = tuple(np.asarray(q.position_m, dtype=float).tolist())
+        summe = orte.setdefault(ort, [np.zeros(a.shape, dtype=complex) for a in anteile])
+        for s, a in zip(summe, anteile, strict=True):
+            s += a * signal
+    return orte
+
+
+def _ohne(filter_: Sequence, entfernt: Sequence) -> list:
+    """`filter_` ohne die Filter in `entfernt`, je Vorkommen einmal."""
+    rest = list(filter_)
+    for eines in entfernt:
+        rest.remove(eines)
+    return rest
+
+
+def _gemeinsame_filter(quellen: Sequence[Quelle]) -> list:
+    gemeinsam = list(quellen[0].filter)
+    for q in quellen[1:]:
+        uebrig = list(q.filter)
+        behalten = []
+        for eines in gemeinsam:
+            if eines in uebrig:
+                uebrig.remove(eines)
+                behalten.append(eines)
+        gemeinsam = behalten
+    return gemeinsam
+
+
+def _gemeinsame_signale(quellen, strahler, rechnung: _Wellenrechnung, f: np.ndarray):
+    """Signale, mit denen alle Strahler in einem Lauf ihre Summe ergeben.
+
+    Jeder Strahler bekommt den Puls, gefiltert mit seinem Anteil an der Anlage: Pegel, Filter,
+    Verzoegerung und Richtwirkung. Was alle gemeinsam haben, wirkt erst auf das Ergebnis und macht
+    die Signale nicht laenger: gleiche Filter, die kleinste Verzoegerung und der Betrag ueber die
+    ganze Anlage. Der Pegel hat Knicke an den Terzmitten und keine Phase, darum klingen die Signale
+    vor und nach dem Puls nur langsam ab und muessen gekuerzt werden.
+
+    Ergebnis: Signale (Strahler, T), Puls (T,), Faktor (F,) fuer das Ergebnis; None, wenn einzelne
+    Laeufe schneller sind oder die gekuerzten Signale mehr als SIGNALFEHLER_MAX abweichen.
+    """
+    dt, f_max, c = rechnung.dt, rechnung.f_max_hz, rechnung.luft.schallgeschwindigkeit_m_s
+    filter_ = _gemeinsame_filter(quellen)
+    zeiten = [q.verzoegerung_s for q in quellen]
+    frueheste, spanne = min(zeiten), max(zeiten) - min(zeiten)
+
+    # Signale mit Vorlauf und viel Platz dahinter, periodisch
+    vorlauf = int(np.ceil(VORLAUF_S[-1] / dt))
+    laenge = next_fast_len(int(np.ceil((4 + spanne) / dt)), real=True)
+    puls = rfft(rechnung.puls(laenge, vorlauf))
+    raster = rfftfreq(laenge, dt)
+    belegt = np.flatnonzero((raster > 0) & (raster < 2.5 * f_max))
+    raster = raster[belegt]
+    orte = _anteile_je_ort(quellen, raster, filter_, frueheste)
+    betrag = _betrag(orte.values())
+    # Spektrum des Pulses mal Fernfeld je Grad, der Anteil je Strahler ist hoechstens etwa 1
+    traeger = np.array([puls[belegt] * _fernfeld(grad, raster, c) for grad in range(3)])
+    grade = np.array([grad for _, grad, _ in strahler])
+    soll = np.array([m @ orte[ort][grad] for ort, grad, m in strahler]) / betrag
+    spektrum = np.zeros((len(strahler), len(puls)), dtype=complex)
+    spektrum[:, belegt] = soll * traeger[grade]
+    # Der Puls steigt mit f^2: Nur beim Quadrupol bleibt bei 0 Hz ein Gleichanteil
+    spektrum[grade == 2, 0] = spektrum[grade == 2, 1].real
+    signale = irfft(spektrum, laenge)
+
+    pruefe = (raster >= max(f.min(), 17.0)) & (raster <= f.max())
+    if not pruefe.any():
+        pruefe = np.arange(len(raster)) == np.argmin(np.abs(raster - f.max()))
+    mitte = vorlauf + 1.5 / (f_max / 2) / dt
+    zeit_s = (np.arange(laenge) - mitte) * dt
+    einzeln = len(strahler) * rechnung.schritte
+    laengen = sorted(((v, n) for v in VORLAUF_S for n in NACHLAUF_S), key=sum)
+    for vor_s, nach_s in laengen:
+        beginn = vorlauf - int(vor_s / dt)
+        ende = int(np.ceil(mitte + (spanne + nach_s) / dt))
+        schritte = rechnung.schritte + ende - beginn
+        if schritte >= einzeln:
+            continue
+        # Raender als cos^2 ueber ein Drittel der Laenge
+        flanke = np.minimum((zeit_s + vor_s) * 3 / vor_s, (spanne + nach_s - zeit_s) * 3 / nach_s)
+        fenster = np.sin(np.pi / 2 * np.clip(flanke, 0, 1)) ** 2
+        fenster[:beginn] = 0
+        kurz = _ohne_ueberdruck(signale * fenster, fenster, zeit_s, grade)
+        ist = rfft(kurz)[:, belegt[pruefe]] / traeger[grade][:, pruefe]
+        fehler = np.sqrt(np.sum(np.abs(ist - soll[:, pruefe]) ** 2, axis=0))
+        if fehler.max() <= SIGNALFEHLER_MAX:
+            bezug = _betrag(_anteile_je_ort(quellen, f, filter_, frueheste).values())
+            bezug = bezug * frequenzgang(filter_, f) * np.exp(-2j * np.pi * f * frueheste)
+            aus = np.zeros((len(strahler), schritte))
+            stueck = kurz[:, beginn : beginn + schritte]
+            aus[:, : stueck.shape[1]] = stueck
+            return aus, rechnung.puls(schritte, vorlauf - beginn), bezug
+    return None
+
+
+def _ohne_ueberdruck(signale, fenster, zeit_s, grade) -> np.ndarray:
+    """Gleicht aus, was das Kuerzen an Gleichanteil hinterlaesst.
+
+    Der Druck im Raum folgt dem zweifachen Zeitintegral der Punktquelle, darum muessen ihr Mittel
+    und ihr erstes Moment 0 sein; beim Dipol genuegt das Mittel.
+    """
+    for grad, anzahl in ((0, 2), (1, 1)):
+        potenzen = zeit_s ** np.arange(anzahl)[:, None]
+        momente = signale[grade == grad] @ potenzen.T
+        ausgleich = np.linalg.solve((potenzen * fenster) @ potenzen.T, momente.T)
+        signale[grade == grad] -= ausgleich.T @ (potenzen * fenster)
+    return signale
 
 
 def terzpegel_wellen(quellen: Sequence[Quelle], punkte_m, raum: Raum, **optionen) -> np.ndarray:

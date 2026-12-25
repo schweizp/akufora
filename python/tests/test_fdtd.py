@@ -6,10 +6,12 @@ from itertools import product
 import numpy as np
 import pytest
 
+from raumakustik import fdtd
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
 from raumakustik.fdtd import (
     Gitter,
+    _gemeinsame_filter,
     _multipole,
     _naechste_flaeche,
     absorption_diffus,
@@ -21,6 +23,7 @@ from raumakustik.fdtd import (
     wandadmittanz,
     wellenantwort,
 )
+from raumakustik.filter import Glocke, Hochpass, TerzEQ, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
 from raumakustik.luft import Luft
 
@@ -454,6 +457,83 @@ def test_niere_gegen_monopolpaar():
     dipol = 1j * C / (2 * np.pi * f) * (hinten - vorn) / (2 * d)
     soll = (mitte + dipol) / 2
     assert np.max(np.abs(ist - soll)) < 0.03 * np.max(np.abs(soll))
+
+
+ZACKIG = tuple(90 + 6 * np.sin(np.arange(28) * 1.7))
+BASS = tuple(np.interp(np.arange(28), [0, 2, 8, 12, 27], [70, 92, 94, 80, 20]))
+ENTZERRUNG = TerzEQ(tuple(3 * np.sin(np.arange(28) * 0.9)))
+WEICHE = (Hochpass(30, 4), Tiefpass(90, 4))
+ANLAGEN = {
+    "gleiche Nieren": (
+        [
+            Quelle((1, 1, 2), ZACKIG, 30, richtcharakteristik=niere),
+            Quelle((1, 4, 2), ZACKIG, -30, richtcharakteristik=niere, verzoegerung_s=0.02),
+        ],
+        1e-3,
+    ),
+    "Gradient": (
+        [Quelle((1, 2, 1), BASS, invertiert=True), Quelle((2, 2, 1), BASS, verzoegerung_s=0.003)],
+        1e-3,
+    ),
+    "Weiche": (
+        [
+            Quelle((1, 3, 1), BASS, filter=WEICHE),
+            Quelle((1, 1, 2), ZACKIG, filter=(Hochpass(90, 4), Glocke(125, -6, 4))),
+            Quelle((1, 4, 2), ZACKIG, filter=(Hochpass(90, 4),)),
+        ],
+        0.02,
+    ),
+    "Terz-EQ": ([Quelle((1, 1, 2), filter=ENTZERRUNG), Quelle((1, 4, 2))], 0.02),
+}
+
+
+@pytest.mark.parametrize("name", ANLAGEN)
+def test_gemeinsamer_lauf_gleicht_einzelnen(monkeypatch, name):
+    quellen, grenze = ANLAGEN[name]
+    raum = quader(7, 5, 3, Material("", 0.4))
+    punkte = [[5.2, 1.3, 1.2], [4.1, 3.9, 1.6], [6.3, 2.2, 0.8]]
+    f = np.arange(20, 141, 1.0)
+    # Laenger als die Nachhallzeit: Wo ein Lauf endet, darf keine Rolle spielen
+    option = {"f_max_hz": 125, "dauer_s": 1.5}
+    laeufe = []
+    antwort = fdtd._Wellenrechnung.antwort_gemeinsam
+    monkeypatch.setattr(
+        fdtd._Wellenrechnung,
+        "antwort_gemeinsam",
+        lambda self, strahler, *r: laeufe.append(len(strahler)) or antwort(self, strahler, *r),
+    )
+    gemeinsam = schalldruck_wellen(quellen, punkte, f, raum, **option)
+    assert len(laeufe) == 1 and laeufe[0] >= len(quellen)
+    monkeypatch.setattr(fdtd, "SIGNALFEHLER_MAX", -1)
+    einzeln = schalldruck_wellen(quellen, punkte, f, raum, **option)
+    assert len(laeufe) == 1 + laeufe[0]
+    fehler = np.linalg.norm(gemeinsam - einzeln, axis=0) / np.linalg.norm(einzeln, axis=0)
+    assert fehler.max() < grenze
+
+
+def test_zu_lange_signale_rechnen_einzeln():
+    # Richtwirkung mit Sprung ueber der Frequenz: Das Signal klingt nur mit 1/t ab
+    def sprung(richtung, frequenz_hz):
+        return np.where(frequenz_hz < 80, 1.0, 0.1) * np.ones((len(richtung), 1))
+
+    quellen = [Quelle((1, 1, 1), richtcharakteristik=sprung), Quelle((2, 3, 1))]
+    raum = quader(5, 4, 3, Material("", 0.5))
+    rechnung = fdtd._Wellenrechnung(raum, [[3, 2, 1]], 3.0, 125)
+    strahler = [(q.position_m, 0, np.ones(1)) for q in quellen]
+    f = np.arange(20, 125, 1.0)
+    assert fdtd._gemeinsame_signale(quellen, strahler, rechnung, f) is None
+    glatt = [replace(q, richtcharakteristik=niere) for q in quellen]
+    assert fdtd._gemeinsame_signale(glatt, strahler, rechnung, f) is not None
+    # Lohnt sich nicht: Verzoegerung laenger als ein zweiter Lauf
+    spaet = [glatt[0], replace(glatt[1], verzoegerung_s=3.0)]
+    assert fdtd._gemeinsame_signale(spaet, strahler, rechnung, f) is None
+
+
+def test_gemeinsame_filter():
+    a, b, c = Hochpass(30), Tiefpass(90), Glocke(60, 3)
+    quellen = [Quelle((0, 0, 0), filter=f) for f in ((a, b, a), (a, c, a), (c, a))]
+    assert _gemeinsame_filter(quellen[:2]) == [a, a]
+    assert _gemeinsame_filter(quellen) == [a]
 
 
 @pytest.mark.parametrize(
