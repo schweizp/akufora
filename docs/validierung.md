@@ -1,6 +1,6 @@
 # Validierung mit gemessenen Räumen
 
-Stand: 24.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
+Stand: 25.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
 unter `python/tests`.
 
 ## Räume aus BRAS
@@ -293,6 +293,45 @@ Tabellenwerte. Median des Fehlers je Zustand und Terz:
 - **Grenzen:** ein kleiner Raum; Temperatur und Feuchte sind angenommen, ebenso der Streugrad (Vorgabe 0,05
   für glatte Flächen). Bei 50 Hz ist die Messung mit allen Elementen offen (1,57 s) länger als geschlossen
   (0,88 s); solche Werte bildet kein Absorptionsgrad ab.
+
+### Vergleich mit ODEON und TREBLE: Nikolauskapelle Aachen
+
+Die [Nikolauskapelle](https://zenodo.org/records/23312556) am Aachener Dom (3.050 m³, 4,5 s Nachhall,
+M. Zerwas und S. Kayku, CC BY 4.0) ist an 45 Kombinationen aus Quelle und Platz vermessen und mit ODEON
+und TREBLE gerechnet. S1 steht im Hauptraum, S2 im Chor, S3 auf der Empore. Das 3D-Modell ist nicht
+öffentlich. `validierung/nikolauskapelle.py` baut die Kapelle deshalb nach: Grundriss aus dem
+[DAGA-Beitrag](https://doi.org/10.71568/DAGA2026.137) der Autoren, Höhe aus dem Volumen, ebene Decken statt
+Gewölbe. Die Oberfläche ist mit 1.829 m² 5 % kleiner als im Modell der Autoren (1.933 m²), beim Glas fehlen
+17 %. Alle drei Programme rechnen mit denselben Absorptions- und Streugraden.
+
+Mittlerer Betrag der Abweichung von der Messung je Weg, Oktaven 125 Hz bis 4 kHz, 20.000 Strahlen:
+
+| Programm | T30 | EDT | C80 | D50 |
+| --- | --- | --- | --- | --- |
+| Dieses Projekt | 4,3 % | 7,1 % | 1,4 dB | 0,05 |
+| ODEON | 5,1 % | 6,4 % | 1,4 dB | 0,06 |
+| TREBLE | 3,5 % | 7,5 % | 1,6 dB | 0,05 |
+
+Mittel je Quelle bei 1 kHz:
+
+| Größe | Quelle | Messung | Dieses Projekt | ODEON | TREBLE |
+| --- | --- | --- | --- | --- | --- |
+| T30 | S1 / S2 / S3 | 4,42 / 4,49 / 4,61 s | 4,29 / 4,28 / 4,29 s | 4,44 / 4,41 / 4,45 s | 4,42 / 4,42 / 4,41 s |
+| EDT | S1 / S2 / S3 | 3,97 / 3,89 / 4,79 s | 3,98 / 3,89 / 4,57 s | 4,15 / 4,03 / 4,59 s | 4,13 / 4,07 / 4,61 s |
+| C80 | S1 / S2 / S3 | −2,8 / −4,6 / −11,6 dB | −2,9 / −3,8 / −11,5 dB | −2,1 / −3,6 / −10,4 dB | −3,1 / −4,0 / −9,4 dB |
+| G | S1 / S2 / S3 | nicht veröffentlicht | 17,1 / 16,8 / 14,5 dB | 16,7 / 16,2 / 14,4 dB | 15,9 / 15,5 / 13,7 dB |
+
+- **Der Nachhall ist keine unabhängige Prüfung:** Die Autoren haben die Absorptionsgrade in ODEON an T30 und
+  EDT angepasst. Er zeigt nur, dass unser Verfahren mit denselben Werten zum selben Ergebnis kommt.
+- **C80 erreicht das Ziel von 1 dB je Weg nicht**, auch nicht mit den beiden anderen Programmen.
+- **Bei 63 Hz** ist der Nachhall 13 bis 20 % zu kurz. ODEON liegt ähnlich. Dieser Absorptionsgrad wurde nicht
+  angepasst, und so tief gilt die geometrische Rechnung ohnehin nicht; die FDTD ist hier nicht gerechnet.
+- **Der Vergleich hat einen Fehler aufgedeckt:** Ist der Direktschall verdeckt, begannen die Kennwerte erst mit
+  der ersten Reflexion, bei S3 nach 64 bis 96 ms. Gemessen kommt der über die Brüstung gebeugte Schall
+  schon nach 30 bis 43 ms an, 0 bis 9 ms nach der Laufzeit auf der Luftlinie. C80 lag dadurch bei S3 rund
+  4 dB zu hoch. Seitdem beginnt die Auswertung bei verdeckten Plätzen mit der Laufzeit auf der Luftlinie.
+  Die Energie des gebeugten Schalls selbst fehlt weiterhin. Liegt eine große Wand dazwischen, ist der
+  Umweg länger und der Beginn entsprechend zu früh. In den drei BRAS-Räumen ist kein Direktschall verdeckt.
 
 ### Breitband-Impulsantwort in CR2
 
@@ -687,6 +726,9 @@ Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien
 
 Die Arni-Messungen lädt `python validierung/arni_laden.py` selbst (210 Impulsantworten, rund 90 MB, 5 Minuten).
 Der Vergleich `python validierung/arni.py` dauert rund 17 Minuten.
+
+Die Daten der Nikolauskapelle (270 MB) lädt `python validierung/nikolauskapelle.py laden`; der Vergleich
+`python validierung/nikolauskapelle.py` dauert gut eine Minute.
 
 Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 
