@@ -318,7 +318,7 @@ Mittel je Quelle bei 1 kHz:
 | --- | --- | --- | --- | --- | --- |
 | T30 | S1 / S2 / S3 | 4,42 / 4,49 / 4,61 s | 4,29 / 4,28 / 4,29 s | 4,44 / 4,41 / 4,45 s | 4,42 / 4,42 / 4,41 s |
 | EDT | S1 / S2 / S3 | 3,97 / 3,89 / 4,79 s | 3,98 / 3,89 / 4,55 s | 4,15 / 4,03 / 4,59 s | 4,13 / 4,07 / 4,61 s |
-| C80 | S1 / S2 / S3 | −2,8 / −4,6 / −11,6 dB | −2,9 / −3,8 / −10,8 dB | −2,1 / −3,6 / −10,4 dB | −3,1 / −4,0 / −9,4 dB |
+| C80 | S1 / S2 / S3 | −2,8 / −4,6 / −11,6 dB | −2,9 / −3,9 / −10,8 dB | −2,1 / −3,6 / −10,4 dB | −3,1 / −4,0 / −9,4 dB |
 | G | S1 / S2 / S3 | nicht veröffentlicht | 17,1 / 16,8 / 14,5 dB | 16,7 / 16,2 / 14,4 dB | 15,9 / 15,5 / 13,7 dB |
 
 - **Der Nachhall ist keine unabhängige Prüfung:** Die Autoren haben die Absorptionsgrade in ODEON an T30 und
@@ -629,9 +629,16 @@ RS6 ein Quader mit 0,72 m Kantenlänge und 4,14 m Breite. Nur Kombinationen ohne
 - **Dünn oder dick:** Zwei Kanten wirken getrennt, wenn ihr Abstand größer ist als etwa ein Sechstel der
   Wellenlänge; darunter rechnet das Programm sie als eine. Dieser Übergang ist an RS5 und RS6 abgeglichen, dort
   aber unkritisch: Ab 400 Hz ändern der doppelte und der vierfache Wert die Mittel um höchstens 0,5 dB.
+- **Schattengrenze:** Auch knapp außerhalb des Schattens kommt gebeugter Schall zum Direktschall, phasenrichtig
+  und bis zu einem Umweg von einer Wellenlänge, höchstens 1 m. Ohne ihn sprang der Direktschall an der Grenze um 5 bis
+  8 dB. Jetzt ist er dort rund 3 bis 8 dB leiser als ohne Hindernis und ändert sich an drei Wänden (2 cm, 30 cm und
+  2 m dick) um höchstens 1 dB je 2 cm. Weiter oben schwankt er um 1 bis 2 dB, im Einzelfall 3 dB. Liegt die Quelle nur
+  wenige Zentimeter über einer harten Oberseite, bleibt dicht darüber ein Sprung von 3 bis 5 dB.
+  In CR3 und CR4 ändert das den Direktschall um höchstens 0,8 dB, in CR2 gar nicht; die Tabellen oben
+  entstanden noch ohne diesen Anteil.
+- **Reflexionen** enden weiterhin hart am Rand ihrer Fläche.
 - **Es fehlen** gebeugte Reflexionen, runde Säulen und Wege über mehr als zwei Kanten. Schallschluckende
-  Flächen rechnet die Beugung als hart, der Schatten ist dort also etwas zu laut. An sichtbaren Plätzen
-  fehlt der Einfluss naher Kanten; direkt an der Schattengrenze springt der Pegel deshalb um rund 6 dB.
+  Flächen rechnet die Beugung als hart, der Schatten ist dort also etwas zu laut.
 - **Aufwand:** rund 1 s je Quelle bei 2.000 Plätzen in der [Nikolauskapelle](#vergleich-mit-odeon-und-treble-nikolauskapelle-aachen).
 
 ### Gegenrechnung mit pyroomacoustics

@@ -10,8 +10,12 @@ from raumakustik.direktschall import Quelle, terzpegel
 from raumakustik.geometrie import Material, Polygon, Raum, quader
 from raumakustik.laufzeit import ankunftszeiten_s
 from raumakustik.luft import Luft
-from raumakustik.raytracing import energie_zeit_kurve
-from raumakustik.spiegelquellen import reflektogramm, schalldruck_mit_reflexionen
+from raumakustik.raytracing import _spiegelenergie, energie_zeit_kurve
+from raumakustik.spiegelquellen import (
+    reflektogramm,
+    schalldruck_mit_reflexionen,
+    terzpegel_mit_reflexionen,
+)
 
 HART = Material("", 0.0)
 K = np.array([2.0, 10.0, 60.0])  # Wellenzahlen, rund 110 Hz, 550 Hz und 3,3 kHz
@@ -129,3 +133,25 @@ def test_ray_tracing_enthaelt_die_beugung():
     schritt = int(wege[0].zeit_s / kurve.aufloesung_s)
     pegel = 10 * np.log10(kurve.energie_pa2[0, schritt] / 4e-10)
     np.testing.assert_allclose(pegel, wege[0].pegel_db, atol=0.2)
+
+
+@pytest.mark.parametrize("dicke", [0.02, 0.3, 2.0])
+@pytest.mark.parametrize("hoehe", [-0.5, 0.3, 1.0])
+def test_stetig_ueber_die_schattengrenze(dicke, hoehe):
+    raum = block((-dicke / 2, dicke / 2), (-200, 200), (-200, 0))
+    z = np.arange(-2, 3, 0.02) + 0.0033
+    punkte = np.column_stack([np.full(len(z), 4.0), np.zeros(len(z)), z])
+    q = Quelle((-4, 0, hoehe))
+    ohne_wand = terzpegel([q], punkte)
+    mit_wand = terzpegel_mit_reflexionen([q], punkte, raum, 0) - ohne_wand
+    sicht = np.isfinite(ankunftszeiten_s([q], punkte, raum)[:, 0])
+    assert 0 < sicht.argmax() < len(z) and np.all(np.diff(sicht.astype(int)) >= 0)
+    # Vorher sprang der Pegel an der Grenze um 5 bis 8 dB
+    assert np.abs(np.diff(mit_wand[:, 5:27], axis=0)).max() < 1.0
+    assert np.all((mit_wand[sicht.argmax(), 14:27] > -8) & (mit_wand[sicht.argmax(), 14:27] < -2.5))
+    # Hoeher schwankt er wie an jeder Kante um rund 1 dB, dann bleibt der Direktschall allein
+    np.testing.assert_allclose(mit_wand[-1, 14:], 0, atol=1.5)
+    np.testing.assert_allclose(mit_wand[-1, 23:], 0, atol=0.05)
+    # Das Ray Tracing rechnet Direktschall und Beugung ebenso phasenrichtig zusammen
+    energie = sum(e for e, _, _ in _spiegelenergie([q], punkte, raum, 0, Luft()))
+    np.testing.assert_allclose(10 * np.log10(energie / 4e-10), mit_wand + ohne_wand, atol=1e-6)
