@@ -359,14 +359,28 @@ Datenbanken (Materialien, Lautsprecher) getrennt lizenzieren, z. B. unter CC BY 
 
 Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Oberfläche darauf aufbaut. Jede Stufe bekommt automatisierte Regressionstests.
 
-| Referenz | Inhalt | Zweck |
-| --- | --- | --- |
-| Analytische Fälle | Quaderraum mit Spiegelquellen, Sabine/Eyring, einzelne Reflexion an unendlicher Platte | Unit-Tests der Kernalgorithmen |
-| [BRAS](https://depositonce.tu-berlin.de/items/38410727-febb-4769-8002-9c710ba393c4) (TU Berlin, RWTH Aachen) | Referenzszenen für Reflexion, Streuung, Beugung mit gemessenen Impulsantworten; dazu vier komplexe Räume mit höherer Messunsicherheit | Hauptvalidierung, frei lizenziert |
-| [GRAP](https://depositonce.tu-berlin.de/items/version/155) | 35 virtuelle Raummodelle, teils realen Sälen nachempfunden, mit Impulsantworten und Hörtestdaten | Plausibilität und Wahrnehmung; Lizenz CC BY-NC-SA beachten |
-| Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen |
-| Eigene Messung | ein realer Saal, Impulsantworten nach ISO 3382 (z. B. mit REW, Sweep-Messung) | Abnahmetest der ersten Version |
-| Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme |
+| Referenz | Inhalt | Zweck | Lizenz und Ablage |
+| --- | --- | --- | --- |
+| Analytische Fälle | Quaderraum mit Spiegelquellen, Sabine/Eyring, einzelne Reflexion an unendlicher Platte | Unit-Tests der Kernalgorithmen | eigener Code, im Repository |
+| [BRAS](https://depositonce.tu-berlin.de/items/38410727-febb-4769-8002-9c710ba393c4) (TU Berlin, RWTH Aachen) | Referenzszenen für Reflexion, Streuung und Beugung; Kleiner Saal Konzerthaus Berlin (2.350 m³) und Audimax TU Berlin (8.650 m³) mit Messung, 3D-Modell und Materialien (Absorption und Streugrad in Terzen 20 Hz–20 kHz); Quellen Dodekaeder, Genelec 8020 und QSC K8 | Hauptvalidierung der geometrischen Verfahren, alle Kennwerte nach ISO 3382-1 | CC BY-SA 4.0: darf ins Repository, geänderte Daten wieder unter CC BY-SA |
+| [Nikolauskapelle Aachener Dom](https://zenodo.org/records/23312556) (FH Aachen) | Rund 3.050 m³, T ≈ 4,6 s; 46 Impulsantworten, Kennwerte in 29 Terzen, Sprachverständlichkeit, Positionen, kalibrierter Materialsatz inkl. besetztem Publikum, Vergleichsrechnungen mit ODEON und TREBLE; ohne 3D-Modell | Vergleich Messung – kommerzielle Simulation – eigene Simulation; STI; Abklingen im Bass (63–500 Hz) | CC BY 4.0: Repository |
+| [TH Köln SRIR-Datenbank](https://zenodo.org/records/5031335) | Audiolab, Classroom, Audimax; Lautsprecher als Quelle; 3D-Modelle, keine Materialien | Direktschall und frühe Reflexionen einer Lautsprecherquelle | CC BY 4.0: Repository (Auswahl, Gesamtumfang 24 GB) |
+| [ISOBEL Sound Field Dataset](https://zenodo.org/record/4501339) | 4 kleine Rechteckräume, Raster 32 × 32 auf 4 Höhen, 23.174 Impulsantworten, tieffrequente Quellen | Wellenbasierter Teil bis 250 Hz: Modenmuster und Pegelverteilung | CC BY 4.0: Download-Skript (39 GB) |
+| Ergänzende Raum-Messungen | [Arvedi-Auditorium Cremona](https://zenodo.org/records/20098848), [Konzerthaus Detmold](https://zenodo.org/records/4007388), [BUT ReverbDB](https://speech.fit.vut.cz/software/but-speech-fit-reverb-database) (Hörsäle, nur bis 8 kHz), [Arni](https://zenodo.org/records/6985104) (variable Absorption), [dEchorate](https://zenodo.org/records/6576203) (annotierte Echos) | Ortsverteilung der Kennwerte, Wirkung von Absorptionsänderungen, Spiegelquellen | CC BY 4.0: Repository oder Download-Skript |
+| [C4DM Octagon und Great Hall](https://isophonics.net/content/room-impulse-response-data-set.html) (Queen Mary London) | Octagon rund 9.500 m³; je 169 Impulsantworten auf einem Raster | Stichprobe nahe dem größten betreuten Saal | CC BY-NC-SA: nur lokal |
+| [GRAP](https://depositonce.tu-berlin.de/items/version/155) | 35 virtuelle Raummodelle mit Impulsantworten und Hörtestdaten | Plausibilität und Wahrnehmung | CC BY-NC-SA: nur lokal |
+| Lautsprecher-Richtcharakteristiken | [Aalto-Datensatz](https://zenodo.org/records/10255555) (Genelec 8030B, 8331A, Kugelstrahler), [Genelec 8030C](https://zenodo.org/records/21486919), QSC K8 aus BRAS | SOFA-Import, Interpolation, Direktschall einer PA-nahen Box | CC BY 4.0 bzw. CC BY-SA 4.0: Repository |
+| Herstellerdaten | CLF-Dateien und Datenblätter von PA-Lautsprechern, Line-Array-Elementen und Subwoofern; Materialdaten von Herstellern | CLF-Import, PA-typische Richtcharakteristiken, realistische Materialien | nur lokal in `daten/hersteller/`, nie im Repository |
+| Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen | Ergebnisse lokal |
+| Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme | – |
+
+Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validierung stützt sich auf veröffentlichte Messdaten.
+
+- **Ablage:** Große Datensätze werden nicht eingecheckt, sondern per Download-Skript in einen lokalen Datenordner geladen (`$RAUMAKUSTIK_DATEN/referenzdaten/`). Kleine Auszüge unter CC BY, CC BY-SA oder MIT dürfen mit Quellenangabe ins Repository. Daten mit Lizenz „nicht kommerziell“ und Herstellerdaten bleiben ausschließlich lokal.
+- **Tests:** Tests mit nur lokal verfügbaren Daten (Herstellerdaten, nicht-kommerzielle Datensätze) überspringen sich, wenn die Daten fehlen. Die automatischen Builds laufen nur mit Daten, die mitverteilt werden dürfen.
+- **Erfolgskriterium:** Abweichungen im Bereich der hörbaren Unterschiede (JND) bzw. im Streubereich des BRAS-Round-Robins, nicht exakte Gleichheit. Die Autoren von BRAS empfehlen die realen Räume wegen höherer Messunsicherheit nicht als direkte Referenz.
+- **Kalibrierte Materialien:** Bei BRAS und der Nikolauskapelle sind die Materialwerte an die Messung angepasst. Sie prüfen das Rechenverfahren, nicht die Materialvorhersage; ein Kennwert, auf den kalibriert wurde, ist keine unabhängige Prüfung.
+- **Lücke:** Für Säle über 10.000 m³ gibt es keinen offenen Datensatz mit Messung, Geometrie und Materialien. Dort wird mit Kennwertvergleichen an Messungen ohne Modell gearbeitet, das Modell entsteht aus Plänen oder Abmessungen.
 
 ## Abkürzungen, Formelzeichen und Kennwerte
 

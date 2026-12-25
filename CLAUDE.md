@@ -80,7 +80,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 **Offen:**
 
 - C++-Kern: bisher nur `cpp/src/statistik.cpp` (Sabine, Eyring, Schröder-Frequenz).
-- CLF-Import (Formatbeschreibung fehlt), eigene Messung nach ISO 3382,
+- CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche, Web-Plattform, GPU.
@@ -138,6 +138,12 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
 
 ## Validierung
 
-Referenzen: analytische Fälle, BRAS (TU Berlin/RWTH Aachen, frei lizenziert), GRAP (CC BY-NC-SA,
-nur für Tests), Vergleichsrechnungen, eine eigene Messung nach ISO 3382, Praxistest durch das
-Technikerteam. Zielgenauigkeit: T30 innerhalb 5 %, C80 innerhalb 1 dB, STI innerhalb 0,03.
+Referenzen: analytische Fälle, BRAS (TU Berlin/RWTH Aachen, CC BY-SA), weitere veröffentlichte
+Messdaten (Liste mit Lizenz und Ablage im Pflichtenheft, Abschnitt „Validierung und Referenzdaten“),
+Vergleichsrechnungen, Praxistest durch das Technikerteam. Eigene Messungen sind vorerst nicht
+vorgesehen, es fehlt die Messausrüstung. Zielgenauigkeit: T30 innerhalb 5 %, C80 innerhalb 1 dB, STI
+innerhalb 0,03.
+
+Große Datensätze per Download-Skript nach `$RAUMAKUSTIK_DATEN/referenzdaten/`, nicht ins Repository.
+Daten mit Lizenz „nicht kommerziell“ (GRAP, C4DM) bleiben nur lokal. Ein Kennwert, auf den die
+Materialien kalibriert wurden, ist keine unabhängige Prüfung.
