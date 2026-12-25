@@ -125,7 +125,8 @@ zurückgerechnet. Eine richtige Wellenrechnung muss mit ihnen länger nachhallen
 der Messung.
 
 - CR2 taugt deshalb nicht als Nachweis für die Nachhallzeit im Bass, weder für noch gegen die FDTD.
-  Dafür braucht es eine eigene Messung mit unabhängig bestimmten Absorptionsgraden.
+  Dafür braucht es Messdaten mit unabhängig bestimmten Absorptionsgraden oder denselben Raum in
+  mehreren Zuständen.
 - Absorptionsgrade, die mit Sabine oder Eyring aus einer gemessenen Nachhallzeit stammen, sind für die
   Wellenrechnung im Bass zu niedrig.
 
@@ -217,6 +218,43 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 
 Modell und Positionen bleiben unverändert wie von BRAS angegeben, sonst wäre der Vergleich nicht
 mehr unabhängig.
+
+### Welche Eingangsdaten im Bass zählen
+
+`validierung/bass_eingangsdaten.py` ändert jede Angabe einzeln und vergleicht mit der unveränderten Rechnung:
+in CR2 („fitted“, 50 bis 160 Hz) und in einem gerechneten Saal mit 1.500 m³, Bühne und Rang (50 bis
+125 Hz). Je 2 Quellen und 5 Mikrofone, FDTD mit 12 Punkten je Wellenlänge. T20 ist über die Positionen
+gemittelt, der Terzpegel gilt je Position; angegeben sind Effektivwerte über die Terzen.
+
+| Änderung | T20 in CR2 | T20 im Saal | Pegel in CR2 | Pegel im Saal |
+| --- | --- | --- | --- | --- |
+| Rechenrauschen (Gitter 1 % feiner) | 0,9 % | 0,5 % | 0,2 dB | 0,05 dB |
+| alle Absorptionsgrade +30 % | **24 %** | **25 %** | 1,1 dB | 1,6 dB |
+| wichtigstes Material +30 % (Beton bzw. Holz) | 11 % | 18 % | 0,5 dB | 1,2 dB |
+| gleiche Absorption, überall gleich verteilt | 5 % | 5 % | 0,3 dB | 0,4 dB |
+| ein Raummaß +1 % | 4 bis 7 % | 5 bis 6 % | 0,5 bis 0,7 dB | 0,4 bis 0,6 dB |
+| Luft 3 °C wärmer | 2 % | 2 % | 0,4 dB | 0,2 dB |
+| Quelle 10 cm verschoben | 1 % | 0,5 bis 1,4 % | **0,6 bis 0,9 dB** | 0,3 bis 0,4 dB |
+| Mikrofone 10 cm waagrecht / in der Höhe | 0,4 / 1,5 % | 0,9 / 1,5 % | 0,4 / **1,0 dB** | 0,2 / 0,4 dB |
+| Mikrofone 25 cm waagrecht / in der Höhe | 1,1 / 3,9 % | 1,9 / 3,3 % | 1,1 / **2,4 dB** | 0,6 / 0,9 dB |
+| Decke schwingt mit (Annahme: 20 kg/m², 30 Hz) | 4 % | – | 1,1 dB | – |
+
+- **Die Nachhallzeit bestimmt fast allein die Absorption.** Um das Ziel von 5 % zu treffen, muss die
+  gesamte Absorption auf rund 6 % stimmen. So genau sind Tabellenwerte im Bass nicht zu erwarten: Schon
+  die beiden Materialsätze von BRAS unterscheiden sich in CR2 bei 50 bis 125 Hz um rund den Faktor 2.
+- **Das erklärt den Fehler in CR2:** Mit 30 % mehr Absorption wechselt T20 von im Mittel 21 % zu lang auf 7 %
+  zu kurz, und bei jeder Terz bleibt der Fehler unter 13 %. Keine andere einzelne Angabe bringt T20 auch
+  nur in die Nähe der Messung.
+- **Die Pegelverteilung im Raum hängt an den Positionen.** Der Fehler gegenüber der Messung (2,3 dB) bleibt
+  bei jeder Absorption gleich. Am meisten ändert sich, wenn die Quelle 10 cm in x-Richtung wandert (2,0 dB,
+  Korrelation 0,78 statt 0,63). Das zeigt die Größenordnung, nicht den wahren Ort: Bei so vielen Fällen kann
+  einer auch zufällig besser passen. Das Versetzen von MP2 um 25 cm bringt wenig (2,25 dB).
+- **Grenzen:** Einzeln geprüft, nicht in Kombination. Zwei Räume, und der Saal ist nur gerechnet. Seine
+  Materialien sind Annahmen.
+
+Was bei einer Messung deshalb genau aufzunehmen ist, steht in [Einen Saal messen](messung.md). Eigene
+Messungen sind vorerst nicht vorgesehen. Dieselbe Rangfolge gilt aber für die Auswahl veröffentlichter
+Daten: Positionen, Maße und Angaben zu den Oberflächen müssen dabei sein.
 
 ### Breitband-Impulsantwort in CR2
 
