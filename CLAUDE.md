@@ -74,13 +74,13 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank.
 - **Ergebnisse:** Karten, Schnittebenen, Diagramme, 3D-Ansicht, Variantenvergleich, Report (deutsch und
   englisch), Export als CSV, WAV, SOFA und glTF; alles über `Projekt` und die Projektdatei.
-- **Geprüft** an analytischen Fällen, drei BRAS-Räumen und pyroomacoustics. Die Zielgenauigkeit wird noch
+- **Geprüft** an analytischen Fällen, drei BRAS-Räumen, pyroomacoustics und PFFDTD. Die Zielgenauigkeit wird noch
   nicht überall erreicht, vor allem im Bass: siehe [`docs/validierung.md`](docs/validierung.md).
 
 **Offen:**
 
 - C++-Kern: bisher nur `cpp/src/statistik.cpp` (Sabine, Eyring, Schröder-Frequenz).
-- CLF-Import (Formatbeschreibung fehlt), Vergleich mit PFFDTD, eigene Messung nach ISO 3382,
+- CLF-Import (Formatbeschreibung fehlt), eigene Messung nach ISO 3382,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche, Web-Plattform, GPU.

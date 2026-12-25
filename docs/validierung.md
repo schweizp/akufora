@@ -300,6 +300,47 @@ einmal um 10 oder 30° gegen das Gitter gedreht. Die Drehung ändert physikalisc
 - Das abfallende Spektrum der Anregung verfälscht T20 bei 250 Hz in der Tabelle „Bassbereich“ um
   einige Prozent.
 
+### Vergleich der FDTD mit PFFDTD
+
+[PFFDTD](https://github.com/bsxfun/pffdtd) (Brian Hamilton, MIT) ist ein unabhängiges FDTD-Programm für
+Räume. Beide rechnen mit denselben Flächen, Wandadmittanzen, Pulsen und derselben Schallgeschwindigkeit
+(`validierung/pffdtd.py`).
+
+**Gleiches Gitter:** In einem Quader von 3 × 2,5 × 2 m weichen die Zeitverläufe höchstens um ein Millionstel
+des Spitzendrucks voneinander ab, ob mit harten Wänden oder Absorptionsgrad 0,2. Mit frequenzabhängigen
+Wänden sind es 0,03 %, weil nur wir deren Resonanzen auf den Zeitschritt umrechnen; ohne diese
+Umrechnung bleiben Rundungsfehler. `test_vergleich_pffdtd.py` prüft das.
+
+Dafür ist eine Vereinfachung von PFFDTD ausgeglichen: In Zellen an Kanten und Ecken zählt es nur eine der
+Wände als absorbierend. Unverändert weicht das Spektrum in einem Quader von 6 × 5 × 3 m um 8 bis 9 % ab,
+ausgeglichen um 0,2 %.
+
+**Lage im Gitter:** Quader von 8 × 6 × 3 m, um 0, 10 und 30° gedreht, 11,7 bis 12,3 Punkte je
+Wellenlänge, 50 bis 250 Hz. T20 schwankt je Terz bei uns um höchstens 2 %, bei PFFDTD um bis zu 12 %. Es
+bildet Wände als Treppen ab, wir mit geschnittenen Zellen.
+
+**CR2** („fitted“, 13 und 14,5 Punkte je Wellenlänge, PFFDTD unverändert). Der Pegelfehler vergleicht wie im
+Abschnitt „Bassbereich“ den Terzpegel je Position mit der Messung:
+
+| Terz | T20 Messung | T20 wir | T20 PFFDTD | Pegelfehler wir | Pegelfehler PFFDTD |
+| --- | --- | --- | --- | --- | --- |
+| 50 Hz | 1,57 s | 2,19 / 2,19 s | 2,62 / 2,25 s | 2,0 / 2,0 dB | 3,4 / 1,2 dB |
+| 63 Hz | 1,64 s | 1,92 / 1,94 s | 2,35 / 1,98 s | 0,8 / 0,8 dB | 1,0 / 0,7 dB |
+| 80 Hz | 1,26 s | 1,59 / 1,60 s | 1,76 / 1,67 s | 3,8 / 3,8 dB | 3,6 / 3,5 dB |
+| 100 Hz | 1,34 s | 1,62 / 1,67 s | 1,99 / 1,83 s | 3,0 / 3,1 dB | 3,5 / 3,2 dB |
+| 125 Hz | 1,47 s | 1,69 / 1,75 s | 2,07 / 1,87 s | 1,4 / 1,3 dB | 1,3 / 2,3 dB |
+| 160 Hz | 1,24 s | 1,47 / 1,56 s | 1,95 / 1,54 s | 1,4 / 1,4 dB | 1,6 / 1,8 dB |
+| 200 Hz | 1,36 s | 1,37 / 1,49 s | 1,75 / 1,64 s | 2,6 / 3,0 dB | 2,7 / 3,1 dB |
+| 250 Hz | 1,35 s | 1,42 / 1,38 s | 1,77 / 1,61 s | 1,1 / 1,3 dB | 1,4 / 1,2 dB |
+
+- **Die Abweichungen zur Messung kommen nicht aus unserem Rechenkern.** PFFDTD liegt bei 80, 100 und
+  200 Hz ebenso weit daneben und hallt in fast allen Fällen länger nach als unsere FDTD.
+- Es bleiben die Eingangsdaten: Absorptionsgrade, Verhalten der Wände, Raummaße, Einbauten und
+  Positionen. Welche davon den Ausschlag gibt, zeigt dieser Vergleich nicht. Auch gemeinsame Annahmen
+  beider Programme prüft er nicht, etwa lokal reagierende Wände.
+- PFFDTD hallt vermutlich wegen der fehlenden Wandflächen an Kanten länger nach. In CR2 ist das nicht
+  einzeln geprüft.
+
 ### Dünne Hindernisse in der FDTD
 
 Reflektoren, Brüstungen und Trennwände sind oft dünner als eine Zelle (10 cm bei 14 Punkten je
@@ -474,6 +515,16 @@ python validierung/gitterstreuung.py
 python validierung/quadermoden.py
 python validierung/reflektor.py
 python validierung/cardioid.py
+```
+
+Der Vergleich mit PFFDTD braucht dessen Quelltext in `$RAUMAKUSTIK_DATEN/vergleich/pffdtd/quelle` und eine
+eigene Python-Umgebung daneben in `venv`; die Pakete nennt der Kopf des Skripts. Der Quader dauert rund
+1 Minute, der gedrehte Quader höchstens 5 und CR2 rund 9:
+
+```
+python validierung/pffdtd.py quader
+python validierung/pffdtd.py gedreht
+python validierung/pffdtd.py cr2
 ```
 
 Ohne gesetzte Variable werden die zugehörigen Tests übersprungen.
