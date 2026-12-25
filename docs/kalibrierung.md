@@ -44,6 +44,8 @@ rechnen die Zustände gleichzeitig.
 - Die Nachhallzeit, auf die angepasst wurde, ist kein Beleg mehr für die Genauigkeit der Simulation.
 - Die Anpassung gleicht auch Fehler aus, die nichts mit dem Material zu tun haben: falsche Maße, fehlende
   Einbauten, falscher Streugrad. Werte, die für das Material unglaubwürdig sind, weisen darauf hin.
+- In Räumen mit Flatterecho schwankt die gerechnete Nachhallzeit noch von Lauf zu Lauf (`seed`), im
+  Beispielsaal mit harten Längswänden um rund 10 %. Mehr `strahlen` helfen.
 - Absorptionsgrade bleiben zwischen 0,005 und 0,95. Ist die Messung damit nicht erreichbar, zeigt
   `abweichung_prozent()` den Rest.
 - Die Vorhersage für andere Zustände ist am Messraum Arni geprüft, siehe

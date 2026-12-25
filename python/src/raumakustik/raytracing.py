@@ -13,6 +13,8 @@ etwas zu. Alle Anteile werden energetisch addiert.
 Quellen eines Verbunds (Line-Array, Sub-Array) wirken dagegen phasenrichtig zusammen: Spiegelquellen
 mit derselben Reflexionsfolge kohaerent summiert, Strahlen mit der Richtwirkung des Verbunds in
 grosser Entfernung.
+Schall, der zwischen parallelen Flaechen pendelt, kommt aus exakten Spiegelquellen, siehe
+`pendelwege`.
 Getroffen werden Flaechen nur von innen; Strahlen auf Rueckseiten oder ins Freie gehen verloren.
 """
 
@@ -30,6 +32,7 @@ from raumakustik.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe
 from raumakustik.filter import bandenergie
 from raumakustik.geometrie import EPS_EBENE_M, Huellbaum, Raum
 from raumakustik.luft import Luft
+from raumakustik.pendelwege import MINDESTORDNUNG, Pendelwege
 from raumakustik.spiegelquellen import _anteile
 from raumakustik.statistik import SABINE_KONSTANTE
 
@@ -145,7 +148,7 @@ class _Ablage:
 def _verfolge(
     ort, richtung, energie, alpha, streu, gewichte, daempfung, punkte, radius, raum, c, start_s,
     aufloesung_s, ziel, baender, spiegelordnung, rng, seitlich, querachse,
-    ablage,
+    ablage, pendel,
 ) -> int:  # fmt: skip
     """Verfolgt einen Block Strahlen, addiert Treffer in `ziel`; Rueckgabe: Zahl der Verluste.
 
@@ -154,6 +157,7 @@ def _verfolge(
     energie: (N, B) ohne Luftdaempfung; alpha: (F, B); streu: (F,); daempfung: (B,) in dB/m.
     gewichte: Faktor der Energie nach spiegelnder und nach diffuser Reflexion (2, F, B), oder None.
     ablage: schreibt in ziel und seitlich, siehe `_Ablage`.
+    pendel: `Pendelwege.art`; Wege, die danach aus Spiegelquellen kommen, zaehlen nicht mit.
     """
     schritte = ziel.shape[1]
     max_weg = (schritte * aufloesung_s - start_s) * c
@@ -161,6 +165,8 @@ def _verfolge(
     weg = np.zeros(len(ort))
     grenze = energie * RESTENERGIE
     spiegelungen = np.zeros(len(ort), dtype=int)  # -1, sobald einmal gestreut wurde
+    ausser = np.zeros((len(ort), len(pendel)), dtype=np.int16)  # Reflexionen ausserhalb je Paar
+    ab_ordnung = max(spiegelordnung + 1, MINDESTORDNUNG)
     verloren = 0
     reflexionen = 0
     kugeln = Huellbaum(punkte - radius, punkte + radius)
@@ -168,7 +174,10 @@ def _verfolge(
         nummer, weite = _naechste_flaeche(ort, richtung, raum)
 
         # Weglaenge in den Empfangskugeln; Anteile der Spiegelquellen auslassen
-        zaehlt = np.flatnonzero((spiegelungen < 0) | (spiegelungen > spiegelordnung))
+        zaehlt = (spiegelungen < 0) | (spiegelungen > spiegelordnung)
+        if len(pendel):
+            zaehlt &= (spiegelungen < ab_ordnung) | (ausser.min(axis=1) > 1)
+        zaehlt = np.flatnonzero(zaehlt)
         o, r = ort[zaehlt], richtung[zaehlt]
         strahl, punkt = kugeln.kandidaten(o, r, weite[zaehlt])
         her = punkte[punkt] - o[strahl]
@@ -211,6 +220,9 @@ def _verfolge(
         spiegelungen = spiegelungen[lebt]
         spiegelungen = np.where(diffus | (spiegelungen < 0), -1, spiegelungen + 1)
 
+        if len(pendel):
+            ausser = np.minimum(ausser[lebt] + pendel[:, nr].T, Pendelwege.GESPERRT)
+
         weiter = weg < max_weg
         reflexionen += 1
         if reflexionen % PRUEFABSTAND == 0:
@@ -218,6 +230,8 @@ def _verfolge(
             weiter &= np.any(rest > grenze, axis=1)
         ort, richtung, energie = ort[weiter], richtung[weiter], energie[weiter]
         weg, grenze, spiegelungen = weg[weiter], grenze[weiter], spiegelungen[weiter]
+        if len(pendel):
+            ausser = ausser[weiter]
     return verloren
 
 
@@ -352,6 +366,7 @@ def energie_zeit_kurve(
     verbuende: Sequence[Sequence[int]] | None = None,
     blick_m: Sequence[float] | None = None,
     kerne: int | None = None,
+    mit_pendelwegen: bool = True,
 ) -> EnergieZeitKurve:
     """Energie-Zeit-Kurven aus Spiegelquellen und Ray Tracing.
 
@@ -368,6 +383,8 @@ def energie_zeit_kurve(
     blick_m: Punkt, zu dem alle Hoerer schauen, etwa die Buehnenmitte. Nur damit entsteht der
         seitliche Anteil fuer `kennwerte.seitenschallgrad`; doppelter Speicherbedarf.
     kerne: Zahl der Threads, voreingestellt hoechstens 4; aendert das Ergebnis nicht.
+    mit_pendelwegen: Flatterechos zwischen parallelen Flaechen aus exakten Spiegelquellen statt aus
+        Strahlen (`pendelwege`); entfaellt bei spiegelordnung -1 und bei zu grossem Aufwand.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -410,6 +427,13 @@ def energie_zeit_kurve(
     folge = np.random.SeedSequence(seed)
     verbuende = _verbuende(quellen, verbuende)
     reihe, fertig = threading.Condition(), [0]
+    pendel = None
+    if mit_pendelwegen and spiegelordnung >= 0:
+        pendel = Pendelwege(
+            raum, alpha[:, auswahl], streu[:, auswahl], schritte * aufloesung_s * c, RESTENERGIE,
+            len(quellen) * len(punkte),
+        )  # fmt: skip
+    art = pendel.art if pendel else np.empty((0, len(raum.flaechen)), dtype=np.int16)
 
     def block(nummer, auftrag):
         with _Ablage(nummer, reihe, fertig) as ablage:
@@ -426,7 +450,7 @@ def energie_zeit_kurve(
         return _verfolge(
             ort, richtung, energie[:, teil], alpha[:, teil], q, gewichte, daempfung[teil], punkte,
             radius_m, raum, c, verzoegerung, aufloesung_s, kurve, teil, spiegelordnung, rng,
-            seitlich, querachse, ablage,
+            seitlich, querachse, ablage, art,
         )  # fmt: skip
 
     auftraege = []
@@ -443,6 +467,21 @@ def energie_zeit_kurve(
     raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
     with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
         verloren = sum(pool.map(block, range(len(auftraege)), auftraege))
+
+    for verbund in verbuende if pendel else ():
+        verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))
+        for q in verbund:
+            wege = pendel.ankuenfte(q.position_m, punkte, spiegelordnung)
+            for punkt, weg, hin, her, rest in wege:
+                energie = _fernfeldenergie(verbund, hin, c)[:, auswahl] / len(verbund) * rest
+                energie *= 10 ** (-np.outer(weg, daempfung[auswahl]) / 10) / weg[:, None] ** 2
+                schritt = ((verzoegerung + weg / c) / aufloesung_s).astype(int)
+                ok = np.flatnonzero(schritt < schritte)
+                index = punkt[ok, None], schritt[ok, None], auswahl[None]
+                np.add.at(kurve, index, energie[ok])
+                if seitlich is not None:
+                    quer = np.sum(her[ok] * querachse[punkt[ok]], axis=1) ** 2
+                    np.add.at(seitlich, index, energie[ok] * quer[:, None])
 
     for verbund in verbuende:
         if spiegelordnung >= 0 and mit_spiegelquellen:

@@ -278,6 +278,12 @@ Tabellenwerte. Median des Fehlers je Zustand und Terz:
   Flatterecho: bei 1 kHz gemessen 1,8 s, mehr als mit allen Elementen geschlossen (1,2 s). Die Simulation
   ergibt 0,8 s, Eyring 0,4 s. Sind nur Süd- und Nordwand hart: gemessen 0,46 s, Simulation 0,55 s,
   Eyring 0,39 s. Die Simulation erkennt also, welches Wandpaar flattert, unterschätzt aber die Dauer.
+- **Warum die Dauer nicht stimmt, liegt nicht an der Strahlenrechnung.** Mit denselben Materialien ergibt
+  auch die Wellenrechnung (FDTD, Terzen 250 bis 500 Hz) mit harter Ost- und Westwand 0,73 bis 1,08 s, die
+  Strahlen ohne Streuung 0,93 s, die Messung 0,9 bis 1,55 s. Modell oder Materialwerte von Arni sind also
+  ungenau. Ein harter Boden und kleinere Streugrade allein bringen bei 500 Hz nur 0,81 bis 0,94 s.
+- **Diese Werte entstanden noch ohne die exakten [Pendelwege](#flatterechos).** Sie ändern in Arni im Mittel
+  nichts.
 - **Flatterechos brauchen viele Strahlen.** Mit 2.000 Strahlen schwankte T20 in diesen Fällen je nach
   Startwert um bis zu 60 %, selbst mit 50.000 noch um rund 50 %, wenn die Wände wenig streuen. Auch der
   Streugrad wirkt stark: 0,03 statt 0,1 verdoppelt T20.
@@ -632,8 +638,26 @@ Nachrechnen: `python validierung/echo_kriterium.py` (rund 1 Minute).
   ein Raum mit einem Wandabstand. Messungen in Räumen mit bekanntem Flatterecho fehlen.
 - **Impulse:** stimmen mit den Spiegelquellen des Programms auf 0,05 dB überein (`test_flatterecho.py`).
 - **Übriger Nachhall:** Im halligen Saal (20 × 12 × 8 m) liegt er höchstens 0,5 dB neben Eyring. Mit harten
-  glatten Längswänden und sonst gedämpften Flächen klingt er langsamer ab, nach 7 Umläufen liegt er 6 dB
-  höher, im Beispielsaal aus dem Baukasten bis zu 14 dB. Deshalb rechnet das Programm ihn mit Ray Tracing.
+  glatten Längswänden und sonst gedämpften Flächen klingt er langsamer ab, nach 7 Umläufen liegt er 5 dB
+  höher (Mittel aus 24 Läufen, einzelne 3 bis 7 dB), im Beispielsaal aus dem Baukasten bis zu 14 dB. Deshalb rechnet das Programm ihn mit Ray Tracing.
+
+- **Pendelwege im Nachhall:** Schall, der zwischen zwei parallelen Ebenen pendelt, höchstens mit einer
+  Zwischenreflexion an Boden, Decke oder Seitenwand, kommt aus exakten Spiegelquellen statt aus Strahlen.
+  Zwischen zwei harten Wänden stimmt die Energie je Zeitschritt mit der analytischen Lösung überein
+  (`test_pendelwege.py`). Im Mittel ändert sich nichts, der Zufall wird kleiner. T20 bei 1 kHz, 10.000 Strahlen,
+  16 Läufe, Mittelwert ± Standardabweichung (`validierung/pendelwege.py`, rund 1 Minute):
+
+  | Raum | nur Strahlen | mit Pendelwegen |
+  | --- | --- | --- |
+  | Saal 20 × 12 × 8 m, Längswände hart | 1,39 ± 0,39 s | 1,34 ± 0,15 s |
+  | Quader 9 × 6 × 4 m, zwei Wandpaare | 0,70 ± 0,16 s | 0,64 ± 0,05 s |
+  | Arni, nur Ost- und Westwand hart, Streugrad 0,05 | 0,72 ± 0,11 s | 0,73 ± 0,10 s |
+  | ebenso, Streugrad 0,02 | 0,84 ± 0,09 s | 0,84 ± 0,08 s |
+
+  In Arni hilft es kaum. Vermutlich überwiegt dort Schall, der erst einmal gestreut wird und dann pendelt; den
+  verfolgen weiter die Strahlen. Der Mehraufwand beträgt 13 bis 17 %. Bei sehr vielen Plätzen in kleinen
+  halligen Räumen entfallen die Pendelwege ganz oder teilweise, dann zählen die Strahlen sie wie bisher.
+- **Nur genau parallele Ebenen:** Schon leicht schräge Wände rechnet das Programm wie bisher mit Strahlen.
 
 Nachrechnen: `python validierung/flatterecho.py` (rund 15 s).
 
