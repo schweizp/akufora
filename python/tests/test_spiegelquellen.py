@@ -154,3 +154,31 @@ def test_reziprozitaet_im_l_raum():
 def test_negative_ordnung():
     with pytest.raises(ValueError):
         spiegelquellen(Quelle((0, 0, 1)), [1, 0, 1], platte(HART), -1)
+
+
+def gekachelt(raum, n):
+    """Derselbe Quader, jede Wand in n x n Rechtecke geteilt."""
+    flaechen = []
+    for f in raum.flaechen:
+        a, b, _, d = f.ecken_m
+        for i, j in product(range(n), repeat=2):
+            ecken = [
+                a + (b - a) * u / n + (d - a) * v / n
+                for u, v in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))
+            ]
+            flaechen.append(Polygon(np.array(ecken), f.material))
+    return Raum(flaechen)
+
+
+def test_viele_flaechen_aendern_nichts():
+    # 384 Flaechen: Die Vorauswahl darf keinen Weg verlieren
+    ganz = quader(9, 7, 5, [Material("", a) for a in (0.1, 0.2, 0.3, 0.4, 0.5, 0.6)])
+    quelle, punkte = Quelle((2.13, 3.27, 1.41)), [[6.71, 4.39, 2.23], [0.93, 6.17, 4.11]]
+    soll, ist = (spiegelquellen(quelle, punkte, r, 2) for r in (ganz, gekachelt(ganz, 8)))
+    orte = [
+        sorted(tuple(np.round(s.position_m, 6)) for s in liste if s.sichtbar[0])
+        for liste in (soll, ist)
+    ]
+    assert orte[0] == orte[1] and len(orte[0]) == 25
+    pegel = [terzpegel_mit_reflexionen([quelle], punkte, r, 2) for r in (ganz, gekachelt(ganz, 8))]
+    np.testing.assert_allclose(*pegel, atol=1e-6)

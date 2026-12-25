@@ -22,15 +22,15 @@ from scipy.spatial.transform import Rotation
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe
 from raumakustik.filter import bandenergie
-from raumakustik.geometrie import EPS_EBENE_M, Raum
+from raumakustik.geometrie import EPS_EBENE_M, Huellbaum, Raum
 from raumakustik.luft import Luft
 from raumakustik.spiegelquellen import _anteile
 from raumakustik.statistik import SABINE_KONSTANTE
 
 RESTENERGIE = 1e-8  # Strahl endet, wenn er in allen Baendern 80 dB verloren hat
 MAX_DAUER_S = 12.0
+STRAHLEN_JE_BLOCK = 2000  # Zwischenwerte bleiben im Cache
 PRUEFABSTAND = 8  # Restenergie nur nach jeder achten Reflexion pruefen (teuer)
-STRAHL_PUNKT_PAARE = 2_000_000  # begrenzt den Speicherbedarf je Block
 
 
 @dataclass(frozen=True, eq=False)
@@ -68,37 +68,30 @@ def _startrichtungen(anzahl: int, rng: np.random.Generator) -> np.ndarray:
 
 def _naechste_flaeche(ort, richtung, raum: Raum) -> tuple[np.ndarray, np.ndarray]:
     """Index der getroffenen Flaeche (-1: verloren) und Entfernung in m (inf: ins Freie)."""
-    abstand = ort @ raum._normalen.T - raum._versatz
-    steigung = richtung @ raum._normalen.T
+    strahl, nr = raum._baum.kandidaten(ort, richtung, np.inf)
+    n = raum._normalen[nr]
+    abstand = np.einsum("ij,ij->i", ort[strahl], n) - raum._versatz[nr]
+    steigung = np.einsum("ij,ij->i", richtung[strahl], n)
     vorne = (steigung < 0) & (abstand > -EPS_EBENE_M)
     hinten = (steigung > 0) & (abstand < -EPS_EBENE_M)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        t = np.where(vorne, np.maximum(abstand, 0) / -steigung, np.inf)
-        # Bei deckungsgleichen Flaechen gewinnt durch den Zuschlag die Vorderseite.
-        t = np.where(hinten, -abstand / steigung + EPS_EBENE_M, t)
-        # Vorauswahl: Der Punkt auf der Ebene muss im Huellquader der Flaeche liegen
-        for achse in range(3):
-            x = ort[:, achse, None] + t * richtung[:, achse, None]
-            t[(x < raum._unten[:, achse]) | (x > raum._oben[:, achse])] = np.inf
-
+    wahl = np.flatnonzero(vorne | hinten)
+    strahl, nr, vorne = strahl[wahl], nr[wahl], vorne[wahl]
+    abstand, steigung = abstand[wahl], steigung[wahl]
+    # Bei deckungsgleichen Flaechen gewinnt durch den Zuschlag die Vorderseite.
+    t = np.where(vorne, np.maximum(abstand, 0) / -steigung, -abstand / steigung + EPS_EBENE_M)
+    punkte = ort[strahl] + t[:, None] * richtung[strahl]
+    # Vorauswahl: Der Punkt auf der Ebene muss im Huellquader der Flaeche liegen
+    nahe = np.all((punkte >= raum._unten[nr]) & (punkte <= raum._oben[nr]), axis=1)
+    nahe = np.flatnonzero(nahe)
+    treffer = nahe[raum._tafel.enthaelt(nr[nahe], punkte[nahe])]
+    # Je Strahl der naechste Treffer
+    treffer = treffer[np.lexsort((nr[treffer], t[treffer], strahl[treffer]))]
+    strahl, erster = np.unique(strahl[treffer], return_index=True)
+    treffer = treffer[erster]
     nummer = np.full(len(ort), -1)
     weite = np.full(len(ort), np.inf)
-    offen = np.arange(len(ort))
-    while len(offen):
-        kandidat = np.argmin(t[offen], axis=1)
-        strecke = t[offen, kandidat]
-        endlich = np.isfinite(strecke)
-        offen, kandidat, strecke = offen[endlich], kandidat[endlich], strecke[endlich]
-        treffer = np.zeros(len(offen), dtype=bool)
-        punkte = ort[offen] + strecke[:, None] * richtung[offen]
-        for nr in np.unique(kandidat):
-            wahl = kandidat == nr
-            treffer[wahl] = raum.flaechen[nr].enthaelt(punkte[wahl])
-        weite[offen[treffer]] = strecke[treffer]
-        von_vorne = treffer & vorne[offen, kandidat]
-        nummer[offen[von_vorne]] = kandidat[von_vorne]
-        t[offen[~treffer], kandidat[~treffer]] = np.inf
-        offen = offen[~treffer]
+    weite[strahl] = t[treffer]
+    nummer[strahl] = np.where(vorne[treffer], nr[treffer], -1)
     return nummer, weite
 
 
@@ -120,19 +113,21 @@ def _verfolge(
     spiegelungen = np.zeros(len(ort), dtype=int)  # -1, sobald einmal gestreut wurde
     verloren = 0
     reflexionen = 0
-    punkte_quadrat = np.sum(punkte**2, axis=1)
+    kugeln = Huellbaum(punkte - radius, punkte + radius)
     while len(ort):
         nummer, weite = _naechste_flaeche(ort, richtung, raum)
 
         # Weglaenge in den Empfangskugeln; Anteile der Spiegelquellen auslassen
         zaehlt = np.flatnonzero((spiegelungen < 0) | (spiegelungen > spiegelordnung))
         o, r = ort[zaehlt], richtung[zaehlt]
-        laengs = r @ punkte.T - np.sum(o * r, axis=1)[:, None]
-        abstand2 = np.sum(o**2, axis=1)[:, None] + punkte_quadrat - 2 * (o @ punkte.T)
-        halb2 = radius**2 - (abstand2 - laengs**2)
-        strahl, punkt = np.nonzero(halb2 > 0)
-        mitte, halb = laengs[strahl, punkt], np.sqrt(halb2[strahl, punkt])
-        strahl = zaehlt[strahl]
+        strahl, punkt = kugeln.kandidaten(o, r, weite[zaehlt])
+        her = punkte[punkt] - o[strahl]
+        r = r[strahl]
+        mitte = np.einsum("ij,ij->i", her, r)
+        halb2 = radius**2 - (np.einsum("ij,ij->i", her, her) - mitte**2)
+        trifft = np.flatnonzero(halb2 > 0)
+        strahl, punkt = zaehlt[strahl[trifft]], punkt[trifft]
+        mitte, halb = mitte[trifft], np.sqrt(halb2[trifft])
         von, bis = np.maximum(mitte - halb, 0), np.minimum(mitte + halb, weite[strahl])
         gesamt = weg[strahl] + (von + bis) / 2
         ok = (bis > von) & (gesamt < max_weg)
@@ -319,7 +314,6 @@ def energie_zeit_kurve(
     streugruppen, zuordnung = np.unique(streu[:, auswahl], axis=1, return_inverse=True)
     zuordnung = zuordnung.ravel()
     rng = np.random.default_rng(seed)
-    block = max(1, STRAHL_PUNKT_PAARE // max(len(punkte), len(raum.flaechen)))
     verloren = 0
     verbuende = _verbuende(quellen, verbuende)
     for verbund in verbuende:
@@ -328,8 +322,8 @@ def energie_zeit_kurve(
         for gruppe in range(streugruppen.shape[1]):
             teil = auswahl[zuordnung == gruppe]
             richtungen = _startrichtungen(strahlen, rng)
-            for start in range(0, strahlen, block):
-                richtung = richtungen[start : start + block]
+            for start in range(0, strahlen, STRAHLEN_JE_BLOCK):
+                richtung = richtungen[start : start + STRAHLEN_JE_BLOCK]
                 energie = 4 * np.pi / strahlen * _fernfeldenergie(verbund, richtung, c)
                 # Strahlen eines Verbunds starten zufaellig verteilt an seinen Quellen
                 start_bei = rng.integers(len(orte), size=len(richtung)) if len(orte) > 1 else 0

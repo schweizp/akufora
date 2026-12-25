@@ -21,18 +21,27 @@ from raumakustik.geometrie import Material, Raum
 SCHRITTE = 60
 
 
-def saal(volumen_m3: float) -> Raum:
+def saal(volumen_m3: float, stuetzen: int = 0) -> Raum:
+    """stuetzen: Zahl runder Saeulen (je 12 Flaechen) im Parkett, 2 m hoch bei 12.000 m3."""
+
     def verlauf(tief, hoch):
         return tuple(np.linspace(tief, hoch, 28))
 
-    putz, holz = Material("Putz", verlauf(0.02, 0.05)), Material("Holz", verlauf(0.25, 0.08))
-    teppich = Material("Teppich", verlauf(0.03, 0.4))
+    putz, holz = (
+        Material("Putz", verlauf(0.02, 0.05), 0.1),
+        Material("Holz", verlauf(0.25, 0.08), 0.1),
+    )
+    teppich = Material("Teppich", verlauf(0.03, 0.4), 0.1)
     s = (volumen_m3 / 12000) ** (1 / 3)
     umriss = np.array([(0, 6), (40, 0), (40, 34), (0, 28)]) * s
     bau = Saal(umriss, Dach(9 * s, 13 * s), teppich, putz, holz)
     bau.buehne(np.array([(0.5, 8), (8, 8), (8, 26), (0.5, 26)]) * s, 1.0, holz)
     rang = np.array([(32, 2), (39, 2), (39, 32), (32, 32)]) * s
     bau.rang("Rang", rang, (4 * s, 5 * s), 0.3, putz, teppich)
+    reihe = int(np.ceil(np.sqrt(stuetzen)))
+    for i in range(stuetzen):
+        ort = np.array([10 + 20 * (i % reihe) / reihe, 8 + 18 * (i // reihe) / reihe]) * s
+        bau.stuetze(f"Saeule {i}", ort, 0.4 * s, holz, 0.0, 2.0 * s, rund=True)
     return bau.raum()
 
 

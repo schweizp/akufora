@@ -8,6 +8,7 @@ gesehen gegen den Uhrzeigersinn, die Normale zeigt damit nach innen.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,6 +24,7 @@ FANG_M = 1e-3  # Eckpunkte in diesem Abstand gelten als identisch
 EPS_EBENE_M = 1e-6  # naeher an der Ebene gilt ein Punkt als auf ihr liegend
 EPS_RAND_M = 1e-7  # Polygonrand zaehlt mit dieser Toleranz zur Flaeche
 PAARE_JE_BLOCK = 100_000  # Punkte mal Kanten, die auf einmal gerechnet werden
+STRAHLEN_JE_BLOCK = 20_000  # begrenzt den Speicherbedarf bei der Suche im Huellbaum
 
 
 def gleiche_punkte(punkte_m: np.ndarray, toleranz_m: float) -> np.ndarray:
@@ -186,6 +188,150 @@ def _kantenabstand_m(rel: np.ndarray, kante: np.ndarray) -> np.ndarray:
     return np.linalg.norm(rel - t[..., None] * kante, axis=-1)
 
 
+class Huellbaum:
+    """Baum aus achsparallelen Quadern: findet schnell, welche davon ein Strahl durchlaeuft."""
+
+    BREITE = 4  # Kinder je Knoten
+
+    def __init__(self, unten: np.ndarray, oben: np.ndarray):
+        """unten, oben: Ecken der Quader, Form (F, 3)."""
+        groesse = np.max(oben - unten, axis=1)
+        raum = np.max(oben.max(axis=0) - unten.min(axis=0))
+        # Grosse Quader (Boden, Waende) blaehen jeden Knoten auf und stehen deshalb fuer sich
+        gross = groesse > raum / 4
+        if np.count_nonzero(~gross) <= 4 * self.BREITE:
+            gross[:] = True
+        self.teile = []
+        for nummern in (np.flatnonzero(gross), np.flatnonzero(~gross)):
+            if not len(nummern):
+                continue
+            if not gross[nummern[0]]:
+                nummern = nummern[self._ordne((unten + oben)[nummern])]
+            stufen = [(unten[nummern].T, oben[nummern].T)]
+            while not gross[nummern[0]] and stufen[-1][0].shape[1] > 2 * self.BREITE:
+                erste = np.arange(0, stufen[-1][0].shape[1], self.BREITE)
+                u, o = stufen[-1]
+                stufen.append(
+                    (np.minimum.reduceat(u, erste, axis=1), np.maximum.reduceat(o, erste, axis=1))
+                )
+            self.teile.append((nummern, stufen))
+
+    def _ordne(self, orte: np.ndarray) -> np.ndarray:
+        """Reihenfolge, in der je BREITE^k aufeinanderfolgende Quader nahe beieinander liegen."""
+        ergebnis = []
+        stapel = [np.arange(len(orte))]
+        while stapel:
+            teil = stapel.pop()
+            if len(teil) <= self.BREITE:
+                ergebnis.append(teil)
+                continue
+            block = self.BREITE
+            while block * self.BREITE < len(teil):
+                block *= self.BREITE
+            links = max(1, round(len(teil) / 2 / block)) * block
+            achse = np.argmax(np.ptp(orte[teil], axis=0))
+            teil = teil[np.argsort(orte[teil, achse], kind="stable")]
+            stapel += [teil[links:], teil[:links]]
+        return np.concatenate(ergebnis)
+
+    def kandidaten(self, ort, richtung, weite) -> tuple[np.ndarray, np.ndarray]:
+        """Alle Paare (Strahl, Quader), die sich zwischen 0 und weite * richtung beruehren.
+
+        ort, richtung: (N, 3), richtung beliebig lang. weite: Zahl oder (N,).
+        """
+        weite = np.broadcast_to(weite, len(ort))
+        ort = ort.T
+        kehrwert = 1 / np.where(np.abs(richtung) < 1e-30, 1e-30, richtung).T
+        strahlen, quader = [], []
+        for nummern, stufen in self.teile:
+            # Oberste Stufe: alle Strahlen gegen alle Knoten, danach nur noch die Kinder der Treffer
+            unten, oben = (x[:, None] for x in stufen[-1])
+            strahl, knoten = np.nonzero(
+                self._trifft(unten, oben, ort[..., None], kehrwert[..., None], weite[:, None])
+            )
+            for unten, oben in stufen[-2::-1]:
+                knoten = (knoten[:, None] * self.BREITE + np.arange(self.BREITE)).ravel()
+                strahl = np.repeat(strahl, self.BREITE)
+                gibt_es = knoten < unten.shape[1]
+                strahl, knoten = strahl[gibt_es], knoten[gibt_es]
+                treffer = self._trifft(
+                    unten[:, knoten], oben[:, knoten], ort[:, strahl], kehrwert[:, strahl],
+                    weite[strahl],
+                )  # fmt: skip
+                strahl, knoten = strahl[treffer], knoten[treffer]
+            strahlen.append(strahl)
+            quader.append(nummern[knoten])
+        return np.concatenate(strahlen), np.concatenate(quader)
+
+    @staticmethod
+    def _trifft(unten, oben, ort, kehrwert, weite) -> np.ndarray:
+        """Schnitt von Strahl und Quader; erste Achse der Felder: x, y, z."""
+        ein, aus = 0.0, weite
+        for u, o, x, k in zip(unten, oben, ort, kehrwert, strict=True):
+            a, b = (u - x) * k, (o - x) * k
+            ein, aus = np.maximum(ein, np.minimum(a, b)), np.minimum(aus, np.maximum(a, b))
+        return ein <= aus
+
+
+class _Kantentafel:
+    """Punkt-in-Polygon-Pruefung fuer beliebige Paare aus Punkt und Flaeche.
+
+    Jede Flaeche ist laengs ihrer zweiten Achse an allen Ecken in Streifen geteilt. Geprueft werden
+    nur die Kanten, die im Streifen des Punkts liegen.
+    """
+
+    RAND_M = 1e-6  # Zugabe der Streifen, groesser als EPS_RAND_M
+
+    def __init__(self, flaechen):
+        self.anfang = np.array([f.ecken_m[0] for f in flaechen])
+        self.achsen = np.array([f._achsen for f in flaechen])
+        kanten = [f._kanten() for f in flaechen]
+        # Schluessel: Nummer der Flaeche * abstand + Lage laengs der zweiten Achse
+        self.abstand = 4 * max(np.abs(a).max() for a, _ in kanten) + 1
+        grenzen, je_streifen, liste, versatz = [], [], [], 0
+        for nr, (a, kante) in enumerate(kanten):
+            v = np.unique(a[:, 1])
+            v[0], v[-1] = v[0] - self.RAND_M, v[-1] + self.RAND_M
+            unten = np.minimum(a[:, 1], a[:, 1] + kante[:, 1]) - 2 * self.RAND_M
+            oben = np.maximum(a[:, 1], a[:, 1] + kante[:, 1]) + 2 * self.RAND_M
+            streifen, k = np.nonzero((unten < v[1:, None]) & (oben > v[:-1, None]))
+            grenzen.append(nr * self.abstand + v)
+            # Hinter der letzten Grenze: leerer Streifen
+            je_streifen.append(np.bincount(streifen, minlength=len(v)))
+            liste.append(k + versatz)
+            versatz += len(a)
+        self.grenzen = np.concatenate(grenzen)
+        self.zahl = np.concatenate(je_streifen)
+        self.erste = np.cumsum(self.zahl) - self.zahl
+        liste = np.concatenate(liste)
+        self.a = np.concatenate([a for a, _ in kanten])[liste]
+        self.kante = np.concatenate([k for _, k in kanten])[liste]
+
+    def enthaelt(self, nummer: np.ndarray, punkte_m: np.ndarray) -> np.ndarray:
+        """Je Paar aus Flaeche und Punkt ihrer Ebene dasselbe wie `Polygon.enthaelt`."""
+        ergebnis = np.empty(len(nummer), dtype=bool)
+        for i in range(0, len(nummer), PAARE_JE_BLOCK):
+            teil = slice(i, i + PAARE_JE_BLOCK)
+            ergebnis[teil] = self._block(nummer[teil], punkte_m[teil])
+        return ergebnis
+
+    def _block(self, nummer, punkte_m) -> np.ndarray:
+        rel = punkte_m - self.anfang[nummer]
+        x = np.einsum("ni,nij->nj", rel, self.achsen[nummer])
+        innerhalb = np.abs(x[:, 1]) < self.abstand / 2
+        schluessel = nummer * self.abstand + x[:, 1]
+        streifen = np.maximum(np.searchsorted(self.grenzen, schluessel, side="right") - 1, 0)
+        zahl = np.where(innerhalb, self.zahl[streifen], 0)
+        paar = np.repeat(np.arange(len(nummer)), zahl)
+        kante = np.arange(len(paar)) + np.repeat(
+            self.erste[streifen] - np.cumsum(zahl) + zahl, zahl
+        )
+        rel, kante = x[paar] - self.a[kante], self.kante[kante]
+        innen = np.bincount(paar[_kreuzt(rel, kante)], minlength=len(nummer)) % 2 == 1
+        innen[paar[_kantenabstand_m(rel, kante) <= EPS_RAND_M]] = True
+        return innen
+
+
 class Raum:
     """Sammlung von Polygonen; fuer Tests auch offen (z. B. eine einzelne Platte)."""
 
@@ -198,6 +344,14 @@ class Raum:
         # Achsparallele Huellquader je Flaeche, mit Zugabe fuer Ebenheit und Rundung
         self._unten = np.array([f.ecken_m.min(axis=0) for f in self.flaechen]) - 2 * EBENHEIT_M
         self._oben = np.array([f.ecken_m.max(axis=0) for f in self.flaechen]) + 2 * EBENHEIT_M
+
+    @cached_property
+    def _baum(self) -> Huellbaum:
+        return Huellbaum(self._unten, self._oben)
+
+    @cached_property
+    def _tafel(self) -> _Kantentafel:
+        return _Kantentafel(self.flaechen)
 
     @property
     def volumen_m3(self) -> float:
@@ -262,17 +416,21 @@ class Raum:
 
         Flaechen sperren von beiden Seiten. Endpunkte auf einer Flaeche sperren nicht.
         """
-        d_von = von_m @ self._normalen.T - self._versatz
-        d_nach = nach_m @ self._normalen.T - self._versatz
-        kandidat = ((d_von > EPS_EBENE_M) & (d_nach < -EPS_EBENE_M)) | (
-            (d_von < -EPS_EBENE_M) & (d_nach > EPS_EBENE_M)
-        )
         frei = np.ones(len(von_m), dtype=bool)
-        for nr in np.flatnonzero(kandidat.any(axis=0)):
-            p = np.flatnonzero(kandidat[:, nr] & frei)
-            t = d_von[p, nr] / (d_von[p, nr] - d_nach[p, nr])
-            treffer = von_m[p] + t[:, None] * (nach_m[p] - von_m[p])
-            frei[p[self.flaechen[nr].enthaelt(treffer)]] = False
+        for i in range(0, len(von_m), STRAHLEN_JE_BLOCK):
+            von, nach = von_m[i : i + STRAHLEN_JE_BLOCK], nach_m[i : i + STRAHLEN_JE_BLOCK]
+            paar, nr = self._baum.kandidaten(von, nach - von, 1.0)
+            n, versatz = self._normalen[nr], self._versatz[nr]
+            d_von = np.einsum("ij,ij->i", von[paar], n) - versatz
+            d_nach = np.einsum("ij,ij->i", nach[paar], n) - versatz
+            durch = np.flatnonzero(
+                ((d_von > EPS_EBENE_M) & (d_nach < -EPS_EBENE_M))
+                | ((d_von < -EPS_EBENE_M) & (d_nach > EPS_EBENE_M))
+            )
+            paar, nr, d_von, d_nach = paar[durch], nr[durch], d_von[durch], d_nach[durch]
+            t = d_von / (d_von - d_nach)
+            treffer = von[paar] + t[:, None] * (nach[paar] - von[paar])
+            frei[i + paar[self._tafel.enthaelt(nr, treffer)]] = False
         return frei
 
 

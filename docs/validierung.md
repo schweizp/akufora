@@ -370,6 +370,35 @@ die Fassung bis 24.12.2026:
 - **Threads:** Voreingestellt sind höchstens 4. Mehr brachten auf dem Testrechner nichts, weil dort der
   Arbeitsspeicher die Rechnung bremst.
 
+### Rechenzeit der ganzen Simulation
+
+Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: eine Kugelquelle, 100 Hörplätze,
+20.000 Strahlen, Spiegelquellen bis zur 2. Ordnung, 4,4 s Schall im Bass
+(`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` rund 20 s):
+
+| Stufe | vorher | jetzt |
+| --- | --- | --- |
+| Direktschall | unter 0,1 s | unter 0,1 s |
+| Spiegelquellen | rund 20 min (hochgerechnet) | 2,5 s |
+| Ray Tracing | rund 7 min (hochgerechnet) | 15 s |
+| Bass (FDTD) | Abbruch schon bei 538 Flächen | 6,9 min |
+| **Summe** | | **7,1 min** |
+
+Das Ziel des Pflichtenhefts (unter 10 min) ist damit für eine Kugelquelle erreicht, aber nicht für
+jede Anlage:
+
+- **Mehrere Lautsprecher:** Der Bass rechnet jeden Standort einzeln, gerichtete Quellen mehrfach. Zwei
+  Lautsprecher mit Nierencharakteristik brauchen etwa die vierfache Zeit.
+- **Frequenzabhängiger Streugrad:** Er vervielfacht die Strahlen. Mit Publikum auf dem Boden (10 Gruppen von
+  Terzbändern) dauert das Ray Tracing 2 min statt 15 s.
+- **Breitband-Impulsantwort:** Sie rechnet den Bass über das 1,5-Fache der längsten Nachhallzeit. In diesem
+  sehr halligen Saal sind das 6 s Schall, also hochgerechnet rund 13 min nur für den Bass.
+
+Die Ergebnisse bleiben gleich: In den Vergleichsräumen sind alle Spiegelquellen identisch, bis zu 538
+Flächen. Beim Ray Tracing stimmen die Kurven bei gleichen Zufallszahlen auf 10⁻¹¹ überein. Ab 2.000 Strahlen
+verteilt derselbe Startwert die Zufallszahlen jetzt aber anders auf die Strahlen. Frühere Ergebnisse mit
+Streuung lassen sich deshalb nur noch im Rahmen der statistischen Schwankung nachrechnen.
+
 ### Dünne Hindernisse in der FDTD
 
 Reflektoren, Brüstungen und Trennwände sind oft dünner als eine Zelle (10 cm bei 14 Punkten je

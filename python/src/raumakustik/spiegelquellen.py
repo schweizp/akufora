@@ -14,8 +14,10 @@ import numpy as np
 from raumakustik.baender import exakte_mittenfrequenzen, terzwerte_bei
 from raumakustik.direktschall import P_BEZUG_PA, Quelle, _anteil, _bandpegel, _pruefe
 from raumakustik.filter import bandenergie, frequenzgang
-from raumakustik.geometrie import EPS_EBENE_M, Raum, gleiche_punkte
+from raumakustik.geometrie import EBENHEIT_M, EPS_EBENE_M, Raum, gleiche_punkte
 from raumakustik.luft import Luft
+
+PAARE_JE_BLOCK = 300_000  # begrenzt den Speicherbedarf der Suche
 
 
 @dataclass(frozen=True, eq=False)
@@ -45,48 +47,102 @@ class Ankunft:
     weg_m: np.ndarray | None = None
 
 
-def _kandidaten(position_m, raum: Raum, ordnung: int):
-    """Liste (Folge, Positionen aller Spiegelungen, Matrix) aller denkbaren Spiegelquellen."""
-    flaechen = raum.flaechen
-    # vor[i][j]: Flaeche j liegt zumindest teilweise auf der Innenseite von Flaeche i
-    ecken = np.concatenate([f.ecken_m for f in flaechen])
-    erste = np.cumsum([0] + [len(f.ecken_m) for f in flaechen[:-1]])
-    hoehe = ecken @ raum._normalen.T - raum._versatz
-    vor = np.maximum.reduceat(hoehe, erste, axis=0).T > EPS_EBENE_M
-    ebene = [((), [np.asarray(position_m, dtype=float)], np.eye(3))]
-    alle = list(ebene)
-    for _ in range(ordnung):
-        naechste = []
-        for folge, positionen, matrix in ebene:
-            for nr, flaeche in enumerate(flaechen):
-                abstand = flaeche.abstand_m(positionen[-1])
-                if abstand <= EPS_EBENE_M or (folge and not vor[folge[-1], nr]):
-                    continue
-                n = flaeche.normale
-                bild = positionen[-1] - 2 * abstand * n
-                spiegel = np.eye(3) - 2 * np.outer(n, n)
-                naechste.append(((*folge, nr), [*positionen, bild], spiegel @ matrix))
-        alle += naechste
-        ebene = naechste
-    return alle
+class _Suche:
+    """Findet die gueltigen Folgen von Reflexionen einer Quelle zu allen Empfangspunkten."""
 
+    def __init__(self, position_m, punkte: np.ndarray, raum: Raum):
+        self.quelle, self.punkte = np.asarray(position_m, dtype=float), punkte
+        self.raum = raum
+        self.normalen, self.versatz = raum._normalen, raum._versatz
+        ecken = [f.ecken_m for f in raum.flaechen]
+        erste = np.cumsum([0] + [len(e) for e in ecken[:-1]])
+        hoehe = np.concatenate(ecken) @ self.normalen.T - self.versatz
+        # vor[i, j]: Flaeche j liegt zumindest teilweise auf der Innenseite von Flaeche i
+        self.vor = np.maximum.reduceat(hoehe, erste, axis=0).T > EPS_EBENE_M
+        # Kugel um jede Flaeche
+        self.mitte = np.array([(e.min(axis=0) + e.max(axis=0)) / 2 for e in ecken])
+        self.radius = np.array(
+            [
+                np.linalg.norm(e - m, axis=1).max() + 2 * EBENHEIT_M
+                for e, m in zip(ecken, self.mitte, strict=True)
+            ]
+        )
 
-def _gueltig(folge, positionen, punkte: np.ndarray, raum: Raum) -> np.ndarray:
-    """Verfolgt den Schallweg vom Empfaenger zurueck zur Quelle, Ergebnis je Punkt."""
-    aktiv = np.arange(len(punkte))
-    ort = punkte
-    for nr, bild in zip(reversed(folge), reversed(positionen[1:]), strict=True):
-        flaeche = raum.flaechen[nr]
-        d_ort, d_bild = flaeche.abstand_m(ort), flaeche.abstand_m(bild)
-        vorne = d_ort > -EPS_EBENE_M
-        aktiv, ort, d_ort = aktiv[vorne], ort[vorne], np.maximum(d_ort[vorne], 0)
-        treffer = ort + (d_ort / (d_ort - d_bild))[:, None] * (bild - ort)
-        ok = flaeche.enthaelt(treffer)
-        ok[ok] = raum.freie_sicht(ort[ok], treffer[ok])
-        aktiv, ort = aktiv[ok], treffer[ok]
-    ergebnis = np.zeros(len(punkte), dtype=bool)
-    ergebnis[aktiv] = raum.freie_sicht(ort, np.broadcast_to(positionen[0], ort.shape))
-    return ergebnis
+    def ordnungen(self, hoechste: int):
+        """Je Ordnung k die denkbaren Folgen (M, k) und alle Bildorte ab der Quelle (M, k+1, 3)."""
+        folgen, bilder = np.zeros((1, 0), dtype=int), self.quelle[None, None]
+        yield folgen, bilder
+        for _ in range(hoechste):
+            if not len(folgen):
+                return
+            block = max(1, PAARE_JE_BLOCK // len(self.normalen))
+            paare = [
+                self._naechste(folgen[i : i + block], bilder[i : i + block, -1], i)
+                for i in range(0, len(folgen), block)
+            ]
+            eltern, nr, abstand = (np.concatenate(x) for x in zip(*paare, strict=True))
+            bild = bilder[eltern, -1] - 2 * abstand[:, None] * self.normalen[nr]
+            folgen = np.column_stack([folgen[eltern], nr])
+            bilder = np.concatenate([bilder[eltern], bild[:, None]], axis=1)
+            yield folgen, bilder
+
+    def _naechste(self, folgen, bild, erster: int):
+        """Paare (Vorgaenger, naechste Flaeche) und Abstand des Bildorts von ihrer Ebene."""
+        abstand = bild @ self.normalen.T - self.versatz
+        moeglich = abstand > EPS_EBENE_M
+        if folgen.shape[1]:
+            moeglich &= self.vor[folgen[:, -1]]
+        eltern, nr = np.nonzero(moeglich)
+        if folgen.shape[1]:
+            # Schall vom Bildort verlaesst die letzte Flaeche nur in dem Kegel um ihre Kugel
+            letzte = folgen[eltern, -1]
+            achse, ziel = self.mitte[letzte] - bild[eltern], self.mitte[nr] - bild[eltern]
+            weit_a, weit_z = np.linalg.norm(achse, axis=1), np.linalg.norm(ziel, axis=1)
+            winkel = np.einsum("ij,ij->i", achse, ziel) / np.maximum(weit_a * weit_z, 1e-30)
+            winkel = np.arccos(np.clip(winkel, -1, 1))
+            for radius, weite in (self.radius[letzte], weit_a), (self.radius[nr], weit_z):
+                oeffnung = np.arcsin(np.minimum(radius / np.maximum(weite, 1e-30), 1))
+                winkel -= np.where(radius < weite, oeffnung, np.pi)
+            wahl = winkel < 1e-6
+            eltern, nr = eltern[wahl], nr[wahl]
+        return eltern + erster, nr, abstand[eltern, nr]
+
+    def gueltig(self, folgen, bilder) -> tuple[np.ndarray, np.ndarray]:
+        """Paare (Folge, Empfangspunkt), deren Schallweg frei ist."""
+        block = max(1, PAARE_JE_BLOCK // len(self.punkte))
+        paare = [
+            self._gueltig(folgen[i : i + block], bilder[i : i + block], i)
+            for i in range(0, len(folgen), block)
+        ]
+        if not paare:
+            return np.empty((2, 0), dtype=int)
+        return tuple(np.concatenate(x) for x in zip(*paare, strict=True))
+
+    def _gueltig(self, folgen, bilder, erster: int):
+        """Verfolgt den Schallweg vom Empfaenger zurueck zur Quelle."""
+        folge = np.repeat(np.arange(len(folgen)), len(self.punkte))
+        punkt = np.tile(np.arange(len(self.punkte)), len(folgen))
+        weg = [self.punkte[punkt]]
+        for k in range(folgen.shape[1], 0, -1):
+            nr, bild, ort = folgen[folge, k - 1], bilder[folge, k], weg[-1]
+            n = self.normalen[nr]
+            d_ort = np.einsum("ij,ij->i", ort, n) - self.versatz[nr]
+            d_bild = np.einsum("ij,ij->i", bild, n) - self.versatz[nr]
+            vorne = d_ort > -EPS_EBENE_M
+            d_ort = np.maximum(d_ort, 0)
+            treffer = ort + (d_ort / (d_ort - d_bild))[:, None] * (bild - ort)
+            for achse in range(3):  # erst der Huellquader, das ist billiger
+                vorne &= treffer[:, achse] >= self.raum._unten[nr, achse]
+                vorne &= treffer[:, achse] <= self.raum._oben[nr, achse]
+            ok = np.flatnonzero(vorne)
+            ok = ok[self.raum._tafel.enthaelt(nr[ok], treffer[ok])]
+            folge, punkt = folge[ok], punkt[ok]
+            weg = [w[ok] for w in weg] + [treffer[ok]]
+        weg.append(np.broadcast_to(self.quelle, weg[-1].shape))
+        for k in range(len(weg) - 1):
+            frei = self.raum.freie_sicht(weg[k], weg[k + 1])
+            folge, punkt, weg = folge[frei], punkt[frei], [w[frei] for w in weg]
+        return folge + erster, punkt
 
 
 def schallweg_m(folge: Sequence[int], position_m, punkt_m, raum: Raum) -> np.ndarray:
@@ -106,24 +162,38 @@ def schallweg_m(folge: Sequence[int], position_m, punkt_m, raum: Raum) -> np.nda
 def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[Spiegelquelle]:
     """Alle Spiegelquellen bis zur Ordnung, die mindestens ein Empfangspunkt hoert.
 
-    Der Aufwand waechst mit (Flaechenzahl)^Ordnung.
+    Der Aufwand waechst mit der Zahl der Flaechen, die von einer Spiegelung aus erreichbar sind.
     """
     if ordnung < 0:
         raise ValueError("Ordnung darf nicht negativ sein")
     punkte = _pruefe([quelle], punkte_m)
-    kandidaten = _kandidaten(quelle.position_m, raum, ordnung)
+    suche = _Suche(quelle.position_m, punkte, raum)
+    gefunden = []  # je hoerbarer Folge: Folge, Bildort
+    zeile, spalte = [], []
+    for folgen, bilder in suche.ordnungen(ordnung):
+        folge, punkt = suche.gueltig(folgen, bilder)
+        hoerbar, stelle = np.unique(folge, return_inverse=True)
+        zeile.append(stelle + len(gefunden))
+        spalte.append(punkt)
+        gefunden += [(tuple(folgen[i].tolist()), bilder[i, -1]) for i in hoerbar]
+    if not gefunden:
+        return []
+    sichtbar = np.zeros((len(gefunden), len(punkte)), dtype=bool)
+    sichtbar[np.concatenate(zeile), np.concatenate(spalte)] = True
     # Trifft ein Weg genau eine Kante, sind mehrere Folgen mit derselben Bildposition gueltig.
     # Physikalisch ist das ein einziger Weg, er zaehlt je Empfangspunkt nur einmal.
-    gruppe = gleiche_punkte(np.array([k[1][-1] for k in kandidaten]), EPS_EBENE_M)
+    gruppe = gleiche_punkte(np.array([bild for _, bild in gefunden]), EPS_EBENE_M)
     belegt: dict[int, np.ndarray] = {}
     ergebnis = []
-    for (folge, positionen, matrix), g in zip(kandidaten, gruppe.tolist(), strict=True):
+    for (folge, bild), hoert, g in zip(gefunden, sichtbar, gruppe.tolist(), strict=True):
         bisher = belegt.setdefault(g, np.zeros(len(punkte), dtype=bool))
-        sichtbar = np.zeros(len(punkte), dtype=bool)
-        sichtbar[~bisher] = _gueltig(folge, positionen, punkte[~bisher], raum)
-        if sichtbar.any():
-            bisher |= sichtbar
-            ergebnis.append(Spiegelquelle(folge, positionen[-1], matrix, sichtbar))
+        hoert = hoert & ~bisher
+        if hoert.any():
+            bisher |= hoert
+            matrix = np.eye(3)
+            for n in raum._normalen[list(folge)]:
+                matrix = matrix - 2 * np.outer(n, n @ matrix)
+            ergebnis.append(Spiegelquelle(folge, bild, matrix, hoert))
     return ergebnis
 
 
