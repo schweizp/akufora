@@ -4,13 +4,15 @@
 import os
 import sys
 import time
+import traceback
 import warnings
 from contextlib import contextmanager
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QKeySequence, QPixmap
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -35,7 +37,7 @@ from PySide6.QtWidgets import (
 
 from raumakustik import kern
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
-from raumakustik.benutzerdatenbank import Benutzerdatenbank
+from raumakustik.benutzerdatenbank import Benutzerdatenbank, benutzerordner
 from raumakustik.direktschall import Quelle
 from raumakustik.export_daten import _dateinamen
 from raumakustik.geometrie import Raum
@@ -1039,14 +1041,40 @@ def _legendenzeile(farbe: str, text: str) -> QWidget:
     return zeile
 
 
+def uebersetze_qt(app: QApplication) -> bool:
+    """Deutsche Texte fuer die Dialoge von Qt, etwa "Abbrechen"."""
+    uebersetzer = QTranslator(app)
+    ordner = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+    return uebersetzer.load("qtbase_de", ordner) and app.installTranslator(uebersetzer)
+
+
+def _melde_fehler(art, fehler, verlauf):
+    """Unerwartete Fehler: Das installierte Programm hat keine Konsole, also Datei und Meldung."""
+    pfad = benutzerordner() / "fehlerbericht.txt"
+    text = "".join(traceback.format_exception(art, fehler, verlauf))
+    hinweis = f"Einzelheiten stehen in\n{pfad}"
+    try:
+        pfad.parent.mkdir(parents=True, exist_ok=True)
+        with pfad.open("a", encoding="utf-8") as datei:
+            datei.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}\n{text}\n")
+    except OSError:
+        hinweis = text
+    if sys.stderr is not None:
+        sys.stderr.write(text)
+    QMessageBox.critical(
+        QApplication.activeWindow(), PROGRAMM, f"Unerwarteter Fehler: {fehler}\n\n{hinweis}"
+    )
+
+
 def fuehre_aus(argumente: list[str]) -> int:
     if sys.platform.startswith("linux"):
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # VTK zeichnet nicht direkt auf Wayland
     app = QApplication(argumente)
     app.setApplicationName(PROGRAMM)
-    uebersetzer = QTranslator(app)  # Knoepfe wie "Abbrechen" in den Dialogen von Qt
-    if uebersetzer.load("qtbase_de", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
-        app.installTranslator(uebersetzer)
+    uebersetze_qt(app)
+    sys.excepthook = _melde_fehler
+    if (symbol := Path(getattr(sys, "_MEIPASS", "")) / "raumakustik.ico").is_file():
+        app.setWindowIcon(QIcon(str(symbol)))
     from raumakustik.oberflaeche.ansicht3d import Ansicht3D
 
     fenster = Fenster(ansicht=Ansicht3D())

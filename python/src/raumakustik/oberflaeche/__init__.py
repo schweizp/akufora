@@ -17,4 +17,8 @@ def starte() -> int:
             file=sys.stderr,
         )
         return 1
+    if sys.argv[1:2] == ["--selbsttest"]:
+        from raumakustik.oberflaeche.selbsttest import pruefe
+
+        return pruefe(*sys.argv[2:])
     return fuehre_aus(sys.argv)

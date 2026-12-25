@@ -4,6 +4,8 @@
 compile_commands.json
 .cache/
 
+/paket/
+
 # Python
 .venv/
 __pycache__/

@@ -6,7 +6,8 @@ raumakustik                          # oder: raumakustik saal.raumakustik
 ```
 
 Unter Windows und Linux liegt `raumakustik` in der Umgebung, also `.venv\Scripts\raumakustik` bzw.
-`.venv/bin/raumakustik`. Fertige Installationspakete gibt es noch nicht.
+`.venv/bin/raumakustik`. Für Windows gibt es ein
+[Installationspaket](installation.md), das kein Python braucht.
 
 **Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Parkett* wählen, *Rechnen* drücken und danach
 unter *Karte* die Größe wechseln.

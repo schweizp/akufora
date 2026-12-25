@@ -1,0 +1,11 @@
+Raumakustik ist freie Software unter der GNU General Public License, Version 3 oder neuer, siehe
+LICENSE.txt. Der Quelltext liegt als Quelltext.zip im Programmordner.
+
+Das Programm enthält die folgenden Bibliotheken. Ihre Lizenztexte liegen in den gleichnamigen
+Ordnern, der Quelltext unter der jeweils genannten Adresse. Qt, PySide6 und IfcOpenShell stehen unter
+der LGPL; ihre Dateien liegen einzeln im Ordner _internal und lassen sich austauschen.
+
+IfcOpenShell enthält unter anderem Open CASCADE (LGPL-2.1 mit Ausnahme) und CGAL (GPL-3.0 bzw. LGPL-3.0).
+
+Außer den Python-Paketen: Intel Embree 4 und oneTBB (beide Apache-2.0), Python (PSF-Lizenz).
+

@@ -88,13 +88,15 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche: Säle anlegen und importieren, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Karten, Diagramme, Report und Export gehen ([`docs/oberflaeche.md`](docs/oberflaeche.md)); EQ, Line-Arrays,
-  Variantenvergleich und Installationspakete fehlen.
+  Variantenvergleich fehlen. Installationspaket für Windows (MSI, [`docs/installation.md`](docs/installation.md));
+  für macOS und Linux noch keines.
 - Web-Plattform, GPU.
 
 ## Aufbau des Repositories
 
 ```
 python/                 Prototyp, Paket "raumakustik" (src-Layout), Tests in python/tests
+installation/           Installationspakete (PyInstaller, WiX)
 cpp/                    Eigener Rechenkern (Bibliothek raumakustik_kern), Tests in cpp/tests
 docs/pflichtenheft.md   Pflichtenheft
 .vscode/                Einstellungen, Aufgaben, Debug-Konfigurationen
