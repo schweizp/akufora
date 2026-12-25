@@ -4,11 +4,12 @@
 import numpy as np
 import pytest
 
+from raumakustik import raytracing
 from raumakustik.direktschall import Quelle, niere, terzpegel
 from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
 from raumakustik.kennwerte import kennwerte
 from raumakustik.luft import Luft
-from raumakustik.raytracing import energie_zeit_kurve
+from raumakustik.raytracing import STREUUNG_MAX, _streugruppen, energie_zeit_kurve
 from raumakustik.statistik import nachhallzeit_eyring, nachhallzeit_sabine
 
 WUERFEL_M = 10.0
@@ -80,12 +81,84 @@ def test_spiegelquellen_und_strahlen_ohne_doppelzaehlung(streu):
 
 
 def test_streugrad_je_terzband():
-    # Unterschiedliche Streuung je Band laeuft getrennt; bei gleichem alpha bleibt die Energie
+    # Stark unterschiedliche Streuung laeuft getrennt; bei gleichem alpha bleibt die Energie
     streu = np.where(np.arange(28) < 14, 0.2, 0.8)
     kurve = energie_zeit_kurve([QUELLE], PUNKTE, wuerfel(0.3, streu), strahlen=20_000)
     assert kurve.verlorener_anteil == 0
     pegel = kurve.terzpegel_db()
     np.testing.assert_allclose(pegel[:, 0], pegel[:, 14], atol=0.5)
+
+
+def test_streugruppen_sind_erwartungstreu():
+    streu = np.array([np.linspace(0.3, 0.7, 28), np.full(28, 0.1), np.repeat([0, 1], 14)])
+    reflexionen = np.array([20.0, 80.0, 0.1])
+    gruppen = _streugruppen(streu, reflexionen)
+    assert 2 < len(gruppen) < 8
+    assert sorted(np.concatenate([teil for teil, _, _ in gruppen])) == list(range(28))
+    for teil, q, gewichte in gruppen:
+        if gewichte is None:
+            assert np.array_equal(streu[:, teil], np.tile(q[:, None], len(teil)))
+            continue
+        q = q[:, None]
+        # Mittlere Energie bleibt, davon diffus der Anteil s
+        assert np.allclose(q * gewichte[1], streu[:, teil])
+        assert np.allclose((1 - q) * gewichte[0], 1 - streu[:, teil])
+        quadrat = (1 - q) * gewichte[0] ** 2 + q * gewichte[1] ** 2
+        assert np.all(reflexionen @ (quadrat - 1) < STREUUNG_MAX + 1e-9)
+    # Ohne Unterschied im Streugrad: eine Gruppe ohne Gewichte
+    ((teil, q, gewichte),) = _streugruppen(streu[1:2], reflexionen[1:2])
+    assert len(teil) == 28 and q == 0.1 and gewichte is None
+
+
+def test_gemeinsame_strahlwege_gleichen_getrennten(monkeypatch):
+    # Harte Laengswaende nah beieinander, Streuung nur am Boden: Der Streugrad wirkt stark
+    boden = Material("Boden", 0.5, tuple(np.linspace(0.3, 0.7, 28)))
+    wand = Material("", 0.1)
+    raum = quader(12, 6, 5, [wand] * 4 + [boden, wand])
+    punkte = [[x, y, 1.5] for x in (4, 7, 10) for y in (1.5, 3, 4.5)]
+    baender = [0, 9, 14, 20, 27]
+    quelle = Quelle((1.5, 2.5, 2))
+
+    def energie():
+        kurven = [
+            energie_zeit_kurve(
+                [quelle], punkte, raum, 4000, dauer_s=0.4, seed=s, baender=baender,
+                spiegelordnung=1, mit_spiegelquellen=False,
+            ).energie_pa2
+            for s in range(4)
+        ]  # fmt: skip
+        return np.mean(kurven, axis=(0, 1))[:, baender].reshape(4, 100, 5).sum(axis=1)
+
+    # Alles in einer Gruppe: groessere Gewichte als sonst erlaubt, also ein strenger Test
+    monkeypatch.setattr(raytracing, "STREUUNG_MAX", 100.0)
+    gemeinsam = energie()
+    monkeypatch.setattr(raytracing, "STREUUNG_MAX", 0.0)
+    getrennt = energie()
+    assert np.allclose(gemeinsam, getrennt, rtol=0.05)
+    # Der Streugrad selbst aendert mehr
+    assert getrennt[-1, 0] > 1.1 * getrennt[-1, 2]
+
+
+@pytest.mark.parametrize("puffer", [100, 10**6])
+def test_threads_aendern_nichts(monkeypatch, puffer):
+    monkeypatch.setattr(raytracing, "PUFFER_WERTE", puffer)
+    raum = quader(9, 7, 4, Material("", 0.3, tuple(np.linspace(0.1, 0.8, 28))))
+    quellen, punkte = [Quelle((1, 1, 1)), Quelle((2, 5, 2))], [[6, 3, 1.5], [7, 5, 1.5]]
+    eine, vier = (
+        energie_zeit_kurve(quellen, punkte, raum, 5000, dauer_s=0.3, kerne=k, blick_m=(0, 3, 1))
+        for k in (1, 4)
+    )
+    assert np.array_equal(eine.energie_pa2, vier.energie_pa2)
+    assert np.array_equal(eine.seitlich_pa2, vier.seitlich_pa2)
+
+
+def test_fehler_im_thread_blockiert_nicht():
+    def kaputt(richtung, frequenz_hz):
+        raise RuntimeError("kaputt")
+
+    with pytest.raises(RuntimeError, match="kaputt"):
+        quelle = Quelle(QUELLE.position_m, richtcharakteristik=kaputt)
+        energie_zeit_kurve([quelle], PUNKTE, wuerfel(0.3, 0.1), 10_000, kerne=3)
 
 
 def test_auswahl_der_terzbaender():

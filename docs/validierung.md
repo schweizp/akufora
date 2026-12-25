@@ -374,29 +374,46 @@ die Fassung bis 24.12.2026:
 
 Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: eine Kugelquelle, 100 Hörplätze,
 20.000 Strahlen, Spiegelquellen bis zur 2. Ordnung, 4,4 s Schall im Bass
-(`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` rund 20 s):
+(`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` rund 10 s):
 
-| Stufe | vorher | eine Kugelquelle | vier Lautsprecher |
-| --- | --- | --- | --- |
-| Direktschall | unter 0,1 s | unter 0,1 s | unter 0,1 s |
-| Spiegelquellen | rund 20 min (hochgerechnet) | 2,5 s | 9 s |
-| Ray Tracing | rund 7 min (hochgerechnet) | 15 s | 57 s |
-| Bass (FDTD) | Abbruch schon bei 538 Flächen | 6,9 min | 7,0 min |
-| **Summe** | | **7,1 min** | **8,1 min** |
+| Stufe | vorher | eine Kugelquelle | mit Publikum | vier Lautsprecher | mit Publikum |
+| --- | --- | --- | --- | --- | --- |
+| Direktschall | unter 0,1 s | unter 0,1 s | unter 0,1 s | unter 0,1 s | unter 0,1 s |
+| Spiegelquellen | rund 20 min (hochgerechnet) | 2 s | 2 s | 9 s | 9 s |
+| Ray Tracing | rund 7 min (hochgerechnet) | 7 s | 20 s | 25 s | 78 s |
+| Bass (FDTD) | Abbruch schon bei 538 Flächen | 6,9 min | 6,9 min | 7,0 min | 7,0 min |
+| **Summe** | | **7,0 min** | **7,2 min** | **7,6 min** | **8,5 min** |
 
-Vier Lautsprecher (`--anlage`): zwei Tops mit Nierencharakteristik und zwei Subwoofer mit Weiche.
-„Vorher“ gilt für eine Kugelquelle. Das Ziel des Pflichtenhefts (unter 10 min) ist in beiden Fällen
-erreicht, aber nicht immer:
+- Vier Lautsprecher (`--anlage`): zwei Tops mit Nierencharakteristik und zwei Subwoofer mit Weiche.
+- Publikum (`--publikum`): Parkett und Rang streuen wie besetzte Stuhlreihen, je Terz verschieden (0,3 bis
+  0,7). Der Bass kennt keinen Streugrad, seine Zeit ist deshalb aus der Rechnung ohne Publikum übernommen.
+- „Vorher“ gilt für eine Kugelquelle ohne Publikum.
 
-- **Frequenzabhängiger Streugrad:** Er vervielfacht die Strahlen. Mit Publikum auf dem Boden (10 Gruppen von
-  Terzbändern) dauert das Ray Tracing 2 min statt 15 s.
+Das Ziel des Pflichtenhefts (unter 10 min) ist in allen vier Fällen erreicht. Eine Ausnahme bleibt:
+
 - **Breitband-Impulsantwort:** Sie rechnet den Bass über das 1,5-Fache der längsten Nachhallzeit. In diesem
   sehr halligen Saal sind das 6 s Schall, also hochgerechnet rund 13 min nur für den Bass.
 
 Die Ergebnisse bleiben gleich: In den Vergleichsräumen sind alle Spiegelquellen identisch, bis zu 538
-Flächen. Beim Ray Tracing stimmen die Kurven bei gleichen Zufallszahlen auf 10⁻¹¹ überein. Ab 2.000 Strahlen
-verteilt derselbe Startwert die Zufallszahlen jetzt aber anders auf die Strahlen. Frühere Ergebnisse mit
-Streuung lassen sich deshalb nur noch im Rahmen der statistischen Schwankung nachrechnen.
+Flächen. Beim Ray Tracing stimmen die Wege der Strahlen auf 10⁻¹¹ überein. Derselbe Startwert liefert jetzt
+aber andere Zufallszahlen als in der Fassung bis 24.12.2026. Frühere Ergebnisse lassen sich deshalb nur
+noch im Rahmen der statistischen Schwankung nachrechnen.
+
+### Ray Tracing mit Publikum
+
+Streut ein Material je Terz verschieden, brauchte früher jeder Streugrad eigene Strahlen, bei Publikum also
+zehnmal so viele. Jetzt teilen sich ähnliche Terzen die Strahlwege, hier in vier Gruppen. Der Unterschied
+im Streugrad steckt im Gewicht der Energie: Im Mittel ist das Ergebnis exakt, nur das Rauschen kann etwas
+zunehmen. Außerdem rechnen bis zu vier Threads gleichzeitig. Zusammen sinkt die Zeit von 118 s auf 20 s.
+
+- **Rauschen:** Die Gruppen sind so klein, dass die Varianz im Bereich der T30 rechnerisch höchstens um rund
+  25 % zunimmt, die Schwankung also um rund 12 %.
+- **Vergleich mit getrennten Strahlen:** Quader von 24 × 16 × 8 m mit Publikum, 16 Plätze, 65 Läufe früher und
+  154 jetzt. Die Abklingzeit aus dem Bereich von etwa −9 bis −34 dB weicht je Terz um höchstens 1,5 % ab, im
+  Mittel um 0,3 %. Der Standardfehler des Vergleichs liegt bei 0,7 bis 0,8 %, ein systematischer Fehler ist
+  nicht zu erkennen.
+- **Wiederholbar:** Gleiche Angaben und gleicher Startwert ergeben Bit für Bit dasselbe, unabhängig von der
+  Zahl der Threads.
 
 ### Mehrere Lautsprecher in einem Lauf
 

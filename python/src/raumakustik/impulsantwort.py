@@ -212,7 +212,7 @@ def breitband_impulsantwort(
     kurve = energie_zeit_kurve(
         quellen, punkte, raum, strahlen, spiegelordnung, radius_m, dauer_s,
         luft=luft, seed=seed, baender=baender, mit_spiegelquellen=False,
-        verbuende=verbuende,
+        verbuende=verbuende, kerne=kerne,
     )  # fmt: skip
 
     abtastwerte = int(np.ceil(dauer_s * abtastrate_hz))

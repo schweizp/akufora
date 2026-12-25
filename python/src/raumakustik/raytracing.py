@@ -6,14 +6,20 @@ Jeder Strahl traegt je Terzband den Energieanteil w = 4*pi*p1^2*|D|^2 / N (p1: S
 w * Weglaenge / V, das ergibt im Mittel genau das Quadrat des Schalldrucks in Pa^2.
 
 An jeder Flaeche bleibt der Anteil 1 - alpha. Mit Wahrscheinlichkeit s (Streugrad) geht der
-Strahl diffus nach Lambert weiter, sonst spiegelnd. Alle Anteile werden energetisch addiert.
+Strahl diffus nach Lambert weiter, sonst spiegelnd. Terzbaender mit aehnlichen Streugraden teilen
+sich die Strahlwege: Gewuerfelt wird mit einem gemeinsamen Streugrad q, danach wiegt jedes Band
+s / q (diffus) oder (1 - s) / (1 - q) (spiegelnd). Im Mittel ist das exakt, nur das Rauschen nimmt
+etwas zu. Alle Anteile werden energetisch addiert.
 Quellen eines Verbunds (Line-Array, Sub-Array) wirken dagegen phasenrichtig zusammen: Spiegelquellen
 mit derselben Reflexionsfolge kohaerent summiert, Strahlen mit der Richtwirkung des Verbunds in
 grosser Entfernung.
 Getroffen werden Flaechen nur von innen; Strahlen auf Rueckseiten oder ins Freie gehen verloren.
 """
 
+import os
+import threading
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import numpy as np
@@ -30,6 +36,10 @@ from raumakustik.statistik import SABINE_KONSTANTE
 RESTENERGIE = 1e-8  # Strahl endet, wenn er in allen Baendern 80 dB verloren hat
 MAX_DAUER_S = 12.0
 STRAHLEN_JE_BLOCK = 2000  # Zwischenwerte bleiben im Cache
+PUFFER_WERTE = 4_000_000  # so viele Energien haelt ein Block hoechstens zurueck (32 MB)
+# Groesster Exponent, mit dem die Streuung der Gewichte bis zum Ende der Kurve waechst. Bis -35 dB,
+# also im Bereich der T30, sind es 40 % davon: die Varianz steigt dort hoechstens um rund 25 %
+STREUUNG_MAX = 0.6
 PRUEFABSTAND = 8  # Restenergie nur nach jeder achten Reflexion pruefen (teuer)
 
 
@@ -95,15 +105,55 @@ def _naechste_flaeche(ort, richtung, raum: Raum) -> tuple[np.ndarray, np.ndarray
     return nummer, weite
 
 
+class _Ablage:
+    """Traegt die Treffer eines Blocks erst ein, wenn alle Bloecke davor fertig sind.
+
+    Die Summen haengen dadurch auch in der Rundung nicht von den Threads ab. Bis ein Block an der
+    Reihe ist, sammelt er; wird das zu viel, wartet er.
+    """
+
+    def __init__(self, nummer: int, reihe: threading.Condition, fertig: list[int]):
+        """fertig: ein Eintrag, Zahl der fertigen Bloecke; geschuetzt durch reihe."""
+        self.nummer, self.reihe, self.fertig = nummer, reihe, fertig
+        self.puffer, self.werte = [], 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *fehler):
+        try:
+            self._schreibe()
+        finally:  # sonst warteten die uebrigen Bloecke ewig
+            with self.reihe:
+                self.fertig[0] += 1
+                self.reihe.notify_all()
+
+    def addiere(self, ziel, punkt, schritt, baender, energie):
+        self.puffer.append((ziel, (punkt[:, None], schritt[:, None], baender[None]), energie))
+        self.werte += energie.size
+        if self.fertig[0] == self.nummer or self.werte > PUFFER_WERTE:
+            self._schreibe()
+
+    def _schreibe(self):
+        with self.reihe:
+            self.reihe.wait_for(lambda: self.fertig[0] == self.nummer)
+        for ziel, index, energie in self.puffer:
+            np.add.at(ziel, index, energie)
+        self.puffer, self.werte = [], 0
+
+
 def _verfolge(
-    ort, richtung, energie, alpha, streu, daempfung, punkte, radius, raum, c, start_s,
+    ort, richtung, energie, alpha, streu, gewichte, daempfung, punkte, radius, raum, c, start_s,
     aufloesung_s, ziel, baender, spiegelordnung, rng, seitlich, querachse,
+    ablage,
 ) -> int:  # fmt: skip
     """Verfolgt einen Block Strahlen, addiert Treffer in `ziel`; Rueckgabe: Zahl der Verluste.
 
     seitlich: wie ziel fuer das Achtermikrofon laengs querachse (P, 3), oder None.
 
     energie: (N, B) ohne Luftdaempfung; alpha: (F, B); streu: (F,); daempfung: (B,) in dB/m.
+    gewichte: Faktor der Energie nach spiegelnder und nach diffuser Reflexion (2, F, B), oder None.
+    ablage: schreibt in ziel und seitlich, siehe `_Ablage`.
     """
     schritte = ziel.shape[1]
     max_weg = (schritte * aufloesung_s - start_s) * c
@@ -135,11 +185,10 @@ def _verfolge(
         beitrag = energie[strahl] * ((bis - von)[ok] / volumen)[:, None]
         beitrag *= 10 ** (-np.outer(gesamt, daempfung) / 10)
         schritt = np.minimum(((start_s + gesamt / c) / aufloesung_s).astype(int), schritte - 1)
-        np.add.at(ziel, (punkt[:, None], schritt[:, None], baender[None]), beitrag)
+        ablage.addiere(ziel, punkt, schritt, baender, beitrag)
         if seitlich is not None:
             quer = np.sum(richtung[strahl] * querachse[punkt], axis=1) ** 2
-            beitrag *= quer[:, None]
-            np.add.at(seitlich, (punkt[:, None], schritt[:, None], baender[None]), beitrag)
+            ablage.addiere(seitlich, punkt, schritt, baender, beitrag * quer[:, None])
 
         # Reflexion
         verloren += np.count_nonzero(nummer < 0)
@@ -151,6 +200,8 @@ def _verfolge(
         grenze = grenze[lebt]
         normale = raum._normalen[nr]
         diffus = rng.random(len(lebt)) < streu[nr]
+        if gewichte is not None:
+            energie *= gewichte[diffus.astype(int), nr]
         quer = np.sum(richtung[lebt] * normale, axis=1, keepdims=True)
         richtung = richtung[lebt] - 2 * quer * normale
         zufall = rng.normal(size=(np.count_nonzero(diffus), 3))
@@ -179,6 +230,45 @@ def _dauer(raum: Raum, alpha: np.ndarray, daempfung: np.ndarray) -> float:
     luft_np_m = daempfung / (10 * np.log10(np.e))
     absorption = flaechen @ alpha + 4 * luft_np_m * volumen
     return float(np.clip(1.5 * np.max(SABINE_KONSTANTE * volumen / absorption), 0.5, MAX_DAUER_S))
+
+
+def _streugruppen(
+    streu: np.ndarray, reflexionen: np.ndarray
+) -> list[tuple[np.ndarray, np.ndarray, np.ndarray | None]]:
+    """Teilt Baender in Gruppen mit gemeinsamen Strahlwegen: Nummern, Streugrad q, Gewichte.
+
+    streu: (F, B); reflexionen: erwartete Zahl je Flaeche bis zum Ende der Kurve, (F,). Je Reflexion
+    waechst das mittlere Quadrat des Gewichts um den Faktor 1 + (s - q)^2 / (q * (1 - q)).
+    """
+
+    def gemeinsam(teil):
+        s = streu[:, teil]
+        q = (s.min(axis=1) + s.max(axis=1)) / 2
+        abweichung = s - q[:, None]
+        nenner = np.where(abweichung.any(axis=1), q * (1 - q), 1.0)
+        return q, reflexionen @ (abweichung**2 / nenner[:, None])
+
+    # Nach mittlerem Streugrad geordnet liegen aehnliche Baender nebeneinander
+    folge = np.lexsort((*streu, reflexionen @ streu))
+    gruppen = [folge[:1]]
+    for band in folge[1:]:
+        versuch = np.append(gruppen[-1], band)
+        if gemeinsam(versuch)[1].max() <= STREUUNG_MAX:
+            gruppen[-1] = versuch
+        else:
+            gruppen.append(np.array([band]))
+    ergebnis = []
+    for teil in map(np.sort, gruppen):
+        s, q = streu[:, teil], gemeinsam(teil)[0]
+        gewichte = None
+        if np.any(s != q[:, None]):
+            gewichte = np.ones((2, *s.shape))
+            anders = np.any(s != q[:, None], axis=1)
+            q_anders = q[anders, None]
+            gewichte[0, anders] = (1 - s[anders]) / (1 - q_anders)
+            gewichte[1, anders] = s[anders] / q_anders
+        ergebnis.append((teil, q, gewichte))
+    return ergebnis
 
 
 def _verbuende(quellen: Sequence[Quelle], nummern) -> list[list[Quelle]]:
@@ -261,11 +351,12 @@ def energie_zeit_kurve(
     mit_spiegelquellen: bool = True,
     verbuende: Sequence[Sequence[int]] | None = None,
     blick_m: Sequence[float] | None = None,
+    kerne: int | None = None,
 ) -> EnergieZeitKurve:
     """Energie-Zeit-Kurven aus Spiegelquellen und Ray Tracing.
 
-    strahlen: je Quelle (oder Verbund) und je Gruppe von Baendern mit gleichen Streugraden. Streuen
-        alle Materialien frequenzunabhaengig, gibt es eine Gruppe, sonst bis zu 28.
+    strahlen: je Quelle (oder Verbund) und je Gruppe von Baendern mit aehnlichen Streugraden.
+        Streuen alle Materialien frequenzunabhaengig, gibt es eine Gruppe, mit Publikum etwa 4.
     spiegelordnung: Bis zu dieser Ordnung kommen spiegelnde Wege aus den Spiegelquellen,
         -1 rechnet alles einschliesslich Direktschall mit Strahlen.
     radius_m: Radius der Empfangskugeln; sie duerfen keine Flaeche schneiden.
@@ -276,6 +367,7 @@ def energie_zeit_kurve(
         Uebrige Quellen addieren sich energetisch.
     blick_m: Punkt, zu dem alle Hoerer schauen, etwa die Buehnenmitte. Nur damit entsteht der
         seitliche Anteil fuer `kennwerte.seitenschallgrad`; doppelter Speicherbedarf.
+    kerne: Zahl der Threads, voreingestellt hoechstens 4; aendert das Ergebnis nicht.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
     """
     punkte = _pruefe(quellen, punkte_m)
@@ -310,31 +402,49 @@ def energie_zeit_kurve(
     querachse = None if blick_m is None else _querachsen(punkte, blick_m)
     seitlich = None if blick_m is None else np.zeros_like(kurve)
 
-    # Baender mit gleichen Streugraden teilen sich die Strahlwege.
-    streugruppen, zuordnung = np.unique(streu[:, auswahl], axis=1, return_inverse=True)
-    zuordnung = zuordnung.ravel()
-    rng = np.random.default_rng(seed)
-    verloren = 0
+    flaechen = np.array([f.flaeche_m2 for f in raum.flaechen])
+    # Im diffusen Schallfeld trifft ein Strahl c * S / (4 * V) Flaechen je Sekunde
+    volumen = abs(raum.volumen_m3)
+    reflexionen = c * dauer_s * flaechen / (4 * volumen) if volumen > 0 else flaechen * 1e12
+    gruppen = _streugruppen(streu[:, auswahl], reflexionen)
+    folge = np.random.SeedSequence(seed)
     verbuende = _verbuende(quellen, verbuende)
+    reihe, fertig = threading.Condition(), [0]
+
+    def block(nummer, auftrag):
+        with _Ablage(nummer, reihe, fertig) as ablage:
+            return strahlen_block(ablage, *auftrag)
+
+    def strahlen_block(ablage, verbund, orte, verzoegerung, richtung, gruppe, zufall):
+        teil, q, gewichte = gruppe
+        rng = np.random.default_rng(zufall)
+        teil = auswahl[teil]
+        energie = 4 * np.pi / strahlen * _fernfeldenergie(verbund, richtung, c)
+        # Strahlen eines Verbunds starten zufaellig verteilt an seinen Quellen
+        start_bei = rng.integers(len(orte), size=len(richtung)) if len(orte) > 1 else 0
+        ort = np.broadcast_to(orte[start_bei], richtung.shape).copy()
+        return _verfolge(
+            ort, richtung, energie[:, teil], alpha[:, teil], q, gewichte, daempfung[teil], punkte,
+            radius_m, raum, c, verzoegerung, aufloesung_s, kurve, teil, spiegelordnung, rng,
+            seitlich, querachse, ablage,
+        )  # fmt: skip
+
+    auftraege = []
     for verbund in verbuende:
         orte = np.array([q.position_m for q in verbund], dtype=float)
         verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))
-        for gruppe in range(streugruppen.shape[1]):
-            teil = auswahl[zuordnung == gruppe]
-            richtungen = _startrichtungen(strahlen, rng)
+        for gruppe in gruppen:
+            richtungen = _startrichtungen(strahlen, np.random.default_rng(folge.spawn(1)[0]))
             for start in range(0, strahlen, STRAHLEN_JE_BLOCK):
                 richtung = richtungen[start : start + STRAHLEN_JE_BLOCK]
-                energie = 4 * np.pi / strahlen * _fernfeldenergie(verbund, richtung, c)
-                # Strahlen eines Verbunds starten zufaellig verteilt an seinen Quellen
-                start_bei = rng.integers(len(orte), size=len(richtung)) if len(orte) > 1 else 0
-                ort = np.broadcast_to(orte[start_bei], richtung.shape).copy()
-                verloren += _verfolge(
-                    ort, richtung, energie[:, teil], alpha[:, teil],
-                    streugruppen[:, gruppe], daempfung[teil], punkte, radius_m, raum, c,
-                    verzoegerung, aufloesung_s, kurve, teil, spiegelordnung, rng,
-                    seitlich, querachse,
-                )  # fmt: skip
+                zufall = folge.spawn(1)[0]
+                auftraege.append((verbund, orte, verzoegerung, richtung, gruppe, zufall))
+    # Vorab, sonst legen mehrere Threads sie zugleich an
+    raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
+    with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
+        verloren = sum(pool.map(block, range(len(auftraege)), auftraege))
 
+    for verbund in verbuende:
         if spiegelordnung >= 0 and mit_spiegelquellen:
             for energie, zeit, bild in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
                 hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
@@ -353,5 +463,5 @@ def energie_zeit_kurve(
     belegt = np.any(kurve > 0, axis=2)
     erster = np.where(belegt.any(axis=1), belegt.argmax(axis=1) * aufloesung_s, np.inf)
     beginn = np.where(np.isfinite(beginn), beginn, erster)
-    anteil = verloren / (strahlen * len(verbuende) * streugruppen.shape[1])
+    anteil = verloren / (strahlen * len(verbuende) * len(gruppen))
     return EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil, seitlich)
