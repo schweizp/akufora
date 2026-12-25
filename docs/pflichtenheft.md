@@ -121,7 +121,7 @@ Rechenaufwand für den größten Saal: Bei rund 10 Gitterpunkten pro Wellenläng
 
 - Frequenzauflösung: Terzbänder (festgelegt), Anzeige wahlweise in Terz oder Oktaven; der wellenbasierte Teil rechnet breitbandig im Zeitbereich.
 - Luftdämpfung nach ISO 9613-1 (Temperatur, Feuchte) als Pflicht ab 2 kHz.
-- Beugung an Kanten (z. B. Balkonbrüstungen): per UTD für den Direktschall, über eine Kante oder zwei parallele Kanten; gebeugte Reflexionen und runde Hindernisse werden vorerst vernachlässigt.
+- Beugung an Kanten (z. B. Balkonbrüstungen): per UTD für Direktschall und frühe Reflexionen, über eine Kante oder zwei parallele Kanten; runde Hindernisse und Beugung im Nachhall werden vorerst vernachlässigt.
 - Phasenrichtige Summation nur für Direktschall und frühe Reflexionen; der Nachhall wird energetisch addiert.
 
 ## Inputdaten: Raumgeometrie
