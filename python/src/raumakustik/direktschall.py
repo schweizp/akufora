@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from raumakustik import kern
 from raumakustik.baender import (
     TERZ_MITTENFREQUENZEN,
     bandgrenzen,
@@ -25,6 +26,7 @@ if TYPE_CHECKING:
     from raumakustik.lautsprecher import Lautsprecher
 
 P_BEZUG_PA = 20e-6
+PLAETZE_JE_BLOCK = 100  # begrenzt den Speicherbedarf der phasenrichtigen Summe im C++-Kern
 
 #: Richtungsfaktor (komplex, auf Achse 1) aus Einheitsvektoren im Quellensystem, Form (P, 3),
 #: und Frequenzen in Hz, Form (F,). Ergebnis hat die Form (P, F).
@@ -167,6 +169,21 @@ def _bandpegel(
     bandmitte, breite = (unten + oben) / 2, oben - unten
     energie = np.zeros((punktzahl, len(bandmitte)))
     teilmitte, teilbreite = teilbaender()
+    if kern.modul and anteile:
+        if not any(f for _, _, f in anteile):  # ohne Filter genuegt ein Teilband
+            teilmitte, teilbreite = bandmitte[:, None], breite
+        filter_ = list(dict.fromkeys(f for _, _, f in anteile))
+        gang = np.array([frequenzgang(f, teilmitte) for f in filter_], dtype=complex)
+        nummer = np.array([filter_.index(f) for _, _, f in anteile])
+        for i in range(0, punktzahl, PLAETZE_JE_BLOCK):
+            teil = slice(i, i + PLAETZE_JE_BLOCK)
+            energie[teil] = kern.modul.bandenergie_kohaerent(
+                np.array([p[teil] for p, _, _ in anteile], dtype=complex),
+                np.array([t[teil] for _, t, _ in anteile], dtype=float),
+                nummer, gang, teilmitte, teilbreite,
+            )  # fmt: skip
+        with np.errstate(divide="ignore"):
+            return 10 * np.log10(np.maximum(energie, 0) / P_BEZUG_PA**2)
     gaenge = {f: frequenzgang(f, teilmitte) for f in {f for _, _, f in anteile}}
     for i, (p_i, t_i, f_i) in enumerate(anteile):
         energie += np.abs(p_i) ** 2 * np.mean(np.abs(gaenge[f_i]) ** 2, axis=1)

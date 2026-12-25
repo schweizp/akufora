@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from scipy.special import modfresnelm
 
+from raumakustik import kern
 from raumakustik.direktschall import Quelle, _anteil
 from raumakustik.luft import Luft
 
@@ -219,7 +220,25 @@ def finde_kanten(raum: "Raum") -> Kanten:
     t = (b - a) / laenge[:, None]
     normale = raum._normalen[nr]
     einwaerts = np.cross(normale, t)
+    if raum._kern:
+        paar, werte = kern.modul.finde_kantenpaare(a, b, normale)
+        zeilen = np.column_stack([paar, werte])
+    else:
+        zeilen = _kantenpaare(a, b, t, laenge, normale, einwaerts)
+    if not len(zeilen):
+        leer = np.empty((0, 3))
+        return Kanten(leer, leer, np.empty(0), leer, leer, np.empty(0), np.empty((0, 2), int))
+    i, k, von, weite, w = np.array(zeilen).T
+    i, k = i.astype(int), k.astype(int)
+    return Kanten(
+        a[i] + von[:, None] * t[i], t[i], weite, einwaerts[i], normale[i], w,
+        raum._ebenen[np.column_stack([nr[i], nr[k]])],
+    )  # fmt: skip
 
+
+def _kantenpaare(a, b, t, laenge, normale, einwaerts) -> list[tuple]:
+    """Je Paar von Strecken a bis b mit freiem Winkel ueber 180 Grad: beide Nummern, Anfang und
+    Laenge des gemeinsamen Stuecks, Winkel."""
     zeilen = []
     for i in range(len(a)):
         # Kanten auf derselben Geraden in Gegenrichtung
@@ -238,14 +257,7 @@ def finde_kanten(raum: "Raum") -> Kanten:
             ueberlappt = (von[j] < bis[k] - LAGE_M) & (bis[j] > von[k] + LAGE_M)
             if i < k and w > np.pi + KNICK_MIN and w <= winkel[ueberlappt].min() + 1e-9:
                 zeilen.append((i, k, von[k], bis[k] - von[k], w))
-    if not zeilen:
-        leer = np.empty((0, 3))
-        return Kanten(leer, leer, np.empty(0), leer, leer, np.empty(0), np.empty((0, 2), int))
-    i, k, von, weite, w = (np.array(x) for x in zip(*zeilen, strict=True))
-    return Kanten(
-        a[i] + von[:, None] * t[i], t[i], weite, einwaerts[i], normale[i], w,
-        raum._ebenen[np.column_stack([nr[i], nr[k]])],
-    )  # fmt: skip
+    return zeilen
 
 
 def finde_ebenen(raum: "Raum") -> np.ndarray:
@@ -336,10 +348,19 @@ def beugungswege(
             hell = zeilen[np.array(nummer, dtype=int)[np.ravel(stelle)], punkt]
             if nur_schatten:
                 paare, punkt, hell = paare[~hell], punkt[~hell], hell[~hell]
-            return _wege(raum, kanten, paare, s, punkte_m, punkt, k, hell)
+            return _faktoren(kanten, _freie_wege(raum, kanten, paare, s, punkte_m, punkt, hell), k)
 
-        kandidaten = list(_kandidaten(raum, kanten, s, punkte_m, ordnung))
-        with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        if raum._kern:
+            wege = _im_kern(raum, kanten, s, punkte_m, ebenen, zeilen, ordnung, nur_schatten)
+            threads, block = min(8, os.cpu_count() or 1), WEGE_JE_BLOCK // 8
+            kandidaten = [wege.teil(i, block) for i in range(0, len(wege.a), block)]
+
+            def rechne(wege):
+                return _faktoren(kanten, wege, k)
+        else:
+            threads = min(4, os.cpu_count() or 1)
+            kandidaten = list(_kandidaten(raum, kanten, s, punkte_m, ordnung))
+        with ThreadPoolExecutor(threads) as pool:
             teile = list(pool.map(rechne, kandidaten))
     if not teile:
         leer = np.empty(0, int)
@@ -348,6 +369,54 @@ def beugungswege(
             np.empty(0),
         )  # fmt: skip
     return Beugungswege(*(np.concatenate(x) for x in zip(*teile, strict=True)))
+
+
+@dataclass(frozen=True, eq=False)
+class _FreieWege:
+    """Wege, die kein Hindernis sperrt; in die Ebene abgewickelt, je Zeile einer."""
+
+    a: np.ndarray  # erste Kante
+    b: np.ndarray  # zweite Kante, sonst dieselbe
+    vor: np.ndarray  # Flaeche der Reflexion davor, sonst -1
+    nach: np.ndarray
+    punkt: np.ndarray
+    hell: np.ndarray  # ob der Platz den Schall auch ohne Beugung hoert
+    orte_m: np.ndarray  # Beugungspunkte (N, 2, 3)
+    quer_m: np.ndarray  # Quelle, Kante, Kante, Platz: Abstaende quer zu den Kanten (N, 3)
+    laengs_m: np.ndarray  # und laengs von der Quelle zum Platz
+    umweg_m: np.ndarray
+    # Winkel der Quelle (ein) und des Platzes (aus) um beide Kanten. Bei zweien ist fuer ein2 und
+    # aus1 der Nachbar gemeint; ein_hinten und aus_vorn gelten dann fuer Quelle und Platz selbst
+    ein1: np.ndarray
+    aus1: np.ndarray
+    ein2: np.ndarray
+    aus2: np.ndarray
+    ein_hinten: np.ndarray
+    aus_vorn: np.ndarray
+
+    def teil(self, von: int, anzahl: int) -> "_FreieWege":
+        return _FreieWege(**{n: w[von : von + anzahl] for n, w in vars(self).items()})
+
+
+def _im_kern(
+    raum: "Raum", kanten: Kanten, s, punkte, ebenen: dict, zeilen, ordnung: int, nur_schatten: bool
+) -> _FreieWege:
+    """Wie `_kandidaten` und `_freie_wege` zusammen, im C++-Kern."""
+    zellen = _zellen(punkte)
+    nummern, werte = raum._kern.beugungswege(
+        anfang_m=kanten.anfang_m, richtung=kanten.richtung, laenge_m=kanten.laenge_m,
+        flaeche=kanten.flaeche, normale=kanten.normale, oeffnung=kanten.oeffnung,
+        ebenen=kanten.ebenen, ebene_je_flaeche=raum._ebenen,
+        paare=np.column_stack(_paare(kanten)), quelle_m=s[None], punkte_m=punkte,
+        zellen=np.concatenate(zellen), zellgroesse=np.array([len(z) for z in zellen]),
+        sicht_ebenen=np.array([(*e, -1, -1)[:2] for e in ebenen], dtype=int).reshape(-1, 2),
+        hell=zeilen[list(ebenen.values())], ordnung=ordnung, nur_schatten=nur_schatten,
+    )  # fmt: skip
+    a, b, vor, nach, punkt, hell = nummern.T
+    return _FreieWege(
+        a, b, vor, nach, punkt, hell == 1, werte[:, :6].reshape(-1, 2, 3), werte[:, 6:9],
+        *werte[:, 9:].T,
+    )  # fmt: skip
 
 
 def _kandidaten(raum: "Raum", kanten: Kanten, s, punkte, ordnung: int):
@@ -624,7 +693,7 @@ def _auf_flaeche(raum, ebenen1, ebenen2, orte) -> np.ndarray:
     return ergebnis
 
 
-def _wege(raum, kanten: Kanten, paare, s, punkte, punkt, k, hell):
+def _freie_wege(raum, kanten: Kanten, paare, s, punkte, punkt, hell) -> _FreieWege:
     """Freie Wege aus `_kandidaten`; hell: ob der Platz den Schall auch ohne Beugung hoert."""
     a, b, vor, nach = paare.T
     # Reflexionen abgewickelt: gespiegelte Quelle und gespiegelter Platz
@@ -686,34 +755,42 @@ def _wege(raum, kanten: Kanten, paare, s, punkte, punkt, k, hell):
     )
     ok, orte = ok[frei], np.stack([fuss1[ok], fuss2[ok]], axis=1)[frei]
 
-    zweifach = zweifach[ok]
+    return _FreieWege(
+        a[ok], b[ok], vor[ok], nach[ok], punkt[ok], hell[ok], orte,
+        np.column_stack([r1, r2, r3])[ok], (z_r - z_s)[ok], umweg[ok],
+        ein1[ok], aus1[ok], ein2[ok], aus2[ok],
+        kanten.winkel(b[ok], (quer_s - quer_2)[ok]), kanten.winkel(a[ok], (quer_2 + quer_r)[ok]),
+    )  # fmt: skip
+
+
+def _faktoren(kanten: Kanten, w: _FreieWege, k: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Schalldruck am Platz je Weg; Rueckgabe wie die Felder von `Beugungswege`."""
+    zweifach, hell, umweg = w.a != w.b, w.hell, w.umweg_m
     # Je Teilstueck dieselbe Neigung gegen die Kante
-    sinus = 1 / np.hypot(1, (z_r - z_s)[ok] / gesamt[ok])
-    s1, s2, s3 = r1[ok] / sinus, r2[ok] / sinus, r3[ok] / sinus
-    winkel = ein1[ok], aus1[ok], ein2[ok], aus2[ok]
-    o1, o2 = kanten.oeffnung[a[ok]], kanten.oeffnung[b[ok]]
-    hell, umweg = hell[ok], umweg[ok]
+    sinus = 1 / np.hypot(1, w.laengs_m / w.quer_m.sum(axis=1))
+    s1, s2, s3 = w.quer_m.T / sinus
+    winkel = w.ein1, w.aus1, w.ein2, w.aus2
+    o1, o2 = kanten.oeffnung[w.a], kanten.oeffnung[w.b]
     # Die Luftlinie kann auf einer anderen Seite am Koerper vorbeifuehren als dieser Weg. Fuer seine
     # Kanten liegt der Platz dann trotz freier Sicht im Schatten
-    hinten = kanten.winkel(b[ok], (quer_s - quer_2)[ok]), winkel[3]
-    vorn = winkel[0], kanten.winkel(a[ok], (quer_2 + quer_r)[ok])
-    neben, davor = hell & ~zweifach, np.ones(len(ok), dtype=bool)
+    hinten, vorn = (w.ein_hinten, w.aus2), (w.ein1, w.aus_vorn)
+    neben, davor = hell & ~zweifach, np.ones(len(hell), dtype=bool)
     for (ein, aus), oeffnung in (vorn, o1), (hinten, o2):
         beide = zweifach & (np.maximum(ein, aus) < oeffnung + 1e-6)
         schatten = np.abs(aus - ein) > np.pi
         neben |= hell & beide & ~schatten
         davor &= ~(beide & schatten)
     neben &= davor & (zweifach | (np.abs(winkel[3] - winkel[0]) <= np.pi))
-    faktor = np.zeros((len(ok), len(k)), dtype=complex)
+    faktor = np.zeros((len(hell), len(k)), dtype=complex)
     e, z = np.flatnonzero(~zweifach), np.flatnonzero(zweifach)
     faktor[e] = _einfach(o1[e], winkel[0][e], winkel[1][e], s1[e], s3[e], sinus[e], k, neben[e])
     faktor[z] = _doppelt(
-        o1[z], o2[z], *(w[z] for w in winkel), s1[z], s2[z], s3[z], sinus[z], k,
+        o1[z], o2[z], *(x[z] for x in winkel), s1[z], s2[z], s3[z], sinus[z], k,
         hinten[0][z], vorn[1][z], neben[z],
     )  # fmt: skip
     faktor[neben] *= _blende(np.outer(umweg[neben], k) / np.pi, AUSBLENDEN)
     faktor[hell] *= _blende(umweg[hell], AUSBLENDEN_M)[:, None]
-    return punkt[ok], vor[ok], nach[ok], orte, zweifach, faktor, s2 + s3
+    return w.punkt, w.vor, w.nach, w.orte_m, zweifach, faktor, s2 + s3
 
 
 def _strecke_frei(raum: "Raum", nr: np.ndarray, von: np.ndarray, nach: np.ndarray) -> np.ndarray:

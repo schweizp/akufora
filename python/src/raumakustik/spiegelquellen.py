@@ -169,6 +169,18 @@ def schallweg_m(folge: Sequence[int], position_m, punkt_m, raum: Raum) -> np.nda
     return np.array([*weg, bilder[0]])[::-1]
 
 
+def _bilder(suche: _Suche, ordnung: int) -> list[tuple[tuple[int, ...], np.ndarray, np.ndarray]]:
+    """Je hoerbarer Folge: Folge, Bildort und Nummern der Punkte, die sie hoeren."""
+    ergebnis = []
+    for folgen, bilder in suche.ordnungen(ordnung):
+        folge, punkt = suche.gueltig(folgen, bilder)
+        reihe = np.argsort(folge, kind="stable")
+        hoerbar, erste = np.unique(folge[reihe], return_index=True)
+        for i, hoert in zip(hoerbar, np.split(punkt[reihe], erste)[1:], strict=True):
+            ergebnis.append((tuple(folgen[i].tolist()), bilder[i, -1], hoert))
+    return ergebnis
+
+
 def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[Spiegelquelle]:
     """Alle Spiegelquellen bis zur Ordnung, die mindestens ein Empfangspunkt hoert.
 
@@ -177,25 +189,22 @@ def spiegelquellen(quelle: Quelle, punkte_m, raum: Raum, ordnung: int) -> list[S
     if ordnung < 0:
         raise ValueError("Ordnung darf nicht negativ sein")
     punkte = _pruefe([quelle], punkte_m)
-    suche = _Suche(quelle.position_m, punkte, raum)
-    gefunden = []  # je hoerbarer Folge: Folge, Bildort
-    zeile, spalte = [], []
-    for folgen, bilder in suche.ordnungen(ordnung):
-        folge, punkt = suche.gueltig(folgen, bilder)
-        hoerbar, stelle = np.unique(folge, return_inverse=True)
-        zeile.append(stelle + len(gefunden))
-        spalte.append(punkt)
-        gefunden += [(tuple(folgen[i].tolist()), bilder[i, -1]) for i in hoerbar]
+    if raum._kern:
+        ort = np.asarray(quelle.position_m, dtype=float)[None]
+        gefunden = raum._kern.spiegelbilder(ort, punkte, ordnung)
+    else:
+        gefunden = _bilder(_Suche(quelle.position_m, punkte, raum), ordnung)
     if not gefunden:
         return []
     sichtbar = np.zeros((len(gefunden), len(punkte)), dtype=bool)
-    sichtbar[np.concatenate(zeile), np.concatenate(spalte)] = True
+    for zeile, (_, _, hoert) in zip(sichtbar, gefunden, strict=True):
+        zeile[hoert] = True
     # Trifft ein Weg genau eine Kante, sind mehrere Folgen mit derselben Bildposition gueltig.
     # Physikalisch ist das ein einziger Weg, er zaehlt je Empfangspunkt nur einmal.
-    gruppe = gleiche_punkte(np.array([bild for _, bild in gefunden]), EPS_EBENE_M)
+    gruppe = gleiche_punkte(np.array([bild for _, bild, _ in gefunden]), EPS_EBENE_M)
     belegt: dict[int, np.ndarray] = {}
     ergebnis = []
-    for (folge, bild), hoert, g in zip(gefunden, sichtbar, gruppe.tolist(), strict=True):
+    for (folge, bild, _), hoert, g in zip(gefunden, sichtbar, gruppe.tolist(), strict=True):
         bisher = belegt.setdefault(g, np.zeros(len(punkte), dtype=bool))
         hoert = hoert & ~bisher
         if hoert.any():

@@ -24,7 +24,7 @@ from raumakustik.filter import Hochpass, Tiefpass
 from raumakustik.geometrie import Raum
 from raumakustik.materialien import STREUGRAD_PUBLIKUM, _terzwerte
 from raumakustik.raytracing import energie_zeit_kurve
-from raumakustik.spiegelquellen import spiegelquellen
+from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
 
 QUELLE = Quelle((5.0, 17.0, 3.5), 94.0)
 ANLAGE = [
@@ -58,7 +58,7 @@ def mit_publikum(raum: Raum) -> Raum:
 def stufen(quellen, raum, punkte):
     return {
         "direkt": lambda: terzpegel(quellen, punkte),
-        "spiegel": lambda: [spiegelquellen(q, punkte, raum, 2) for q in quellen],
+        "spiegel": lambda: terzpegel_mit_reflexionen(quellen, punkte, raum, 2),
         "strahlen": lambda: energie_zeit_kurve(
             quellen, punkte, raum, spiegelordnung=2, mit_spiegelquellen=False, radius_m=0.5
         ),

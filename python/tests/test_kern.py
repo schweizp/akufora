@@ -7,11 +7,14 @@ import numpy as np
 import pytest
 
 from raumakustik import kern
-from raumakustik.direktschall import Quelle
+from raumakustik.baender import exakte_mittenfrequenzen
+from raumakustik.beugung import beugungswege
+from raumakustik.direktschall import Quelle, _bandpegel
 from raumakustik.fdtd import Gitter, wellenantwort
+from raumakustik.filter import Hochpass, Tiefpass
 from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
 from raumakustik.raytracing import _naechste_flaeche, energie_zeit_kurve
-from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
+from raumakustik.spiegelquellen import spiegelquellen, terzpegel_mit_reflexionen
 
 pytestmark = pytest.mark.skipif(kern.modul is None, reason="Rechenkern ist nicht gebaut")
 
@@ -79,6 +82,64 @@ def test_spiegelquellen_wie_in_python():
         terzpegel_mit_reflexionen(q, punkte, raum, 1),
         terzpegel_mit_reflexionen(q, punkte, nur_python(raum), 1), atol=1e-6,
     )  # fmt: skip
+
+
+def test_spiegelbilder_wie_in_python():
+    raum, punkte = saal(), np.random.default_rng(5).uniform([0.2] * 3, [9.8, 3.8, 5.8], (30, 3))
+    bilder, soll = (
+        spiegelquellen(Quelle((8, 2, 1.5)), punkte, r, 2) for r in (raum, nur_python(raum))
+    )
+    assert max(len(b.folge) for b in bilder) == 2
+    assert [b.folge for b in bilder] == [b.folge for b in soll]
+    for bild, b in zip(bilder, soll, strict=True):
+        np.testing.assert_allclose(bild.position_m, b.position_m, atol=1e-12)
+        np.testing.assert_array_equal(bild.sichtbar, b.sichtbar)
+
+
+def test_ohne_sicht_kein_direktschall():
+    raum = extrusion(L_FORM, 6, M)
+    for r in (raum, nur_python(raum)):
+        assert spiegelquellen(Quelle((9, 1, 2)), [[1, 9, 2]], r, 0) == []
+        assert min(len(b.folge) for b in spiegelquellen(Quelle((9, 1, 2)), [[1, 9, 2]], r, 2)) > 0
+
+
+@pytest.mark.parametrize("mit_filter", [False, True])
+def test_summe_wie_in_python(mit_filter, monkeypatch):
+    rng = np.random.default_rng(7)
+    n_f, punktzahl = len(exakte_mittenfrequenzen()), 130  # mehr als ein Block
+    filter_ = [(), (Tiefpass(100),), (Hochpass(100), Tiefpass(4000))] if mit_filter else [()]
+    anteile = []
+    for i in range(12):
+        druck = rng.normal(size=(2, punktzahl, n_f)) * (rng.random(punktzahl) < 0.6)[:, None]
+        zeit = rng.uniform(0.01, 0.08, punktzahl)
+        anteile.append((druck[0] + 1j * druck[1], zeit, filter_[i % len(filter_)]))
+    pegel = _bandpegel(anteile, punktzahl)
+    monkeypatch.setattr(kern, "modul", None)
+    np.testing.assert_allclose(pegel, _bandpegel(anteile, punktzahl), atol=1e-8)
+
+
+@pytest.mark.parametrize("ordnung", [0, 1, 2])
+@pytest.mark.parametrize("nur_schatten", [False, True])
+def test_beugung_wie_in_python(ordnung, nur_schatten, monkeypatch):
+    raum = Raum([*quader(6, 5, 3, M).flaechen, *bloecke()])
+    ohne = nur_python(raum)
+    with monkeypatch.context() as m:  # auch die Kanten in Python suchen
+        m.setattr(kern, "modul", None)
+        soll_kanten = ohne._beugungskanten
+    for name, werte in vars(raum._beugungskanten).items():
+        np.testing.assert_allclose(werte, getattr(soll_kanten, name), atol=1e-12, err_msg=name)
+    assert len(raum._beugungskanten.laenge_m) >= 12 * 12
+    quelle = np.array([0.2, 0.3, 1.4])
+    punkte = np.random.default_rng(6).uniform([0.1] * 3, [5.9, 4.9, 2.9], (25, 3))
+    sicht = {(): ohne.freie_sicht(np.tile(quelle, (25, 1)), punkte)}
+    k = 2 * np.pi * np.array([50, 500, 5000]) / 343
+    wege, soll = (
+        beugungswege(r, quelle, punkte, k, sicht, ordnung, nur_schatten) for r in (raum, ohne)
+    )
+    ergebnis, erwartet = vars(wege), vars(soll)
+    assert len(next(iter(ergebnis.values()))) > 25
+    for name, werte in ergebnis.items():
+        np.testing.assert_allclose(werte, erwartet[name], rtol=1e-9, atol=1e-9, err_msg=name)
 
 
 @pytest.mark.parametrize("spiegelordnung", [-1, 2])

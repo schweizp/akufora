@@ -80,9 +80,9 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 
 **Offen:**
 
-- C++-Kern: bisher Statistik, Geometrie, Strahl-Schnitte, Ray Tracing und FDTD (Embree, oneTBB). Python
-  nutzt ihn, wenn er gebaut ist ([`docs/rechenkern.md`](docs/rechenkern.md)); Spiegelquellen und Beugung rechnen
-  noch in Python.
+- C++-Kern: bisher Statistik, Geometrie, Strahl-Schnitte, Spiegelquellen, Beugungswege, Ray Tracing und FDTD
+  (Embree, oneTBB). Python nutzt ihn, wenn er gebaut ist ([`docs/rechenkern.md`](docs/rechenkern.md));
+  Beugungsformel und Pendelwege rechnen noch in Python.
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).

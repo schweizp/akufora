@@ -493,7 +493,7 @@ die Fassung bis 24.12.2026:
 
 Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: eine Kugelquelle, 100 Hörplätze,
 20.000 Strahlen, Spiegelquellen bis zur 2. Ordnung, 4,4 s Schall im Bass
-(`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` rund 10 s):
+(`python validierung/gesamtzeit.py`, rund 7 Minuten; `--stufen spiegel strahlen` mit Rechenkern rund 10 s):
 
 | Stufe | vorher | eine Kugelquelle | mit Publikum | vier Lautsprecher | mit Publikum |
 | --- | --- | --- | --- | --- | --- |
@@ -507,9 +507,12 @@ Der größte Saal von oben mit 150 runden Stützen, zusammen 1.968 Flächen: ein
 - Publikum (`--publikum`): Parkett und Rang streuen wie besetzte Stuhlreihen, je Terz verschieden (0,3 bis
   0,7). Der Bass kennt keinen Streugrad, seine Zeit ist deshalb aus der Rechnung ohne Publikum übernommen.
 - „Vorher“ gilt für eine Kugelquelle ohne Publikum.
+- Die Zeile „Spiegelquellen“ enthält nur die Suche nach den Spiegelquellen. Die Beugung an den Kanten der Stützen
+  und die Summe der Anteile fehlen darin: Mit ihnen braucht der Python-Prototyp über 100 s (abgebrochen), der
+  Rechenkern 3 s für eine Kugelquelle und 12 s für vier Lautsprecher. `gesamtzeit.py` misst jetzt beides mit.
 - Alle Zeiten gelten für den Python-Prototyp. Mit dem [Rechenkern in C++](rechenkern.md) braucht das Ray Tracing
   0,6 s für eine Kugelquelle und 2,2 s für vier Lautsprecher mit Publikum. Die ganze Rechnung mit einer
-  Kugelquelle dauert 35 s, der Bass davon 33 s.
+  Kugelquelle dauert mit Beugung rund 37 s, der Bass davon 33 s.
 
 Das Ziel des Pflichtenhefts (unter 10 min) ist in allen vier Fällen erreicht. Eine Ausnahme bleibt:
 

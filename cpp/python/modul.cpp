@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Python-Anbindung des Kerns als Modul raumakustik._kern. Punkte sind Felder der Form (N, 3).
+#include <pybind11/complex.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
 #include <optional>
 
+#include "raumakustik/beugung.hpp"
 #include "raumakustik/fdtd.hpp"
 #include "raumakustik/geometrie.hpp"
 #include "raumakustik/gitter.hpp"
 #include "raumakustik/raytracing.hpp"
+#include "raumakustik/spiegelquellen.hpp"
 
 namespace py = pybind11;
 using raumakustik::Polygon;
@@ -47,6 +50,142 @@ std::span<std::uint8_t> bytes(py::array_t<bool>& feld) {
     return {reinterpret_cast<std::uint8_t*>(feld.mutable_data()),
             static_cast<std::size_t>(feld.size())};
 }
+using Komplexe = py::array_t<std::complex<double>, py::array::c_style | py::array::forcecast>;
+using Wahrheit = py::array_t<bool, py::array::c_style | py::array::forcecast>;
+
+/// Feld der Form (n, spalten...), Zeile i fuellt schreibe(i, Zeiger auf ihren Anfang).
+template <class T, class Aufgabe>
+py::array_t<T> tabelle(std::size_t n, py::ssize_t spalten, const Aufgabe& schreibe) {
+    py::array_t<T> f({static_cast<py::ssize_t>(n), spalten});
+    T* ziel = f.mutable_data();
+    for (std::size_t i = 0; i < n; ++i, ziel += spalten) {
+        schreibe(i, ziel);
+    }
+    return f;
+}
+
+void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
+    m.def(
+        "finde_kantenpaare",
+        [](const Punkte& anfang, const Punkte& ende, const Punkte& normale) {
+            std::vector<raumakustik::Kantenpaar> k;
+            {
+                const auto a = punkte(anfang), b = punkte(ende), n = punkte(normale);
+                py::gil_scoped_release frei;
+                k = raumakustik::finde_kantenpaare(a, b, n);
+            }
+            return py::make_tuple(
+                tabelle<std::int64_t>(k.size(), 2,
+                                      [&](std::size_t i, std::int64_t* z) {
+                                          z[0] = k[i].erste;
+                                          z[1] = k[i].zweite;
+                                      }),
+                tabelle<double>(k.size(), 3, [&](std::size_t i, double* z) {
+                    z[0] = k[i].von_m;
+                    z[1] = k[i].laenge_m;
+                    z[2] = k[i].oeffnung;
+                }));
+        },
+        "Nummern (N, 2); Anfang, Laenge und Oeffnung (N, 3)", py::arg("anfang_m"),
+        py::arg("ende_m"), py::arg("normale"));
+    m.def(
+        "bandenergie_kohaerent",
+        [](const Komplexe& druck, const Felder& zeit, const Nummern& filter, const Komplexe& gang,
+           const Felder& teilmitte, const Felder& teilbreite) {
+            if (druck.ndim() != 3 || gang.ndim() != 3) {
+                throw py::value_error("druck und gang brauchen drei Achsen");
+            }
+            Ziel energie({druck.shape(1), druck.shape(2)});
+            const auto aus = ziel(energie);
+            const raumakustik::Schallanteile a{feld(druck), feld(zeit), feld(filter),
+                                               feld(gang), feld(teilmitte), feld(teilbreite)};
+            {
+                py::gil_scoped_release frei;
+                std::fill(aus.begin(), aus.end(), 0.0);
+                raumakustik::bandenergie_kohaerent(a, aus);
+            }
+            return energie;
+        },
+        py::arg("druck"), py::arg("zeit_s"), py::arg("filter"), py::arg("gang"),
+        py::arg("teilmitte_hz"), py::arg("teilbreite_hz"));
+    raum.def(
+        "spiegelbilder",
+        [](const Raum& r, const Punkte& quelle, const Punkte& punkte_m, int ordnung) {
+            const auto q = punkte(quelle), p = punkte(punkte_m);
+            if (q.size() != 1) {
+                throw py::value_error("Genau eine Quelle angeben");
+            }
+            std::vector<raumakustik::Spiegelbild> bilder;
+            {
+                py::gil_scoped_release frei;
+                bilder = raumakustik::spiegelbilder(r, q[0], p, ordnung);
+            }
+            py::list ergebnis;
+            for (const auto& b : bilder) {
+                py::array_t<double> ort(3);
+                for (int a = 0; a < 3; ++a) {
+                    ort.mutable_data()[a] = b.ort_m[a];
+                }
+                ergebnis.append(py::make_tuple(
+                    py::tuple(py::cast(b.folge)), ort,
+                    py::array_t<std::int64_t>(static_cast<py::ssize_t>(b.punkte.size()),
+                                              b.punkte.data())));
+            }
+            return ergebnis;
+        },
+        "Je hoerbarem Bild: Folge der Flaechen, Ort, Nummern der Punkte", py::arg("quelle_m"),
+        py::arg("punkte_m"), py::arg("ordnung"));
+    raum.def(
+        "beugungswege",
+        [](const Raum& r, const Punkte& anfang, const Punkte& richtung, const Felder& laenge,
+           const Punkte& flaeche, const Punkte& normale, const Felder& oeffnung,
+           const Nummern& ebenen, const Nummern& ebene_je_flaeche, const Nummern& paare,
+           const Punkte& quelle, const Punkte& punkte_m, const Nummern& zellen,
+           const Nummern& zellgroesse, const Nummern& sicht_ebenen, const Wahrheit& hell,
+           int ordnung, bool nur_schatten) {
+            const auto q = punkte(quelle), p = punkte(punkte_m);
+            if (q.size() != 1) {
+                throw py::value_error("Genau eine Quelle angeben");
+            }
+            const raumakustik::Beugungskanten kanten{
+                punkte(anfang), punkte(richtung), feld(laenge), punkte(flaeche),
+                punkte(normale), feld(oeffnung), feld(ebenen), feld(ebene_je_flaeche)};
+            const raumakustik::Sicht sicht{
+                feld(sicht_ebenen), {reinterpret_cast<const std::uint8_t*>(hell.data()),
+                                     static_cast<std::size_t>(hell.size())}};
+            std::vector<raumakustik::Beugungsweg> w;
+            {
+                const auto n = feld(paare), z = feld(zellen), g = feld(zellgroesse);
+                py::gil_scoped_release frei;
+                w = raumakustik::beugungswege(r, kanten, n, q[0], p, z, g, sicht, ordnung,
+                                              nur_schatten);
+            }
+            return py::make_tuple(
+                tabelle<std::int64_t>(w.size(), 6,
+                                      [&](std::size_t i, std::int64_t* z) {
+                                          std::copy_n(std::array{w[i].erste, w[i].zweite, w[i].vor,
+                                                                 w[i].nach, w[i].punkt, w[i].hell}
+                                                          .data(),
+                                                      6, z);
+                                      }),
+                tabelle<double>(w.size(), 17, [&](std::size_t i, double* z) {
+                    const auto& b = w[i];
+                    std::copy_n(std::array{b.ort_1.x, b.ort_1.y, b.ort_1.z, b.ort_2.x, b.ort_2.y,
+                                           b.ort_2.z, b.quer_1_m, b.quer_2_m, b.quer_3_m,
+                                           b.laengs_m, b.umweg_m, b.ein_1, b.aus_1, b.ein_2,
+                                           b.aus_2, b.ein_hinten, b.aus_vorn}
+                                    .data(),
+                                17, z);
+                }));
+        },
+        "Nummern (N, 6) und Laengen (N, 17), siehe _FreieWege in beugung.py", py::kw_only(),
+        py::arg("anfang_m"), py::arg("richtung"), py::arg("laenge_m"), py::arg("flaeche"),
+        py::arg("normale"), py::arg("oeffnung"), py::arg("ebenen"), py::arg("ebene_je_flaeche"),
+        py::arg("paare"), py::arg("quelle_m"), py::arg("punkte_m"), py::arg("zellen"),
+        py::arg("zellgroesse"), py::arg("sicht_ebenen"), py::arg("hell"), py::arg("ordnung"),
+        py::arg("nur_schatten"));
+}
+
 template <class Zahl>
 void binde_wellenrechnung(py::module_& m, const char* name) {
     using raumakustik::Wellenrechnung;
@@ -108,11 +247,12 @@ void binde_wellenrechnung(py::module_& m, const char* name) {
 }  // namespace
 
 PYBIND11_MODULE(_kern, m) {
-    m.doc() = "Rechenkern in C++: Geometrie, Strahl-Schnitte, Ray Tracing und FDTD";
+    m.doc() = "Rechenkern in C++: Geometrie, Strahl-Schnitte, Spiegelquellen, Beugung, Ray Tracing und FDTD";
     binde_wellenrechnung<float>(m, "Wellenrechnung32");
     binde_wellenrechnung<double>(m, "Wellenrechnung64");
-    py::class_<Raum>(m, "Raum")
-        .def(py::init([](const std::vector<Punkte>& ecken) {
+    py::class_<Raum> raum(m, "Raum");
+    binde_beugung(m, raum);
+    raum        .def(py::init([](const std::vector<Punkte>& ecken) {
                  std::vector<Polygon> flaechen;
                  for (const Punkte& e : ecken) {
                      const auto p = punkte(e);
