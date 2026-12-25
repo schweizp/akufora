@@ -254,3 +254,17 @@ def test_ungueltige_eingaben():
         energie_zeit_kurve([QUELLE], [5, 5, 0.5], raum)
     with pytest.raises(ValueError):
         energie_zeit_kurve([QUELLE], PUNKTE, raum, strahlen=0)
+
+
+def test_dauer_waechst_wenn_der_saal_laenger_hallt_als_nach_sabine():
+    # Fast die ganze Absorption liegt auf dem Boden, zwischen den glatten Waenden hallt es nach
+    hart, boden = Material("hart", 0.03, 0.05), Material("Publikum", 0.9, 0.05)
+    raum = Raum([Polygon(f.ecken_m, boden if f.normale[2] > 0.5 else hart)
+                 for f in quader(10, 10, 10, hart).flaechen])  # fmt: skip
+    sabine = nachhallzeit_sabine(1000, [100, 500], [0.9, 0.03])
+    angaben = dict(strahlen=5000, baender=[14], spiegelordnung=1)
+    kurz = energie_zeit_kurve([QUELLE], PUNKTE, raum, dauer_s=1.5 * sabine, **angaben)
+    assert np.isnan(kennwerte(kurz).t30_s[:, 14]).any()
+    kurve = energie_zeit_kurve([QUELLE], PUNKTE, raum, **angaben)
+    assert kurve.energie_pa2.shape[1] == pytest.approx(3 * sabine * 1000, rel=0.05)
+    assert np.isfinite(kennwerte(kurve).t30_s[:, 14]).all()

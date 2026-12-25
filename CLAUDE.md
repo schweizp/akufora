@@ -44,7 +44,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
   oneTBB, pybind11
 - Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF), optional openskp (SKP)
 - SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser
-- Desktop-Oberfläche: Qt 6 mit VTK oder Qt 3D
+- Desktop-Oberfläche: Qt 6 mit VTK, über PySide6 (Python)
 - Web: TypeScript, React, Three.js; Backend Python (FastAPI) + PostgreSQL; CHORAS (TU Eindhoven)
   als Vorbild
 
@@ -86,7 +86,9 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
-- Desktop-Oberfläche, Web-Plattform, GPU.
+- Desktop-Oberfläche: Projekte öffnen, 3D-Ansicht, Rechnen, Karten und Tabelle gehen
+  ([`docs/oberflaeche.md`](docs/oberflaeche.md)); Bearbeiten, Import, Report und Installationspakete fehlen.
+- Web-Plattform, GPU.
 
 ## Aufbau des Repositories
 

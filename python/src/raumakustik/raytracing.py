@@ -250,6 +250,34 @@ def _dauer(raum: Raum, alpha: np.ndarray, daempfung: np.ndarray) -> float:
     return float(np.clip(1.5 * np.max(SABINE_KONSTANTE * volumen / absorption), 0.5, MAX_DAUER_S))
 
 
+def restenergie(energie: np.ndarray) -> float:
+    """Geschaetzte Energie hinter dem Ende einer Kurve (T,), aus ihren letzten beiden Vierteln.
+
+    inf, wenn die Kurve am Ende nicht abklingt.
+    """
+    viertel = len(energie) // 4
+    if viertel == 0:
+        return np.inf
+    letztes, vorletztes = energie[-viertel:].sum(), energie[-2 * viertel : -viertel].sum()
+    if letztes <= 0:
+        return 0.0
+    return letztes**2 / (vorletztes - letztes) if letztes < vorletztes else np.inf
+
+
+def _zu_kurz(kurve: "EnergieZeitKurve") -> bool:
+    """Ob in einem Band an mehr als jedem zehnten Platz das Ende fuer T30 fehlt."""
+    fehlt = np.zeros(kurve.energie_pa2.shape[2])
+    grenze = 10 ** (-45 / 10)  # wie bei `kennwerte.nachhallzeit_s`: 10 dB unter -35 dB
+    for energie, beginn in zip(kurve.energie_pa2, kurve.beginn_s, strict=True):
+        if not np.isfinite(beginn):
+            continue
+        for b, band in enumerate(energie[int(beginn / kurve.aufloesung_s) :].T):
+            # Nur Rauschen am Ende waere mit einer laengeren Kurve nicht weg
+            hoerbar = band[-(len(band) // 4) :].sum() > grenze * band.sum()
+            fehlt[b] += hoerbar and restenergie(band) > grenze * band.sum()
+    return bool((fehlt > len(kurve.beginn_s) / 10).any())
+
+
 def _streugruppen(
     streu: np.ndarray, reflexionen: np.ndarray
 ) -> list[tuple[np.ndarray, np.ndarray, np.ndarray | None]]:
@@ -398,8 +426,10 @@ def energie_zeit_kurve(
         die Ergebnisse unterscheiden sich dann im Rahmen des Rauschens.
     mit_pendelwegen: Flatterechos zwischen parallelen Flaechen aus exakten Spiegelquellen statt aus
         Strahlen (`pendelwege`); entfaellt bei spiegelordnung -1 und bei zu grossem Aufwand.
-    dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt.
+    dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt. Reicht das
+        an mehr als jedem zehnten Platz nicht fuer T30, folgt eine Rechnung mit doppelter Laenge.
     """
+    angaben = dict(locals())  # muss die erste Zeile bleiben
     punkte = _pruefe(quellen, punkte_m)
     if strahlen < 1 or radius_m <= 0 or aufloesung_s <= 0:
         raise ValueError("Strahlenzahl, Radius und Aufloesung muessen groesser 0 sein")
@@ -549,4 +579,7 @@ def energie_zeit_kurve(
     erster = np.where(belegt.any(axis=1), belegt.argmax(axis=1) * aufloesung_s, np.inf)
     beginn = np.where(np.isfinite(beginn) & np.isfinite(erster), beginn, erster)
     anteil = verloren / (strahlen * len(verbuende) * len(gruppen))
-    return EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil, seitlich)
+    ergebnis = EnergieZeitKurve(kurve, aufloesung_s, beginn, anteil, seitlich)
+    if angaben["dauer_s"] is None and dauer_s < MAX_DAUER_S and _zu_kurz(ergebnis):
+        return energie_zeit_kurve(**{**angaben, "dauer_s": min(2 * dauer_s, MAX_DAUER_S)})
+    return ergebnis

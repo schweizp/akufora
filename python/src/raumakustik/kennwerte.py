@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from raumakustik.raytracing import EnergieZeitKurve
+from raumakustik.raytracing import EnergieZeitKurve, restenergie
 
 
 @dataclass(frozen=True, eq=False)
@@ -37,17 +37,8 @@ def nachhallzeit_s(energie: np.ndarray, aufloesung_s: float, oben_db: float, unt
     gesamt = energie.sum()
     if gesamt <= 0:
         return np.nan
-    # Energie hinter dem Kurvenende aus dem Verhaeltnis der letzten beiden Viertel
-    viertel = len(energie) // 4
-    if viertel == 0:
+    if restenergie(energie) / gesamt > 10 ** ((unten_db - 10) / 10):
         return np.nan
-    letztes, vorletztes = energie[-viertel:].sum(), energie[-2 * viertel : -viertel].sum()
-    if letztes > 0:
-        if letztes >= vorletztes:
-            return np.nan
-        fehlt = letztes**2 / (vorletztes - letztes)
-        if fehlt / gesamt > 10 ** ((unten_db - 10) / 10):
-            return np.nan
     pegel = abklingkurve_db(energie)
     bereich = np.flatnonzero((pegel <= oben_db) & (pegel >= unten_db))
     if len(bereich) < 3:
