@@ -4,8 +4,8 @@
 Ordnung 0 ist der Direktschall, hier mit Abschattung durch die Raumflaechen. Annahmen:
 Der Reflexionsfaktor ist reell und winkelunabhaengig, sqrt((1 - alpha) * (1 - s)); der gestreute
 Anteil s gehoert zu Stufe 3. Sieht ein Platz die Quelle nicht, tritt an die Stelle des Direktschalls
-der an Kanten gebeugte (`beugung`), knapp neben dem Schatten kommt er dazu; gebeugte
-Reflexionen fehlen.
+der an Kanten gebeugte (`beugung`), knapp neben dem Schatten kommt er dazu. Dasselbe gilt fuer
+verdeckte Reflexionen, solange vor und nach der Beugung hoechstens je eine Flaeche liegt.
 """
 
 from collections.abc import Sequence
@@ -46,8 +46,8 @@ class Ankunft:
     """Ein Schallanteil am Hoerplatz; Pegel je Terzband in dB re 20 uPa.
 
     weg_m: Quelle, Reflexionspunkte in der Reihenfolge von folge und Hoerplatz, (ordnung + 2, 3).
-    gebeugt: Schall um Kanten herum statt des Direktschalls; folge ist leer und weg_m enthaelt die
-        Beugungspunkte.
+    gebeugt: Schall um Kanten herum statt des Direktschalls (folge ist leer) oder einer Reflexion;
+        weg_m enthaelt auch die Beugungspunkte.
     """
 
     zeit_s: float
@@ -213,8 +213,8 @@ def _anteile(
     """Liste (Spiegelquelle, Amplitude (P, F), Ankunftszeit (P,)); unsichtbar = Amplitude 0.
 
     Danach folgen Eintraege mit `Beugung` statt Spiegelquelle; beugung="schatten" beschraenkt sie
-    auf Plaetze ohne Sicht zur Quelle, "keine" laesst sie weg. Wie bei `_anteil` ohne die Filter der
-    Quelle.
+    auf Plaetze, denen der ungebeugte Schall fehlt, "keine" laesst sie weg. Wie bei `_anteil` ohne
+    die Filter der Quelle.
     """
     # Reflexionsfaktor des Schalldrucks je Flaeche und Frequenz
     faktor = np.array(
@@ -226,7 +226,7 @@ def _anteile(
             for p in raum.flaechen
         ]
     )
-    ergebnis, sicht = [], np.zeros(len(punkte), dtype=bool)
+    ergebnis, sicht = [], {}
     for sq in spiegelquellen(quelle, punkte, raum, ordnung):
         amplitude = np.zeros((len(punkte), len(f)), dtype=complex)
         zeit = np.zeros(len(punkte))
@@ -235,11 +235,12 @@ def _anteile(
         )
         amplitude[sq.sichtbar] = teil * np.prod(faktor[list(sq.folge)], axis=0)
         ergebnis.append((sq, amplitude, zeit))
-        if not sq.folge:
-            sicht = sq.sichtbar
+        sicht[sq.folge] = sq.sichtbar
     if beugung != "keine":
         nur_schatten = beugung == "schatten"
-        ergebnis += gebeugter_schall(quelle, punkte, raum, sicht, f, luft, nur_schatten)
+        ergebnis += gebeugter_schall(
+            quelle, punkte, raum, sicht, f, luft, faktor, ordnung, nur_schatten
+        )
     return ergebnis
 
 
@@ -291,7 +292,7 @@ def reflektogramm(
 ) -> list[Ankunft]:
     """Alle Ankuenfte an einem Hoerplatz, zeitlich sortiert (inkl. Verzoegerung der Quelle).
 
-    Gebeugter Schall steht nur an Plaetzen ohne Sicht zur Quelle in der Liste.
+    Gebeugter Schall steht nur in der Liste, wo er verdeckten Schall ersetzt.
     """
     punkte = _pruefe([quelle], punkt_m)
     if len(punkte) != 1:
@@ -305,7 +306,7 @@ def reflektogramm(
                 float(zeit[0]),
                 20 * np.log10(np.abs(amplitude[0]) * gang / P_BEZUG_PA),
                 sq.folge,
-                sq.weg_m(quelle, punkte, 0)
+                sq.weg_m(quelle, punkte, 0, raum)
                 if isinstance(sq, Beugung)
                 else schallweg_m(sq.folge, quelle.position_m, punkte[0], raum),
                 isinstance(sq, Beugung),

@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Kreuzvergleich mit pyroomacoustics (MIT), das nur in den Tests genutzt wird."""
 
+from functools import partial
+
 import numpy as np
 import pytest
 
+from raumakustik import raytracing
 from raumakustik.direktschall import Quelle
 from raumakustik.geometrie import Material, extrusion, quader
 from raumakustik.kennwerte import kennwerte, seitenschallgrad
 from raumakustik.luft import Luft
 from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from raumakustik.spiegelquellen import spiegelquellen
+from raumakustik.spiegelquellen import _anteile, spiegelquellen
 
 pra = pytest.importorskip("pyroomacoustics")
 
@@ -82,9 +85,11 @@ def fremde_kurven(grundriss, alpha, streu, beginn_s):
     [(QUADER, 0.1), (QUADER, 0.3), (QUADER, 0.8), (L_FORM, 0.3)],
     ids=["quader_0.1", "quader_0.3", "quader_0.8", "l_form_0.3"],
 )
-def test_nachhall_und_klarheit(grundriss, streu):
+def test_nachhall_und_klarheit(grundriss, streu, monkeypatch):
     # Hybridverfahren beider Programme, absorbierende Decke; Mittel ueber vier Hoerplaetze.
     # Verglichen wird das 40-Hz-Band, dort spielt unsere Luftdaempfung keine Rolle.
+    # pyroomacoustics kennt keine Beugung; an der Ecke des L-Raums macht sie hier rund 0,4 dB aus.
+    monkeypatch.setattr(raytracing, "_anteile", partial(_anteile, beugung="keine"))
     band = 3
     alpha = np.full(len(grundriss) + 2, 0.15)
     alpha[-1] = 0.4

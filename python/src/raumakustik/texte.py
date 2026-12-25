@@ -270,11 +270,12 @@ ENGLISCH = {
         "The actual room is louder, but quieter behind columns or under balconies."
     ),
     "Direktschall und frühe Reflexionen ohne Nachhall: In halligen Räumen ist der "
-    "Gesamtpegel vor allem auf den hinteren Plätzen höher. Gebeugter Schall ersetzt nur "
-    "verdeckten Direktschall; hinter runden Säulen und bei Reflexionen fehlt er.": (
+    "Gesamtpegel vor allem auf den hinteren Plätzen höher. Gebeugter Schall ersetzt "
+    "verdeckten Direktschall und verdeckte Reflexionen; hinter runden Säulen fehlt er.": (
         "Direct sound and early reflections without reverberation: in reverberant rooms the "
-        "overall level is higher, especially in the rear seats. Diffracted sound only "
-        "replaces blocked direct sound; it is missing behind round columns and for reflections."
+        "overall level is higher, especially in the rear seats. Diffracted sound "
+        "replaces blocked direct sound and blocked reflections; it is missing behind round "
+        "columns."
     ),
     "Beugung an Kante": "Diffraction at edge",
     "Die Wellenrechnung gilt nur bis zur angegebenen Grenzfrequenz. Einzelne Raummoden "
@@ -286,12 +287,12 @@ ENGLISCH = {
     ),
     "Spiegelquellen und Ray Tracing addieren Energien ohne Phase, nur Elemente "
     "eines Line-Arrays oder einer Gruppe wirken phasenrichtig zusammen. Unterhalb der "
-    "Schröder-Frequenz des Raums gilt das nur eingeschränkt. Beugung um Kanten ist nur für "
-    "den Direktschall enthalten.": (
+    "Schröder-Frequenz des Raums gilt das nur eingeschränkt. Beugung um Kanten ist für "
+    "Direktschall und frühe Reflexionen enthalten, nicht für den Nachhall.": (
         "Image sources and ray tracing add energies without phase, only elements of a line "
         "array or group combine with phase. Below the Schroeder "
         "frequency of the room this is of limited validity. Diffraction around edges is included "
-        "for the direct sound only."
+        "for direct sound and early reflections, not for reverberation."
     ),
     "Ray Tracing ist ein Zufallsverfahren. Je weniger Strahlen und je kleiner die "
     "Empfangskugeln, desto stärker streuen die Werte, am meisten Nachhallzeit und C80. Große "

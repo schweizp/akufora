@@ -63,8 +63,8 @@ _GRENZEN = {
     ],
     "reflexionen": [
         "Direktschall und frühe Reflexionen ohne Nachhall: In halligen Räumen ist der "
-        "Gesamtpegel vor allem auf den hinteren Plätzen höher. Gebeugter Schall ersetzt nur "
-        "verdeckten Direktschall; hinter runden Säulen und bei Reflexionen fehlt er."
+        "Gesamtpegel vor allem auf den hinteren Plätzen höher. Gebeugter Schall ersetzt "
+        "verdeckten Direktschall und verdeckte Reflexionen; hinter runden Säulen fehlt er."
     ],
     "wellen": [
         "Die Wellenrechnung gilt nur bis zur angegebenen Grenzfrequenz. Einzelne Raummoden "
@@ -74,8 +74,8 @@ _GRENZEN = {
     "energie_zeit_kurve": [
         "Spiegelquellen und Ray Tracing addieren Energien ohne Phase, nur Elemente "
         "eines Line-Arrays oder einer Gruppe wirken phasenrichtig zusammen. Unterhalb der "
-        "Schröder-Frequenz des Raums gilt das nur eingeschränkt. Beugung um Kanten ist nur für "
-        "den Direktschall enthalten.",
+        "Schröder-Frequenz des Raums gilt das nur eingeschränkt. Beugung um Kanten ist für "
+        "Direktschall und frühe Reflexionen enthalten, nicht für den Nachhall.",
         "Ray Tracing ist ein Zufallsverfahren. Je weniger Strahlen und je kleiner die "
         "Empfangskugeln, desto stärker streuen die Werte, am meisten Nachhallzeit und C80. Große "
         "Unterschiede zwischen Nachbarplätzen sind dann kein Merkmal des Raums.",

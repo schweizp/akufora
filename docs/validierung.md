@@ -308,7 +308,7 @@ Mittlerer Betrag der Abweichung von der Messung je Weg, Oktaven 125 Hz bis 4 kHz
 
 | Programm | T30 | EDT | C80 | D50 |
 | --- | --- | --- | --- | --- |
-| Dieses Projekt | 4,3 % | 7,2 % | 1,5 dB | 0,05 |
+| Dieses Projekt | 4,3 % | 7,1 % | 1,5 dB | 0,05 |
 | ODEON | 5,1 % | 6,4 % | 1,4 dB | 0,06 |
 | TREBLE | 3,5 % | 7,5 % | 1,6 dB | 0,05 |
 
@@ -636,10 +636,35 @@ RS6 ein Quader mit 0,72 m Kantenlänge und 4,14 m Breite. Nur Kombinationen ohne
   wenige Zentimeter über einer harten Oberseite, bleibt dicht darüber ein Sprung von 3 bis 5 dB.
   In CR3 und CR4 ändert das den Direktschall um höchstens 0,8 dB, in CR2 gar nicht; die Tabellen oben
   entstanden noch ohne diesen Anteil.
-- **Reflexionen** enden weiterhin hart am Rand ihrer Fläche.
-- **Es fehlen** gebeugte Reflexionen, runde Säulen und Wege über mehr als zwei Kanten. Schallschluckende
+- **Frei hängende Körper:** Knapp neben ihrem Schatten zählen auch die Kanten auf der anderen Seite. Zuvor waren
+  sie dort falsch gerechnet; an einer schwebenden Wand sprang der Pegel um bis zu 12 dB, jetzt
+  um höchstens 1,6 dB je 2 cm.
+- **Es fehlen** runde Säulen und Wege über mehr als zwei Kanten. Schallschluckende
   Flächen rechnet die Beugung als hart, der Schatten ist dort also etwas zu laut.
-- **Aufwand:** rund 1 s je Quelle bei 2.000 Plätzen in der [Nikolauskapelle](#vergleich-mit-odeon-und-treble-nikolauskapelle-aachen).
+
+#### Gebeugte Reflexionen
+
+Auch verdeckte Reflexionen ersetzt gebeugter Schall, etwa auf dem Weg Quelle – Decke – Brüstung – Platz. Vor und nach der
+Beugung darf je eine Reflexion liegen, zusammen höchstens so viele wie die Ordnung der Spiegelquellen.
+
+- **Prüfung:** Ein harter Boden wirkt wie ein Spiegel. In RS5 und RS6 liefert die Rechnung mit echtem Boden dieselben
+  Wege und Pegel wie die mit gespiegeltem Körper. Ausgenommen sind Wege, die *zwischen* zwei Kanten am Boden
+  reflektieren. Quelle und Platz lassen sich ohne Unterschied vertauschen.
+- **Wirkung:** Groß ist sie nur im Schatten. In der Nikolauskapelle steht S3 auf der Empore. Auf 11 der 12 Plätze ihrer Messwege
+  wächst der frühe Schall (Direktschall und Reflexionen bis zur 2. Ordnung) bei 1 kHz um 0,3 bis 4 dB, auf einem Platz tief hinter der Brüstung um
+  33 dB: Dort kam bis dahin fast nichts an. In CR2 bis CR4 sind es im Mittel je Terz höchstens 1 dB (CR3,
+  125 Hz) und ab 1 kHz höchstens 0,4 dB.
+- **Die Kennwerte der Kapelle bessern sich dadurch nicht.** C80 rückt bei S3 im Bass
+  weiter von der Messung weg (125 Hz: von −11,0 auf −10,4 dB, gemessen −12,6 dB), bei 1 kHz bleibt es bei
+  −10,8 dB. Die mittleren Abweichungen in der Tabelle oben ändern sich höchstens in der letzten Stelle.
+- **Neben dem Schatten** setzt der gebeugte Anteil weich ein wie beim Direktschall. Wege, die erst nach der Beugung
+  reflektieren, haben dort oft mehr als 1 m Umweg und fallen weg. Der Pegel dieser einen Reflexion springt dadurch
+  um bis zu 2,5 dB.
+- **Grenzen:** Je Platz und Quelle zählen die 8 stärksten Wege. Zwei Reflexionen auf derselben Seite der Kante, am Rand einer
+  Fläche gebeugter Schall ohne Hindernis und Beugung im Nachhall fehlen.
+- **Aufwand:** rund 16 s je Quelle bei 2.000 Plätzen in der [Nikolauskapelle](#vergleich-mit-odeon-und-treble-nikolauskapelle-aachen)
+  mit Spiegelquellen 2. Ordnung, 6 s mit 1. Ordnung und 1 s nur für den Direktschall. Für 5 Plätze in CR4 (1.677 Flächen) sind es
+  rund 10 s.
 
 ### Gegenrechnung mit pyroomacoustics
 

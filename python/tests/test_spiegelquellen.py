@@ -136,11 +136,14 @@ def test_unsymmetrische_richtcharakteristik():
 def test_abschattung_im_l_raum():
     # Direktschall verdeckt; in 1. Ordnung bleibt nur die Wand x=0 (Weg sqrt(11^2 + 4^2) m)
     ankuenfte = reflektogramm(Quelle((8, 2, 2)), [3, 6, 2], L_RAUM, 1)
-    # Statt des Direktschalls der um die Ecke gebeugte, dann die Reflexion
-    assert [(a.folge, a.gebeugt) for a in ankuenfte] == [((), True), ((5,), False)]
+    assert [a.folge for a in ankuenfte if not a.gebeugt] == [(5,)]
+    # Statt des Direktschalls und der Reflexionen an Boden und Decke die um die Ecke gebeugten
+    assert ankuenfte[0].gebeugt and ankuenfte[0].folge == ()
+    assert {(6,), (7,)} <= {a.folge for a in ankuenfte if a.gebeugt}
     # Ecke bei (4, 4): Weg sqrt(20) + sqrt(5) m
     assert ankuenfte[0].zeit_s == pytest.approx(3 * np.sqrt(5) / C)
-    assert ankuenfte[1].zeit_s == pytest.approx(np.sqrt(137) / C)
+    ungebeugt = next(a for a in ankuenfte if not a.gebeugt)
+    assert ungebeugt.zeit_s == pytest.approx(np.sqrt(137) / C)
     ohne_reflexion = terzpegel_mit_reflexionen([Quelle((8, 2, 2))], [3, 6, 2], L_RAUM, 0)
     np.testing.assert_allclose(ohne_reflexion[0], ankuenfte[0].pegel_db, atol=1e-6)
 

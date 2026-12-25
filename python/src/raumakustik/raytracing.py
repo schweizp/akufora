@@ -318,9 +318,11 @@ def _fernfeldenergie(verbund: Sequence[Quelle], richtung: np.ndarray, c: float) 
 
 
 def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int, luft: Luft):
-    """Energie (P, 28) in Pa^2, Ankunftszeit (P,) und Bildort (3,) je Spiegelquelle eines Verbunds.
+    """Energie (P, 28) in Pa^2, Ankunftszeit (P,), Bildort (3,) und ob es Direktschall ist, je
+    Spiegelquelle eines Verbunds.
 
-    Bei gebeugtem Schall steht statt des Bildorts der letzte Beugungspunkt je Platz, (P, 3).
+    Bei gebeugtem Schall steht statt des Bildorts der (gespiegelte) letzte Beugungspunkt je Platz,
+    (P, 3). Ohne Reflexion zaehlt er als Direktschall.
 
     Die Energie der kohaerenten Summe verteilt sich auf die Ankuenfte der einzelnen Quellen im
     Verhaeltnis ihrer eigenen Energien.
@@ -332,7 +334,7 @@ def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int,
             je_folge.setdefault(sq.schluessel, []).append(
                 (amplitude, zeit, q.filter, sq.position_m)
             )
-    for anteile in je_folge.values():
+    for folge, anteile in je_folge.items():
         einzeln = [np.abs(a) ** 2 * bandenergie(f) for a, _, f, _ in anteile]
         faktor = 1.0
         if len(anteile) > 1:
@@ -341,7 +343,7 @@ def _spiegelenergie(verbund: Sequence[Quelle], punkte, raum: Raum, ordnung: int,
             gesamt = P_BEZUG_PA**2 * 10 ** (pegel / 10)
             faktor = np.divide(gesamt, summe, out=np.zeros_like(summe), where=summe > 0)
         for energie, (_, zeit, _, bild) in zip(einzeln, anteile, strict=True):
-            yield energie * faktor, zeit, bild
+            yield energie * faktor, zeit, bild, not folge
 
 
 def _querachsen(punkte: np.ndarray, blick_m: Sequence[float]) -> np.ndarray:
@@ -492,10 +494,10 @@ def energie_zeit_kurve(
 
     for verbund in verbuende:
         if spiegelordnung >= 0 and mit_spiegelquellen:
-            for energie, zeit, bild in _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft):
+            anteile = _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft)
+            for energie, zeit, bild, direkt in anteile:
                 hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
-                # Direktschall oder statt seiner gebeugter Schall
-                if np.ndim(bild) == 2 or any(np.array_equal(bild, q.position_m) for q in verbund):
+                if direkt:
                     frei[hoerbar] = True
                 beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
                 schritt = (zeit[hoerbar] / aufloesung_s).astype(int)

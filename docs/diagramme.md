@@ -31,7 +31,8 @@ projekt.zeichne_reflektogramm("Reihe 5", "r.png")
   sind Kammfilter und einzelne Raummoden zu sehen; ein Terzpegel mittelt sie weg.
 - **Zeiten** zählen ab der ersten Ankunft am Platz. Ihre Laufzeit steht unter dem Titel. Verdeckt ein
   Hindernis den Direktschall, zählen Abklingkurve und Kennwerte ab dem Schall, der um die Kante
-  gebeugt wird. Im Reflektogramm heißt er „Beugung an Kante“.
+  gebeugt wird. Im Reflektogramm heißt er „Beugung an Kante“, bei verdeckten Reflexionen stehen die Flächen
+  dahinter, etwa „Beugung an Kante + Decke“.
 - **Rasterplätze:** Bei Ergebnissen auf einer [Publikumsfläche](publikum.md) oder
   [Schnittebene](schnittebene.md) sind die Plätze Nummern ab 0, etwa `plaetze=[0, 12]`. Ihre Orte
   stehen in derselben Reihenfolge in `punkte_m` der Fläche.
