@@ -257,11 +257,12 @@ def test_ungueltige_eingaben():
 
 
 def test_dauer_waechst_wenn_der_saal_laenger_hallt_als_nach_sabine():
-    # Fast die ganze Absorption liegt auf dem Boden, zwischen den glatten Waenden hallt es nach
-    hart, boden = Material("hart", 0.03, 0.05), Material("Publikum", 0.9, 0.05)
+    # Fast die ganze Absorption liegt auf dem Boden, zwischen den glatten Waenden hallt es
+    # nach. Mit mehr Streuung oder Absorption haengt es vom Zufall ab, ob die kurze Dauer reicht.
+    hart, boden = Material("hart", 0.02, 0.02), Material("Publikum", 0.9, 0.02)
     raum = Raum([Polygon(f.ecken_m, boden if f.normale[2] > 0.5 else hart)
                  for f in quader(10, 10, 10, hart).flaechen])  # fmt: skip
-    sabine = nachhallzeit_sabine(1000, [100, 500], [0.9, 0.03])
+    sabine = nachhallzeit_sabine(1000, [100, 500], [0.9, 0.02])
     angaben = dict(strahlen=5000, baender=[14], spiegelordnung=1)
     kurz = energie_zeit_kurve([QUELLE], PUNKTE, raum, dauer_s=1.5 * sabine, **angaben)
     assert np.isnan(kennwerte(kurz).t30_s[:, 14]).any()

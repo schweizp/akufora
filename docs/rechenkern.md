@@ -36,8 +36,8 @@ Stand der Prüfung:
 
 - **Apple Silicon:** Das oneTBB-Paket für macOS enthält nur Programme für Intel. CMake baut oneTBB dort aus dem
   Quelltext. Auf anderen Systemen geht das mit `-DAKUFORA_TBB_QUELLTEXT=ON`.
-- **CI:** `.github/workflows` baut und testet auf allen drei Systemen. Sie ist noch nie gelaufen, weil das
-  Repository noch nicht auf GitHub liegt.
+- **CI:** `.github/workflows` baut und testet auf allen drei Systemen. Erster Lauf am 26.12.2026:
+  Kern und C++-Tests unter Windows und Linux bestanden; für macOS war kein Rechner frei.
 
 Das Modul `_kern` landet mit seinen Bibliotheken in `python/src/akufora/` und wird nicht eingecheckt.
 Nach einem Wechsel der Python-Version muss es neu gebaut werden.
