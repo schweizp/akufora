@@ -19,6 +19,7 @@ from raumakustik import (
 from raumakustik import ansicht as ansichtsmodul
 from raumakustik import karte as kartenmodul
 from raumakustik import vergleich as vergleichsmodul
+from raumakustik.darstellung import aus_json
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 
@@ -140,3 +141,11 @@ def test_report(projekt, skalen, tmp_path):
     projekt.erstelle_report(tmp_path / "r.pdf", karten={"K": {"stufe": 1}})
     assert {tuple(s.grenzen) for s in skalen} >= {(80, 83, 86, 89, 92)}
     assert 1.0 in {np.diff(s.grenzen)[0] for s in skalen}
+
+
+@pytest.mark.parametrize(("von", "bis"), [(0.0, 1.0), (-10.0, 0.0)])
+def test_grenze_null_bleibt_erhalten(von, bis):
+    d = Darstellung(stufe=0.5, von=von, bis=bis)
+    assert aus_json(d.als_json()) == d
+    ohne_null = {n: w for n, w in d.als_json().items() if w != 0}  # so schrieb es Version 0.1.0
+    assert "stufe" in ohne_null and aus_json(ohne_null) == d

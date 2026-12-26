@@ -65,9 +65,12 @@ class Darstellung:
 
     def als_json(self) -> dict:
         """Nur, was von den Vorgaben abweicht."""
-        return {feld: wert for feld, wert in asdict(self).items() if wert not in (None, False)}
+        # Kein Vergleich mit ==: Auch 0.0 ist gleich False, als Grenze aber eine Angabe
+        return {f: w for f, w in asdict(self).items() if w is not None and w is not False}
 
 
 def aus_json(daten: dict) -> Darstellung:
     band = daten.get("toleranzband")
+    if ("von" in daten) != ("bis" in daten):  # aeltere Dateien ohne die Grenze 0
+        daten = {"von": 0.0, "bis": 0.0, **daten}
     return Darstellung(**{**daten, "toleranzband": Toleranzband(**band) if band else None})
