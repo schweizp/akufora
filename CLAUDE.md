@@ -112,11 +112,19 @@ Python (aus dem Repository-Wurzelordner):
 
 ```
 python -m venv .venv
-.venv\Scripts\pip install -e "./python[dev]"      # Windows
-.venv/bin/pip install -e "./python[dev]"          # Linux/macOS
+# Windows
+.venv\Scripts\python -m pip install --upgrade "pip>=26"
+.venv\Scripts\python -m pip install --only-final=:all: -e "./python[dev]"
+# Linux/macOS
+.venv/bin/python -m pip install --upgrade "pip>=26"
+.venv/bin/python -m pip install --only-final=:all: -e "./python[dev]"
+
 pytest python/tests
 ruff check python
 ```
+
+`--only-final=:all:` (ab pip 26) hält Vorabversionen fern: manifold3d verlangt `numpy>=1.26.0b1`, damit nähme
+pip sonst auch Vorabversionen von NumPy.
 
 C++:
 

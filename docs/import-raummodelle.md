@@ -34,8 +34,10 @@ raum = lade_skp("saal.skp", {"Putz": Material("Putz", 0.03), "Boden": Material("
 ## Gebäudemodelle im Format IFC lesen (optional)
 
 ```
-pip install -e "./python[ifc]"
+pip install --only-final=:all: -e "./python[ifc]"
 ```
+
+[Warum `--only-final`?](../README.md#pakete-installieren)
 
 ```python
 from akufora import Material, ifc_materialien, ifc_raeume, lade_ifc

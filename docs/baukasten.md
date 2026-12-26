@@ -3,8 +3,10 @@
 Für Säle, zu denen es nur einen Grundriss, einen Schnitt oder ein eigenes Aufmaß gibt:
 
 ```
-pip install -e "./python[baukasten]"
+pip install --only-final=:all: -e "./python[baukasten]"
 ```
+
+[Warum `--only-final`?](../README.md#pakete-installieren)
 
 ```python
 from akufora import Dach, Material, Projekt, Saal, rechteck

@@ -4,9 +4,9 @@
     {
       "label": "Python: Umgebung einrichten",
       "type": "shell",
-      "linux": { "command": "python3 -m venv .venv && .venv/bin/pip install -e './python[dev]'" },
-      "osx": { "command": "python3 -m venv .venv && .venv/bin/pip install -e './python[dev]'" },
-      "windows": { "command": "py -3 -m venv .venv; .venv\\Scripts\\pip install -e './python[dev]'" },
+      "linux": { "command": "python3 -m venv .venv && .venv/bin/python -m pip install --upgrade 'pip>=26' && .venv/bin/python -m pip install --only-final=:all: -e './python[dev]'" },
+      "osx": { "command": "python3 -m venv .venv && .venv/bin/python -m pip install --upgrade 'pip>=26' && .venv/bin/python -m pip install --only-final=:all: -e './python[dev]'" },
+      "windows": { "command": "py -3 -m venv .venv; .venv\\Scripts\\python -m pip install --upgrade 'pip>=26'; .venv\\Scripts\\python -m pip install --only-final=:all: -e './python[dev]'" },
       "problemMatcher": []
     },
     {

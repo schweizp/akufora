@@ -1,11 +1,11 @@
 # Desktop-Oberfläche
 
 ```
-pip install -e "./python[desktop]"
+pip install --only-final=:all: -e "./python[desktop]"
 akufora                          # oder: akufora saal.akufora
 ```
 
-Unter Windows und Linux liegt `akufora` in der Umgebung, also `.venv\Scripts\akufora` bzw.
+[Warum `--only-final`?](../README.md#pakete-installieren) Unter Windows und Linux liegt `akufora` in der Umgebung, also `.venv\Scripts\akufora` bzw.
 `.venv/bin/akufora`. Für Windows gibt es ein
 [Installationspaket](installation.md), das kein Python braucht.
 

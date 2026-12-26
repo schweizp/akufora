@@ -36,6 +36,25 @@ Lizenz: GPL-3.0-or-later (siehe [LICENSE](LICENSE)).
    Unter Windows VS Code dafür aus der „Developer PowerShell for VS 2022“ starten oder in
    CMake Tools das Preset `debug-msvc` wählen.
 
+## Pakete installieren
+
+Die Aufgabe oben installiert alles Nötige. Von Hand geht es in der aktivierten Umgebung so:
+
+```
+python -m pip install --upgrade "pip>=26"
+pip install --only-final=:all: -e "./python[dev]"
+```
+
+`--only-final=:all:` lässt nur fertige Fassungen zu. Ohne diese Angabe nimmt pip auch Vorabversionen von NumPy,
+weil das Paket manifold3d `numpy>=1.26.0b1` verlangt. Das betrifft die Extras `dev`, `desktop`, `baukasten` und
+`ifc`. Die Option gibt es ab pip 26, ältere Fassungen melden „no such option“.
+
+Welche NumPy-Fassung installiert ist, zeigt `pip show numpy`. Steht dort eine Vorabversion wie `2.6.0rc1`:
+
+```
+pip install --only-final=:all: --force-reinstall numpy
+```
+
 ## Rechenkern
 
 Der Python-Prototyp läuft auch ohne C++. Der gebaute Kern beschleunigt ihn: siehe
