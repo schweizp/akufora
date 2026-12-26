@@ -15,12 +15,12 @@ from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
-from raumakustik import Projekt, Quelle, Schnittebene, lade_projekt  # noqa: E402
-from raumakustik.oberflaeche.beispiel import beispielprojekt  # noqa: E402
-from raumakustik.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
-from raumakustik.oberflaeche.karte import karte, tabelle  # noqa: E402
-from raumakustik.oberflaeche.rechnung import Rechnung, empfangsradius_m  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora import Projekt, Quelle, Schnittebene, lade_projekt  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
+from akufora.oberflaeche.karte import karte, tabelle  # noqa: E402
+from akufora.oberflaeche.rechnung import Rechnung, empfangsradius_m  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
 @pytest.fixture
@@ -140,7 +140,7 @@ def test_empfangsradius():
 def test_oeffnen_und_speichern(fenster, meldungen, tmp_path):
     fenster.projekt.berechne("Karte", "direktschall", flaeche="Parkett")
     fenster.geaendert = True
-    pfad = tmp_path / "saal.raumakustik"
+    pfad = tmp_path / "saal.akufora"
     assert fenster.speichere(pfad) and not fenster.geaendert
     assert lade_projekt(pfad).ist_aktuell("Karte")
     fenster.setze_projekt(Projekt("Leer"))

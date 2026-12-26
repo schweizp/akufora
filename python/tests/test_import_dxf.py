@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 
-from raumakustik import Material, Saal, dxf_grundrisse, lade_dxf, quader
+from akufora import Material, Saal, dxf_grundrisse, lade_dxf, quader
 
 ezdxf = pytest.importorskip("ezdxf")
 
@@ -130,5 +130,5 @@ def test_fehler(tmp_path, neu, monkeypatch):
     with pytest.raises(ValueError, match="k.dxf"):
         lade_dxf(tmp_path / "k.dxf", STOFFE)
     monkeypatch.setitem(sys.modules, "ezdxf", None)
-    with pytest.raises(ImportError, match=r"raumakustik\[dxf\]"):
+    with pytest.raises(ImportError, match=r"akufora\[dxf\]"):
         lade_dxf(pfad, STOFFE)

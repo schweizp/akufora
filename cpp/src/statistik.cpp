@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/statistik.hpp"
+#include "akufora/statistik.hpp"
 
 #include <cmath>
 #include <stdexcept>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 constexpr double kSabineKonstante = 0.161;  // s/m, bei ca. 20 Grad C
@@ -50,4 +50,4 @@ double schroeder_frequenz(double nachhallzeit_s, double volumen_m3) {
     return 2000.0 * std::sqrt(nachhallzeit_s / volumen_m3);
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

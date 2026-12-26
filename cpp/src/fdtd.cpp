@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/fdtd.hpp"
+#include "akufora/fdtd.hpp"
 
 #include <oneapi/tbb/info.h>
 #include <oneapi/tbb/task_arena.h>
@@ -13,7 +13,7 @@
 #include <numeric>
 #include <stdexcept>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 
@@ -383,4 +383,4 @@ void Wellenrechnung<Zahl>::rechne(std::int64_t schritte, std::span<const double>
 template class Wellenrechnung<float>;
 template class Wellenrechnung<double>;
 
-}  // namespace raumakustik
+}  // namespace akufora

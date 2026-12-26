@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from raumakustik.kennwerte import kennwerte
-from raumakustik.raytracing import EnergieZeitKurve
+from akufora.kennwerte import kennwerte
+from akufora.raytracing import EnergieZeitKurve
 
 DT = 1e-3
 

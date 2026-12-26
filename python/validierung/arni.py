@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Kalibrierung an zwei Zustaenden des Messraums Arni, Vorhersage der uebrigen.
 
-Aufruf: RAUMAKUSTIK_DATEN=<Ordner> python validierung/arni.py (rund 17 Minuten, wegen
+Aufruf: AKUFORA_DATEN=<Ordner> python validierung/arni.py (rund 17 Minuten, wegen
 der Flatterechos sind viele Strahlen noetig; vorher arni_laden.py)
 
 Arni (Aalto-Universitaet, 8,9 x 6,3 x 3,6 m) hat 55 Elemente an Waenden und Decke, deren Front
@@ -21,16 +21,16 @@ import arni_laden
 import numpy as np
 from scipy.io import wavfile
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from raumakustik.baukasten import Saal, rechteck
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, Raum
-from raumakustik.kalibrierung import kalibriere, mit_materialien, nachhallzeit_gerechnet_s
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.materialien import STREUGRAD_GLATT
-from raumakustik.messung import kurve_aus_impulsantworten
-from raumakustik.statistik import nachhallzeit_eyring
+from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
+from akufora.baukasten import Saal, rechteck
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, Raum
+from akufora.kalibrierung import kalibriere, mit_materialien, nachhallzeit_gerechnet_s
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.materialien import STREUGRAD_GLATT
+from akufora.messung import kurve_aus_impulsantworten
+from akufora.statistik import nachhallzeit_eyring
 
 LAENGE_M, BREITE_M, HOEHE_M = 8.9, 6.3, 3.6
 ELEMENT_M, TIEFE_M, ELEMENTHOEHE_M = 0.6, 0.4, 2.4
@@ -148,7 +148,7 @@ def eyring(raum: Raum, dauer_s: float, baender, kerne: int = 1) -> np.ndarray:
 def main():
     ordner = arni_laden.ordner()
     if ordner is None or not (ordner / "combinations_setup.csv").exists():
-        sys.exit("Arni-Daten fehlen, siehe arni_laden.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("Arni-Daten fehlen, siehe arni_laden.py (AKUFORA_DATEN)")
     alle = arni_laden.zustaende(ordner)
     wahl = arni_laden.auswahl(alle)
     gemessen = {k: messung_s(ordner, k, alle[k]) for k in wahl}

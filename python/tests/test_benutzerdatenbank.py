@@ -7,9 +7,9 @@ import h5py
 import numpy as np
 import pytest
 
-from raumakustik import Benutzerdatenbank, lade_materialien, terzpegel
-from raumakustik.benutzerdatenbank import benutzerordner
-from raumakustik.lautsprecher import (
+from akufora import Benutzerdatenbank, lade_materialien, terzpegel
+from akufora.benutzerdatenbank import benutzerordner
+from akufora.lautsprecher import (
     RASTERFORM,
     Ballon,
     Lautsprecher,
@@ -35,21 +35,26 @@ def boxtabelle(pfad, pegel=90, name="Größe 12", hersteller="Müller & Co"):
 
 
 def test_ordner(monkeypatch, tmp_path):
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "eigene"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "eigene"))
     assert benutzerordner() == tmp_path / "eigene"
-    monkeypatch.delenv("RAUMAKUSTIK_BENUTZERDATEN")
+    monkeypatch.delenv("AKUFORA_BENUTZERDATEN")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     for variable in ("LOCALAPPDATA", "XDG_DATA_HOME"):
         monkeypatch.setenv(variable, str(tmp_path / variable))
     for system, ort in (
-        ("win32", "LOCALAPPDATA/raumakustik"),
-        ("darwin", "Library/Application Support/raumakustik"),
-        ("linux", "XDG_DATA_HOME/raumakustik"),
+        ("win32", "LOCALAPPDATA/akufora"),
+        ("darwin", "Library/Application Support/akufora"),
+        ("linux", "XDG_DATA_HOME/akufora"),
     ):
         monkeypatch.setattr(sys, "platform", system)
         assert benutzerordner() == tmp_path / ort
     monkeypatch.delenv("XDG_DATA_HOME")
+    assert benutzerordner() == tmp_path / ".local/share/akufora"
+    # Daten aus der Zeit vor der Umbenennung bleiben in Gebrauch
+    (tmp_path / ".local/share/raumakustik").mkdir(parents=True)
     assert benutzerordner() == tmp_path / ".local/share/raumakustik"
+    (tmp_path / ".local/share/akufora").mkdir()
+    assert benutzerordner() == tmp_path / ".local/share/akufora"
 
 
 def test_materialien(tmp_path):
@@ -185,7 +190,7 @@ def test_abbruch_laesst_alte_datei(tmp_path, monkeypatch):
         Path(ziel).write_bytes(b"halb")
         raise OSError("Platte voll")
 
-    monkeypatch.setattr("raumakustik.benutzerdatenbank.speichere_lautsprecher", bricht_ab)
+    monkeypatch.setattr("akufora.benutzerdatenbank.speichere_lautsprecher", bricht_ab)
     with pytest.raises(OSError, match="Platte voll"):
         db.importiere_lautsprecher(pfad, ersetzen=True)
     assert db.lade_lautsprecher(kennung).name == "Größe 12"

@@ -14,11 +14,11 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtCore import Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle, kugel, niere  # noqa: E402
-from raumakustik.gruppe import Gruppe, LineArray  # noqa: E402
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.ausrichtung import achsen, kegel, winkel_zu  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene, _erste_dreiecke  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle, kugel, niere  # noqa: E402
+from akufora.gruppe import Gruppe, LineArray  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.ausrichtung import achsen, kegel, winkel_zu  # noqa: E402
+from akufora.oberflaeche.szene import Szene, _erste_dreiecke  # noqa: E402
 
 SEITE = 1.5
 

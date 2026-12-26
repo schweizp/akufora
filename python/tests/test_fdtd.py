@@ -6,10 +6,10 @@ from itertools import product
 import numpy as np
 import pytest
 
-from raumakustik import fdtd
-from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere
-from raumakustik.fdtd import (
+from akufora import fdtd
+from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
+from akufora.direktschall import P_BEZUG_PA, Quelle, niere
+from akufora.fdtd import (
     Gitter,
     _gemeinsame_filter,
     _multipole,
@@ -23,9 +23,9 @@ from raumakustik.fdtd import (
     wandadmittanz,
     wellenantwort,
 )
-from raumakustik.filter import Glocke, Hochpass, TerzEQ, Tiefpass
-from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
-from raumakustik.luft import Luft
+from akufora.filter import Glocke, Hochpass, TerzEQ, Tiefpass
+from akufora.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
+from akufora.luft import Luft
 
 C = Luft().schallgeschwindigkeit_m_s
 HART = Material("hart", 0.0)

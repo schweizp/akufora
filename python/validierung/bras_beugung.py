@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Beugung an der Trennwand (RS5) und am Quader (RS6) aus BRAS gegen die Messung.
 
-Aufruf: RAUMAKUSTIK_DATEN=<Ordner> python validierung/bras_beugung.py [laden]
+Aufruf: AKUFORA_DATEN=<Ordner> python validierung/bras_beugung.py [laden]
 
 Daten: https://doi.org/10.14279/depositonce-6726.3, CC BY-SA 4.0; laden holt die 26 MB. Gemessen im
 reflexionsarmen Raum mit hartem Boden. Er wirkt wie ein Spiegel: Koerper, Lautsprecher und Mikrofone
@@ -19,10 +19,10 @@ from pathlib import Path, PurePosixPath
 import numpy as np
 from scipy.io import wavfile
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN, bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.beugung import beugungswege
-from raumakustik.geometrie import Material, Polygon, Raum, quader
-from raumakustik.luft import Luft
+from akufora.baender import TERZ_MITTENFREQUENZEN, bandgrenzen, exakte_mittenfrequenzen
+from akufora.beugung import beugungswege
+from akufora.geometrie import Material, Polygon, Raum, quader
+from akufora.luft import Luft
 
 ADRESSE = "https://api-depositonce.tu-berlin.de/server/api/core/bitstreams/{}/content"
 ARCHIVE = {
@@ -41,7 +41,7 @@ FENSTER_S = 0.06  # danach kommen nur noch Reste aus dem Messraum
 
 
 def ordner() -> Path | None:
-    wurzel = os.environ.get("RAUMAKUSTIK_DATEN")
+    wurzel = os.environ.get("AKUFORA_DATEN")
     return Path(wurzel, "referenzdaten", "bras") if wurzel else None
 
 
@@ -97,7 +97,7 @@ def gerechnet(szene: str, quelle: int, mikrofon: int, f: np.ndarray) -> np.ndarr
 def main():
     pfad = ordner()
     if pfad is None:
-        sys.exit("Umgebungsvariable RAUMAKUSTIK_DATEN fehlt")
+        sys.exit("Umgebungsvariable AKUFORA_DATEN fehlt")
     if "laden" in sys.argv:
         lade(pfad)
         return

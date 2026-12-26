@@ -10,7 +10,7 @@ neu, stand = projekt.kalibriert("Stadthalle kalibriert", {
 })
 print(stand.abweichung_prozent())             # Rest je Terz
 print(stand.materialien["Holz"].absorptionsgrad)
-neu.speichere("stadthalle-kalibriert.raumakustik")
+neu.speichere("stadthalle-kalibriert.akufora")
 ```
 
 - **Messwerte:** T20 oder T30 in s je Terzmittenfrequenz. Fehlende Terzen übernehmen den Faktor der
@@ -30,7 +30,7 @@ einer einzelnen Messung ändern sich deshalb alle Materialien ein wenig. Für Um
 Mit mehreren Zuständen desselben Saals, etwa Vorhang auf und zu, lassen sich Materialien trennen:
 
 ```python
-from raumakustik import kalibriere
+from akufora import kalibriere
 
 stand = kalibriere([(raum_offen, t_offen), (raum_zu, t_zu)], quellen, punkte)   # t: 28 Terzen, nan = fehlt
 umbau = stand.auf(raum_mit_halbem_vorhang)

@@ -4,7 +4,7 @@ Eine Publikumsfläche ist ein ebenes Stück Boden, waagrecht oder ansteigend. Da
 darauf ein Raster aus Hörplätzen in Ohrhöhe. Daraus entstehen Karten und Statistiken.
 
 ```python
-from raumakustik import Publikumsflaeche, flaechenstatistik
+from akufora import Publikumsflaeche, flaechenstatistik
 
 projekt.publikum["Parkett"] = Publikumsflaeche([(6, 2, 0), (28, 2, 0), (28, 18, 0), (6, 18, 0)])
 projekt.publikum["Tribüne"] = Publikumsflaeche(
@@ -121,7 +121,7 @@ Ohne weitere Angaben zeigt `"sti"` den Wert ohne Störgeräusch, also nur den Ei
 Lüftung, Publikum und zu leise Sprache senken ihn. Das Projekt braucht dafür zwei Angaben:
 
 ```python
-from raumakustik import Sprachsituation, nr_kurve
+from akufora import Sprachsituation, nr_kurve
 
 projekt.sprache = Sprachsituation(stoerpegel_db=nr_kurve(35))    # Störgeräusch am Platz
 projekt.stelle_sprachpegel_ein("Nachhall", 70)                   # Sprache im Mittel 70 dB(A)
@@ -240,7 +240,7 @@ Verzögerung um 40 ms größer werden (`verzoegerung_s`).
 ## Karte
 
 Draufsicht mit Raumkanten und Lautsprechern, als PNG, SVG oder PDF je nach Dateiendung. Benötigt
-matplotlib: `pip install "raumakustik[karte]"`.
+matplotlib: `pip install "akufora[karte]"`.
 
 - Die Breite der Farbstufen passt sich [automatisch](oberflaeche.md#automatische-farbstufen) den Werten an, fest
   wird sie mit `stufe`, oder mit `automatisch=False` in der üblichen Breite von 3 dB. Die Skala reicht vom größten Wert höchstens 20 Stufen (`stufenzahl`, bis 40) nach
@@ -262,7 +262,7 @@ matplotlib: `pip install "raumakustik[karte]"`.
 ### Toleranzband
 
 ```python
-from raumakustik import Toleranzband
+from akufora import Toleranzband
 
 band = Toleranzband(92, unter=3, ueber=1)      # 89 bis 93 dB, grün
 projekt.zeichne_karte("Direktschall", "karte.png", toleranzband=band)
@@ -337,7 +337,7 @@ ohne neue Rechnung wieder aktuell.
 ### Farben im Projekt speichern
 
 ```python
-from raumakustik import Darstellung, Toleranzband
+from akufora import Darstellung, Toleranzband
 
 projekt.darstellung["pegel"] = Darstellung(stufe=2, von=84, bis=100)
 projekt.darstellung["sti"] = Darstellung(toleranzband=Toleranzband(0.6, 0.05, 0.4))
@@ -364,7 +364,7 @@ Zielbereich des ersten Projekts.
 | `turbo` (Standard), `jet` | Regenbogen, trennen feine Pegelunterschiede gut; bei Farbsehschwäche und in Graustufen kaum lesbar |
 
 ```python
-from raumakustik import Benutzerdatenbank, Farbskala
+from akufora import Benutzerdatenbank, Farbskala
 
 projekt.zeichne_karte("Direktschall", "karte.png", farbskala="turbo")
 

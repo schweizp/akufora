@@ -4,7 +4,7 @@ Jede Quelle kann beliebig viele Filter in Reihe haben. Sie wirken auf Betrag und
 allen Verfahren, vom Direktschall bis zur Impulsantwort.
 
 ```python
-from raumakustik import Glocke, Hochpass, Tiefpass
+from akufora import Glocke, Hochpass, Tiefpass
 
 sub = subwoofer.quelle((1, 3, 0.5), filter=Tiefpass(100))
 top = topteil.quelle((1, 3, 3), filter=[Hochpass(100), Glocke(2500, -4, 2)], verzoegerung_s=0.002)

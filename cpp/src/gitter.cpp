@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/gitter.hpp"
+#include "akufora/gitter.hpp"
 
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 
@@ -224,4 +224,4 @@ void naechste_zum_punkt(const Raum& raum, std::span<const Vektor> punkte,
         });
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

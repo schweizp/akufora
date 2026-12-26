@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dieselben Raeume und Sollwerte wie python/tests/test_geometrie.py, dazu Strahlen.
-#include "raumakustik/geometrie.hpp"
+#include "akufora/geometrie.hpp"
 
 #include <algorithm>
 #include <limits>
@@ -12,9 +12,9 @@
 #include "pruefung.hpp"
 #include "raeume.hpp"
 
-using raumakustik::Polygon;
-using raumakustik::Raum;
-using raumakustik::Vektor;
+using akufora::Polygon;
+using akufora::Raum;
+using akufora::Vektor;
 
 namespace {
 constexpr double kFrei = std::numeric_limits<double>::infinity();
@@ -120,7 +120,7 @@ void suchbaum() {
         von.push_back({40 * u(zufall), 30 * u(zufall), 12 * u(zufall)});
         nach.push_back({40 * u(zufall), 30 * u(zufall), 12 * u(zufall)});
         const Vektor weg = nach.back() - von.back();
-        richtung.push_back((1 / raumakustik::betrag(weg)) * weg);
+        richtung.push_back((1 / akufora::betrag(weg)) * weg);
     }
     std::vector<std::uint8_t> frei(anzahl);
     std::vector<std::int64_t> nummer(anzahl);

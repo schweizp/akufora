@@ -6,13 +6,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from raumakustik import Material, ifc_materialien, ifc_raeume, lade_ifc
+from akufora import Material, ifc_materialien, ifc_raeume, lade_ifc
 
 ifcopenshell = pytest.importorskip("ifcopenshell")
 
 NAMEN = ("Putz", "Beton", "Parkett", "Estrich", "Glas", "Stahl", "IfcDoor", "")
 STOFFE = {n: Material(n or "offen", 0.1) for n in NAMEN}
-MODELLE = Path(os.environ.get("RAUMAKUSTIK_DATEN", "daten")) / "ifc"
+MODELLE = Path(os.environ.get("AKUFORA_DATEN", "daten")) / "ifc"
 # Ecken eines Quaders (0/1 je Achse) und seine Seiten, Normalen nach aussen
 ECKEN = np.array([[x, y, z] for z in (0, 1) for y in (0, 1) for x in (0, 1)], dtype=float)
 SEITEN = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]]
@@ -269,7 +269,7 @@ def test_raumwahl_und_fehler(tmp_path):
 
 def test_ohne_ifcopenshell(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "ifcopenshell", None)
-    with pytest.raises(ImportError, match=r"raumakustik\[ifc\]"):
+    with pytest.raises(ImportError, match=r"akufora\[ifc\]"):
         ifc_raeume(tmp_path / "s.ifc")
 
 

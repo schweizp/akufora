@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Impulsantwort,
     Material,
     Projekt,
@@ -11,9 +11,9 @@ from raumakustik import (
     echo_kriterium,
     quader,
 )
-from raumakustik.echo import noetige_strahlen
-from raumakustik.geometrie import Polygon, Raum
-from raumakustik.raytracing import EnergieZeitKurve
+from akufora.echo import noetige_strahlen
+from akufora.geometrie import Polygon, Raum
+from akufora.raytracing import EnergieZeitKurve
 
 FS = 48_000
 

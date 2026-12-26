@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Benutzerdatenbank,
     Darstellung,
     Farbskala,
@@ -16,17 +16,17 @@ from raumakustik import (
     Toleranzband,
     lade_projekt,
 )
-from raumakustik import ansicht as ansichtsmodul
-from raumakustik import karte as kartenmodul
-from raumakustik import vergleich as vergleichsmodul
-from raumakustik.darstellung import aus_json
+from akufora import ansicht as ansichtsmodul
+from akufora import karte as kartenmodul
+from akufora import vergleich as vergleichsmodul
+from akufora.darstellung import aus_json
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 
 
 @pytest.fixture
 def projekt(monkeypatch, tmp_path):
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "nutzer"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "nutzer"))
     p = Projekt("A", quellen={"PA": Quelle((0, 4, 4), 100)})
     p.publikum["Parkett"] = Publikumsflaeche(ECKEN)
     p.berechne("K", "direktschall", "Parkett")
@@ -108,9 +108,9 @@ def test_farbskala_je_groesse(projekt, skalen, tmp_path):
     assert skalen[-1].grenzen.tolist() == [80, 100]
     assert projekt.farbskala == "turbo" and projekt._farbskala(None, "t30") == "turbo"
     # Die Kopie im Projekt genuegt, auch wenn die Skala auf dem Rechner fehlt
-    projekt.speichere(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
     db.entferne_farbskala("SPL")
-    neu = lade_projekt(tmp_path / "p.raumakustik")
+    neu = lade_projekt(tmp_path / "p.akufora")
     assert neu._farbskala(None, "pegel").werte == (80, 100)
 
 
@@ -122,8 +122,8 @@ def test_speichern(projekt, tmp_path):
         "c80": Darstellung(),
     }
     vorher = projekt.pruefsumme("Parkett")
-    projekt.speichere(tmp_path / "p.raumakustik")
-    neu = lade_projekt(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
+    neu = lade_projekt(tmp_path / "p.akufora")
     assert neu.darstellung == {n: projekt.darstellung[n] for n in ("pegel", "t30")}
     assert neu.ist_aktuell("K") and neu.pruefsumme("Parkett") == vorher
     kopie = neu.variante("B")

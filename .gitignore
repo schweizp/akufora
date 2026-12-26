@@ -20,6 +20,7 @@ __pycache__/
 /ergebnisse/
 
 # Projektdateien (koennen Herstellerdaten enthalten)
+*.akufora
 *.raumakustik
 
 # Herstellerdaten: nur lokal, nie einchecken (siehe CONTRIBUTING.md)
@@ -30,5 +31,5 @@ __pycache__/
 Thumbs.db
 
 # Gebauter Kern mit seinen Bibliotheken
-/python/src/raumakustik/_kern*
-/python/src/raumakustik/*.dll
+/python/src/akufora/_kern*
+/python/src/akufora/*.dll

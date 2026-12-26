@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from raumakustik import Material, Polygon, Quelle, Raum, extrusion, lade_obj, quader
-from raumakustik.spiegelquellen import spiegelquellen
+from akufora import Material, Polygon, Quelle, Raum, extrusion, lade_obj, quader
+from akufora.spiegelquellen import spiegelquellen
 
 M = Material("Test", 0.2)
 N = Material("Anders", 0.5)

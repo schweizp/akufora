@@ -14,11 +14,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN
-from raumakustik.direktschall import Quelle, kugel
-from raumakustik.fdtd import multipolanteile, terzpegel_wellen
-from raumakustik.geometrie import Material, quader
-from raumakustik.luft import Luft
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.direktschall import Quelle, kugel
+from akufora.fdtd import multipolanteile, terzpegel_wellen
+from akufora.geometrie import Material, quader
+from akufora.luft import Luft
 
 ABSTAND_M = 0.6
 C = Luft().schallgeschwindigkeit_m_s

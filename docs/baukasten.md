@@ -7,7 +7,7 @@ pip install -e "./python[baukasten]"
 ```
 
 ```python
-from raumakustik import Dach, Material, Projekt, Saal, rechteck
+from akufora import Dach, Material, Projekt, Saal, rechteck
 
 putz, parkett = Material("Putz", 0.03, 0.1), Material("Parkett", 0.07, 0.1)
 decke, holz = Material("Akustikdecke", 0.35, 0.2), Material("Holz", 0.1, 0.2)

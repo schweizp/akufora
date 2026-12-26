@@ -15,11 +15,11 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.beispiel import beispielprojekt  # noqa: E402
-from raumakustik.oberflaeche.karte import gemeinsame_grenzen, karte, zugehoerige  # noqa: E402
-from raumakustik.oberflaeche.rechnung import empfangsradius_m  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.karte import gemeinsame_grenzen, karte, zugehoerige  # noqa: E402
+from akufora.oberflaeche.rechnung import empfangsradius_m  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
 def gerechnet():

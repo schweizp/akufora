@@ -5,7 +5,7 @@ von der mitgelieferten Datenbank. So gehen sie bei einem Update nicht verloren u
 der Software verteilt.
 
 ```python
-from raumakustik import Benutzerdatenbank
+from akufora import Benutzerdatenbank
 
 db = Benutzerdatenbank()
 db.importiere_materialien("vorhaenge.csv")
@@ -29,12 +29,12 @@ materialien = db.alle_materialien()            # mitgelieferte und eigene
 
 | System | Ordner |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\raumakustik` |
-| macOS | `~/Library/Application Support/raumakustik` |
-| Linux | `$XDG_DATA_HOME/raumakustik`, sonst `~/.local/share/raumakustik` |
+| Windows | `%LOCALAPPDATA%\akufora` |
+| macOS | `~/Library/Application Support/akufora` |
+| Linux | `$XDG_DATA_HOME/akufora`, sonst `~/.local/share/akufora` |
 
 Ein anderer Ort, etwa ein anderes Laufwerk, lässt sich mit der Umgebungsvariable
-`RAUMAKUSTIK_BENUTZERDATEN` festlegen. Zum Sichern oder Umziehen den ganzen Ordner kopieren. Nicht
+`AKUFORA_BENUTZERDATEN` festlegen. Zum Sichern oder Umziehen den ganzen Ordner kopieren. Nicht
 gleichzeitig aus zwei Programmen importieren.
 
 ## Dateiformate
@@ -46,7 +46,7 @@ gleichzeitig aus zwei Programmen importieren.
 
 | Inhalt der HDF5-Datei | Bedeutung |
 | --- | --- |
-| Attribute `format`, `formatversion` | `raumakustik-lautsprecher`, 1 |
+| Attribute `format`, `formatversion` | `akufora-lautsprecher`, 1 |
 | Attribute `name`, `lizenz`, `herkunft`, `hersteller`, `originaldatei`, `version`, `importdatum` | Angaben zur Herkunft |
 | Attribut `bereich_hz` | gemessener Bereich |
 | `frequenz_hz` (28) | Nennfrequenzen der Terzen |

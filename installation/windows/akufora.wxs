@@ -1,0 +1,46 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- WiX 5: MSI, das ohne Administratorrechte fuer den angemeldeten Benutzer installiert.
+     Fuer alle Benutzer, als Administrator: msiexec /i Akufora.msi ALLUSERS=1 MSIINSTALLPERUSER="" -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="Akufora" Manufacturer="Akufora-Projekt" Version="$(Fassung)"
+           UpgradeCode="6F0C2D5B-6D0E-4B54-9C39-0B9E6B0B7A21" Language="1031" Codepage="1252"
+           Scope="perUserOrMachine">
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Eine neuere Fassung ist bereits installiert." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="Symbol" SourceFile="$(Symbol)" />
+    <Property Id="ARPPRODUCTICON" Value="Symbol" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="Akufora" />
+    </StandardDirectory>
+
+    <Feature Id="Programm">
+      <Files Include="$(Programm)\**" Directory="INSTALLFOLDER">
+        <Exclude Files="$(Programm)\Akufora.exe" />
+      </Files>
+      <Component Directory="INSTALLFOLDER">
+        <File Id="Akufora.exe" Source="$(Programm)\Akufora.exe" KeyPath="yes">
+          <Shortcut Id="Startmenue" Name="Akufora" Directory="ProgramMenuFolder"
+                    WorkingDirectory="INSTALLFOLDER" Icon="Symbol" Advertise="no" />
+        </File>
+      </Component>
+      <!-- Doppelklick auf eine Projektdatei -->
+      <Component Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKMU" Key="Software\Classes\.akufora" Value="Akufora.Projekt" KeyPath="yes" />
+        <!-- Endung aus der Zeit vor der Umbenennung -->
+        <RegistryValue Root="HKMU" Key="Software\Classes\.raumakustik" Value="Akufora.Projekt" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Akufora.Projekt" Value="Akufora-Projekt" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Akufora.Projekt\DefaultIcon" Value="[#Akufora.exe],0" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Akufora.Projekt\shell\open\command" Value="&quot;[#Akufora.exe]&quot; &quot;%1&quot;" />
+      </Component>
+    </Feature>
+
+    <!-- Willkommen, Ordner, Installieren; die GPL verlangt keine Zustimmung -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="9" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="9" />
+    </UI>
+  </Package>
+</Wix>

@@ -12,8 +12,8 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Material, Polygon, Raum, quader
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Material, Polygon, Raum, quader
 
 HART = Material("hart", 0.0)
 QUELLE = (2.3, 2.0, 0.7)

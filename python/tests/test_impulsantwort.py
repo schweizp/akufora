@@ -3,14 +3,14 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.direktschall import P_BEZUG_PA, Quelle, schalldruck
-from raumakustik.fdtd import schalldruck_wellen
-from raumakustik.geometrie import Material, quader
-from raumakustik.impulsantwort import _blende, _nachhall, breitband_impulsantwort, hochpass
-from raumakustik.kennwerte import kennwerte
-from raumakustik.messung import kurve_aus_impulsantworten
-from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.direktschall import P_BEZUG_PA, Quelle, schalldruck
+from akufora.fdtd import schalldruck_wellen
+from akufora.geometrie import Material, quader
+from akufora.impulsantwort import _blende, _nachhall, breitband_impulsantwort, hochpass
+from akufora.kennwerte import kennwerte
+from akufora.messung import kurve_aus_impulsantworten
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 
 MASSE = (7.0, 5.0, 4.0)
 QUELLE = Quelle((1.7, 1.6, 1.5))

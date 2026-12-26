@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Python-Anbindung des Kerns als Modul raumakustik._kern. Punkte sind Felder der Form (N, 3).
+// Python-Anbindung des Kerns als Modul akufora._kern. Punkte sind Felder der Form (N, 3).
 #include <pybind11/complex.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -7,17 +7,17 @@
 
 #include <optional>
 
-#include "raumakustik/beugung.hpp"
-#include "raumakustik/fdtd.hpp"
-#include "raumakustik/geometrie.hpp"
-#include "raumakustik/gitter.hpp"
-#include "raumakustik/raytracing.hpp"
-#include "raumakustik/spiegelquellen.hpp"
+#include "akufora/beugung.hpp"
+#include "akufora/fdtd.hpp"
+#include "akufora/geometrie.hpp"
+#include "akufora/gitter.hpp"
+#include "akufora/raytracing.hpp"
+#include "akufora/spiegelquellen.hpp"
 
 namespace py = pybind11;
-using raumakustik::Polygon;
-using raumakustik::Raum;
-using raumakustik::Vektor;
+using akufora::Polygon;
+using akufora::Raum;
+using akufora::Vektor;
 
 namespace {
 using Punkte = py::array_t<double, py::array::c_style | py::array::forcecast>;
@@ -68,11 +68,11 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
     m.def(
         "finde_kantenpaare",
         [](const Punkte& anfang, const Punkte& ende, const Punkte& normale) {
-            std::vector<raumakustik::Kantenpaar> k;
+            std::vector<akufora::Kantenpaar> k;
             {
                 const auto a = punkte(anfang), b = punkte(ende), n = punkte(normale);
                 py::gil_scoped_release frei;
-                k = raumakustik::finde_kantenpaare(a, b, n);
+                k = akufora::finde_kantenpaare(a, b, n);
             }
             return py::make_tuple(
                 tabelle<std::int64_t>(k.size(), 2,
@@ -97,12 +97,12 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
             }
             Ziel energie({druck.shape(1), druck.shape(2)});
             const auto aus = ziel(energie);
-            const raumakustik::Schallanteile a{feld(druck), feld(zeit), feld(filter),
+            const akufora::Schallanteile a{feld(druck), feld(zeit), feld(filter),
                                                feld(gang), feld(teilmitte), feld(teilbreite)};
             {
                 py::gil_scoped_release frei;
                 std::fill(aus.begin(), aus.end(), 0.0);
-                raumakustik::bandenergie_kohaerent(a, aus);
+                akufora::bandenergie_kohaerent(a, aus);
             }
             return energie;
         },
@@ -115,10 +115,10 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
             if (q.size() != 1) {
                 throw py::value_error("Genau eine Quelle angeben");
             }
-            std::vector<raumakustik::Spiegelbild> bilder;
+            std::vector<akufora::Spiegelbild> bilder;
             {
                 py::gil_scoped_release frei;
-                bilder = raumakustik::spiegelbilder(r, q[0], p, ordnung);
+                bilder = akufora::spiegelbilder(r, q[0], p, ordnung);
             }
             py::list ergebnis;
             for (const auto& b : bilder) {
@@ -147,17 +147,17 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
             if (q.size() != 1) {
                 throw py::value_error("Genau eine Quelle angeben");
             }
-            const raumakustik::Beugungskanten kanten{
+            const akufora::Beugungskanten kanten{
                 punkte(anfang), punkte(richtung), feld(laenge), punkte(flaeche),
                 punkte(normale), feld(oeffnung), feld(ebenen), feld(ebene_je_flaeche)};
-            const raumakustik::Sicht sicht{
+            const akufora::Sicht sicht{
                 feld(sicht_ebenen), {reinterpret_cast<const std::uint8_t*>(hell.data()),
                                      static_cast<std::size_t>(hell.size())}};
-            std::vector<raumakustik::Beugungsweg> w;
+            std::vector<akufora::Beugungsweg> w;
             {
                 const auto n = feld(paare), z = feld(zellen), g = feld(zellgroesse);
                 py::gil_scoped_release frei;
-                w = raumakustik::beugungswege(r, kanten, n, q[0], p, z, g, sicht, ordnung,
+                w = akufora::beugungswege(r, kanten, n, q[0], p, z, g, sicht, ordnung,
                                               nur_schatten);
             }
             return py::make_tuple(
@@ -188,7 +188,7 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
 
 template <class Zahl>
 void binde_wellenrechnung(py::module_& m, const char* name) {
-    using raumakustik::Wellenrechnung;
+    using akufora::Wellenrechnung;
     using Zahlen = py::array_t<Zahl, py::array::c_style | py::array::forcecast>;
     py::class_<Wellenrechnung<Zahl>>(m, name)
         .def(py::init([](const std::array<std::int64_t, 3>& form,
@@ -199,7 +199,7 @@ void binde_wellenrechnung(py::module_& m, const char* name) {
                          const std::vector<std::tuple<Nummern, Felder, Felder, Felder, Felder>>&
                              schwinger,
                          const Nummern& quellzellen, const Nummern& empfangszellen) {
-                 raumakustik::Wellenaufbau<Zahl> a;
+                 akufora::Wellenaufbau<Zahl> a;
                  a.form = form;
                  a.quadrat = quadrat;
                  a.k = feld(k);
@@ -330,10 +330,10 @@ PYBIND11_MODULE(_kern, m) {
         .def(
             "schnitte",
             [](const Raum& r, int achse, const Felder& x, const Felder& y) {
-                std::vector<raumakustik::Schnittpunkt> punkte_;
+                std::vector<akufora::Schnittpunkt> punkte_;
                 {
                     py::gil_scoped_release frei;
-                    punkte_ = raumakustik::schnitte(r, {achse, feld(x), feld(y)});
+                    punkte_ = akufora::schnitte(r, {achse, feld(x), feld(y)});
                 }
                 const auto anzahl = static_cast<py::ssize_t>(punkte_.size());
                 py::array_t<std::int64_t> linie(anzahl);
@@ -360,7 +360,7 @@ PYBIND11_MODULE(_kern, m) {
                 {
                     const auto a = ziel(anteil), u = ziel(unterseite);
                     py::gil_scoped_release frei;
-                    raumakustik::linienanteile(r, feld(x), feld(y), je_x, je_y, unten, zelle,
+                    akufora::linienanteile(r, feld(x), feld(y), je_x, je_y, unten, zelle,
                                                zellen_z, a, u);
                 }
                 return py::make_tuple(anteil, unterseite);
@@ -375,7 +375,7 @@ PYBIND11_MODULE(_kern, m) {
                 {
                     const std::span<std::int64_t> aus(ergebnis.mutable_data(), p.size());
                     py::gil_scoped_release frei;
-                    raumakustik::naechste_zum_punkt(r, p, feld(nummern), nah, aus);
+                    akufora::naechste_zum_punkt(r, p, feld(nummern), nah, aus);
                 }
                 return ergebnis;
             },
@@ -392,7 +392,7 @@ PYBIND11_MODULE(_kern, m) {
                 if (kurve.ndim() != 3 || kurve.shape(0) != punkte_m.shape(0)) {
                     throw py::value_error("kurve braucht die Form (Punkte, Schritte, Baender)");
                 }
-                raumakustik::Strahlauftrag a;
+                akufora::Strahlauftrag a;
                 a.ort_m = punkte(ort);
                 a.richtung = punkte(richtung);
                 a.energie = feld(energie);
@@ -416,7 +416,7 @@ PYBIND11_MODULE(_kern, m) {
                 a.pendel_ab_ordnung = pendel_ab_ordnung;
                 a.startwert = startwert;
                 a.threads = threads;
-                raumakustik::Kurven k;
+                akufora::Kurven k;
                 k.energie = ziel(kurve);
                 if (seitlich) {
                     k.seitlich = ziel(*seitlich);
@@ -424,7 +424,7 @@ PYBIND11_MODULE(_kern, m) {
                 k.schritte = kurve.shape(1);
                 k.baender_gesamt = kurve.shape(2);
                 py::gil_scoped_release frei;
-                return raumakustik::verfolge(r, a, k);
+                return akufora::verfolge(r, a, k);
             },
             "Addiert die Energie der Strahlen in kurve und seitlich; Rueckgabe: Zahl der verlorenen",
             py::kw_only(), py::arg("ort_m"), py::arg("richtung"), py::arg("energie"),

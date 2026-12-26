@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from raumakustik.kennwerte import kennwerte
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.kennwerte import kennwerte
+from akufora.messung import kurve_aus_impulsantworten
 
 FS = 24000
 

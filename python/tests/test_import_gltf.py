@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from raumakustik import Material, Projekt, Publikumsflaeche, Quelle, lade_gltf, quader
+from akufora import Material, Projekt, Publikumsflaeche, Quelle, lade_gltf, quader
 
 M, N = Material("Putz", 0.1), Material("Boden", 0.2)
 STOFFE = {"Putz": M, "Boden": N, "": Material("ohne", 0.3)}

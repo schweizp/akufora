@@ -6,13 +6,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from raumakustik import Lautsprecher, lade_lautsprecher_csv, lade_sofa, schalldruck, terzpegel
-from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from raumakustik.lautsprecher import kartesisch
+from akufora import Lautsprecher, lade_lautsprecher_csv, lade_sofa, schalldruck, terzpegel
+from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
+from akufora.lautsprecher import kartesisch
 
 TERZEN = exakte_mittenfrequenzen()
 GENELEC = (
-    Path(os.environ.get("RAUMAKUSTIK_DATEN", "fehlt"))
+    Path(os.environ.get("AKUFORA_DATEN", "fehlt"))
     / "referenzdaten/aalto_lautsprecher/LS_directivity_Calibrated_GENELEC_8030B.sofa"
 )
 KOPF = {"name": "Testbox", "herkunft": "eigene Messung", "abstand_m": "2"}
@@ -161,7 +161,7 @@ def test_fehlerhafte_tabellen(tmp_path):
         lade_lautsprecher_csv(schreibe(pfad, SCHNITTE[grob], eben[grob]))
 
 
-@pytest.mark.skipif(not GENELEC.is_file(), reason="Messdaten fehlen (RAUMAKUSTIK_DATEN)")
+@pytest.mark.skipif(not GENELEC.is_file(), reason="Messdaten fehlen (AKUFORA_DATEN)")
 def test_zwei_runden_statt_voller_kugel(tmp_path):
     # Aus der vollen Messung nur zwei Runden in 10-Grad-Schritten verwenden
     voll = lade_sofa(GENELEC, positionen=lambda p: p * [-1, 1, 1])

@@ -4,7 +4,7 @@ import warnings
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     EnergieZeitKurve,
     Hochpass,
     Material,
@@ -18,11 +18,11 @@ from raumakustik import (
     summenpegel,
     terzpegel,
 )
-from raumakustik import report as modul
-from raumakustik.geometrie import Raum
-from raumakustik.projekt import Ergebnis
-from raumakustik.report import NUTZBREITE_PT, einzahlwerte, umbruch
-from raumakustik.sprache import MODULATIONSFREQUENZEN_HZ, sti_aus_modulation
+from akufora import report as modul
+from akufora.geometrie import Raum
+from akufora.projekt import Ergebnis
+from akufora.report import NUTZBREITE_PT, einzahlwerte, umbruch
+from akufora.sprache import MODULATIONSFREQUENZEN_HZ, sti_aus_modulation
 
 pytest.importorskip("matplotlib")
 

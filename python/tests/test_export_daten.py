@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from raumakustik import (
+from akufora import (
     Impulsantwort,
     Material,
     Projekt,
@@ -14,9 +14,9 @@ from raumakustik import (
     kennwerte,
     quader,
 )
-from raumakustik.export_daten import _dateinamen
-from raumakustik.projekt import Ergebnis
-from raumakustik.sprache import einzahlwerte
+from akufora.export_daten import _dateinamen
+from akufora.projekt import Ergebnis
+from akufora.sprache import einzahlwerte
 
 RATE = 16_000
 

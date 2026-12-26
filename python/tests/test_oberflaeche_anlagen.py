@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QMessageBox,
 )
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Hochpass,
     LineArray,
     Projekt,
@@ -26,8 +26,8 @@ from raumakustik import (  # noqa: E402
     lade_projekt,
     niere,
 )
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.anlagendialog import AUSLASSEN, Anlagenangaben  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.anlagendialog import AUSLASSEN, Anlagenangaben  # noqa: E402
 
 KOPF = '"FileType","Loudspeakers"\n"Format",4.1\n"LengthUnit","m"\n'
 
@@ -49,7 +49,7 @@ ANLAGE = (
 @pytest.fixture
 def f(monkeypatch, tmp_path):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "nutzer"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "nutzer"))
     f = fenster.Fenster(Projekt("x", raum=bearbeiten.rechtecksaal(20, 14, 10)))
     f.meldungen = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _e, _t, text: f.meldungen.append(text))
@@ -104,8 +104,8 @@ def test_anlage_ins_projekt(f, datei, monkeypatch, tmp_path):
     fill = f.projekt.quellen["Fill"]
     assert fill.richtcharakteristik is niere and fill.pegel_1m_db == 94
     assert fill.verzoegerung_s == pytest.approx(0.005)
-    assert f.speichere(tmp_path / "a.raumakustik")
-    geladen = lade_projekt(tmp_path / "a.raumakustik")
+    assert f.speichere(tmp_path / "a.akufora")
+    geladen = lade_projekt(tmp_path / "a.akufora")
     assert geladen.gruppen["Main R"].elemente() == rechts.elemente()
     f._zurueck()
     assert not f.projekt.quellen and not f.projekt.gruppen

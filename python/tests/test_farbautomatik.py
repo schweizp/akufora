@@ -4,8 +4,8 @@
 import numpy as np
 import pytest
 
-from raumakustik import Darstellung, Projekt, Publikumsflaeche, Quelle, lade_projekt
-from raumakustik.karte import MAX_STUFEN, Einfaerbung, passende_stufe, runde_grenzen
+from akufora import Darstellung, Projekt, Publikumsflaeche, Quelle, lade_projekt
+from akufora.karte import MAX_STUFEN, Einfaerbung, passende_stufe, runde_grenzen
 
 
 @pytest.mark.parametrize(
@@ -68,7 +68,7 @@ def test_projekt_automatisch_und_abgeschaltet(tmp_path, monkeypatch):
             )
         )
 
-    monkeypatch.setattr("raumakustik.projekt.zeichne_karte", merke)
+    monkeypatch.setattr("akufora.projekt.zeichne_karte", merke)
     p = Projekt("P", quellen={"PA": Quelle((-20, 4, 4), 100)})
     p.publikum["Parkett"] = Publikumsflaeche([(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)])
     p.berechne("K", "direktschall", "Parkett")

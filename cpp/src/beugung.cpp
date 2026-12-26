@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/beugung.hpp"
+#include "akufora/beugung.hpp"
 
 #include <oneapi/tbb/parallel_for.h>
 
@@ -12,7 +12,7 @@
 #include <optional>
 #include <stdexcept>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 
@@ -561,4 +561,4 @@ std::vector<Beugungsweg> beugungswege(const Raum& raum, const Beugungskanten& ka
         .suche();
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

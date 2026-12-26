@@ -41,13 +41,13 @@
       "name": "python",
       "displayName": "Release mit Python-Modul",
       "inherits": ["release"],
-      "cacheVariables": { "RAUMAKUSTIK_PYTHON": "ON" }
+      "cacheVariables": { "AKUFORA_PYTHON": "ON" }
     },
     {
       "name": "python-msvc",
       "displayName": "Release mit Python-Modul (Windows, MSVC)",
       "inherits": ["msvc", "release"],
-      "cacheVariables": { "RAUMAKUSTIK_PYTHON": "ON" }
+      "cacheVariables": { "AKUFORA_PYTHON": "ON" }
     }
   ],
   "buildPresets": [

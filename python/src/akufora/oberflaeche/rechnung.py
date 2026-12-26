@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Rechnet im eigenen Prozess: Das Fenster bleibt bedienbar, Abbrechen wirkt sofort."""
+
+import multiprocessing
+from dataclasses import replace
+from pathlib import Path
+
+import numpy as np
+
+from akufora.projekt import Ergebnis, Projekt
+from akufora.texte import zahlentext
+
+RADIUS_M, KLEINSTER_RADIUS_M = 1.0, 0.2  # Empfangskugeln beim Ray Tracing
+ENDE_S = 5.0  # so lange darf der Prozess nach seinem Ergebnis noch aufraeumen
+
+
+def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str | None = None):
+    """Radius, mit dem keine Empfangskugel eine Raumflaeche schneidet, hoechstens 1 m.
+
+    ValueError, wenn ein Platz naeher als 0,2 m an einer Flaeche liegt.
+    """
+    if projekt.raum is None:
+        raise ValueError("Diese Rechnung braucht einen Raum.")
+    if flaeche or schnitt:
+        punkte = projekt._ort(flaeche, schnitt).punkte_m
+    else:
+        punkte = np.array(list(projekt.punkte_m.values()), dtype=float)
+    abstand = min(f.entfernung_m(punkte).min() for f in projekt.raum.flaechen)
+    if abstand < KLEINSTER_RADIUS_M:
+        text = zahlentext(f"{abstand:.2f}")
+        raise ValueError(
+            f"Ein Hörplatz liegt nur {text} m von einer Wand, dem Boden oder einem Einbau "
+            "entfernt. Für dieses Verfahren braucht es mindestens 0,2 m."
+        )
+    return min(RADIUS_M, 0.99 * float(abstand))
+
+
+def _kopie(projekt: Projekt, ergebnisse: dict) -> Projekt:
+    """Fuer den anderen Prozess, ohne die Varianten mit ihren Ergebnissen."""
+    return replace(projekt, ergebnisse=ergebnisse, varianten=[])
+
+
+def _rechne(projekt: Projekt, name: str, angaben: dict) -> Ergebnis:
+    return projekt.berechne(name, **angaben)
+
+
+def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
+    # Die Kopie hat bei Boxdaten eine andere Pruefsumme; alle Ergebnisse hier sind aktuell
+    for name, e in projekt.ergebnisse.items():
+        eingabe = projekt.pruefsumme(e.flaeche or None, e.schnitt or None)
+        projekt.ergebnisse[name] = replace(e, eingabe=eingabe)
+    projekt.erstelle_report(pfad, list(projekt.ergebnisse), **angaben)
+    return pfad
+
+
+def _fuehre_aus(rohr, aufgabe, werte):
+    try:
+        rohr.send(("fertig", aufgabe(*werte)))
+    except MemoryError:
+        rohr.send(("fehler", "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."))
+    except Exception as fehler:
+        rohr.send(("fehler", str(fehler) or type(fehler).__name__))
+
+
+class _Auftrag:
+    """Eine Aufgabe im eigenen Prozess; sie bekommt Kopien der Werte vom Zeitpunkt des Starts."""
+
+    def __init__(self, name: str, aufgabe, *werte):
+        self.name = name
+        umgebung = multiprocessing.get_context("spawn")  # auf allen Systemen gleich
+        self._rohr, anderes = umgebung.Pipe(duplex=False)
+        self._prozess = umgebung.Process(
+            target=_fuehre_aus, args=(anderes, aufgabe, werte), daemon=True
+        )
+        self._prozess.start()
+        anderes.close()
+
+    def abfrage(self):
+        """Rueckgabe der Aufgabe, None, solange sie laeuft.
+
+        Scheitert sie, folgt ein RuntimeError mit dem Grund.
+        """
+        lebt = self._prozess.is_alive()  # vor dem Blick ins Rohr, sonst ginge ein Ergebnis verloren
+        try:
+            if self._rohr.poll():
+                art, inhalt = self._rohr.recv()
+            elif lebt:
+                return None
+            else:
+                raise EOFError
+        except (EOFError, OSError):
+            self._prozess.join(ENDE_S)
+            code = self._prozess.exitcode
+            self._rohr.close()
+            raise RuntimeError(f"Die Rechnung ist abgestürzt (Code {code}).") from None
+        self._prozess.join(ENDE_S)
+        self._rohr.close()
+        if art == "fehler":
+            raise RuntimeError(inhalt)
+        return inhalt
+
+    def brich_ab(self):
+        self._prozess.terminate()
+        self._prozess.join(ENDE_S)
+        self._rohr.close()
+
+
+class Rechnung(_Auftrag):
+    """Laufende Rechnung `Projekt.berechne(name, **angaben)`.
+
+    Es gilt der Stand des Projekts beim Start. Aendert es sich danach, ist das Ergebnis veraltet.
+    """
+
+    def __init__(self, projekt: Projekt, name: str, **angaben):
+        self.projekt = projekt
+        # Schon hier: Nach dem Kopieren ergaeben Boxdaten eine andere Pruefsumme
+        self._eingabe = projekt.pruefsumme(angaben.get("flaeche"), angaben.get("schnitt"))
+        super().__init__(name, _rechne, _kopie(projekt, {}), name, angaben)
+
+    def abfrage(self) -> Ergebnis | None:
+        """Legt das fertige Ergebnis auch im Projekt ab."""
+        ergebnis = super().abfrage()
+        if ergebnis is not None:
+            ergebnis = replace(ergebnis, eingabe=self._eingabe)
+            self.projekt.ergebnisse[self.name] = ergebnis
+        return ergebnis
+
+
+class Reportlauf(_Auftrag):
+    """Schreibt den Report mit den genannten, noch aktuellen Ergebnissen; Rueckgabe: sein Pfad."""
+
+    def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
+        wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
+        super().__init__("Report", _berichte, _kopie(projekt, wahl), pfad, angaben)

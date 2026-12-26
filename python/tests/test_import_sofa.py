@@ -6,17 +6,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from raumakustik import Quelle, lade_sofa, niere, schalldruck, schalldruck_wellen, terzpegel
-from raumakustik.baender import exakte_mittenfrequenzen
-from raumakustik.fdtd import multipolanteile
-from raumakustik.geometrie import Material, quader
+from akufora import Quelle, lade_sofa, niere, schalldruck, schalldruck_wellen, terzpegel
+from akufora.baender import exakte_mittenfrequenzen
+from akufora.fdtd import multipolanteile
+from akufora.geometrie import Material, quader
 
 sofar = pytest.importorskip("sofar")
 
 TERZEN = exakte_mittenfrequenzen()
 FEIN_HZ = 1000 * 2.0 ** (np.arange(-72, 45) / 12)  # 12 Stuetzstellen je Oktave
 GENELEC = (
-    Path(os.environ.get("RAUMAKUSTIK_DATEN", "fehlt"))
+    Path(os.environ.get("AKUFORA_DATEN", "fehlt"))
     / "referenzdaten/aalto_lautsprecher/LS_directivity_Calibrated_GENELEC_8030B.sofa"
 )
 
@@ -174,7 +174,7 @@ def test_in_der_fdtd(tmp_path):
     assert np.max(np.abs(ist - soll)) < 0.01 * np.max(np.abs(soll))
 
 
-@pytest.mark.skipif(not GENELEC.is_file(), reason="Messdaten fehlen (RAUMAKUSTIK_DATEN)")
+@pytest.mark.skipif(not GENELEC.is_file(), reason="Messdaten fehlen (AKUFORA_DATEN)")
 def test_gemessener_studiomonitor():
     # Genelec 8030B (Aalto, CC BY 4.0): Azimut steht im Uhrzeigersinn und als Meter in der Datei
     box = lade_sofa(GENELEC, positionen=lambda p: p * [-1, 1, 1])

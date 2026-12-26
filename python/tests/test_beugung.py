@@ -5,13 +5,13 @@ import numpy as np
 import pytest
 from scipy.special import modfresnelm
 
-from raumakustik.beugung import beugungskoeffizient, beugungswege
-from raumakustik.direktschall import Quelle, terzpegel
-from raumakustik.geometrie import Material, Polygon, Raum, quader
-from raumakustik.laufzeit import ankunftszeiten_s
-from raumakustik.luft import Luft
-from raumakustik.raytracing import _spiegelenergie, energie_zeit_kurve
-from raumakustik.spiegelquellen import (
+from akufora.beugung import beugungskoeffizient, beugungswege
+from akufora.direktschall import Quelle, terzpegel
+from akufora.geometrie import Material, Polygon, Raum, quader
+from akufora.laufzeit import ankunftszeiten_s
+from akufora.luft import Luft
+from akufora.raytracing import _spiegelenergie, energie_zeit_kurve
+from akufora.spiegelquellen import (
     _anteile,
     reflektogramm,
     schalldruck_mit_reflexionen,

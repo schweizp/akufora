@@ -2,7 +2,7 @@
 
 Frequenzgang, Nachhallzeit, Impulsantwort, Energie-Zeit-Kurve und Reflektogramm einzelner Plätze,
 als PNG, SVG oder PDF (nach der Dateiendung). Benötigt matplotlib:
-`pip install "raumakustik[karte]"`.
+`pip install "akufora[karte]"`.
 
 ```python
 projekt.punkte_m["Reihe 5"] = (8, 6, 1.2)
@@ -58,7 +58,7 @@ Schall und der Nachhall fehlen.
 Die Zeichenfunktionen nehmen beliebige Kurven, auch aus mehreren Projekten:
 
 ```python
-from raumakustik import zeichne_frequenzgang
+from akufora import zeichne_frequenzgang
 
 leer = projekt.ergebnisse["Nachhall"].daten.terzpegel_db()[0]
 voll = mit_publikum.ergebnisse["Nachhall"].daten.terzpegel_db()[0]

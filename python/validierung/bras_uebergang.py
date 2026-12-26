@@ -15,11 +15,11 @@ from concurrent.futures import ProcessPoolExecutor
 import bras
 import numpy as np
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN
-from raumakustik.direktschall import Quelle
-from raumakustik.impulsantwort import breitband_impulsantwort
-from raumakustik.kennwerte import kennwerte
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.direktschall import Quelle
+from akufora.impulsantwort import breitband_impulsantwort
+from akufora.kennwerte import kennwerte
+from akufora.messung import kurve_aus_impulsantworten
 
 SZENE = bras.CR2
 BAENDER = np.arange(4, 15)  # 50 bis 500 Hz
@@ -61,7 +61,7 @@ def abweichung(mess: dict, sim: dict) -> np.ndarray:
 def main():
     ordner = bras.datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     satz = sys.argv[1] if len(sys.argv) > 1 else "fitted"
     strahlen = int(sys.argv[2]) if len(sys.argv) > 2 else 2000
     aufgaben = [(ordner, satz, strahlen, q, v) for v in VERFAHREN for q in (0, 1)]

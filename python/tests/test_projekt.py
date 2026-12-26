@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import io
 import json
 import warnings
 import zipfile
@@ -8,7 +9,7 @@ from datetime import date
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Eintrag,
     Lautsprecher,
     Luft,
@@ -25,9 +26,9 @@ from raumakustik import (
     quader,
     terzpegel,
 )
-from raumakustik.geometrie import Schwinger
-from raumakustik.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
-from raumakustik.projekt import VERSION
+from akufora.geometrie import Schwinger
+from akufora.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
+from akufora.projekt import VERSION
 
 SCHNELL = dict(strahlen=500, dauer_s=0.3, radius_m=0.5)
 
@@ -62,7 +63,7 @@ def beispielprojekt():
 
 
 def test_eingaben(tmp_path):
-    projekt, pfad = beispielprojekt(), tmp_path / "saal.raumakustik"
+    projekt, pfad = beispielprojekt(), tmp_path / "saal.akufora"
     projekt.speichere(pfad)
     zurueck = lade_projekt(pfad)
     assert (zurueck.name, zurueck.beschreibung) == (projekt.name, projekt.beschreibung)
@@ -87,12 +88,12 @@ def test_eingaben(tmp_path):
     with zipfile.ZipFile(pfad) as archiv:
         assert archiv.namelist() == ["projekt.json", "lautsprecher/0.h5"]
         daten = json.loads(archiv.read("projekt.json"))
-    assert (daten["format"], daten["version"]) == ("raumakustik-projekt", 1)
+    assert (daten["format"], daten["version"]) == ("akufora-projekt", 1)
     assert len(daten["materialien"]) == 3
 
 
 def test_ergebnisse(tmp_path):
-    projekt, pfad = beispielprojekt(), tmp_path / "saal.raumakustik"
+    projekt, pfad = beispielprojekt(), tmp_path / "saal.akufora"
     projekt.berechne("leer/ohne Publikum", **SCHNELL, seed=np.int64(3), baender=range(10, 13))
     projekt.speichere(pfad)
     zurueck = lade_projekt(pfad)
@@ -121,8 +122,8 @@ def test_nachhallzeit_aus_datei(tmp_path):
     wuerfel = quader(6, 6, 6, Material("Putz", 0.1, 1.0))
     projekt = Projekt("Wuerfel", wuerfel, {"Q": Quelle((1, 2, 3))}, {"P": (4, 3, 2)})
     projekt.berechne("Nachhall", strahlen=4000, baender=[14])
-    projekt.speichere(tmp_path / "w.raumakustik")
-    daten = lade_projekt(tmp_path / "w.raumakustik").ergebnisse["Nachhall"].daten
+    projekt.speichere(tmp_path / "w.akufora")
+    daten = lade_projekt(tmp_path / "w.akufora").ergebnisse["Nachhall"].daten
     eyring = nachhallzeit_eyring(216, [216], [0.1])
     assert kennwerte(daten).t30_s[0, 14] == pytest.approx(eyring, rel=0.06)
 
@@ -132,8 +133,8 @@ def test_impulsantwort(tmp_path):
     projekt = Projekt("Klein", raum, {"Q": Quelle((0.7, 0.8, 1))}, {"P": (2, 1.5, 1.2)})
     angaben = dict(dauer_s=0.1, f_max_hz=100, abtastrate_hz=8000, strahlen=200, radius_m=0.4)
     alt = projekt.berechne("IR", "impulsantwort", **angaben)
-    projekt.speichere(tmp_path / "k.raumakustik")
-    neu = lade_projekt(tmp_path / "k.raumakustik").ergebnisse["IR"]
+    projekt.speichere(tmp_path / "k.akufora")
+    neu = lade_projekt(tmp_path / "k.akufora").ergebnisse["IR"]
     assert (neu.daten.abtastrate_hz, neu.daten.f_max_wellen_hz) == (8000, 100)
     assert neu.daten.druck_pa.shape == alt.daten.druck_pa.shape
     np.testing.assert_allclose(neu.daten.druck_pa, alt.daten.druck_pa, rtol=1e-6)
@@ -145,8 +146,8 @@ def test_veraltete_ergebnisse(tmp_path):
     assert projekt.ist_aktuell("A")
     # Mehrfach speichern und laden aendert nichts
     for nr in range(3):
-        projekt.speichere(tmp_path / f"{nr}.raumakustik")
-        projekt = lade_projekt(tmp_path / f"{nr}.raumakustik")
+        projekt.speichere(tmp_path / f"{nr}.akufora")
+        projekt = lade_projekt(tmp_path / f"{nr}.akufora")
         assert projekt.ist_aktuell("A")
     projekt.name = "Anderer Name"
     projekt.quellen["Links"] = replace(projekt.quellen["Links"])
@@ -178,9 +179,9 @@ def test_hinweis_beim_export(tmp_path):
         "Material Vorhang (Hersteller: Weber)",
     ]
     with pytest.warns(UserWarning, match="Acme.*Weber"):
-        projekt.exportiere(tmp_path / "a.raumakustik")
+        projekt.exportiere(tmp_path / "a.akufora")
     # Auch nach dem Laden, also bei Weitergabe durch andere
-    zurueck = lade_projekt(tmp_path / "a.raumakustik")
+    zurueck = lade_projekt(tmp_path / "a.akufora")
     assert zurueck.importierte_daten() == projekt.importierte_daten()
 
     # Nur mitgelieferte Daten: kein Hinweis
@@ -188,12 +189,35 @@ def test_hinweis_beim_export(tmp_path):
     frei = Projekt("Frei", quader(5, 4, 3, putz), {"Q": Quelle((1, 1, 1))})
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        frei.exportiere(tmp_path / "b.raumakustik")
-        projekt.speichere(tmp_path / "c.raumakustik")
+        frei.exportiere(tmp_path / "b.akufora")
+        projekt.speichere(tmp_path / "c.akufora")
+
+
+def test_dateien_vor_der_umbenennung(tmp_path):
+    """Projekte des Programms, als es noch raumakustik hiess, mit Variante und Lautsprecher."""
+    p = Projekt("A", punkte_m={"Platz": (1, 2, 1)})
+    p.varianten.append(p.variante("B"))
+    p.speichere(tmp_path / "neu.akufora")
+
+    def zurueck(inhalt):
+        ziel = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(inhalt)) as neu, zipfile.ZipFile(ziel, "w") as alt:
+            for datei in neu.namelist():
+                teil = neu.read(datei)
+                teil = zurueck(teil) if datei.endswith(".akufora") else teil
+                teil = teil.replace(b"akufora-projekt", b"raumakustik-projekt")
+                alt.writestr(datei.replace("akufora", "raumakustik"), teil)
+        return ziel.getvalue()
+
+    alt = tmp_path / "alt.raumakustik"
+    alt.write_bytes(zurueck((tmp_path / "neu.akufora").read_bytes()))
+    gelesen = lade_projekt(alt)
+    assert list(gelesen.punkte_m["Platz"]) == [1, 2, 1]
+    assert [v.name for v in gelesen.varianten] == ["B"]
 
 
 def test_fehler(tmp_path):
-    pfad = tmp_path / "p.raumakustik"
+    pfad = tmp_path / "p.akufora"
     leer = Projekt("Leer")
     leer.speichere(pfad)
     assert lade_projekt(pfad).raum is None
@@ -236,4 +260,4 @@ def test_fehler(tmp_path):
     with pytest.raises(ValueError, match="beschaedigt"):
         lade_projekt(pfad)
     with pytest.raises(FileNotFoundError):
-        lade_projekt(tmp_path / "fehlt.raumakustik")
+        lade_projekt(tmp_path / "fehlt.akufora")

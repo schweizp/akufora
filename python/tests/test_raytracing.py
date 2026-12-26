@@ -4,14 +4,14 @@
 import numpy as np
 import pytest
 
-from raumakustik import raytracing
-from raumakustik.baukasten import Saal
-from raumakustik.direktschall import Quelle, niere, terzpegel
-from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.raytracing import STREUUNG_MAX, _streugruppen, energie_zeit_kurve
-from raumakustik.statistik import nachhallzeit_eyring, nachhallzeit_sabine
+from akufora import raytracing
+from akufora.baukasten import Saal
+from akufora.direktschall import Quelle, niere, terzpegel
+from akufora.geometrie import Material, Polygon, Raum, extrusion, quader
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.raytracing import STREUUNG_MAX, _streugruppen, energie_zeit_kurve
+from akufora.statistik import nachhallzeit_eyring, nachhallzeit_sabine
 
 WUERFEL_M = 10.0
 PUNKTE = np.array([[2.5, 7, 3], [7.5, 7.5, 6], [7, 3, 7.5], [3, 2.5, 7]])

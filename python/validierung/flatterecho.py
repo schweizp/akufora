@@ -9,8 +9,8 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from raumakustik import Luft, Material, flatterechos, quader
-from raumakustik import flatterecho as modul
+from akufora import Luft, Material, flatterechos, quader
+from akufora import flatterecho as modul
 
 VERSUCH = {
     0.0: 4.00,

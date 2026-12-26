@@ -4,12 +4,12 @@
 import numpy as np
 import pytest
 
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, quader
-from raumakustik.kalibrierung import kalibriere, mit_materialien, nachhallzeit_gerechnet_s
-from raumakustik.materialien import Eintrag
-from raumakustik.projekt import Projekt
-from raumakustik.statistik import nachhallzeit_eyring
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, quader
+from akufora.kalibrierung import kalibriere, mit_materialien, nachhallzeit_gerechnet_s
+from akufora.materialien import Eintrag
+from akufora.projekt import Projekt
+from akufora.statistik import nachhallzeit_eyring
 
 MASSE = (10.0, 8.0, 4.0)
 QUELLEN = [Quelle((2.0, 3.0, 1.5))]

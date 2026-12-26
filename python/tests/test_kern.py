@@ -6,15 +6,15 @@ import pickle
 import numpy as np
 import pytest
 
-from raumakustik import kern
-from raumakustik.baender import exakte_mittenfrequenzen
-from raumakustik.beugung import beugungswege
-from raumakustik.direktschall import Quelle, _bandpegel
-from raumakustik.fdtd import Gitter, wellenantwort
-from raumakustik.filter import Hochpass, Tiefpass
-from raumakustik.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
-from raumakustik.raytracing import _naechste_flaeche, energie_zeit_kurve
-from raumakustik.spiegelquellen import spiegelquellen, terzpegel_mit_reflexionen
+from akufora import kern
+from akufora.baender import exakte_mittenfrequenzen
+from akufora.beugung import beugungswege
+from akufora.direktschall import Quelle, _bandpegel
+from akufora.fdtd import Gitter, wellenantwort
+from akufora.filter import Hochpass, Tiefpass
+from akufora.geometrie import Material, Polygon, Raum, Schwinger, extrusion, quader
+from akufora.raytracing import _naechste_flaeche, energie_zeit_kurve
+from akufora.spiegelquellen import spiegelquellen, terzpegel_mit_reflexionen
 
 pytestmark = pytest.mark.skipif(kern.modul is None, reason="Rechenkern ist nicht gebaut")
 

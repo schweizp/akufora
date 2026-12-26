@@ -1,7 +1,7 @@
 # Materialdatenbank
 
 ```python
-from raumakustik import lade_materialien, lade_obj
+from akufora import lade_materialien, lade_obj
 
 daten = lade_materialien()
 for e in daten.suche("gypsum"):
@@ -13,7 +13,7 @@ raum = lade_obj("saal.obj", {"Wand": daten["ptb-280"].material(),
 
 Die Namen stehen in der Sprache der Quelle, deutsch oder englisch. Für gängige Begriffe kennt die
 Suche beide: „Vorhang“ findet auch „curtain“, „Beton“ auch „concrete“ (Liste `ENGLISCH` in
-[`materialien.py`](../python/src/raumakustik/materialien.py)). `suche(kategorie="Holz")` zeigt eine ganze Gruppe.
+[`materialien.py`](../python/src/akufora/materialien.py)). `suche(kategorie="Holz")` zeigt eine ganze Gruppe.
 
 ## Herkunft
 
@@ -80,7 +80,7 @@ molton-1;Bühnenmolton 300 g/m²;Vorhang;eigene Messung 2026;;;0,05;0,12;0,35;0,
 ```
 
 ```python
-from raumakustik import lade_materialien_csv
+from akufora import lade_materialien_csv
 
 daten = lade_materialien() | lade_materialien_csv("eigene.csv")
 daten.speichere("projekt.json")  # später mit lade_materialien("projekt.json") öffnen

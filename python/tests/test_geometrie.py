@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik.geometrie import Huellbaum, Material, Polygon, Raum, extrusion, quader
+from akufora.geometrie import Huellbaum, Material, Polygon, Raum, extrusion, quader
 
 M = Material("Test", 0.2)
 L_FORM = [(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)]  # 64 m^2

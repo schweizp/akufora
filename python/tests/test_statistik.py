@@ -3,14 +3,14 @@ import math
 
 import pytest
 
-from raumakustik import (
+from akufora import (
     TERZ_MITTENFREQUENZEN,
     absorptionsflaeche,
     nachhallzeit_eyring,
     nachhallzeit_sabine,
     schroeder_frequenz,
 )
-from raumakustik.baender import exakte_mittenfrequenzen
+from akufora.baender import exakte_mittenfrequenzen
 
 # Quaderraum 10 x 8 x 4 m, alle Flaechen alpha = 0.2 (gleiche Werte wie im C++-Test)
 V = 320.0

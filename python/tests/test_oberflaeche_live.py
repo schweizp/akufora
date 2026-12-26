@@ -15,14 +15,14 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtCore import Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget  # noqa: E402
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle, Schnittebene  # noqa: E402
-from raumakustik.oberflaeche import bearbeiten, fenster, nachfuehrung  # noqa: E402
-from raumakustik.oberflaeche.nachfuehrung import (  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle, Schnittebene  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster, nachfuehrung  # noqa: E402
+from akufora.oberflaeche.nachfuehrung import (  # noqa: E402
     Direktschalllauf,
     vielfaches_fuer,
     vorschau,
 )
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 

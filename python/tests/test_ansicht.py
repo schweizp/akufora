@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Material,
     Projekt,
     Publikumsflaeche,
@@ -12,8 +12,8 @@ from raumakustik import (
     terzpegel,
     zeichne_ansicht,
 )
-from raumakustik.ansicht import _Bildspeicher, _fuelle_karte, _kamera, _kanten
-from raumakustik.geometrie import Polygon, Raum
+from akufora.ansicht import _Bildspeicher, _fuelle_karte, _kamera, _kanten
+from akufora.geometrie import Polygon, Raum
 
 pytest.importorskip("matplotlib")
 PUTZ, HOLZ = Material("Putz", 0.1), Material("Holz", 0.1)
@@ -136,7 +136,7 @@ def test_projekt(bilder, tmp_path):
     # Gemeinsame Skala: oberste Grenze ueber dem hoechsten Wert beider Flaechen
     farbbalken = bilder[-1].axes[0].child_axes[0]
     alle = [projekt.ergebnisse[n].daten.terzpegel_db() for n in ("Parkett", "Rang")]
-    from raumakustik import summenpegel
+    from akufora import summenpegel
 
     hoechster = max(summenpegel(p, "A").max() for p in alle)
     assert 0 <= farbbalken.get_ylim()[1] - hoechster <= 3

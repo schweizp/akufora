@@ -12,7 +12,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Benutzerdatenbank,
     Darstellung,
     Farbskala,
@@ -22,9 +22,9 @@ from raumakustik import (  # noqa: E402
     Toleranzband,
     lade_projekt,
 )
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.farbdialog import Farbdialog  # noqa: E402
-from raumakustik.oberflaeche.karte import gemeinsame_grenzen, gemeinsame_stufe, karte  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.farbdialog import Farbdialog  # noqa: E402
+from akufora.oberflaeche.karte import gemeinsame_grenzen, gemeinsame_stufe, karte  # noqa: E402
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 
@@ -43,7 +43,7 @@ def saal():
 @pytest.fixture
 def f(monkeypatch, tmp_path):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "nutzer"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "nutzer"))
     f = fenster.Fenster(saal())
     f.meldungen = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _e, _t, text: f.meldungen.append(text))
@@ -90,8 +90,8 @@ def test_feste_grenzen_fuer_alle_varianten(f, monkeypatch, tmp_path):
     # Neue Varianten uebernehmen die Einstellung, die Datei auch
     f.lege_variante_an("C")
     assert f.projekt.darstellung == a.darstellung
-    assert f.speichere(tmp_path / "p.raumakustik")
-    assert lade_projekt(tmp_path / "p.raumakustik").varianten[0].darstellung == a.darstellung
+    assert f.speichere(tmp_path / "p.akufora")
+    assert lade_projekt(tmp_path / "p.akufora").varianten[0].darstellung == a.darstellung
 
     # Vorgaben stellt alles zurueck
     f.waehle_variante(a)

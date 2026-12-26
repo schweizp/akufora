@@ -5,7 +5,7 @@ CR2: Seminarraum, CR3: Kleiner Saal im Konzerthaus Berlin, CR4: Audimax der TU B
 
 Quelle: Aspoeck et al., BRAS - Benchmark for Room Acoustical Simulation, Version 3, 2020,
 https://doi.org/10.14279/depositonce-6726.3, CC BY-SA 4.0. Die Daten liegen nicht im Repository.
-Ihr Ordner steht in der Umgebungsvariable RAUMAKUSTIK_DATEN (darin referenzdaten/bras).
+Ihr Ordner steht in der Umgebungsvariable AKUFORA_DATEN (darin referenzdaten/bras).
 
 Aufruf: python validierung/bras.py [CR2|CR3|CR4] [initial|fitted] [Strahlen]
 
@@ -23,13 +23,13 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, Raum
-from raumakustik.import_obj import lade_obj
-from raumakustik.kennwerte import Kennwerte, kennwerte
-from raumakustik.luft import Luft
-from raumakustik.messung import kurve_aus_impulsantworten
-from raumakustik.raytracing import energie_zeit_kurve
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, Raum
+from akufora.import_obj import lade_obj
+from akufora.kennwerte import Kennwerte, kennwerte
+from akufora.luft import Luft
+from akufora.messung import kurve_aus_impulsantworten
+from akufora.raytracing import energie_zeit_kurve
 
 
 @dataclass(frozen=True)
@@ -90,7 +90,7 @@ BAENDER = slice(11, 27)  # 250 Hz bis 8 kHz; darunter gilt die geometrische Akus
 
 def datenordner() -> Path | None:
     """Ordner der BRAS-Daten oder None, wenn sie fehlen."""
-    wurzel = os.environ.get("RAUMAKUSTIK_DATEN")
+    wurzel = os.environ.get("AKUFORA_DATEN")
     ordner = Path(wurzel, "referenzdaten", "bras") if wurzel else None
     return ordner if ordner and (ordner / "CR2" / "RIRs").is_dir() else None
 
@@ -175,7 +175,7 @@ def bras_auswertung(ordner: Path, szene: Szene, name: str) -> np.ndarray:
 def main():
     ordner = datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf dieser Datei (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf dieser Datei (AKUFORA_DATEN)")
     szene = SZENEN[sys.argv[1] if len(sys.argv) > 1 else "CR2"]
     satz = sys.argv[2] if len(sys.argv) > 2 else "initial"
     strahlen = int(sys.argv[3]) if len(sys.argv) > 3 else 3000

@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Luft,
     Material,
     Projekt,
@@ -17,7 +17,7 @@ from raumakustik import (
     quader,
     reflektogramm,
 )
-from raumakustik import flatterecho as modul
+from akufora import flatterecho as modul
 
 HART = Material("Beton", 0.02, 0.0)
 WEICH = Material("Vorhang", 0.6, 0.6)
@@ -167,7 +167,7 @@ def test_projekt_und_fehler():
 
 def test_report(tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from raumakustik import report
+    from akufora import report
 
     tabellen, zeilen = [], []
     tabelle, text = report._Seiten.tabelle, report._Seiten.text

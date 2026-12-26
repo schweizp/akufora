@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 
-from raumakustik import Dach, Material, Saal, quader, rechteck
+from akufora import Dach, Material, Saal, quader, rechteck
 
 pytest.importorskip("manifold3d")
 
@@ -177,5 +177,5 @@ def test_fehler(monkeypatch):
     with pytest.raises(ValueError, match="eigene Wandmaterialien"):
         Saal(plan, 3, B, [W] * 4, D).anbau("A", rechteck(3, 1, 1, 1), 2)
     monkeypatch.setitem(sys.modules, "manifold3d", None)
-    with pytest.raises(ImportError, match=r"raumakustik\[baukasten\]"):
+    with pytest.raises(ImportError, match=r"akufora\[baukasten\]"):
         saal()

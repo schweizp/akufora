@@ -2,7 +2,7 @@
 
 Der Saal mit Karten und Lautsprechern als eine Datei zum Drehen und Zoomen. Das Format glTF 2.0
 (`.glb`) ist offen; viele 3D-Programme öffnen es, zum Beispiel Blender. Benötigt matplotlib:
-`pip install "raumakustik[karte]"`.
+`pip install "akufora[karte]"`.
 
 ```python
 projekt.exportiere_gltf("saal.glb", ["Parkett", "Rang"])

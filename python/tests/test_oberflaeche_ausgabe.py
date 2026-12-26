@@ -20,11 +20,11 @@ from PySide6.QtWidgets import (  # noqa: E402
     QMessageBox,
 )
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle  # noqa: E402
-from raumakustik.benutzerdatenbank import Benutzerdatenbank  # noqa: E402
-from raumakustik.oberflaeche import ausgabe, bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.bilder import Bilder  # noqa: E402
-from raumakustik.oberflaeche.dialoge import Reportangaben  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
+from akufora.benutzerdatenbank import Benutzerdatenbank  # noqa: E402
+from akufora.oberflaeche import ausgabe, bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.bilder import Bilder  # noqa: E402
+from akufora.oberflaeche.dialoge import Reportangaben  # noqa: E402
 
 BOX_CSV = """name;Testbox
 herkunft;selbst erzeugt

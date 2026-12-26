@@ -2,23 +2,23 @@
 
 ## Windows
 
-1. `Raumakustik-<Fassung>-Windows.msi` doppelklicken und den Schritten folgen. Administratorrechte sind nicht
+1. `Akufora-<Fassung>-Windows.msi` doppelklicken und den Schritten folgen. Administratorrechte sind nicht
    nötig, Python auch nicht.
-2. Das Programm steht danach im Startmenü als *Raumakustik*. Ein Doppelklick auf eine `.raumakustik`-Datei
+2. Das Programm steht danach im Startmenü als *Akufora*. Ein Doppelklick auf eine `.akufora`-Datei
    öffnet das Projekt.
 
 **Warnung beim ersten Start:** Das Paket ist nicht signiert. Windows meldet deshalb „Der Computer wurde durch
 Windows geschützt“. *Weitere Informationen → Trotzdem ausführen* startet die Installation. Nur bei Paketen
 bestätigen, die direkt aus dem Projekt kommen.
 
-- **Ohne Installation:** die ZIP-Datei entpacken und darin `Raumakustik.exe` starten.
+- **Ohne Installation:** die ZIP-Datei entpacken und darin `Akufora.exe` starten.
 - **Neue Fassung:** einfach darüber installieren. Projekte und importierte Daten bleiben erhalten.
 - **Entfernen:** *Einstellungen → Apps*. Importierte Lautsprecher und Materialien bleiben in
-  `%LOCALAPPDATA%\raumakustik` liegen ([Benutzerdatenbank](benutzerdatenbank.md)).
-- **Für alle Benutzer,** als Administrator: `msiexec /i Raumakustik-….msi ALLUSERS=1 MSIINSTALLPERUSER=""`
+  `%LOCALAPPDATA%\akufora` liegen ([Benutzerdatenbank](benutzerdatenbank.md)).
+- **Für alle Benutzer,** als Administrator: `msiexec /i Akufora-….msi ALLUSERS=1 MSIINSTALLPERUSER=""`
 
-**Bei Problemen:** Unerwartete Fehler stehen in `%LOCALAPPDATA%\raumakustik\fehlerbericht.txt`. Ob das Paket
-vollständig ist, zeigt `Raumakustik.exe --selbsttest bericht.txt`. Beide Dateien helfen bei einer Rückmeldung.
+**Bei Problemen:** Unerwartete Fehler stehen in `%LOCALAPPDATA%\akufora\fehlerbericht.txt`. Ob das Paket
+vollständig ist, zeigt `Akufora.exe --selbsttest bericht.txt`. Beide Dateien helfen bei einer Rückmeldung.
 
 macOS und Linux: Pakete gibt es noch nicht, die Installation geht mit [Python](oberflaeche.md).
 
@@ -40,8 +40,8 @@ und schreibt ZIP und MSI. Schlägt der Selbsttest fehl, bricht es ab.
 
 | Datei in `installation/` | Aufgabe |
 | --- | --- |
-| `bauen.py`, `raumakustik.spec`, `start.py` | Bauskript, Inhalt und Einstieg des Programms |
-| `windows/raumakustik.wxs` | Beschreibung des MSI |
+| `bauen.py`, `akufora.spec`, `start.py` | Bauskript, Inhalt und Einstieg des Programms |
+| `windows/akufora.wxs` | Beschreibung des MSI |
 | `windows/anforderungen.txt` | feste Versionen aller Bibliotheken |
 | `lizenzen/`, `lizenzhinweis.txt` | Lizenztexte, die in den Python-Paketen fehlen |
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Quader mit harten Waenden und Wuerfelzellen. Seine Moden schwingen im Gitter mit genau bekannter
 // Frequenz: sin^2(omega dt / 2) = Summe(courant^2 * sin^2(k h / 2)).
-#include "raumakustik/fdtd.hpp"
+#include "akufora/fdtd.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,9 +11,9 @@
 
 #include "pruefung.hpp"
 
-using raumakustik::Wandschwinger;
-using raumakustik::Wellenaufbau;
-using raumakustik::Wellenrechnung;
+using akufora::Wandschwinger;
+using akufora::Wellenaufbau;
+using akufora::Wellenrechnung;
 
 namespace {
 constexpr double kQuadrat = 0.3;  // courant^2, stabil unter 1/3

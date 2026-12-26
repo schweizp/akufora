@@ -6,7 +6,7 @@ import csv
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Luft,
     Material,
     Projekt,
@@ -17,7 +17,7 @@ from raumakustik import (
     quader,
     seitenschallgrad,
 )
-from raumakustik.raytracing import EnergieZeitKurve
+from akufora.raytracing import EnergieZeitKurve
 
 HART, OFFEN = Material("hart", 0.2), Material("offen", 1.0)
 TERZ = 10  # 200 Hz, Luftdaempfung unbedeutend

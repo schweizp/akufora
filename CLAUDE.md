@@ -1,4 +1,4 @@
-# CLAUDE.md – Raumakustik-Simulation für Veranstaltungssäle
+# CLAUDE.md – Akufora, Raumakustik-Simulation für Veranstaltungssäle
 
 Kontext für Claude Code in diesem Repository. Das vollständige Pflichtenheft liegt in
 [`docs/pflichtenheft.md`](docs/pflichtenheft.md); bei Widersprüchen gilt diese Datei für
@@ -23,6 +23,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 
 | Thema | Entscheidung |
 | --- | --- |
+| Name | **Akufora**; Paket, Modul und Dateiendung `akufora`, Umgebungsvariablen `AKUFORA_…`. Früher `raumakustik`: Alte Projektdateien und Benutzerdaten bleiben lesbar |
 | Zielräume | 200 bis 20.000 m³; größter betreuter Saal rund 12.000 m³ |
 | Produktform | Desktop-Applikation (Modellieren, Rechnen) + Web-Plattform (nur Austausch und Anzeige) |
 | Rechenkern | **Eigener Kern** in C++20 mit Python-Anbindung (pybind11). Fremde Simulatoren (pyroomacoustics, PFFDTD, openCFS, edg-acoustics, I-Simpa, Pachyderm) nur als Vergleich in Tests, nie als Abhängigkeit |
@@ -97,9 +98,9 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 ## Aufbau des Repositories
 
 ```
-python/                 Prototyp, Paket "raumakustik" (src-Layout), Tests in python/tests
+python/                 Prototyp, Paket "akufora" (src-Layout), Tests in python/tests
 installation/           Installationspakete (PyInstaller, WiX)
-cpp/                    Eigener Rechenkern (Bibliothek raumakustik_kern), Tests in cpp/tests
+cpp/                    Eigener Rechenkern (Bibliothek akufora_kern), Tests in cpp/tests
 docs/pflichtenheft.md   Pflichtenheft
 .vscode/                Einstellungen, Aufgaben, Debug-Konfigurationen
 .github/workflows/      CI auf Windows, macOS, Linux (ohne GPU)
@@ -122,7 +123,7 @@ C++:
 ```
 cmake --preset debug-msvc && cmake --build --preset debug-msvc && ctest --preset debug-msvc   # Windows, aus der Developer PowerShell for VS 2022
 cmake --preset debug && cmake --build --preset debug && ctest --preset debug                  # Linux/macOS
-# Preset python-msvc bzw. python: Release und Python-Modul raumakustik._kern
+# Preset python-msvc bzw. python: Release und Python-Modul akufora._kern
 ```
 
 ## Regeln für Code und Beiträge
@@ -155,6 +156,6 @@ Vergleichsrechnungen, Praxistest durch das Technikerteam. Eigene Messungen sind 
 vorgesehen, es fehlt die Messausrüstung. Zielgenauigkeit: T30 innerhalb 5 %, C80 innerhalb 1 dB, STI
 innerhalb 0,03.
 
-Große Datensätze per Download-Skript nach `$RAUMAKUSTIK_DATEN/referenzdaten/`, nicht ins Repository.
+Große Datensätze per Download-Skript nach `$AKUFORA_DATEN/referenzdaten/`, nicht ins Repository.
 Daten mit Lizenz „nicht kommerziell“ (GRAP, C4DM) bleiben nur lokal. Ein Kennwert, auf den die
 Materialien kalibriert wurden, ist keine unabhängige Prüfung.

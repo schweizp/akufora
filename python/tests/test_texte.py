@@ -7,8 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import raumakustik
-from raumakustik import (
+import akufora
+from akufora import (
     Glocke,
     Hochpass,
     Material,
@@ -24,9 +24,9 @@ from raumakustik import (
     texte,
     textsprache,
 )
-from raumakustik.groessen import GROESSEN
-from raumakustik.projekt import _DIAGRAMME
-from raumakustik.texte import ENGLISCH, uebersetze, zahlentext
+from akufora.groessen import GROESSEN
+from akufora.projekt import _DIAGRAMME
+from akufora.texte import ENGLISCH, uebersetze, zahlentext
 
 UMSCHLIESSEND = ("uebersetze", "_t")
 
@@ -37,7 +37,7 @@ def platzhalter(text):
 
 def texte_im_code():
     """Alle festen Texte, die im Paket durch `uebersetze` gehen."""
-    for datei in Path(raumakustik.__file__).parent.glob("*.py"):
+    for datei in Path(akufora.__file__).parent.glob("*.py"):
         for knoten in ast.walk(ast.parse(datei.read_text(encoding="utf-8"))):
             if isinstance(knoten, ast.Call) and getattr(knoten.func, "id", "") in UMSCHLIESSEND:
                 if isinstance(knoten.args[0], ast.Constant):

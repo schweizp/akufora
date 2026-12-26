@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "raumakustik"
+name = "akufora"
 version = "0.1.0"
-description = "Prototyp der Akustik-Simulation fuer Veranstaltungssaele"
+description = "Akufora: Prototyp der Akustik-Simulation fuer Veranstaltungssaele"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.11"
 dependencies = [
@@ -51,13 +51,13 @@ dev = [
 ]
 
 [project.gui-scripts]
-raumakustik = "raumakustik.oberflaeche:starte"
+akufora = "akufora.oberflaeche:starte"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-raumakustik = ["daten/*.json"]
+akufora = ["daten/*.json"]
 
 [tool.ruff]
 line-length = 100

@@ -7,7 +7,7 @@ jedem Element einzeln, die Richtwirkung des Arrays entsteht aus der phasenrichti
 
 ```python
 from dataclasses import replace
-from raumakustik import Benutzerdatenbank, LineArray
+from akufora import Benutzerdatenbank, LineArray
 
 box = Benutzerdatenbank().lade_lautsprecher("acme-la8")      # Messdaten eines einzelnen Elements
 
@@ -39,7 +39,7 @@ Die Elemente berühren sich an den vorderen Kanten. Jedes strahlt aus der Mitte 
 ## Gruppe, etwa ein Sub-Array
 
 ```python
-from raumakustik import Gruppe
+from akufora import Gruppe
 
 projekt.gruppen["Subs"] = Gruppe(
     {

@@ -4,12 +4,12 @@
 import numpy as np
 import pytest
 
-from raumakustik import raytracing
-from raumakustik.direktschall import P_BEZUG_PA, Quelle
-from raumakustik.geometrie import Material, Polygon, Raum, quader
-from raumakustik.luft import Luft
-from raumakustik.pendelwege import Pendelwege
-from raumakustik.raytracing import energie_zeit_kurve
+from akufora import raytracing
+from akufora.direktschall import P_BEZUG_PA, Quelle
+from akufora.geometrie import Material, Polygon, Raum, quader
+from akufora.luft import Luft
+from akufora.pendelwege import Pendelwege
+from akufora.raytracing import energie_zeit_kurve
 
 QUELLE, PUNKT = np.array([2.0, 2.0, 1.5]), np.array([5.5, 3.0, 1.2])
 LAENGE = 8.0

@@ -16,8 +16,8 @@ import bras
 import bras_bass
 import numpy as np
 
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Polygon, Raum, Schwinger
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Polygon, Raum, Schwinger
 
 SZENE = bras.CR2
 DECKE, FENSTER = "mat_CR2_ceiling", "mat_CR2_windows"
@@ -73,7 +73,7 @@ def vergleich(mess, sim, von, bis) -> tuple[float, float, float]:
 def main():
     ordner = bras.datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     abtastrate, h = bras.impulsantworten(ordner, SZENE)
     h = h[:, : int(DAUER_S * abtastrate)]
     zeit = np.arange(h.shape[1]) / abtastrate

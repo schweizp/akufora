@@ -1,12 +1,12 @@
 # Projektdatei
 
-Eine Projektdatei (`.raumakustik`) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
+Eine Projektdatei (`.akufora`, vor der Umbenennung des Programms `.raumakustik`; beide lassen sich öffnen) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
 Lautsprecher, Hörplätze, Publikumsflächen, Schnittebenen, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
 stehen als Kopie darin. Das Projekt lässt sich deshalb auf jedem Rechner öffnen und nachrechnen, auch
 ohne die Benutzerdatenbank und nach Änderungen daran.
 
 ```python
-from raumakustik import Benutzerdatenbank, Projekt, kennwerte, lade_obj, lade_projekt
+from akufora import Benutzerdatenbank, Projekt, kennwerte, lade_obj, lade_projekt
 
 db = Benutzerdatenbank()
 box = db.lade_lautsprecher("acme-x12")
@@ -18,9 +18,9 @@ projekt.punkte_m["Reihe 5"] = (8, 6, 1.2)
 
 ergebnis = projekt.berechne("Nachhall", strahlen=20_000)
 print(kennwerte(ergebnis.daten).t30_s)
-projekt.speichere("stadthalle.raumakustik")
+projekt.speichere("stadthalle.akufora")
 
-projekt = lade_projekt("stadthalle.raumakustik")
+projekt = lade_projekt("stadthalle.akufora")
 projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe geändert hat
 ```
 
@@ -51,14 +51,14 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
 | `projekt.json` | gesamte Struktur, siehe unten |
 | `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
 | `ergebnisse.h5` | je Ergebnis eine Gruppe; fehlt ohne Ergebnisse |
-| `varianten/<n>.raumakustik` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
+| `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 
 | Feld in `projekt.json` | Inhalt |
 | --- | --- |

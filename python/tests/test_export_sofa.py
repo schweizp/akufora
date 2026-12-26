@@ -5,9 +5,9 @@ import h5py
 import numpy as np
 import pytest
 
-from raumakustik import Impulsantwort, Material, Projekt, Publikumsflaeche, Quelle, quader
-from raumakustik.geometrie import Raum
-from raumakustik.projekt import Ergebnis
+from akufora import Impulsantwort, Material, Projekt, Publikumsflaeche, Quelle, quader
+from akufora.geometrie import Raum
+from akufora.projekt import Ergebnis
 
 sofar = pytest.importorskip("sofar")
 RATE = 16_000
@@ -97,6 +97,6 @@ def test_fehler(projekt, tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="keine Impulsantwort"):
         projekt.exportiere_sofa("Direkt", tmp_path / "a.sofa")
     monkeypatch.setitem(sys.modules, "sofar", None)
-    with pytest.raises(ImportError, match="raumakustik\\[sofa\\]"):
+    with pytest.raises(ImportError, match="akufora\\[sofa\\]"):
         projekt.exportiere_sofa("Antwort", tmp_path / "a.sofa")
     assert not list(tmp_path.glob("*.sofa"))

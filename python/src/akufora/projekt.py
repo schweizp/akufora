@@ -1,0 +1,1474 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Projekt mit allen Eingaben und Ergebnissen in einer Datei (Pflichtenheft F12).
+
+Die Datei ist ein ZIP-Archiv und enthaelt Kopien aller verwendeten Daten:
+
+    projekt.json         Raum, Materialien, Quellen, Hoerplaetze, Publikumsflaechen, Schnittebenen,
+                         Luft, Farbskalen, Angaben zu Ergebnissen
+    lautsprecher/<n>.h5  je Lautsprecher, siehe `speichere_lautsprecher`
+    ergebnisse.h5        je Ergebnis eine Gruppe mit den berechneten Kurven
+"""
+
+import hashlib
+import inspect
+import io
+import json
+import re
+import warnings
+import zipfile
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field, replace
+from datetime import date
+from importlib import metadata
+from pathlib import Path
+from weakref import WeakKeyDictionary
+
+import h5py
+import numpy as np
+
+from akufora.abstrahlung import BEREICH_DB
+from akufora.ansicht import zeichne_ansicht
+from akufora.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
+from akufora.benutzerdatenbank import Benutzerdatenbank, _ersetze
+from akufora.darstellung import Darstellung
+from akufora.darstellung import aus_json as darstellung_aus_json
+from akufora.diagramm import (
+    _hertz,
+    zeichne_energie_zeit_kurve,
+    zeichne_frequenzgang,
+    zeichne_impulsantwort,
+    zeichne_nachhallzeit,
+    zeichne_reflektogramm,
+)
+from akufora.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from akufora.echo import echo_kriterium, echoart, noetige_strahlen
+from akufora.export_gltf import speichere_gltf
+from akufora.farbskala import VORDEFINIERT, Farbskala
+from akufora.farbskala import als_json as farbskala_als_json
+from akufora.fdtd import Wellenfeld, wellenfeld
+from akufora.filter import filter_als_json, filter_aus_json
+from akufora.flatterecho import Flatterecho, flatterechos
+from akufora.geometrie import Material, Polygon, Raum, Schwinger
+from akufora.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
+from akufora.groessen import groesse as finde_groesse
+from akufora.gruppe import Gruppe, LineArray, fernfeld
+from akufora.import_xld import lade_xld
+from akufora.impulsantwort import Impulsantwort, breitband_impulsantwort
+from akufora.kalibrierung import Kalibrierung, kalibriere
+from akufora.karte import _dezimal, zeichne_differenz, zeichne_karte
+from akufora.kennwerte import kennwerte
+from akufora.laufzeit import ankunftszeiten_s, erste_ankunft_s
+from akufora.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
+from akufora.luft import Luft
+from akufora.materialien import eintrag_als_json, eintrag_aus_json
+from akufora.publikum import Publikumsflaeche
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.richtbild import zeichne_ballon, zeichne_polar
+from akufora.schnitt import Schnittebene, Schnittraster
+from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
+from akufora.sprache import Sprachsituation, sprachpegel_dba
+from akufora.symbol import Symbol
+from akufora.texte import uebersetze, zahlentext
+from akufora.wege import Weg, waehle_wege
+
+FORMAT = "akufora-projekt"
+_FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
+# 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`,
+# 5: mit eigener Stufenzahl dort;
+# geschrieben wird die niedrigste, die reicht
+VERSION = 5
+
+_RICHTUNGEN = {"kugel": kugel, "niere": niere}
+
+
+@dataclass(frozen=True, eq=False)
+class Terzpegel:
+    """Pegel je Platz und Terzband in dB re 20 uPa, Form (P, 28)."""
+
+    pegel_db: np.ndarray
+
+    def terzpegel_db(self) -> np.ndarray:
+        """Wie `EnergieZeitKurve.terzpegel_db`."""
+        return self.pegel_db
+
+
+_VERFAHREN = {
+    "direktschall": (terzpegel, Terzpegel),
+    "reflexionen": (terzpegel_mit_reflexionen, Terzpegel),
+    "wellen": (wellenfeld, Wellenfeld),
+    "energie_zeit_kurve": (energie_zeit_kurve, EnergieZeitKurve),
+    "impulsantwort": (breitband_impulsantwort, Impulsantwort),
+}
+_DIAGRAMME = {
+    "frequenzgang": "Frequenzgang",
+    "nachhallzeit": "Nachhallzeit",
+    "energie_zeit_kurve": "Energie-Zeit-Kurve",
+    "impulsantwort": "Impulsantwort",
+}
+_QUELLENWERTE = (
+    "azimut_grad", "elevation_grad", "rollen_grad", "verstaerkung_db", "verzoegerung_s",
+)  # fmt: skip
+
+# Dateiinhalt je Lautsprecher: Beim erneuten Speichern bleibt er Byte fuer Byte gleich, sonst
+# aenderte jede Umrechnung in Betrag und Phase die letzte Stelle und damit die Pruefsumme.
+_boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
+
+
+@dataclass(frozen=True, eq=False)
+class Ergebnis:
+    """Berechnete Pegel oder Kurven und womit sie entstanden sind.
+
+    verfahren: siehe `Projekt.berechne`; angaben: alle Parameter der Rechnung, auch die nicht
+    gesetzten. punkte: Namen der Hoerplaetze in der Reihenfolge der Daten; leer, wenn fuer eine
+    Publikumsflaeche oder Schnittebene gerechnet wurde, deren Name dann in flaeche bzw. schnitt
+    steht.
+    eingabe: Pruefsumme der Eingaben, siehe `Projekt.ist_aktuell`.
+    """
+
+    daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
+    verfahren: str
+    angaben: dict
+    punkte: tuple[str, ...]
+    eingabe: str
+    datum: str
+    programmversion: str
+    flaeche: str = ""
+    schnitt: str = ""
+
+
+@dataclass(frozen=True)
+class Echo:
+    """wert: Echo-Kriterium; zeit_ms: Ankunft des Echos nach der ersten Ankunft am Platz."""
+
+    wert: float
+    zeit_ms: float
+    ort_m: tuple[float, float, float]
+
+
+@dataclass(eq=False)
+class Projekt:
+    """Raum, Quellen, Hoerplaetze (Ort in m), Publikumsflaechen, Schnittebenen, Luft, Ergebnisse.
+
+    farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
+        Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
+    darstellung: Stufen, feste Grenzen usw. der Karten je Groesse wie in `kartenwerte`; Angaben beim
+        Zeichnen haben Vorrang.
+    gruppen: Line-Arrays und andere Gruppen; ihre Elemente zaehlen wie Quellen, auch bei der
+        Energie-Zeit-Kurve phasenrichtig summiert. Aendern mit dataclasses.replace.
+    stumm: Namen ausgeschalteter Quellen und Gruppen, siehe `schalte_stumm` und `solo`.
+    sprache: Sprachpegel und Stoergeraeusch fuer den STI in Karten, Tabellen und Report. Eine
+        Aenderung braucht keine neue Rechnung.
+    varianten: weitere Staende, die mit in dieselbe Projektdatei gehoeren, siehe `variante`.
+    """
+
+    name: str
+    raum: Raum | None = None
+    quellen: dict[str, Quelle] = field(default_factory=dict)
+    punkte_m: dict[str, Sequence[float]] = field(default_factory=dict)
+    luft: Luft = field(default_factory=Luft)
+    beschreibung: str = ""
+    ergebnisse: dict[str, Ergebnis] = field(default_factory=dict)
+    publikum: dict[str, Publikumsflaeche] = field(default_factory=dict)
+    farbskala: str | None = None
+    farbskalen: dict[str, Farbskala] = field(default_factory=dict)
+    stumm: set[str] = field(default_factory=set)
+    schnitte: dict[str, Schnittebene] = field(default_factory=dict)
+    sprache: Sprachsituation = field(default_factory=Sprachsituation)
+    gruppen: dict[str, LineArray | Gruppe] = field(default_factory=dict)
+    varianten: list["Projekt"] = field(default_factory=list)
+    darstellung: dict[str, Darstellung] = field(default_factory=dict)
+
+    def alle_quellen(self) -> dict[str, Quelle]:
+        """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
+        alle = dict(self.quellen)
+        for name in self.gruppen:
+            for element, q in self._elemente(name).items():
+                if element in alle or name in alle:
+                    raise ValueError(f"Den Namen '{element}' oder '{name}' gibt es zweimal")
+                alle[element] = q
+        return alle
+
+    def importiere_xld(
+        self,
+        pfad: str | Path,
+        boxen: Mapping[str, Lautsprecher | Quelle | LineArray | None],
+        ersetzen: bool = False,
+        **lage,
+    ) -> list[str]:
+        """Uebernimmt eine Anlage aus EASE Focus und liefert die Namen, siehe `import_xld.lade_xld`.
+
+        lage: ursprung_m und drehung_grad. Gibt es einen Namen schon, bleibt das Projekt
+        unveraendert, ausser mit ersetzen=True.
+        """
+        neue = lade_xld(pfad, boxen, **lage)
+        doppelt = [n for n in neue if n in self.quellen or n in self.gruppen]
+        if doppelt and not ersetzen:
+            raise ValueError(f"Schon im Projekt: {', '.join(doppelt)}; ersetzen=True ueberschreibt")
+        quellen = {n: q for n, q in self.quellen.items() if n not in neue}
+        gruppen = {n: g for n, g in self.gruppen.items() if n not in neue}
+        for name, q in neue.items():
+            (gruppen if isinstance(q, LineArray) else quellen)[name] = q
+        replace(self, quellen=quellen, gruppen=gruppen).alle_quellen()  # prueft die Elementnamen
+        self.quellen, self.gruppen = quellen, gruppen
+        return list(neue)
+
+    def _elemente(self, gruppe: str) -> dict[str, Quelle]:
+        return {f"{gruppe} {nr}": q for nr, q in self.gruppen[gruppe].elemente().items()}
+
+    def aktive_quellen(self) -> dict[str, Quelle]:
+        """Quellen und Elemente von Gruppen, die nicht stumm geschaltet sind."""
+        stumm = self.stumm | {
+            e for name in self.gruppen if name in self.stumm for e in self._elemente(name)
+        }
+        return {name: q for name, q in self.alle_quellen().items() if name not in stumm}
+
+    def schalte_stumm(self, *namen: str):
+        """Schaltet zusaetzlich diese Quellen oder Gruppen aus; ohne Namen sind alle wieder an."""
+        self._pruefe_namen(namen)
+        self.stumm = self.stumm | set(namen) if namen else set()
+
+    def solo(self, *namen: str):
+        """Nur diese Quellen, Gruppen oder Elemente von Gruppen sind an."""
+        self._pruefe_namen(namen)
+        self.stumm = set(self.quellen) - set(namen) if namen else set()
+        for name in self.gruppen if namen else ():
+            elemente = set(self._elemente(name))
+            if name not in namen:  # ganz aus oder nur einzelne Elemente an
+                self.stumm |= elemente - set(namen) if elemente & set(namen) else {name}
+
+    def _verbuende(self) -> list[list[int]] | None:
+        """Nummern der aktiven Quellen je Gruppe: Sie wirken phasenrichtig zusammen."""
+        nummern = {name: i for i, name in enumerate(self.aktive_quellen())}
+        je_gruppe = [[nummern[e] for e in self._elemente(g) if e in nummern] for g in self.gruppen]
+        return [n for n in je_gruppe if len(n) > 1] or None
+
+    def _pruefe_namen(self, namen):
+        bekannt = {*self.alle_quellen(), *self.gruppen}
+        if fehlt := [n for n in namen if n not in bekannt]:
+            raise ValueError(f"Quellen gibt es nicht: {', '.join(fehlt)}")
+
+    def variante(self, name: str, **aenderungen) -> "Projekt":
+        """Kopie ohne Ergebnisse, etwa variante("Mit Vorhang", raum=anderer_raum).
+
+        Quellen, Plaetze usw. der Kopie lassen sich aendern, ohne dieses Projekt zu beruehren.
+        Soll sie in dieselbe Projektdatei, gehoert sie in die Liste `varianten`.
+        """
+        kopien = {
+            feld: type(wert)(wert)
+            for feld, wert in vars(self).items()
+            if isinstance(wert, dict | set) and feld != "ergebnisse"
+        }
+        leer = {"ergebnisse": {}, "varianten": []}
+        return replace(self, **{**kopien, "name": name, **leer, **aenderungen})
+
+    def kalibriert(
+        self, name: str, nachhallzeit_s: Mapping[float, float], **angaben
+    ) -> tuple["Projekt", Kalibrierung]:
+        """Variante, deren Absorptionsgrade an gemessene Nachhallzeiten angepasst sind.
+
+        nachhallzeit_s: T20 oder T30 in s je Terzmittenfrequenz, etwa {125: 1.8, 160: 1.6}.
+        angaben: weitere Parameter von `kalibriere`. Gerechnet wird mit den aktiven Quellen und den
+        Hoerplaetzen; sie sollten etwa dort liegen, wo gemessen wurde.
+        """
+        if self.raum is None:
+            raise ValueError("Zum Kalibrieren braucht das Projekt einen Raum")
+        quellen = list(self.aktive_quellen().values())
+        if not quellen or not self.punkte_m:
+            raise ValueError("Zum Kalibrieren braucht das Projekt aktive Quellen und Hoerplaetze")
+        if fremd := set(nachhallzeit_s) - set(TERZ_MITTENFREQUENZEN):
+            raise ValueError(f"Keine Terzmittenfrequenzen: {', '.join(map(str, sorted(fremd)))}")
+        soll = [nachhallzeit_s.get(f, np.nan) for f in TERZ_MITTENFREQUENZEN]
+        stand = kalibriere(
+            [(self.raum, soll)], quellen, list(self.punkte_m.values()), self.luft, **angaben
+        )
+        return self.variante(name, raum=stand.auf(self.raum)), stand
+
+    def berechne(
+        self,
+        name: str,
+        verfahren: str = "energie_zeit_kurve",
+        flaeche: str | None = None,
+        schnitt: str | None = None,
+        **angaben,
+    ) -> Ergebnis:
+        """Rechnet alle Hoerplaetze mit den aktiven Quellen und legt das Ergebnis ab.
+
+        name: Name des Ergebnisses; ein altes mit demselben Namen wird ersetzt.
+        verfahren: "direktschall" (`terzpegel`, ohne Raum moeglich), "reflexionen"
+            (`terzpegel_mit_reflexionen`), "wellen" (`wellenfeld`, Bassbereich),
+            "energie_zeit_kurve" (`energie_zeit_kurve`) oder "impulsantwort"
+            (`breitband_impulsantwort`).
+        flaeche: Name einer Publikumsflaeche; dann gelten deren Plaetze statt der einzelnen.
+        schnitt: ebenso der Name einer Schnittebene, statt flaeche.
+        angaben: weitere Parameter des Verfahrens.
+        """
+        if verfahren not in _VERFAHREN:
+            raise ValueError(f"Verfahren '{verfahren}' gibt es nicht: {', '.join(_VERFAHREN)}")
+        funktion, ergebnisart = _VERFAHREN[verfahren]
+        signatur = inspect.signature(funktion)
+        einzeln = flaeche is None and schnitt is None
+        ort = None if einzeln else self._ort(flaeche, schnitt)
+        punkte = list(self.punkte_m.values()) if einzeln else ort.punkte_m
+        eingaben = {
+            "quellen": list(self.aktive_quellen().values()),
+            "punkte_m": punkte,
+            "luft": self.luft,
+        }
+        if "verbuende" in signatur.parameters:
+            eingaben["verbuende"] = self._verbuende()
+        if "raum" in signatur.parameters:
+            eingaben["raum"] = self.raum
+            if self.raum is None:
+                raise ValueError(f"Verfahren '{verfahren}' braucht einen Raum")
+        if not eingaben["quellen"] or not len(punkte):
+            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hoerplaetze")
+        aufruf = signatur.bind(**eingaben, **angaben)
+        aufruf.apply_defaults()
+        parameter = {
+            k: np.asarray(w).tolist()
+            if k in {"baender", "frequenz_hz", "blick_m"} and w is not None
+            else w
+            for k, w in aufruf.arguments.items()
+            if k not in eingaben
+        }
+        eingabe = self.pruefsumme(flaeche, schnitt)
+        daten = funktion(*aufruf.args, **aufruf.kwargs)
+        self.ergebnisse[name] = Ergebnis(
+            daten=daten if isinstance(daten, ergebnisart) else ergebnisart(daten),
+            verfahren=verfahren,
+            angaben=parameter,
+            punkte=tuple(self.punkte_m) if einzeln else (),
+            eingabe=eingabe,
+            datum=date.today().isoformat(),
+            programmversion=_programmversion(),
+            flaeche=flaeche or "",
+            schnitt=schnitt or "",
+        )
+        return self.ergebnisse[name]
+
+    def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
+        if flaeche and schnitt:
+            raise ValueError("Entweder Publikumsflaeche oder Schnittebene angeben, nicht beides")
+        if schnitt:
+            if schnitt not in self.schnitte:
+                raise ValueError(f"Schnittebene '{schnitt}' gibt es nicht")
+            if self.raum is None:
+                raise ValueError("Schnittebenen brauchen einen Raum")
+            return self.schnitte[schnitt].raster(self.raum)
+        if flaeche not in self.publikum:
+            raise ValueError(f"Publikumsflaeche '{flaeche}' gibt es nicht")
+        return self.publikum[flaeche]
+
+    def ist_aktuell(self, ergebnis: str) -> bool:
+        """Ob Raum, aktive Quellen, Luft und Plaetze noch dieselben sind wie bei der Rechnung."""
+        e = self.ergebnisse[ergebnis]
+        if (e.flaeche and e.flaeche not in self.publikum) or (
+            e.schnitt and e.schnitt not in self.schnitte
+        ):
+            return False
+        return e.eingabe == self.pruefsumme(e.flaeche or None, e.schnitt or None)
+
+    def pruefsumme(self, flaeche: str | None = None, schnitt: str | None = None) -> str:
+        """SHA-256 der Eingaben einer Rechnung, einschliesslich ihrer Namen.
+
+        Von den Plaetzen zaehlt nur die Publikumsflaeche oder Schnittebene; ohne Angabe die
+        Hoerplaetze.
+        """
+        struktur, boxen = self._eingaben(self.aktive_quellen())
+        if verbuende := self._verbuende():
+            struktur["verbuende"] = verbuende
+        for material in struktur["materialien"]:
+            material.pop("eintrag", None)  # Herkunft, ohne Einfluss auf die Rechnung
+        publikum, schnitte = struktur.pop("publikum"), struktur.pop("schnitte")
+        if flaeche is not None:
+            struktur["punkte_m"] = publikum[flaeche]
+        elif schnitt is not None:
+            struktur["punkte_m"] = schnitte[schnitt]
+        summe = hashlib.sha256(json.dumps(struktur, allow_nan=False).encode())
+        for inhalt in boxen:
+            summe.update(hashlib.sha256(inhalt).digest())
+        return summe.hexdigest()
+
+    def zeichne_karte(
+        self,
+        ergebnis: str,
+        pfad: str | Path,
+        werte=None,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        groesse: str | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+        **angaben,
+    ):
+        """Karte zu einem Ergebnis auf Publikumsflaeche oder Schnittebene, mit Raum und Quellen.
+
+        groesse, band_hz, bewertung: wie bei `kartenwerte`; ohne Angabe der A-bewertete
+        Summenpegel, beim Verfahren "wellen" der unbewertete.
+        werte: stattdessen eigene Werte, einer je Platz.
+        farbskala: eine Farbskala oder der Name einer vordefinierten oder eigenen,
+        ohne Angabe die des Projekts. Eigene uebernimmt das Projekt, damit die Karte auf jedem
+        Rechner gleich aussieht. angaben: Stufen, Einheit usw. wie bei `karte.zeichne_karte`.
+        """
+        e = self._kartenergebnis(ergebnis)
+        name = e.flaeche or e.schnitt
+        if werte is None:
+            werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+            titel = titel or f"{name}: {ergebnis}, {was}"
+            if groesse and finde_groesse(groesse).hoechstens is not None:
+                vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
+            vorgaben |= self._darstellung(groesse, angaben) | self._auflagen(groesse)
+            angaben = {**_mit_stellen(vorgaben), **angaben}
+        elif not (groesse is None and band_hz is None and bewertung is None):
+            raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
+        zeichne_karte(
+            self._ort(e.flaeche, e.schnitt),
+            werte,
+            pfad,
+            titel or f"{name}: {ergebnis}",
+            farbskala=self._farbskala(farbskala, groesse),
+            **{
+                "quellen": self.aktive_quellen(),
+                "raum": self.raum,
+                "symbole": self._symbole(),
+                **angaben,
+            },
+        )
+
+    def zeichne_differenz(
+        self,
+        ergebnis: str,
+        vergleich: "Projekt",
+        pfad: str | Path,
+        groesse: Callable | str | None = None,
+        titel: str | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+        **angaben,
+    ):
+        """Karte: Ergebnis dieses Projekts minus das gleichnamige einer Variante (`vergleich`).
+
+        Beide muessen aktuell und fuer dieselben Plaetze gerechnet sein.
+        groesse, band_hz, bewertung: wie bei `kartenwerte`; groesse auch als Funktion, die
+            aus den Daten eines Ergebnisses einen Wert je Platz macht. Ohne Angabe der Summenpegel.
+        angaben: Stufe, Einheit usw. wie bei `karte.zeichne_differenz`.
+        """
+        werte, gegen, was, vorgaben = self._gegenueber(
+            vergleich, ergebnis, groesse, band_hz, bewertung
+        )
+        e = self.ergebnisse[ergebnis]
+        flaeche = self._ort(e.flaeche, e.schnitt)
+        if titel is None:
+            was = f"{ergebnis}, {was}" if was else ergebnis
+            titel = uebersetze(
+                "{ort}: {was}, „{name}“ minus „{vergleich}“",
+                ort=e.flaeche or e.schnitt, was=was, name=self.name, vergleich=vergleich.name,
+            )  # fmt: skip
+        zeichne_differenz(
+            flaeche,
+            werte,
+            gegen,
+            pfad,
+            titel,
+            **{
+                "quellen": self.aktive_quellen(),
+                "raum": self.raum,
+                "symbole": self._symbole(),
+                **_mit_stellen(vorgaben),
+                **angaben,
+            },
+        )
+
+    def _gegenueber(self, vergleich: "Projekt", ergebnis: str, groesse, band_hz, bewertung=None):
+        """Werte je Platz hier und in der Variante, Beschriftung und Vorgaben wie bei `_werte`."""
+        e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
+        flaeche = self._ort(e.flaeche, e.schnitt)
+        andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
+        if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
+            raise ValueError("Die Varianten haben verschiedene Plaetze")
+        werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+        gegen = vergleich._werte(anderes, groesse, band_hz, bewertung)[0]
+        if groesse in (None, "pegel") and band_hz is None and bewertung is None:
+            was = was.split(", ")[0]
+        if groesse == "sti" and self.sprache != vergleich.sprache:
+            was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
+        if vorgaben:
+            vorgaben["stufe"] = 1.0 if groesse in (None, "pegel") else vorgaben["stufe"]
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        if eigene is not None and eigene.differenzstufe is not None:
+            vorgaben["stufe"] = eigene.differenzstufe
+        return werte, gegen, was, vorgaben
+
+    def zeichne_vergleich(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]", pfad: str | Path, **angaben
+    ):
+        """Karten dieses Projekts und der Varianten nebeneinander, dazu ihre Kennwerte.
+
+        Die Ergebnisse muessen gleich heissen und aktuell sein. angaben: groesse, band_hz,
+        bewertung, titel, spalten, tabelle, ziel, stufe usw. wie bei `vergleich.zeichne_vergleich`.
+        """
+        from akufora.vergleich import zeichne_vergleich  # braucht seinerseits dieses Modul
+
+        zeichne_vergleich(self._mit(varianten), ergebnis, pfad, **angaben)
+
+    def vergleichswerte(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]"
+    ) -> dict[str, dict[str, float]]:
+        """Mittlere Kennwerte je Variante, siehe `vergleich.vergleichswerte`."""
+        from akufora.vergleich import vergleichswerte  # braucht seinerseits dieses Modul
+
+        return vergleichswerte(self._mit(varianten), ergebnis)
+
+    def exportiere_vergleich(
+        self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]", pfad: str | Path,
+        sprache: str = "de",
+    ):  # fmt: skip
+        """Kennwerte je Variante als CSV, siehe `vergleich.exportiere_vergleich`."""
+        from akufora.vergleich import exportiere_vergleich  # braucht seinerseits dieses Modul
+
+        exportiere_vergleich(self._mit(varianten), ergebnis, pfad, sprache)
+
+    def _mit(self, varianten) -> list["Projekt"]:
+        return [self, *([varianten] if isinstance(varianten, Projekt) else varianten)]
+
+    def kartenwerte(
+        self,
+        ergebnis: str,
+        groesse: str = "pegel",
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+    ) -> np.ndarray:
+        """Eine Groesse je Platz eines Ergebnisses, Form (P,).
+
+        groesse: "pegel", "t20", "t30", "edt" (s), "c50", "c80" (dB), "d50", "ts" (ms), "g" (dB,
+            nur mit einer aktiven Quelle), "sti", "sprachpegel" (beide siehe `sprache`),
+            "echo_sprache" oder "echo_musik" (siehe `echo.echo_kriterium`, Karten schraffieren
+            Plaetze mit hoerbarem Echo). Alle ausser dem Pegel brauchen ein Ergebnis mit
+            "energie_zeit_kurve" oder "impulsantwort".
+        band_hz: Nennfrequenz einer Terz oder unterste und oberste Terz eines Bereichs, etwa
+            (63, 125): beim Pegel die Energiesumme, sonst das Mittel der Terzwerte. Ohne Angabe das
+            Mittel der Oktaven 500 Hz und 1 kHz, beim Pegel der Summenpegel.
+        bewertung: "A" oder "Z" (unbewertet) fuer den Pegel. Ohne Angabe A beim Summenpegel und Z
+            mit band_hz oder beim Verfahren "wellen".
+        """
+        self._pruefe_aktuell(ergebnis)
+        return self._werte(self.ergebnisse[ergebnis], groesse, band_hz, bewertung)[0]
+
+    def _werte(self, e: Ergebnis, groesse, band_hz, bewertung=None) -> tuple[np.ndarray, str, dict]:
+        """Werte je Platz, ihre Beschriftung und Vorgaben fuer Einheit und Stufe."""
+        if callable(groesse):
+            if band_hz is not None or bewertung is not None:
+                raise ValueError("band_hz und bewertung gelten nicht fuer eine eigene Funktion")
+            return groesse(e.daten), "", {}
+        groesse = groesse or "pegel"
+        art = finde_groesse(groesse)
+        if bewertung is not None and groesse != "pegel":
+            raise ValueError("bewertung gilt nur fuer den Pegel")
+        if groesse == "pegel" and band_hz is None and bewertung is None:
+            return *_summenpegel(e), {}
+        if groesse == "pegel":
+            werte, text = pegel_im_bereich(e.daten.terzpegel_db(), band_hz, bewertung or "Z")
+        elif art.echo:
+            if band_hz is not None:
+                raise ValueError("Das Echo-Kriterium hat ein festes Frequenzband, ohne band_hz")
+            werte, text = self._echos(e, art.echo)[0], beschrifte(groesse, None, self.sprache)
+        else:
+            alle = _energiekurve(e.daten, slice(None))
+            quellen = list(self.aktive_quellen().values())
+            werte = kurvenwerte(alle, groesse, band_hz, quellen, self.sprache)
+            text = beschrifte(groesse, band_hz, self.sprache)
+        if not np.isfinite(werte).any():
+            raise ValueError(f"{text}: an keinem Platz auswertbar")
+        return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
+
+    def stelle_sprachpegel_ein(self, ergebnis: str, pegel_dba: float, platz: str | None = None):
+        """Setzt `sprache` so, dass Sprache am Platz mit pegel_dba ankommt.
+
+        ergebnis: mit "energie_zeit_kurve" oder "impulsantwort". platz: Name eines Hoerplatzes
+        darin; ohne Angabe gilt das energetische Mittel aller Plaetze des Ergebnisses.
+        """
+        mittel = self.sprachpegel_gegen_1m_db(ergebnis, platz)
+        self.sprache = replace(self.sprache, sprachpegel_1m_dba=float(pegel_dba - mittel))
+
+    def sprachpegel_gegen_1m_db(self, ergebnis: str, platz: str | None = None) -> float:
+        """Pegel der Sprache am Platz minus dem in 1 m vor der lautesten Box, in dB.
+
+        Angaben wie bei `stelle_sprachpegel_ein`.
+        """
+        self._pruefe_aktuell(ergebnis)
+        e = self.ergebnisse[ergebnis]
+        nummern = list(self._platznummern(e, platz).values())
+        probe = Sprachsituation(sprachpegel_1m_dba=0.0)
+        quellen = list(self.aktive_quellen().values())
+        ist = sprachpegel_dba(_energiekurve(e.daten, nummern), probe, quellen)
+        if not np.isfinite(ist).any():
+            raise ValueError("An diesen Plaetzen kommt keine Sprache an")
+        return float(10 * np.log10(np.nanmean(10 ** (ist / 10))))
+
+    def echos(self, ergebnis: str, art: str = "sprache") -> dict[str, Echo]:
+        """Plaetze mit hoerbarem Echo nach Dietsch und Kraak, das staerkste zuerst.
+
+        ergebnis: mit "energie_zeit_kurve" oder "impulsantwort". art: "sprache" oder "musik".
+        Woher das Echo kommt, zeigt `reflexionswege` mit ab_ms und bis_ms um zeit_ms.
+        """
+        self._pruefe_aktuell(ergebnis)
+        e = self.ergebnisse[ergebnis]
+        werte, zeiten = self._echos(e, art)
+        nummern = self._platznummern(e, None)
+        orte = list(self.punkte_m.values())
+        if e.flaeche or e.schnitt:
+            orte = self._ort(e.flaeche, e.schnitt).punkte_m
+        funde = {
+            platz: Echo(float(werte[i]), float(zeiten[i] * 1e3), tuple(map(float, orte[i])))
+            for platz, i in nummern.items()
+            if werte[i] > echoart(art).grenze
+        }
+        return dict(sorted(funde.items(), key=lambda f: -f[1].wert))
+
+    def flatterechos(self, ab_db: float = 0.0) -> list[Flatterecho]:
+        """Parallele Flaechen mit Flatterecho, das staerkste zuerst; braucht kein Ergebnis.
+
+        Siehe `flatterecho.flatterechos`. Zum Nachsehen mitte_m als Hoerplatz eintragen.
+        """
+        if self.raum is None:
+            raise ValueError("Flatterechos brauchen einen Raum")
+        return flatterechos(self.raum, self.luft, ab_db)
+
+    def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
+        if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+            raise ValueError(
+                'Echos brauchen ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
+            )
+        noetig = noetige_strahlen(self.raum.volumen_m3, e.angaben["radius_m"])
+        if e.angaben["strahlen"] < noetig:
+            warnings.warn(
+                "Zu wenige Strahlen: Luecken im Nachhall koennen Echos vortaeuschen. Mit "
+                f"mindestens {noetig} Strahlen oder groesserem radius_m neu berechnen",
+                stacklevel=3,
+            )
+        return echo_kriterium(e.daten, art)
+
+    def ankunftszeiten_ms(
+        self,
+        quellen: str | Sequence[str] | None = None,
+        bezug: str | Sequence[str] | None = None,
+        flaeche: str | None = None,
+        schnitt: str | None = None,
+    ) -> np.ndarray:
+        """Wann der Direktschall an jedem Platz ankommt, sofort berechnet, Form (P,).
+
+        quellen: Zeit der fruehesten dieser Quellen ab dem Signal, einschliesslich Verzoegerung;
+            ohne Angabe alle aktiven.
+        bezug: dann die Zeit nach der fruehesten dieser Quellen, negativ fuer frueher.
+        flaeche, schnitt: ohne Angabe gelten die Hoerplaetze.
+        nan, wo Direktschall fehlt, auch hinter Hindernissen.
+        """
+        if flaeche is None and schnitt is None:
+            punkte = list(self.punkte_m.values())
+        else:
+            punkte = self._ort(flaeche, schnitt).punkte_m
+
+        def erste(namen):
+            aktive = list(self._gewaehlte(namen).values())
+            return erste_ankunft_s(ankunftszeiten_s(aktive, punkte, self.raum, self.luft)) * 1e3
+
+        return erste(quellen) - (erste(bezug) if bezug is not None else 0.0)
+
+    def zeichne_ankunftszeit(
+        self,
+        pfad: str | Path,
+        flaeche: str | None = None,
+        schnitt: str | None = None,
+        quellen: str | Sequence[str] | None = None,
+        bezug: str | Sequence[str] | None = None,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        **angaben,
+    ):
+        """Karte zu `ankunftszeiten_ms` auf einer Publikumsflaeche oder Schnittebene.
+
+        Mit bezug trennt eine Linie bei 0 ms die Plaetze, an denen quellen zuerst ankommen.
+        angaben: stufe, ziel usw. wie bei `karte.zeichne_karte`.
+        """
+        ort = self._ort(flaeche, schnitt)
+        werte = self.ankunftszeiten_ms(quellen, bezug, flaeche, schnitt)
+        da = np.isfinite(werte)
+        if not da.any():
+            raise ValueError("An keinem Platz kommt Direktschall dieser Quellen an")
+        if titel is None:
+            namen = self._kurznamen(quellen)
+            if bezug is None:
+                text = uebersetze("Ankunftszeit des Direktschalls ({quellen})", quellen=namen)
+            else:
+                text = uebersetze(
+                    "Direktschall von {quellen} nach {bezug}",
+                    quellen=namen, bezug=self._kurznamen(bezug),
+                )  # fmt: skip
+            titel = f"{flaeche or schnitt}: {text}"
+        spanne = np.ptp(werte[da])
+        stufe = next((s for s in (1.0, 2.0, 5.0, 10.0, 20.0, 50.0) if spanne <= 7 * s), 100.0)
+        vorgaben = {"einheit": "ms", "stufe": stufe}
+        if bezug is not None:
+            vorgaben["isolinien"] = [0.0]
+        zeichne_karte(
+            ort, werte, pfad, titel, farbskala=self._farbskala(farbskala),
+            **{
+                **vorgaben, "quellen": self.aktive_quellen(), "raum": self.raum,
+                "symbole": self._symbole(), **angaben,
+            },
+        )  # fmt: skip
+
+    def zeichne_ansicht(
+        self,
+        pfad: str | Path,
+        ergebnisse: str | Sequence[str] = (),
+        groesse: Callable | str | None = None,
+        von_platz: str | None = None,
+        plaetze: bool | Sequence[str] = False,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+        **angaben,
+    ):
+        """3D-Ansicht des Raums mit aktiven Quellen und Karten.
+
+        ergebnisse: Namen von Ergebnissen auf Publikumsflaechen oder Schnittebenen; alle teilen
+            eine Farbskala. Uebrige Publikumsflaechen erscheinen als Umriss.
+        groesse, band_hz, bewertung: wie bei `zeichne_differenz`, ohne Angabe der Summenpegel.
+        von_platz: Blick von diesem Hoerplatz, ohne blickziel_m zur Mitte der aktiven Quellen.
+        plaetze: Hoerplaetze einzeichnen, alle oder die genannten.
+        farbskala: wie bei `zeichne_karte`.
+        angaben: ansicht, ohne, ziellinien, wege, ballon_hz, stufe usw. wie bei
+            `ansicht.zeichne_ansicht`.
+        """
+        if self.raum is None:
+            raise ValueError("Eine 3D-Ansicht braucht einen Raum")
+        quellen = self.aktive_quellen()
+        flaechen, _, unterzeile, vorgaben = self._karten_im_raum(
+            ergebnisse, groesse, band_hz, bewertung
+        )
+        if von_platz is not None:
+            if von_platz not in self.punkte_m:
+                raise ValueError(f"Hoerplatz '{von_platz}' gibt es nicht")
+            angaben["auge_m"] = self.punkte_m[von_platz]
+            if "blickziel_m" not in angaben:
+                if not quellen:
+                    raise ValueError("Ohne aktive Quelle braucht der Blick ein blickziel_m")
+                angaben["blickziel_m"] = np.mean([q.position_m for q in quellen.values()], axis=0)
+        vorgaben |= self._darstellung(groesse, angaben) if ergebnisse else {}
+        if titel is None:
+            titel = self.name
+            if von_platz is not None:
+                titel = uebersetze("{projekt}: Blick von {platz}", projekt=titel, platz=von_platz)
+        angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
+        angaben.setdefault("symbole", self._symbole())
+        if ergebnisse:
+            angaben["farbskala"] = self._farbskala(farbskala, groesse)
+        zeichne_ansicht(
+            self.raum, pfad, titel, flaechen, quellen,
+            {n: p for n, p in self._plaetze(plaetze).items() if n != von_platz},
+            **angaben,
+        )  # fmt: skip
+
+    def exportiere_gltf(
+        self,
+        pfad: str | Path,
+        ergebnisse: str | Sequence[str] = (),
+        groesse: Callable | str | None = None,
+        plaetze: bool | Sequence[str] = True,
+        titel: str | None = None,
+        farbskala: Farbskala | str | None = None,
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+        **angaben,
+    ):
+        """3D-Modell zum Drehen und Zoomen in anderen Programmen, als .glb-Datei.
+
+        Inhalt und Parameter wie bei `zeichne_ansicht`, ohne Blickrichtung; angaben: ohne,
+        ziellinien, wege, ballon_hz, unterzeile, stufe usw. wie bei `export_gltf.speichere_gltf`.
+        """
+        if self.raum is None:
+            raise ValueError("Ein 3D-Modell braucht einen Raum")
+        flaechen, namen, unterzeile, vorgaben = self._karten_im_raum(
+            ergebnisse, groesse, band_hz, bewertung
+        )
+        vorgaben |= self._darstellung(groesse, angaben) if ergebnisse else {}
+        angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
+        angaben.setdefault("symbole", self._symbole())
+        if ergebnisse:
+            angaben["farbskala"] = self._farbskala(farbskala, groesse)
+        speichere_gltf(
+            self.raum, pfad, titel or self.name, flaechen, self.aktive_quellen(),
+            self._plaetze(plaetze), namen=namen, **angaben,
+        )  # fmt: skip
+
+    def erstelle_report(self, pfad: str | Path, ergebnisse: Sequence[str] | None = None, **angaben):
+        """PDF mit Raum, Lautsprechern, Materialien, Karten, Kennwerten und Diagrammen.
+
+        ergebnisse: ohne Angabe alle, die noch zum Modell passen. angaben: titel, bearbeiter,
+        karten, ansicht, weitere_bilder und sprache ("de" oder "en") wie bei
+        `report.erstelle_report`.
+        """
+        from akufora.report import erstelle_report  # braucht seinerseits dieses Modul
+
+        erstelle_report(self, pfad, ergebnisse, **angaben)
+
+    def exportiere_csv(self, ergebnis: str, pfad: str | Path, art: str = "uebersicht", **angaben):
+        """Ergebnis als Tabelle fuer Excel; Arten "uebersicht", "terzwerte" und "frequenzgang".
+
+        angaben: plaetze und sprache wie bei `export_daten.exportiere_csv`.
+        """
+        from akufora.export_daten import exportiere_csv  # braucht seinerseits dieses Modul
+
+        exportiere_csv(self, ergebnis, pfad, art, **angaben)
+
+    def exportiere_wav(self, ergebnis: str, ordner: str | Path, **angaben) -> dict[str, Path]:
+        """Impulsantworten als WAV-Dateien mit gemeinsamem Bezug, dazu eine Tabelle.
+
+        angaben: plaetze und sprache wie bei `export_daten.exportiere_wav`.
+        """
+        from akufora.export_daten import exportiere_wav  # braucht seinerseits dieses Modul
+
+        return exportiere_wav(self, ergebnis, ordner, **angaben)
+
+    def exportiere_sofa(self, ergebnis: str, pfad: str | Path, **angaben):
+        """Impulsantworten mit Orten in Pa als SOFA-Datei (AES69, SingleRoomSRIR).
+
+        angaben: plaetze, lizenz und organisation wie bei `export_sofa.exportiere_sofa`.
+        """
+        from akufora.export_sofa import exportiere_sofa  # braucht seinerseits dieses Modul
+
+        exportiere_sofa(self, ergebnis, pfad, **angaben)
+
+    def _karten_im_raum(
+        self, ergebnisse: str | Sequence[str], groesse, band_hz, bewertung
+    ) -> tuple[list[tuple], list[str], str, dict]:
+        """Flaechen mit Werten (None ohne Ergebnis), ihre Namen, Beschriftung und Vorgaben."""
+        ergebnisse = [ergebnisse] if isinstance(ergebnisse, str) else list(ergebnisse)
+        orte: dict[tuple[str, str], tuple] = {}
+        was, vorgaben = set(), {}
+        for name in ergebnisse:
+            e = self._kartenergebnis(name)
+            ort = (e.flaeche, e.schnitt)
+            if ort in orte:
+                raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
+            werte, text, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+            was |= {text} if text else set()
+            orte[ort] = (self._ort(*ort), werte)
+        if len(was) > 1:
+            raise ValueError(f"Ergebnisse passen nicht zusammen: {'; '.join(sorted(was))}")
+        for name, flaeche in self.publikum.items():
+            orte.setdefault((name, ""), (flaeche, None))
+        unterzeile = f"{', '.join(ergebnisse)}: {was.pop()}" if was else ""
+        return list(orte.values()), [f or s for f, s in orte], unterzeile, vorgaben
+
+    def _kartenergebnis(self, name: str) -> Ergebnis:
+        e = self.ergebnisse[name]
+        if not (e.flaeche or e.schnitt):
+            raise ValueError(
+                f"Ergebnis '{name}' gilt nicht fuer eine Publikumsflaeche oder Schnittebene"
+            )
+        self._pruefe_aktuell(name)
+        return e
+
+    def _pruefe_aktuell(self, name: str):
+        if not self.ist_aktuell(name):
+            raise ValueError(f"Ergebnis '{name}' in '{self.name}' ist veraltet, neu berechnen")
+
+    def zeichne_diagramm(
+        self,
+        ergebnis: str,
+        pfad: str | Path,
+        art: str = "frequenzgang",
+        plaetze: str | int | Sequence[str | int] | None = None,
+        aufloesung: str | None = None,
+        titel: str | None = None,
+        **angaben,
+    ):
+        """Diagramm zu einem oder mehreren Plaetzen eines Ergebnisses.
+
+        art: "frequenzgang" (jedes Ergebnis), "nachhallzeit" (ein Platz: T30, T20 und EDT; mehrere:
+            T30), "energie_zeit_kurve" (ein Platz) oder "impulsantwort" (ein Platz). Nachhallzeit
+            und Energie-Zeit-Kurve gehen mit den Verfahren "energie_zeit_kurve" und
+            "impulsantwort".
+        plaetze: Namen der Hoerplaetze, bei Publikumsflaechen und Schnittebenen Nummern der
+            Rasterplaetze ab 0; ohne Angabe alle.
+        aufloesung: "terz", "oktave" oder beim Frequenzgang einer Impulsantwort "fein" (dort
+            Standard, 1/12 Oktave).
+        angaben: weitere Parameter der Zeichenfunktion, siehe `diagramm`.
+        """
+        e = self.ergebnisse[ergebnis]
+        self._pruefe_aktuell(ergebnis)
+        nummern = self._platznummern(e, plaetze)
+        einer = next(iter(nummern)) if len(nummern) == 1 else None
+        daten = e.daten
+        if art not in _DIAGRAMME:
+            raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_DIAGRAMME)}")
+        titel = titel or f"{uebersetze(_DIAGRAMME[art])}: {f'{einer}, ' if einer else ''}{ergebnis}"
+        if art in {"impulsantwort", "energie_zeit_kurve"}:
+            if einer is None:
+                raise ValueError(f"Diagramm '{art}' zeigt genau einen Platz, plaetze angeben")
+            if aufloesung is not None:
+                raise ValueError(f"Diagramm '{art}' hat keine aufloesung")
+            if art == "impulsantwort":
+                if not isinstance(daten, Impulsantwort):
+                    raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+                zeichne_impulsantwort(daten, pfad, titel, nummern[einer], **angaben)
+            else:
+                kurve = _energiekurve(daten, list(nummern.values()))
+                zeichne_energie_zeit_kurve(kurve, pfad, titel, **angaben)
+            return
+        fein = art == "frequenzgang" and isinstance(daten, Impulsantwort)
+        aufloesung = aufloesung or ("fein" if fein else "terz")
+        if aufloesung not in {"terz", "oktave", *(["fein"] if fein else [])}:
+            raise ValueError(f"Aufloesung '{aufloesung}' gibt es hier nicht")
+        if art == "frequenzgang":
+            daten = _auswahl(daten, list(nummern.values()))
+            if aufloesung == "fein":
+                f, pegel = daten.pegel_db()
+                kurven = {name: (f, p) for name, p in zip(nummern, pegel, strict=True)}
+            else:
+                kurven = dict(zip(nummern, daten.terzpegel_db(), strict=True))
+            if aufloesung == "oktave":
+                kurven = {name: _oktavpegel(p) for name, p in kurven.items()}
+            if einer is not None and "unterzeile" not in angaben:
+                summe, was = _summenpegel(replace(e, daten=daten))
+                angaben["unterzeile"] = f"{was}: {zahlentext(f'{summe[0]:.1f}')} dB"
+            zeichne_frequenzgang(kurven, pfad, titel, **angaben)
+            return
+        kurve = _energiekurve(daten, list(nummern.values()))
+        if aufloesung == "oktave":
+            kurve = replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2))
+        k = kennwerte(kurve)
+        if einer is not None:
+            kurven = {"T30": k.t30_s[0], "T20": k.t20_s[0], "EDT": k.edt_s[0]}
+        else:
+            kurven = dict(zip(nummern, k.t30_s, strict=True))
+            angaben = {"unterzeile": "T30", **angaben}
+        if aufloesung == "oktave":
+            kurven = {name: (oktavmitten(), werte) for name, werte in kurven.items()}
+        zeichne_nachhallzeit(kurven, pfad, titel, **angaben)
+
+    def _platznummern(self, e: Ergebnis, plaetze) -> dict[str, int]:
+        """Name und Nummer der gewaehlten Plaetze eines Ergebnisses."""
+        anzahl = len(next(iter(vars(e.daten).values())))
+        if plaetze is None:
+            plaetze = e.punkte or range(anzahl)
+        elif isinstance(plaetze, str | int):
+            plaetze = [plaetze]
+        nummern = {}
+        for platz in plaetze:
+            if platz in e.punkte:
+                nummern[platz] = e.punkte.index(platz)
+            elif not e.punkte and not isinstance(platz, str) and 0 <= platz < anzahl:
+                name = uebersetze("{ort}, Platz {nummer}", ort=e.flaeche or e.schnitt, nummer=platz)
+                nummern[name] = int(platz)
+            else:
+                raise ValueError(f"Platz '{platz}' gibt es in diesem Ergebnis nicht")
+        if not nummern:
+            raise ValueError("Mindestens ein Platz noetig")
+        return nummern
+
+    def _plaetze(self, wahl: bool | Sequence[str]) -> dict[str, Sequence[float]]:
+        if isinstance(wahl, bool):
+            return dict(self.punkte_m) if wahl else {}
+        namen = [wahl] if isinstance(wahl, str) else wahl
+        if fehlt := [n for n in namen if n not in self.punkte_m]:
+            raise ValueError(f"Hoerplatz gibt es nicht: {', '.join(fehlt)}")
+        return {n: self.punkte_m[n] for n in namen}
+
+    def reflexionswege(
+        self,
+        platz: str,
+        ordnung: int = 2,
+        quellen: str | Sequence[str] | None = None,
+        **angaben,
+    ) -> list[Weg]:
+        """Schallwege zu einem Hoerplatz fuer `zeichne_ansicht` und `exportiere_gltf`.
+
+        Sofort berechnet. Mit denselben Angaben stimmen die Nummern mit denen von
+        `zeichne_reflektogramm` ueberein.
+
+        quellen: nur diese Lautsprecher, ohne Angabe alle aktiven.
+        angaben: band_hz, bis_ms, bereich_db, anzahl und ab_ms wie bei `wege.waehle_wege`.
+        """
+        ankuenfte = self._ankuenfte(platz, ordnung, quellen)
+        return waehle_wege(ankuenfte, self.raum, **angaben).wege
+
+    def _ankuenfte(self, platz: str, ordnung: int, quellen) -> dict[str, list[Ankunft]]:
+        if self.raum is None:
+            raise ValueError("Reflexionen brauchen einen Raum")
+        if platz not in self.punkte_m:
+            raise ValueError(f"Hoerplatz '{platz}' gibt es nicht")
+        return {
+            name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
+            for name, q in self._gewaehlte(quellen).items()
+        }
+
+    def _gewaehlte(self, quellen: str | Sequence[str] | None) -> dict[str, Quelle]:
+        """Aktive Quellen, alle oder die genannten; ein Gruppenname steht fuer alle Elemente."""
+        aktive = self.aktive_quellen()
+        if quellen is None:
+            return aktive
+        namen = [quellen] if isinstance(quellen, str) else quellen
+        self._pruefe_namen(namen)
+        namen = [e for n in namen for e in (self._elemente(n) if n in self.gruppen else [n])]
+        if stumm := [n for n in namen if n not in aktive]:
+            raise ValueError(f"Quellen sind stumm: {', '.join(stumm)}")
+        return {n: aktive[n] for n in namen}
+
+    def _kurznamen(self, quellen: str | Sequence[str] | None) -> str:
+        """Namen fuer Titel; Gruppen stehen fuer ihre Elemente."""
+        if quellen is not None:
+            return quellen if isinstance(quellen, str) else ", ".join(quellen)
+        zu_gruppe = {e: g for g in self.gruppen for e in self._elemente(g)}
+        return ", ".join(dict.fromkeys(zu_gruppe.get(n, n) for n in self.aktive_quellen()))
+
+    def _symbole(self) -> dict[str, Symbol]:
+        """Zeichenangaben fuer Elemente: Gruppen bekommen eine gemeinsame Beschriftung."""
+        return {
+            element: Symbol(name, getattr(gruppe, "hoehe_m", None))
+            for name, gruppe in self.gruppen.items()
+            for element in self._elemente(name)
+        }
+
+    def zeichne_reflektogramm(
+        self,
+        platz: str,
+        pfad: str | Path,
+        ordnung: int = 2,
+        titel: str | None = None,
+        quellen: str | Sequence[str] | None = None,
+        **angaben,
+    ):
+        """Direktschall und Reflexionen am Hoerplatz, sofort berechnet.
+
+        ordnung: hoechste Ordnung der Spiegelquellen. quellen: wie bei `reflexionswege`.
+        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`.
+        """
+        zeichne_reflektogramm(
+            self._ankuenfte(platz, ordnung, quellen),
+            pfad,
+            titel or uebersetze("Reflektogramm: {platz}", platz=platz),
+            raum=self.raum,
+            **angaben,
+        )
+
+    def zeichne_ballon(
+        self, quelle: str, pfad: str | Path, titel: str | None = None,
+        farbskala: Farbskala | str | None = None, **angaben,
+    ):  # fmt: skip
+        """Abstrahlung eines Lautsprechers oder einer Gruppe (`fernfeld`) als 3D-Koerper je Terz.
+
+        angaben: baender_hz, bereich_db und ansicht wie bei `richtbild.zeichne_ballon`.
+        """
+        q, titel = self._richtquelle(quelle, titel)
+        zeichne_ballon(q, pfad, titel, farbskala=self._farbskala(farbskala), **angaben)
+
+    def zeichne_polar(self, quelle: str, pfad: str | Path, titel: str | None = None, **angaben):
+        """Polardiagramme, auch einer Gruppe; angaben wie bei `richtbild.zeichne_polar`."""
+        q, titel = self._richtquelle(quelle, titel)
+        zeichne_polar(q, pfad, titel, **angaben)
+
+    def _richtquelle(self, name: str, titel: str | None) -> tuple[Quelle, str]:
+        self._pruefe_namen([name])
+        gruppe = self.gruppen.get(name)
+        if gruppe is not None:
+            q = fernfeld(list(gruppe.elemente().values()), self.luft)
+        else:
+            q = self.alle_quellen()[name]
+        if titel is None:
+            box = gruppe.element.lautsprecher if isinstance(gruppe, LineArray) else q.lautsprecher
+            titel = uebersetze("Richtcharakteristik: {name}", name=name)
+            if box is not None:
+                titel += f" ({box.name})"
+        return q, titel
+
+    def _darstellung(self, groesse, angaben: Mapping | None = None) -> dict:
+        """Gespeicherte Vorgaben fuer `karte.zeichne_karte`; angaben: was der Aufrufer festlegt."""
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        if callable(groesse):  # Einheit und uebliche Stufe sind nicht bekannt
+            return {}
+        eigene = eigene or Darstellung()
+        if {"stufe", "grenzen"} & set(angaben or ()):  # sonst gewaennen die festen Grenzen
+            eigene = replace(eigene, stufe=None, von=None, bis=None)
+            return {**eigene.vorgaben(groesse or "pegel"), "automatisch": False}
+        return eigene.vorgaben(groesse or "pegel")
+
+    def _auflagen(self, groesse) -> dict:
+        """Gespeicherte Isolinien, Zielbereich und Histogramm, siehe `Darstellung.auflagen`."""
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        return {} if eigene is None else eigene.auflagen()
+
+    def _farbskala(self, wahl: Farbskala | str | None, groesse=None) -> Farbskala | str:
+        """groesse: ihre eigene Farbskala aus `darstellung` geht der des Projekts vor."""
+        if isinstance(wahl, Farbskala):
+            self.farbskalen[wahl.name] = wahl
+            return wahl
+        if wahl is None and not callable(groesse):
+            eigene = self.darstellung.get(groesse or "pegel")
+            if eigene is not None and eigene.farbskala is not None:
+                return self._farbskala(eigene.farbskala)
+        name = wahl or self.farbskala or Benutzerdatenbank().standardfarbskala
+        if name not in VORDEFINIERT and name not in self.farbskalen:
+            eigene = Benutzerdatenbank().farbskalen()
+            if name not in eigene:
+                raise ValueError(f"Farbskala '{name}' gibt es nicht")
+            self.farbskalen[name] = eigene[name]
+        if wahl is None:
+            self.farbskala = name
+        return self.farbskalen.get(name, name)
+
+    def importierte_daten(self) -> list[str]:
+        """Lautsprecher und importierte Materialien, deren Daten in der Projektdatei stehen."""
+        zeilen = [z for v in self.varianten for z in v.importierte_daten()]
+        for box in (q.lautsprecher for q in self.alle_quellen().values()):
+            if box is not None:
+                zeilen.append(
+                    f"Lautsprecher {box.name} (Hersteller: {box.hersteller or 'unbekannt'}, "
+                    f"Lizenz: {box.lizenz or 'unbekannt'})"
+                )
+        for f in self.raum.flaechen if self.raum else ():
+            e = f.material.eintrag
+            if e is not None and (e.hersteller or e.originaldatei or e.importdatum):
+                zeilen.append(f"Material {e.name} (Hersteller: {e.hersteller or 'unbekannt'})")
+        return list(dict.fromkeys(zeilen))
+
+    def exportiere(self, pfad: str | Path):
+        """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt."""
+        self.speichere(pfad)
+        if daten := self.importierte_daten():
+            warnings.warn(
+                "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte pruefen: "
+                + "; ".join(daten),
+                stacklevel=2,
+            )
+
+    def speichere(self, pfad: str | Path):
+        """Schreibt die Projektdatei samt `varianten`; eine vorhandene bleibt bei Fehlern heil."""
+        namen = [self.name, *(v.name for v in self.varianten)]
+        if len(set(namen)) < len(namen):
+            raise ValueError("Die Varianten brauchen verschiedene Namen")
+        if any(v.varianten for v in self.varianten):
+            raise ValueError("Varianten duerfen keine eigenen Varianten haben")
+        _ersetze(Path(pfad), self._schreibe)
+
+    def _schreibe(self, ziel):
+        """Schreibt das Archiv in eine Datei oder einen Puffer."""
+        struktur, boxen = self._eingaben(self.quellen)
+        if self.gruppen:
+            self.alle_quellen()  # prueft die Namen
+            struktur["gruppen"] = {
+                name: _gruppe_als_json(name, g, boxen) for name, g in self.gruppen.items()
+            }
+        angaben = {}
+        puffer = io.BytesIO()
+        with h5py.File(puffer, "w") as datei:
+            for nr, (name, e) in enumerate(self.ergebnisse.items()):
+                angaben[name] = {k: w for k, w in vars(e).items() if k != "daten"}
+                angaben[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
+                gruppe = datei.create_group(str(nr))
+                for feld, wert in vars(e.daten).items():
+                    if wert is None:
+                        continue
+                    if np.ndim(wert) > 1:
+                        wert = np.asarray(wert, dtype=np.float32)
+                        gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
+                    else:
+                        gruppe[feld] = wert
+        version = 3 if self.varianten else 2 if self.gruppen else 1
+        if any(d.auflagen() for d in self.darstellung.values()):
+            version = 4
+        if any(d.stufenzahl for d in self.darstellung.values()):
+            version = 5
+        kopf = {"format": FORMAT, "version": version}
+        kopf |= {"programmversion": _programmversion()}
+        kopf |= {"name": self.name, "beschreibung": self.beschreibung}
+        if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
+            self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
+        kopf["farbskala"] = self.farbskala
+        for d in self.darstellung.values():
+            if d.farbskala is not None:
+                self._farbskala(d.farbskala)
+        if eigene := {n: d.als_json() for n, d in self.darstellung.items() if d != Darstellung()}:
+            kopf["darstellung"] = eigene
+        if self.sprache.mit_pegel:
+            kopf["sprache"] = asdict(self.sprache)
+        kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
+        kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
+        text = json.dumps(
+            {**kopf, **struktur, "ergebnisse": angaben},
+            ensure_ascii=False,
+            allow_nan=False,
+            indent=1,
+            default=lambda zahl: zahl.item(),  # NumPy-Zahlen in den Angaben
+        )
+
+        with zipfile.ZipFile(ziel, "w") as archiv:
+            archiv.writestr("projekt.json", text, zipfile.ZIP_DEFLATED)
+            for nr, inhalt in enumerate(boxen):
+                archiv.writestr(f"lautsprecher/{nr}.h5", inhalt)
+            if angaben:
+                archiv.writestr("ergebnisse.h5", puffer.getvalue())
+            for nr, variante in enumerate(self.varianten):
+                inhalt = io.BytesIO()
+                variante._schreibe(inhalt)
+                archiv.writestr(f"varianten/{nr}.akufora", inhalt.getvalue())
+
+    def _eingaben(self, aktive: dict[str, Quelle]) -> tuple[dict, list[bytes]]:
+        """Eingaben als JSON-Struktur und die Dateien der verwendeten Lautsprecher."""
+        materialien, flaechen, boxen, quellen = [], [], [], {}
+        nummern: dict[int, int] = {}
+        for f in self.raum.flaechen if self.raum else ():
+            if id(f.material) not in nummern:
+                daten = _material_als_json(f.material)
+                if daten not in materialien:
+                    materialien.append(daten)
+                nummern[id(f.material)] = materialien.index(daten)
+            flaechen.append(
+                {
+                    "name": f.name,
+                    "material": nummern[id(f.material)],
+                    "ecken_m": f.ecken_m.tolist(),
+                }
+            )
+        for name, q in aktive.items():
+            quellen[name] = _quelle_als_json(name, q, boxen)
+        struktur = {
+            "luft": {k: float(w) for k, w in asdict(self.luft).items()},
+            "materialien": materialien,
+            "flaechen": flaechen,
+            "quellen": quellen,
+            "punkte_m": {name: _zahlen(ort) for name, ort in self.punkte_m.items()},
+            "publikum": {
+                name: {k: _zahlen(getattr(p, k)) for k in ("ecken_m", "hoehe_m", "raster_m")}
+                for name, p in self.publikum.items()
+            },
+            "schnitte": {
+                name: {k: _zahlen(w) for k, w in asdict(s).items() if w is not None}
+                for name, s in self.schnitte.items()
+            },
+        }
+        return struktur, boxen
+
+
+def _quelle_als_json(name: str, q: Quelle, boxen: list[bytes]) -> dict:
+    """boxen: Dateien der Lautsprecher; eine neue kommt hinzu."""
+    daten = {"position_m": _zahlen(q.position_m), "pegel_1m_db": _zahlen(q.pegel_1m_db)}
+    daten |= {k: float(getattr(q, k)) for k in _QUELLENWERTE}
+    daten["invertiert"] = bool(q.invertiert)
+    if q.filter:  # sonst weglassen: Pruefsummen aelterer Projekte bleiben gueltig
+        daten["filter"] = [filter_als_json(f) for f in q.filter]
+    for richtung, funktion in _RICHTUNGEN.items():
+        if q.richtcharakteristik is funktion:
+            daten["richtcharakteristik"] = richtung
+    box = q.lautsprecher
+    if box is not None and q.richtcharakteristik is box.richtcharakteristik:
+        inhalt = _boxdatei(box)
+        if inhalt not in boxen:
+            boxen.append(inhalt)
+        daten["lautsprecher"] = boxen.index(inhalt)
+    elif "richtcharakteristik" not in daten:
+        raise ValueError(
+            f"Quelle '{name}': eigene Richtcharakteristik laesst sich nicht speichern, "
+            "Quelle mit Lautsprecher.quelle anlegen"
+        )
+    return daten
+
+
+def _quelle_aus_json(daten: dict, boxen: dict[int, Lautsprecher]) -> Quelle:
+    q = dict(daten)
+    if "lautsprecher" in q:
+        box = q["lautsprecher"] = boxen[q["lautsprecher"]]
+        q["richtcharakteristik"] = box.richtcharakteristik
+    else:
+        q["richtcharakteristik"] = _RICHTUNGEN[q["richtcharakteristik"]]
+    q["filter"] = [filter_aus_json(f) for f in q.get("filter", ())]
+    return Quelle(**q)
+
+
+def _gruppe_als_json(name: str, gruppe: LineArray | Gruppe, boxen: list[bytes]) -> dict:
+    daten = dict(vars(gruppe))
+    daten["filter"] = [filter_als_json(f) for f in gruppe.filter]
+    if isinstance(gruppe, LineArray):
+        daten["element"] = _quelle_als_json(name, gruppe.element, boxen)
+        je_element = [[filter_als_json(f) for f in kette] for kette in gruppe.filter_je_element]
+        return {"art": "line_array", **daten, "filter_je_element": je_element}
+    daten["quellen"] = {
+        n: _quelle_als_json(f"{name} {n}", q, boxen) for n, q in gruppe.quellen.items()
+    }
+    return {"art": "gruppe", **daten}
+
+
+def _gruppe_aus_json(daten: dict, boxen: dict[int, Lautsprecher]) -> LineArray | Gruppe:
+    daten = dict(daten)
+    art = daten.pop("art")
+    daten["filter"] = [filter_aus_json(f) for f in daten["filter"]]
+    if art == "line_array":
+        daten["element"] = _quelle_aus_json(daten["element"], boxen)
+        daten["filter_je_element"] = [
+            [filter_aus_json(f) for f in kette] for kette in daten["filter_je_element"]
+        ]
+        return LineArray(**daten)
+    if art != "gruppe":
+        raise ValueError(f"Unbekannte Art von Gruppe: {art}")
+    daten["quellen"] = {n: _quelle_aus_json(q, boxen) for n, q in daten["quellen"].items()}
+    return Gruppe(**daten)
+
+
+def lade_projekt(pfad: str | Path) -> Projekt:
+    """Liest eine Projektdatei, siehe `Projekt.speichere`."""
+    try:
+        with zipfile.ZipFile(pfad) as archiv:
+            return _lies_projekt(archiv)
+    except (zipfile.BadZipFile, KeyError, IndexError) as fehler:
+        raise ValueError(f"{pfad} ist keine oder eine beschaedigte Projektdatei") from fehler
+
+
+def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projekt:
+    daten = json.loads(archiv.read("projekt.json"))
+    if not isinstance(daten, dict) or daten.get("format") not in _FORMATE:
+        raise ValueError(f"{archiv.filename} ist keine Projektdatei von Akufora")
+    if daten["version"] > VERSION:
+        raise ValueError(f"Format {daten['version']} ist neuer als dieses Programm ({VERSION})")
+
+    materialien = [_material_aus_json(m) for m in daten["materialien"]]
+    flaechen = [
+        Polygon(f["ecken_m"], materialien[f["material"]], f["name"]) for f in daten["flaechen"]
+    ]
+    boxen = {
+        int(Path(datei).stem): _lies_box(archiv.read(datei))
+        for datei in archiv.namelist()
+        if re.fullmatch(r"lautsprecher/\d+\.h5", datei)
+    }
+    quellen = {name: _quelle_aus_json(q, boxen) for name, q in daten["quellen"].items()}
+    ergebnisse = {}
+    if daten["ergebnisse"]:
+        with h5py.File(io.BytesIO(archiv.read("ergebnisse.h5")), "r") as datei:
+            for name, angaben in daten["ergebnisse"].items():
+                ergebnisse[name] = _lies_ergebnis(angaben, datei)
+    varianten, nr = [], 0
+    endung = daten["format"].removesuffix("-projekt")
+    while mit_varianten and f"varianten/{nr}.{endung}" in archiv.namelist():
+        inhalt = io.BytesIO(archiv.read(f"varianten/{nr}.{endung}"))
+        with zipfile.ZipFile(inhalt) as inneres:
+            varianten.append(_lies_projekt(inneres, mit_varianten=False))
+        nr += 1
+    return Projekt(
+        name=daten["name"],
+        raum=Raum(flaechen) if flaechen else None,
+        quellen=quellen,
+        punkte_m=daten["punkte_m"],
+        luft=Luft(**daten["luft"]),
+        beschreibung=daten["beschreibung"],
+        ergebnisse=ergebnisse,
+        publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
+        schnitte={n: Schnittebene(**s) for n, s in daten.get("schnitte", {}).items()},
+        farbskala=daten.get("farbskala"),
+        gruppen={n: _gruppe_aus_json(g, boxen) for n, g in daten.get("gruppen", {}).items()},
+        stumm=set(daten.get("stumm", ())),
+        sprache=Sprachsituation(**daten.get("sprache", {})),
+        farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
+        varianten=varianten,
+        darstellung={n: darstellung_aus_json(d) for n, d in daten.get("darstellung", {}).items()},
+    )
+
+
+def _mit_stellen(vorgaben: dict) -> dict:
+    """Vorgaben fuer Karten; feine Farbstufen brauchen zwei Nachkommastellen in der Statistik."""
+    return {**vorgaben, "stellen": 2} if vorgaben.get("stufe", 1.0) < 1 else vorgaben
+
+
+def _mit_ballon(unterzeile: str, angaben: dict) -> str:
+    if angaben.get("ballon_hz") is None:
+        return unterzeile
+    text = uebersetze(
+        "Abstrahlung bei {band}Hz, Mitte der Körper {db} dB unter dem Achspegel",
+        band=_hertz(angaben["ballon_hz"]), db=_dezimal(BEREICH_DB, 0),
+    )  # fmt: skip
+    return f"{unterzeile}; {text}" if unterzeile else text
+
+
+def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
+    """Summenpegel je Platz und seine Beschriftung."""
+    if isinstance(e.daten, Wellenfeld):
+        bis = zahlentext(f"{e.angaben['f_max_hz']:g}")
+        was = uebersetze("Summenpegel unbewertet, 20 bis {bis} Hz", bis=bis)
+        return e.daten.basspegel_db(), was
+    was = uebersetze("Summenpegel dB(A), 20 Hz bis 10 kHz")
+    return summenpegel(e.daten.terzpegel_db(), "A"), was
+
+
+def _auswahl(daten, nummern: list[int] | slice):
+    """Dieselben Daten nur fuer die gewaehlten Plaetze; Felder je Platz haben den Platz vorn."""
+    je_platz = {
+        "pegel_db", "einzelpegel_db", "energie_pa2", "seitlich_pa2", "beginn_s", "druck_pa",
+    }  # fmt: skip
+    felder = {k: w for k, w in vars(daten).items() if k in je_platz and w is not None}
+    return replace(daten, **{k: w[nummern] for k, w in felder.items()})
+
+
+def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:
+    if not isinstance(daten, EnergieZeitKurve | Impulsantwort):
+        raise ValueError(
+            'Dafuer braucht es ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
+        )
+    daten = _auswahl(daten, nummern)
+    return daten.energie_zeit_kurve() if isinstance(daten, Impulsantwort) else daten
+
+
+def _oktavpegel(terzpegel_db: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    with np.errstate(divide="ignore"):
+        return oktavmitten(), 10 * np.log10(oktavenergie(10 ** (terzpegel_db / 10)))
+
+
+def _zahlen(wert) -> float | list[float]:
+    return np.asarray(wert, dtype=float).tolist()
+
+
+def _material_als_json(m: Material) -> dict:
+    daten = {"name": m.name}
+    daten |= {k: _zahlen(getattr(m, k)) for k in ("absorptionsgrad", "streugrad")}
+    if m.schwinger is not None:
+        daten["schwinger"] = {k: float(w) for k, w in asdict(m.schwinger).items()}
+    if m.eintrag is not None:
+        daten["eintrag"] = eintrag_als_json(m.eintrag)
+    return daten
+
+
+def _material_aus_json(daten: dict) -> Material:
+    daten = dict(daten)
+    for name, lese in (("schwinger", lambda d: Schwinger(**d)), ("eintrag", eintrag_aus_json)):
+        if name in daten:
+            daten[name] = lese(daten[name])
+    return Material(**daten)
+
+
+def _boxdatei(box: Lautsprecher) -> bytes:
+    if box not in _boxdateien:
+        puffer = io.BytesIO()
+        speichere_lautsprecher(box, puffer)
+        _boxdateien[box] = puffer.getvalue()
+    return _boxdateien[box]
+
+
+def _lies_box(inhalt: bytes) -> Lautsprecher:
+    box = lade_lautsprecher(io.BytesIO(inhalt))
+    _boxdateien[box] = inhalt
+    return box
+
+
+def _lies_ergebnis(angaben: dict, datei: h5py.File) -> Ergebnis:
+    angaben = dict(angaben)
+    gruppe = datei[angaben.pop("gruppe")]
+    werte = {k: d[()] if d.ndim else d[()].item() for k, d in gruppe.items()}
+    angaben["punkte"] = tuple(angaben["punkte"])
+    return Ergebnis(daten=_VERFAHREN[angaben["verfahren"]][1](**werte), **angaben)
+
+
+def _programmversion() -> str:
+    try:
+        return metadata.version("akufora")
+    except metadata.PackageNotFoundError:
+        return ""

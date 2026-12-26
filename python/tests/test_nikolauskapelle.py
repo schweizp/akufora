@@ -5,9 +5,9 @@ import nikolauskapelle as nk
 import numpy as np
 import pytest
 
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material
-from raumakustik.laufzeit import ankunftszeiten_s
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material
+from akufora.laufzeit import ankunftszeiten_s
 
 # Zerwas/Kayku, CC BY 4.0
 S1, S2, S3 = (-8.14, 12.19, 1.5), (-0.22, 10.42, 1.5), (-0.22, 10.42, 7.44)

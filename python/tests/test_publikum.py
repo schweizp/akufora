@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from raumakustik import (
+from akufora import (
     Luft,
     Material,
     Projekt,
@@ -23,7 +23,7 @@ from raumakustik import (
     terzpegel,
     zeichne_karte,
 )
-from raumakustik.karte import _grenzen
+from akufora.karte import _grenzen
 
 PARKETT = [(2, 1, 0), (12, 1, 0), (12, 7, 0), (2, 7, 0)]
 WINKEL = [(0, 0, 0), (6, 0, 0), (6, 2, 0), (2, 2, 0), (2, 5, 0), (0, 5, 0)]  # L-Form, 18 m2
@@ -176,8 +176,8 @@ def test_projekt(tmp_path):
     ]
     assert alle[0] < alle[2] < alle[3]
 
-    projekt.speichere(tmp_path / "s.raumakustik")
-    zurueck = lade_projekt(tmp_path / "s.raumakustik")
+    projekt.speichere(tmp_path / "s.akufora")
+    zurueck = lade_projekt(tmp_path / "s.akufora")
     np.testing.assert_array_equal(zurueck.publikum["Parkett"].punkte_m, parkett.punkte_m)
     for name, e in zurueck.ergebnisse.items():
         assert zurueck.ist_aktuell(name)
@@ -218,14 +218,14 @@ def test_datei_ohne_publikum(tmp_path):
     # Erste Fassung des Formats: ohne Publikumsflaechen und ohne flaeche im Ergebnis
     projekt = replace(saal(), publikum={})
     projekt.berechne("Pult", "direktschall")
-    projekt.speichere(tmp_path / "neu.raumakustik")
+    projekt.speichere(tmp_path / "neu.akufora")
     with (
-        zipfile.ZipFile(tmp_path / "neu.raumakustik") as neu,
-        zipfile.ZipFile(tmp_path / "alt.raumakustik", "w") as alt,
+        zipfile.ZipFile(tmp_path / "neu.akufora") as neu,
+        zipfile.ZipFile(tmp_path / "alt.akufora", "w") as alt,
     ):
         daten = json.loads(neu.read("projekt.json"))
         del daten["publikum"], daten["ergebnisse"]["Pult"]["flaeche"]
         alt.writestr("projekt.json", json.dumps(daten))
         alt.writestr("ergebnisse.h5", neu.read("ergebnisse.h5"))
-    zurueck = lade_projekt(tmp_path / "alt.raumakustik")
+    zurueck = lade_projekt(tmp_path / "alt.akufora")
     assert zurueck.publikum == {} and zurueck.ist_aktuell("Pult")

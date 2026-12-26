@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Spiegelquellen, phasenrichtige Summe und Wege um Kanten.
-#include "raumakustik/spiegelquellen.hpp"
+#include "akufora/spiegelquellen.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,13 +10,13 @@
 
 #include "pruefung.hpp"
 #include "raeume.hpp"
-#include "raumakustik/beugung.hpp"
+#include "akufora/beugung.hpp"
 
-using raumakustik::bandenergie_kohaerent;
-using raumakustik::Beugungskanten;
-using raumakustik::Polygon;
-using raumakustik::Raum;
-using raumakustik::Vektor;
+using akufora::bandenergie_kohaerent;
+using akufora::Beugungskanten;
+using akufora::Polygon;
+using akufora::Raum;
+using akufora::Vektor;
 using Index = std::int64_t;
 
 namespace {

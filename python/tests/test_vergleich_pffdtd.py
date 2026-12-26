@@ -4,9 +4,9 @@
 import numpy as np
 import pytest
 
-from raumakustik import fdtd
-from raumakustik.geometrie import Material, quader
-from raumakustik.luft import Luft
+from akufora import fdtd
+from akufora.geometrie import Material, quader
+from akufora.luft import Luft
 
 pffdtd = pytest.importorskip("pffdtd", exc_type=ImportError)
 

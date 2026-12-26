@@ -1,4 +1,4 @@
-# Raumakustik-Simulation für Veranstaltungssäle
+# Akufora – Raumakustik-Simulation für Veranstaltungssäle
 
 Desktop-Applikation zur Simulation von Lautsprechern in Veranstaltungssälen: Direktschall,
 Reflexionen, Nachhall und Bassbereich (wellenbasiert bis 250 Hz), mit Web-Plattform zum
@@ -10,7 +10,7 @@ Lizenz: GPL-3.0-or-later (siehe [LICENSE](LICENSE)).
 
 | Ordner | Inhalt |
 | --- | --- |
-| `python/` | Prototyp in Python (Ausbaustufe 1), Paket `raumakustik` |
+| `python/` | Prototyp in Python (Ausbaustufe 1), Paket `akufora` |
 | `cpp/` | Eigener Rechenkern in C++20 (Ausbaustufe 2) |
 | `docs/` | Pflichtenheft und Entwicklerdokumentation |
 | `.vscode/` | Einstellungen, Aufgaben und Debug-Konfigurationen für VS Code |

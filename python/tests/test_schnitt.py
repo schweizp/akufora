@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Material,
     Projekt,
     Publikumsflaeche,
@@ -18,10 +18,10 @@ from raumakustik import (
     wellenfeld,
     zeichne_karte,
 )
-from raumakustik.fdtd import _Wellenrechnung
-from raumakustik.geometrie import Polygon, Raum
-from raumakustik.karte import _grenzen
-from raumakustik.texte import textsprache
+from akufora.fdtd import _Wellenrechnung
+from akufora.geometrie import Polygon, Raum
+from akufora.karte import _grenzen
+from akufora.texte import textsprache
 
 PUTZ = Material("Putz", 0.1)
 C = 343.2
@@ -205,8 +205,8 @@ def test_projekt_mit_schnitt(tmp_path):
     np.testing.assert_array_equal(direkt.daten.pegel_db, soll)
     projekt.berechne("Platz", "wellen", flaeche="Parkett", **angaben)
 
-    projekt.speichere(tmp_path / "p.raumakustik")
-    zurueck = lade_projekt(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
+    zurueck = lade_projekt(tmp_path / "p.akufora")
     assert zurueck.schnitte == projekt.schnitte
     neu = zurueck.ergebnisse
     assert all(zurueck.ist_aktuell(n) for n in ("Bass", "Direkt", "Platz"))

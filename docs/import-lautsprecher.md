@@ -10,7 +10,7 @@ pip install -e "./python[sofa]"
 ```
 
 ```python
-from raumakustik import lade_sofa, terzpegel
+from akufora import lade_sofa, terzpegel
 
 box = lade_sofa("lautsprecher.sofa")
 print(box.name, box.lizenz, box.pegel_1m_db)
@@ -46,7 +46,7 @@ Beide bisher geprüften Dateien mit Messdaten hatten Fehler. Nach dem Import dah
 
 Mit der Korrektur ist der Genelec plausibel: links und rechts gleich, im Bass fast kugelförmig, ab
 1 kHz hinten mehr als 10 dB leiser (`test_gemessener_studiomonitor`). Für diesen Test liegt die Datei unter
-`$RAUMAKUSTIK_DATEN/referenzdaten/aalto_lautsprecher/`.
+`$AKUFORA_DATEN/referenzdaten/aalto_lautsprecher/`.
 
 ## CSV: eigene Messungen und Datenblätter
 
@@ -69,7 +69,7 @@ azimut;elevation;125;1000;4000;p125;p1000;p4000
 ```
 
 ```python
-from raumakustik import lade_lautsprecher_csv
+from akufora import lade_lautsprecher_csv
 
 box = lade_lautsprecher_csv("testbox.csv")
 links = box.quelle((2, 1, 3), azimut_grad=20)
@@ -113,7 +113,7 @@ enthalten, nur der Name des Modells. Die Daten der Boxen kommen deshalb aus eine
 In der [Desktop-Oberfläche](oberflaeche.md#anlagen-aus-ease-focus-xld) führt ein Dialog durch den Import.
 
 ```python
-from raumakustik import lade_lautsprecher_csv, lade_sofa, lies_xld
+from akufora import lade_lautsprecher_csv, lade_sofa, lies_xld
 
 for e in lies_xld("theater.xld"):                       # Was steht in der Datei?
     print(e.name, e.modell, e.position_m, e.azimut_grad)

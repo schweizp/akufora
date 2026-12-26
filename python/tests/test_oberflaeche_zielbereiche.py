@@ -14,7 +14,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Darstellung,
     Material,
     Projekt,
@@ -24,12 +24,12 @@ from raumakustik import (  # noqa: E402
     lade_projekt,
     quader,
 )
-from raumakustik import karte as modul  # noqa: E402
-from raumakustik.karte import isolinien_m  # noqa: E402
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.farbdialog import Farbdialog  # noqa: E402
-from raumakustik.oberflaeche.karte import karte  # noqa: E402
-from raumakustik.oberflaeche.szene import SCHRAFFUR, Szene  # noqa: E402
+from akufora import karte as modul  # noqa: E402
+from akufora.karte import isolinien_m  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.farbdialog import Farbdialog  # noqa: E402
+from akufora.oberflaeche.karte import karte  # noqa: E402
+from akufora.oberflaeche.szene import SCHRAFFUR, Szene  # noqa: E402
 
 # Steigt nach hinten von 0 auf 2 m
 RAMPE = [(4, 0, 0), (12, 0, 2), (12, 8, 2), (4, 8, 0)]
@@ -46,7 +46,7 @@ def saal():
 @pytest.fixture
 def f(monkeypatch, tmp_path):
     app = QApplication.instance() or QApplication([])
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "nutzer"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "nutzer"))
     f = fenster.Fenster(saal())
     f.meldungen = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _e, _t, text: f.meldungen.append(text))
@@ -166,7 +166,7 @@ def test_dialog_und_projektdatei(f, monkeypatch, tmp_path):
     assert " % der Plätze" in zeile.text(0)
 
     # Aeltere Programme koennen die neuen Angaben nicht lesen und muessen die Datei ablehnen
-    pfad = tmp_path / "p.raumakustik"
+    pfad = tmp_path / "p.akufora"
     assert f.speichere(pfad) and lade_projekt(pfad).darstellung == {"pegel": VOLL}
     with zipfile.ZipFile(pfad) as archiv:
         assert json.loads(archiv.read("projekt.json"))["version"] == 4

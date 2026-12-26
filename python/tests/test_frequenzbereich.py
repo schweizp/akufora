@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Farbskala,
     Material,
     Projekt,
@@ -13,8 +13,8 @@ from raumakustik import (
     quader,
     summenpegel,
 )
-from raumakustik.direktschall import a_bewertung_db
-from raumakustik.groessen import pegel_im_bereich, terzen
+from akufora.direktschall import a_bewertung_db
+from akufora.groessen import pegel_im_bereich, terzen
 
 
 @pytest.fixture(scope="module")

@@ -12,7 +12,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Benutzerdatenbank,
     Darstellung,
     Farbskala,
@@ -21,10 +21,10 @@ from raumakustik import (  # noqa: E402
     Quelle,
     lade_projekt,
 )
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.farbdialog import Farbdialog  # noqa: E402
-from raumakustik.oberflaeche.karte import karte  # noqa: E402
-from raumakustik.oberflaeche.skalendialog import (  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.farbdialog import Farbdialog  # noqa: E402
+from akufora.oberflaeche.karte import karte  # noqa: E402
+from akufora.oberflaeche.skalendialog import (  # noqa: E402
     BEREICH,
     STUFEN,
     WERTE,
@@ -37,7 +37,7 @@ ROT, GELB, GRUEN = "#dc3c3d", "#fbb315", "#0aac23"
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "nutzer"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "nutzer"))
     return QApplication.instance() or QApplication([])
 
 
@@ -171,8 +171,8 @@ def test_neue_skala_mit_festen_werten(f, monkeypatch, tmp_path):
     gruen = np.isclose(k.farben, [0x0A / 255, 0xAC / 255, 0x23 / 255], atol=1e-3).all(axis=1)
     np.testing.assert_array_equal(gruen, werte >= grenze)
     # Die Projektdatei bringt die Skala mit
-    assert f.speichere(tmp_path / "p.raumakustik")
-    assert lade_projekt(tmp_path / "p.raumakustik").farbskalen["Ampel"] == skala
+    assert f.speichere(tmp_path / "p.akufora")
+    assert lade_projekt(tmp_path / "p.akufora").farbskalen["Ampel"] == skala
     assert not f.meldungen
 
 

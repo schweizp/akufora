@@ -13,9 +13,9 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtCore import Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle  # noqa: E402
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.szene import DURCHSICHTIG, Szene  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.szene import DURCHSICHTIG, Szene  # noqa: E402
 
 SEITE = 1.5
 ECKEN = [(6, 2, 0), (18, 2, 0), (18, 12, 0), (6, 12, 0)]

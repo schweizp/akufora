@@ -14,9 +14,9 @@ import tracemalloc
 
 import numpy as np
 
-from raumakustik.baukasten import Dach, Saal
-from raumakustik.fdtd import _Wellenrechnung
-from raumakustik.geometrie import Material, Raum
+from akufora.baukasten import Dach, Saal
+from akufora.fdtd import _Wellenrechnung
+from akufora.geometrie import Material, Raum
 
 SCHRITTE = 60
 

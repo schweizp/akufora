@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 import quadermoden
 
-from raumakustik import Luft, wellenantwort
-from raumakustik.fdtd import admittanz_aus_absorption
+from akufora import Luft, wellenantwort
+from akufora.fdtd import admittanz_aus_absorption
 
 
 def test_exakte_loesung_im_grenzfall_harter_waende():

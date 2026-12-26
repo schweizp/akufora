@@ -9,10 +9,10 @@ import warnings
 
 import numpy as np
 
-from raumakustik import Impulsantwort, Luft, Material, Quelle, echo_kriterium, niere, quader
-from raumakustik.echo import ARTEN, noetige_strahlen
-from raumakustik.impulsantwort import _nachhall, _spiegelschall
-from raumakustik.raytracing import energie_zeit_kurve
+from akufora import Impulsantwort, Luft, Material, Quelle, echo_kriterium, niere, quader
+from akufora.echo import ARTEN, noetige_strahlen
+from akufora.impulsantwort import _nachhall, _spiegelschall
+from akufora.raytracing import energie_zeit_kurve
 
 ABTASTRATE_HZ, DAUER_S = 16_000, 1.2
 SAELE = (((30, 18, 10), 0.12), ((45, 20, 12), 0.35))  # Masse in m, Absorptionsgrad

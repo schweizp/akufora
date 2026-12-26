@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Nikolauskapelle im Aachener Dom: Vergleich mit Messung, ODEON und TREBLE.
 
-Aufruf: RAUMAKUSTIK_DATEN=<Ordner> python validierung/nikolauskapelle.py [laden|modell]
+Aufruf: AKUFORA_DATEN=<Ordner> python validierung/nikolauskapelle.py [laden|modell]
     laden: Daten holen (0,3 GB); modell: nur Volumen und Flaechen des Nachbaus
 
 Daten: M. Zerwas, S. Kayku, https://zenodo.org/records/23312556, CC BY 4.0. Das 3D-Modell der
@@ -30,13 +30,13 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
-from raumakustik.baukasten import Saal, rechteck
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, Raum
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.messung import kurve_aus_impulsantworten
-from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.baukasten import Saal, rechteck
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, Raum
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.messung import kurve_aus_impulsantworten
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 
 ADRESSE = "https://zenodo.org/records/23312556/files/{}?download=1"
 DATEIEN = ("README.md", "LICENSE.txt", "positions.csv", "materials.csv",
@@ -68,7 +68,7 @@ STEIN, GLAS, HOLZBANK, HOLZTUER, METALLTUER, BILD = (
 
 
 def ordner() -> Path | None:
-    wurzel = os.environ.get("RAUMAKUSTIK_DATEN")
+    wurzel = os.environ.get("AKUFORA_DATEN")
     return Path(wurzel, "referenzdaten", "nikolauskapelle") if wurzel else None
 
 
@@ -252,7 +252,7 @@ def pruefe_modell(modell: Raum, soll: dict[str, float]):
 def main():
     pfad = ordner()
     if pfad is None:
-        sys.exit("Umgebungsvariable RAUMAKUSTIK_DATEN fehlt")
+        sys.exit("Umgebungsvariable AKUFORA_DATEN fehlt")
     if "laden" in sys.argv:
         lade(pfad)
         return

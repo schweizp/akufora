@@ -11,11 +11,11 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Material, extrusion
-from raumakustik.kennwerte import kennwerte
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Material, extrusion
+from akufora.kennwerte import kennwerte
+from akufora.messung import kurve_aus_impulsantworten
 
 BAENDER = slice(4, 12)  # 50 bis 250 Hz
 WINKEL_GRAD = (0, 10, 30)

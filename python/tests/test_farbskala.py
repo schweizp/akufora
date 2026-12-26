@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Benutzerdatenbank,
     Farbskala,
     Projekt,
@@ -11,7 +11,7 @@ from raumakustik import (
     lade_projekt,
     zeichne_karte,
 )
-from raumakustik.farbskala import VORDEFINIERT, farbzuordnung, lade_farbskalen, speichere_farbskalen
+from akufora.farbskala import VORDEFINIERT, farbzuordnung, lade_farbskalen, speichere_farbskalen
 
 GRENZEN = np.array([80.0, 83, 86, 89])
 AMPEL = Farbskala("Ampel", ["#ff0000", "#FFFF00", "#00ff00"], [80, 90, 110])
@@ -82,7 +82,7 @@ def test_datei(tmp_path):
     speichere_farbskalen(skalen, tmp_path / "f.json")
     assert lade_farbskalen(tmp_path / "f.json") == skalen
     for text, meldung in (("[]", "keine Farbskalen"), (
-        '{"format": "raumakustik-farbskalen", "version": 2}', "neuer"
+        '{"format": "akufora-farbskalen", "version": 2}', "neuer"
     )):  # fmt: skip
         (tmp_path / "f.json").write_text(text)
         with pytest.raises(ValueError, match=meldung):
@@ -124,12 +124,12 @@ def test_projekt_sieht_ueberall_gleich_aus(tmp_path, monkeypatch):
     projekt.zeichne_karte("D", tmp_path / "b.png", np.full(60, 0.5), "STI", farbskala="STI")
     assert projekt.farbskala == "Ampel" and list(projekt.farbskalen) == ["Ampel", "STI"]
     assert projekt.ist_aktuell("D")
-    projekt.speichere(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
 
     # Anderer Benutzer ohne diese Skalen und mit anderem Standard
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(tmp_path / "andere"))
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(tmp_path / "andere"))
     Benutzerdatenbank().standardfarbskala = "jet"
-    zurueck = lade_projekt(tmp_path / "p.raumakustik")
+    zurueck = lade_projekt(tmp_path / "p.akufora")
     zurueck.zeichne_karte("D", tmp_path / "c.png")
     assert (tmp_path / "a.png").read_bytes() == (tmp_path / "c.png").read_bytes()
     zurueck.zeichne_karte("D", tmp_path / "d.png", farbskala="turbo")
@@ -138,10 +138,10 @@ def test_projekt_sieht_ueberall_gleich_aus(tmp_path, monkeypatch):
         zurueck.zeichne_karte("D", tmp_path / "x.png", farbskala="Regen")
 
     # Nur eingestellt, noch nicht gezeichnet: Die Kopie kommt beim Speichern dazu
-    monkeypatch.delenv("RAUMAKUSTIK_BENUTZERDATEN")
-    monkeypatch.setenv("RAUMAKUSTIK_BENUTZERDATEN", str(db.ordner))
+    monkeypatch.delenv("AKUFORA_BENUTZERDATEN")
+    monkeypatch.setenv("AKUFORA_BENUTZERDATEN", str(db.ordner))
     leer = Projekt("L", farbskala="STI")
-    leer.speichere(tmp_path / "l.raumakustik")
-    assert lade_projekt(tmp_path / "l.raumakustik").farbskalen == {"STI": STUFEN}
+    leer.speichere(tmp_path / "l.akufora")
+    assert lade_projekt(tmp_path / "l.akufora").farbskalen == {"STI": STUFEN}
     direkt = Farbskala("Neu", ["#000000", "#ffffff"])
     zeichne_karte(parkett["Parkett"], np.arange(60), tmp_path / "e.svg", "T", farbskala=direkt)

@@ -4,7 +4,7 @@ Eine Schnittebene zeigt den Schalldruckpegel in einer waagrechten oder senkrecht
 ganzen Raum. Im Bassbereich macht sie Raummoden und Auslöschungen zwischen Subwoofern sichtbar.
 
 ```python
-from raumakustik import Schnittebene
+from akufora import Schnittebene
 
 projekt.schnitte["Ohrhöhe"] = Schnittebene(1.2)                                # waagrecht, z = 1,2 m
 projekt.schnitte["Mitte"] = Schnittebene(von_m=(0, 6), bis_m=(20, 6))          # senkrecht, längs

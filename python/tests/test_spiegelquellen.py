@@ -4,11 +4,11 @@ from itertools import product
 import numpy as np
 import pytest
 
-from raumakustik.baender import exakte_mittenfrequenzen
-from raumakustik.direktschall import P_BEZUG_PA, Quelle, niere, schalldruck, terzpegel
-from raumakustik.geometrie import Material, Polygon, Raum, extrusion, quader
-from raumakustik.luft import Luft
-from raumakustik.spiegelquellen import (
+from akufora.baender import exakte_mittenfrequenzen
+from akufora.direktschall import P_BEZUG_PA, Quelle, niere, schalldruck, terzpegel
+from akufora.geometrie import Material, Polygon, Raum, extrusion, quader
+from akufora.luft import Luft
+from akufora.spiegelquellen import (
     reflektogramm,
     schalldruck_mit_reflexionen,
     spiegelquellen,

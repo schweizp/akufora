@@ -6,7 +6,7 @@ import pytest
 from scipy import signal
 from scipy.integrate import quad
 
-from raumakustik import (
+from akufora import (
     Glocke,
     Hochpass,
     Luft,
@@ -26,8 +26,8 @@ from raumakustik import (
     terzpegel,
     terzpegel_mit_reflexionen,
 )
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.filter import bandenergie, frequenzgang
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.filter import bandenergie, frequenzgang
 
 F = np.geomspace(10, 20_000, 500)
 MITTEN = exakte_mittenfrequenzen()
@@ -182,8 +182,8 @@ def test_projektdatei(tmp_path):
         "P", quellen={"Q": Quelle((0, 0, 0), filter=kette)}, punkte_m={"A": (3, 0, 0)}
     )
     projekt.berechne("D", "direktschall")
-    projekt.speichere(tmp_path / "p.raumakustik")
-    zurueck = lade_projekt(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
+    zurueck = lade_projekt(tmp_path / "p.akufora")
     assert zurueck.quellen["Q"].filter == tuple(kette) and zurueck.ist_aktuell("D")
     kette[1] = Glocke(1000, -4, 2)
     zurueck.quellen["Q"] = replace(zurueck.quellen["Q"], filter=kette)
@@ -195,7 +195,7 @@ def test_projektdatei(tmp_path):
 
     projekt.quellen["Q"] = replace(projekt.quellen["Q"], filter=Eigener())
     with pytest.raises(ValueError, match="laesst sich nicht speichern"):
-        projekt.speichere(tmp_path / "p.raumakustik")
+        projekt.speichere(tmp_path / "p.akufora")
 
 
 def test_terz_eq_betrag():

@@ -1,7 +1,7 @@
 # Richtcharakteristik ansehen
 
 Wie eine Box in welcher Terz abstrahlt, zum Auswählen, Ausrichten und Prüfen importierter Daten.
-Benötigt matplotlib: `pip install "raumakustik[karte]"`.
+Benötigt matplotlib: `pip install "akufora[karte]"`.
 
 ```python
 projekt.zeichne_ballon("Links", "ballon.png")                                # 125, 500, 2000, 8000 Hz

@@ -6,6 +6,6 @@ import sys
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # der Rechenprozess startet dieselbe Programmdatei
-    from raumakustik.oberflaeche import starte
+    from akufora.oberflaeche import starte
 
     sys.exit(starte())

@@ -2,8 +2,8 @@
 import numpy as np
 import pytest
 
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.direktschall import (
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.direktschall import (
     P_BEZUG_PA,
     Quelle,
     a_bewertung_db,
@@ -12,7 +12,7 @@ from raumakustik.direktschall import (
     summenpegel,
     terzpegel,
 )
-from raumakustik.luft import Luft
+from akufora.luft import Luft
 
 LUFT = Luft()
 C = LUFT.schallgeschwindigkeit_m_s

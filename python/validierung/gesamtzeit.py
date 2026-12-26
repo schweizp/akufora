@@ -18,13 +18,13 @@ from dataclasses import replace
 import numpy as np
 from fdtd_aufwand import saal
 
-from raumakustik.direktschall import Quelle, niere, terzpegel
-from raumakustik.fdtd import wellenfeld
-from raumakustik.filter import Hochpass, Tiefpass
-from raumakustik.geometrie import Raum
-from raumakustik.materialien import STREUGRAD_PUBLIKUM, _terzwerte
-from raumakustik.raytracing import energie_zeit_kurve
-from raumakustik.spiegelquellen import terzpegel_mit_reflexionen
+from akufora.direktschall import Quelle, niere, terzpegel
+from akufora.fdtd import wellenfeld
+from akufora.filter import Hochpass, Tiefpass
+from akufora.geometrie import Raum
+from akufora.materialien import STREUGRAD_PUBLIKUM, _terzwerte
+from akufora.raytracing import energie_zeit_kurve
+from akufora.spiegelquellen import terzpegel_mit_reflexionen
 
 QUELLE = Quelle((5.0, 17.0, 3.5), 94.0)
 ANLAGE = [

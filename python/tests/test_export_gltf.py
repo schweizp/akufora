@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
-from raumakustik import (
+from akufora import (
     Material,
     Projekt,
     Publikumsflaeche,
@@ -17,9 +17,9 @@ from raumakustik import (
     speichere_gltf,
     summenpegel,
 )
-from raumakustik.abstrahlung import ballonkoerper
-from raumakustik.export_gltf import dreiecke
-from raumakustik.geometrie import Polygon, Raum
+from akufora.abstrahlung import ballonkoerper
+from akufora.export_gltf import dreiecke
+from akufora.geometrie import Polygon, Raum
 
 pytest.importorskip("matplotlib")
 PUTZ, HOLZ = Material("Putz", 0.1), Material("Holz", 0.1)
@@ -217,7 +217,7 @@ def saal():
 
 @pytest.mark.parametrize("ort", ["Rang", "Quer"])
 def test_karte(tmp_path, ort):
-    from raumakustik.karte import Einfaerbung
+    from akufora.karte import Einfaerbung
 
     projekt = saal()
     wo = {"flaeche": ort} if ort == "Rang" else {"schnitt": ort}

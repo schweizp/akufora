@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/gitter.hpp"
+#include "akufora/gitter.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,9 +11,9 @@
 #include "pruefung.hpp"
 #include "raeume.hpp"
 
-using raumakustik::Polygon;
-using raumakustik::Raum;
-using raumakustik::Vektor;
+using akufora::Polygon;
+using akufora::Raum;
+using akufora::Vektor;
 
 namespace {
 const std::vector<Vektor> kLForm{{0, 0, 0}, {10, 0, 0}, {10, 4, 0},

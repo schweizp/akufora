@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/geometrie.hpp"
+#include "akufora/geometrie.hpp"
 
 #include <embree4/rtcore.h>
 #include <oneapi/tbb/blocked_range.h>
@@ -12,7 +12,7 @@
 #include <string>
 #include <utility>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 constexpr std::size_t kStrahlenJeBlock = 256;
@@ -358,4 +358,4 @@ void Raum::enthaelt(std::span<const std::int64_t> flaeche, std::span<const Vekto
     });
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

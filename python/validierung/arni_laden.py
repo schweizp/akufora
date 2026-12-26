@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Auswahl aus dem Arni-Datensatz laden: rund 90 MB statt 51 GB.
 
-Aufruf: RAUMAKUSTIK_DATEN=<Ordner> python validierung/arni_laden.py (rund 5 Minuten)
+Aufruf: AKUFORA_DATEN=<Ordner> python validierung/arni_laden.py (rund 5 Minuten)
 
 Quelle: Prawda, Schlecht, Vaelimaeki, "Dataset of impulse responses from variable acoustics room
 Arni at Aalto Acoustic Labs", https://zenodo.org/records/6985104, CC BY 4.0. Ziel ist der Ordner
@@ -40,7 +40,7 @@ GEMISCHT = (
 
 
 def ordner() -> Path | None:
-    wurzel = os.environ.get("RAUMAKUSTIK_DATEN")
+    wurzel = os.environ.get("AKUFORA_DATEN")
     return Path(wurzel, "referenzdaten", "arni") if wurzel else None
 
 
@@ -135,7 +135,7 @@ def _lade_archiv(ziel: Path, unten: int, oben: int, gesucht: list[str]) -> list[
 def main():
     ziel = ordner()
     if ziel is None:
-        sys.exit("Umgebungsvariable RAUMAKUSTIK_DATEN fehlt")
+        sys.exit("Umgebungsvariable AKUFORA_DATEN fehlt")
     ziel.mkdir(parents=True, exist_ok=True)
     for name in BEILAGEN:
         if not (ziel / name).exists():

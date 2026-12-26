@@ -16,11 +16,11 @@ from concurrent.futures import ProcessPoolExecutor
 import bras
 import numpy as np
 
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Material, Polygon, Raum
-from raumakustik.kennwerte import kennwerte
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Material, Polygon, Raum
+from akufora.kennwerte import kennwerte
+from akufora.messung import kurve_aus_impulsantworten
 
 SZENE = bras.CR2
 BAENDER = range(4, 12)  # 50 bis 250 Hz
@@ -120,7 +120,7 @@ def pegelabweichung_db(betrag: np.ndarray) -> np.ndarray:
 def main():
     ordner = bras.datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     satz = sys.argv[1] if len(sys.argv) > 1 else "initial"
     aufloesung = float(sys.argv[2]) if len(sys.argv) > 2 else 14.0
     gemeinsam = "gemeinsam" in sys.argv[3:]

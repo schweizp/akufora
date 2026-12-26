@@ -1,7 +1,7 @@
 # Report als PDF
 
 Ein Projekt als Dokument zum Weitergeben, A4 hochkant, auf Deutsch oder Englisch. Benötigt matplotlib:
-`pip install "raumakustik[karte]"`.
+`pip install "akufora[karte]"`.
 
 ```python
 projekt.berechne("Parkett", flaeche="Parkett")
@@ -57,7 +57,7 @@ Lautsprechern, Plätzen, Flächen und Ergebnissen, Materialnamen und Quellenanga
 Einzelne Bilder auf Englisch:
 
 ```python
-from raumakustik import textsprache
+from akufora import textsprache
 
 with textsprache("en"):
     projekt.zeichne_karte("Parkett", "map.png")
@@ -65,7 +65,7 @@ with textsprache("en"):
 ```
 
 Im [3D-Modell](export-gltf.md) bleiben die Objektnamen deutsch. Neue Beschriftungen im Programm
-brauchen einen Eintrag in `raumakustik/texte.py`, sonst schlägt ein Test fehl.
+brauchen einen Eintrag in `akufora/texte.py`, sonst schlägt ein Test fehl.
 
 ## Hinweise
 
@@ -76,4 +76,4 @@ brauchen einen Eintrag in `raumakustik/texte.py`, sonst schlägt ein Test fehl.
   Materialien. Bei Herstellerdaten vorher prüfen, ob das erlaubt ist.
 - Rechenzeit: wenige Sekunden, in Räumen mit sehr vielen Flächen durch die 3D-Ansicht länger.
 
-Ohne die Methode des Projekts: `raumakustik.report.erstelle_report(projekt, pfad)`.
+Ohne die Methode des Projekts: `akufora.report.erstelle_report(projekt, pfad)`.

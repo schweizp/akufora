@@ -2,10 +2,10 @@
 import numpy as np
 import pytest
 
-from raumakustik.direktschall import P_BEZUG_PA, Quelle, summenpegel
-from raumakustik.geometrie import Material, quader
-from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from raumakustik.sprache import (
+from akufora.direktschall import P_BEZUG_PA, Quelle, summenpegel
+from akufora.geometrie import Material, quader
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.sprache import (
     ALPHA,
     BETA,
     HOERSCHWELLE_DB,

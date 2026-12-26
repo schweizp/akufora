@@ -16,9 +16,9 @@ import numpy as np
 from bras_wand import BEREICHE, DAUER_S, FREQUENZEN, vergleich
 from scipy.signal import butter, hilbert, sosfiltfilt
 
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Polygon, Raum
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Polygon, Raum
 
 SZENE = bras.CR2
 HOCHTOENER_Z_M = 1.023
@@ -63,7 +63,7 @@ def spektrum(aufgabe) -> np.ndarray:
 def main():
     ordner = bras.datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     abtastrate, h = bras.impulsantworten(ordner, SZENE)
     c = SZENE.luft.schallgeschwindigkeit_m_s
     modell = np.array(

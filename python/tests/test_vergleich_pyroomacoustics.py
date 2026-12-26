@@ -6,13 +6,13 @@ from functools import partial
 import numpy as np
 import pytest
 
-from raumakustik import raytracing
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, extrusion, quader
-from raumakustik.kennwerte import kennwerte, seitenschallgrad
-from raumakustik.luft import Luft
-from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from raumakustik.spiegelquellen import _anteile, spiegelquellen
+from akufora import raytracing
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, extrusion, quader
+from akufora.kennwerte import kennwerte, seitenschallgrad
+from akufora.luft import Luft
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.spiegelquellen import _anteile, spiegelquellen
 
 pra = pytest.importorskip("pyroomacoustics")
 

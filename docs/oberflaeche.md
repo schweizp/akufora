@@ -2,11 +2,11 @@
 
 ```
 pip install -e "./python[desktop]"
-raumakustik                          # oder: raumakustik saal.raumakustik
+akufora                          # oder: akufora saal.akufora
 ```
 
-Unter Windows und Linux liegt `raumakustik` in der Umgebung, also `.venv\Scripts\raumakustik` bzw.
-`.venv/bin/raumakustik`. Für Windows gibt es ein
+Unter Windows und Linux liegt `akufora` in der Umgebung, also `.venv\Scripts\akufora` bzw.
+`.venv/bin/akufora`. Für Windows gibt es ein
 [Installationspaket](installation.md), das kein Python braucht.
 
 **Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Alle Publikumsflächen* wählen, *Rechnen* drücken und danach
@@ -295,7 +295,7 @@ In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern
 
 ## Aufbau
 
-Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause):
+Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause):
 
 | Datei | Aufgabe |
 | --- | --- |

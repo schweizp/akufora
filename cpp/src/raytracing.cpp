@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/raytracing.hpp"
+#include "akufora/raytracing.hpp"
 
 #include <embree4/rtcore.h>
 #include <oneapi/tbb/info.h>
@@ -14,7 +14,7 @@
 #include <stdexcept>
 #include <vector>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 
@@ -392,4 +392,4 @@ std::int64_t verfolge(const Raum& raum, const Strahlauftrag& auftrag, const Kurv
     return verloren;
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

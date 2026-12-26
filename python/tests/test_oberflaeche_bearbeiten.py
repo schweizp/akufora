@@ -13,11 +13,11 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
-from raumakustik import Projekt, Quelle, kugel, lade_materialien, lade_projekt  # noqa: E402
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.beispiel import beispielprojekt  # noqa: E402
-from raumakustik.oberflaeche.dialoge import Materialwahl  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora import Projekt, Quelle, kugel, lade_materialien, lade_projekt  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.dialoge import Materialwahl  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 BOX_CSV = """name;Testbox
 herkunft;selbst erzeugt
@@ -86,8 +86,8 @@ def test_neuer_saal_mit_material(app, f, meldungen, tmp_path):
     f._setze_streugrad("Decke", 0.4)
     assert bearbeiten.schichten(f.projekt.raum)["Decke"].material.streugrad == 0.4
     # Zuweisung und Herkunft stehen auch in der Projektdatei, der Name kommt von ihr
-    assert f.speichere(tmp_path / "Stadthalle.raumakustik")
-    geladen = lade_projekt(tmp_path / "Stadthalle.raumakustik")
+    assert f.speichere(tmp_path / "Stadthalle.akufora")
+    geladen = lade_projekt(tmp_path / "Stadthalle.akufora")
     assert geladen.name == "Stadthalle"
     stand = bearbeiten.schichten(geladen.raum)
     assert not stand["Boden"].zugewiesen and stand["Wände"].material.eintrag.herkunft

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "raumakustik/spiegelquellen.hpp"
+#include "akufora/spiegelquellen.hpp"
 
 #include <oneapi/tbb/parallel_for.h>
 
@@ -11,7 +11,7 @@
 #include <stdexcept>
 #include <utility>
 
-namespace raumakustik {
+namespace akufora {
 
 namespace {
 
@@ -264,4 +264,4 @@ void bandenergie_kohaerent(const Schallanteile& a, std::span<double> energie) {
     });
 }
 
-}  // namespace raumakustik
+}  // namespace akufora

@@ -2,9 +2,9 @@
 import numpy as np
 import pytest
 
-from raumakustik import Material, Projekt, Quelle, extrusion, quader
-from raumakustik.geometrie import Polygon, Raum
-from raumakustik.wege import beschrifte_wege
+from akufora import Material, Projekt, Quelle, extrusion, quader
+from akufora.geometrie import Polygon, Raum
+from akufora.wege import beschrifte_wege
 
 HART = Material("Hart", 0.1)
 

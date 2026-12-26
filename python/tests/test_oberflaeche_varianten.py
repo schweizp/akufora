@@ -14,10 +14,10 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox  # noqa: E402
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle, lade_projekt  # noqa: E402
-from raumakustik.oberflaeche import ausgabe  # noqa: E402
-from raumakustik.oberflaeche.fenster import Fenster  # noqa: E402
-from raumakustik.oberflaeche.karte import karte, tabelle  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle, lade_projekt  # noqa: E402
+from akufora.oberflaeche import ausgabe  # noqa: E402
+from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora.oberflaeche.karte import karte, tabelle  # noqa: E402
 
 ECKEN = [(2, 1, 0), (12, 1, 0), (12, 7, 0), (2, 7, 0)]
 KARTE, TAFEL = "Direktschall: Parkett", "Direktschall: Hörplätze"
@@ -156,9 +156,9 @@ def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
     assert zeilen[1].startswith("Saal") and zeilen[2].startswith("Lauter")
 
     # Eine Datei fuer alles, geoeffnet ist danach der Grundstand
-    assert f.speichere(tmp_path / "s.raumakustik") and not f.geaendert
-    assert [v.name for v in lade_projekt(tmp_path / "s.raumakustik").varianten] == ["Lauter"]
-    assert f.lade(tmp_path / "s.raumakustik")
+    assert f.speichere(tmp_path / "s.akufora") and not f.geaendert
+    assert [v.name for v in lade_projekt(tmp_path / "s.akufora").varianten] == ["Lauter"]
+    assert f.lade(tmp_path / "s.akufora")
     assert f.projekt.name == "Saal" and f.variante.count() == 2 and f.gegen is None
     assert not meldungen
 

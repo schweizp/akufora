@@ -6,7 +6,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Glocke,
     Gruppe,
     Hochpass,
@@ -24,10 +24,10 @@ from raumakustik import (
     schalldruck,
     terzpegel,
 )
-from raumakustik.baender import bandgrenzen, exakte_mittenfrequenzen
-from raumakustik.geometrie import Polygon, Raum
-from raumakustik.raytracing import _fernfeldenergie, _startrichtungen
-from raumakustik.wege import band
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.geometrie import Polygon, Raum
+from akufora.raytracing import _fernfeldenergie, _startrichtungen
+from akufora.wege import band
 
 KUGEL = Quelle((0, 0, 0), 90)
 
@@ -237,11 +237,11 @@ def test_projektdatei(projekt, tmp_path):
     projekt.berechne("Direkt", "direktschall")
     projekt.schalte_stumm("Center", "PA 4")
     projekt.berechne("Teil", "direktschall")
-    projekt.speichere(tmp_path / "a.raumakustik")
-    with zipfile.ZipFile(tmp_path / "a.raumakustik") as archiv:
+    projekt.speichere(tmp_path / "a.akufora")
+    with zipfile.ZipFile(tmp_path / "a.akufora") as archiv:
         daten = json.loads(archiv.read("projekt.json"))
     assert daten["version"] == 2 and list(daten["quellen"]) == ["Center"]
-    zurueck = lade_projekt(tmp_path / "a.raumakustik")
+    zurueck = lade_projekt(tmp_path / "a.akufora")
     assert zurueck.stumm == {"Center", "PA 4"} and list(zurueck.gruppen) == ["PA", "Subs"]
     alt, neu = projekt.gruppen["PA"], zurueck.gruppen["PA"]
     for feld in set(vars(alt)) - {"element"}:
@@ -288,7 +288,7 @@ def test_zeichnen(projekt, tmp_path, monkeypatch):
 
 def test_report(projekt, tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from raumakustik import report
+    from akufora import report
 
     texte = []
     fertige = report._Seiten.fertige

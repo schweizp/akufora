@@ -4,7 +4,7 @@ import csv
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     EnergieZeitKurve,
     Glocke,
     Luft,
@@ -19,9 +19,9 @@ from raumakustik import (
     sprachpegel_terz_db,
     textsprache,
 )
-from raumakustik.direktschall import P_BEZUG_PA
-from raumakustik.groessen import beschrifte_sti
-from raumakustik.sprache import SPRACHSPEKTRUM_DB, sprachpegel_dba, sti, sti_am_platz
+from akufora.direktschall import P_BEZUG_PA
+from akufora.groessen import beschrifte_sti
+from akufora.sprache import SPRACHSPEKTRUM_DB, sprachpegel_dba, sti, sti_am_platz
 
 LAUTSPRECHER = Quelle((0, 0, 0), 90)
 
@@ -125,8 +125,8 @@ def test_projekt(saal, tmp_path):
     p = saal.variante("Kopie")
     p.ergebnisse.update(saal.ergebnisse)
     ohne, summe = p.kartenwerte("Hall", "sti"), p.pruefsumme()
-    p.speichere(tmp_path / "ohne.raumakustik")
-    assert lade_projekt(tmp_path / "ohne.raumakustik").sprache == Sprachsituation()
+    p.speichere(tmp_path / "ohne.akufora")
+    assert lade_projekt(tmp_path / "ohne.akufora").sprache == Sprachsituation()
 
     p.sprache = Sprachsituation(nr_kurve(45))
     p.stelle_sprachpegel_ein("Plätze", 62, platz="Hinten")
@@ -139,8 +139,8 @@ def test_projekt(saal, tmp_path):
     assert (gestoert < ohne - 0.02).all()
     assert p.pruefsumme() == summe and p.ist_aktuell("Hall")  # nur Auswertung
 
-    p.speichere(tmp_path / "mit.raumakustik")
-    gelesen = lade_projekt(tmp_path / "mit.raumakustik")
+    p.speichere(tmp_path / "mit.akufora")
+    gelesen = lade_projekt(tmp_path / "mit.akufora")
     assert gelesen.sprache == p.sprache == p.variante("B").sprache
     np.testing.assert_allclose(gelesen.kartenwerte("Hall", "sti"), gestoert, atol=1e-5)
 
@@ -159,7 +159,7 @@ def test_projekt(saal, tmp_path):
 
 def test_report_nennt_die_bedingungen(saal, tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from raumakustik import report
+    from akufora import report
 
     texte = []
     fertige = report._Seiten.fertige
@@ -179,7 +179,7 @@ def test_report_nennt_die_bedingungen(saal, tmp_path, monkeypatch):
 
 def test_karte_nennt_zwei_stellen(saal, tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from raumakustik import projekt
+    from akufora import projekt
 
     gemerkt = []
     for name in ("zeichne_karte", "zeichne_differenz"):

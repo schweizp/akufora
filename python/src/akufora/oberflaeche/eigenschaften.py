@@ -1,0 +1,495 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Eigenschaften des gewaehlten Objekts zum Ansehen und Aendern."""
+
+from dataclasses import replace
+
+import numpy as np
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
+)
+
+from akufora.direktschall import Quelle
+from akufora.gruppe import Gruppe, LineArray
+from akufora.oberflaeche import bearbeiten
+from akufora.oberflaeche.bearbeiten import (
+    DURCHSICHTIG,
+    FELDER,
+    boden_unter,
+    lies_zahl,
+    mittelwert,
+    schichten,
+)
+from akufora.oberflaeche.dialoge import OKTAVEN, zahlenfeld
+from akufora.oberflaeche.filterdialog import filtertext
+from akufora.oberflaeche.karte import flaechenwerte
+from akufora.projekt import Projekt
+from akufora.publikum import Publikumsflaeche
+from akufora.schnitt import Schnittebene
+from akufora.texte import zahlentext
+
+GRENZE_M = 1e5
+SICHTBARKEIT = {"sichtbar": 1.0, "durchsichtig": DURCHSICHTIG, "ausgeblendet": 0.0}
+ALLE = -1  # statt der Nummer eines Elements
+
+
+class Eigenschaften(QScrollArea):
+    """Meldet Wuensche als Signale; das Fenster aendert das Projekt und ruft wieder `zeige`."""
+
+    geaendert = Signal(str, str, object, str)  # Art, Name, neues Objekt, Name der Eigenschaft
+    umbenannt = Signal(str, str, str)  # Art, alter und neuer Name
+    streugrad = Signal(str, float)
+    material_gewuenscht = Signal(str)
+    box_import_gewuenscht = Signal(str)
+    sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
+    platzblick_gewuenscht = Signal(str)
+    filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
+    fehler = Signal(str)
+
+    def __init__(self, eltern=None):
+        super().__init__(eltern)
+        self.setWidgetResizable(True)
+        self.felder: dict[str, QWidget] = {}
+        self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
+        self.zeige(None, None)
+
+    def zeige(
+        self,
+        projekt: Projekt | None,
+        auswahl: tuple[str, str] | None,
+        gegen: Projekt | None = None,
+    ):
+        """gegen: Variante, zu der die Kennwerte einer Publikumsflaeche den Unterschied nennen."""
+        self._projekt, self._gegen = projekt, gegen
+        vorher = next((n for n, f in self.felder.items() if f.hasFocus()), None)
+        gleich = getattr(self, "_auswahl", None) == auswahl
+        blatt = self.verticalScrollBar().value()
+        zellen = {
+            n: (f.currentRow(), f.currentColumn(), f.verticalScrollBar().value())
+            for n, f in self.felder.items()
+            if isinstance(f, QTableWidget)
+        }
+        self._auswahl, self.felder = auswahl, {}
+        inhalt = QWidget()
+        self._form = QFormLayout(inhalt)
+        art, name = auswahl or ("", "")
+        if art == "schicht":
+            self._schicht(projekt, name)
+        elif art in FELDER:
+            self._objekt(projekt, art, name)
+        else:
+            text = "Links oder im 3D-Bild ein Objekt wählen, um es zu ändern."
+            self._form.addRow(QLabel(text, wordWrap=True))
+        self.setWidget(inhalt)
+        if gleich and vorher in self.felder:  # weiter mit Tabulator oder Pfeiltasten
+            self.felder[vorher].setFocus()
+        if gleich:
+            for n, (zeile, spalte, stelle) in zellen.items():
+                if n in self.felder and 0 <= zeile < self.felder[n].rowCount():
+                    self.felder[n].setCurrentCell(zeile, spalte)
+                    self.felder[n].verticalScrollBar().setValue(stelle)
+            inhalt.adjustSize()  # sonst kennt der Rollbalken seine Laenge noch nicht
+            self.verticalScrollBar().setValue(blatt)
+
+    def _objekt(self, projekt: Projekt, art: str, name: str):
+        self._art, self._name = art, name
+        self._wert = getattr(projekt, FELDER[art])[name]
+        feld = QLineEdit(name)
+        feld.editingFinished.connect(
+            lambda: (
+                feld.text().strip() != name
+                and self._spaeter(self.umbenannt, art, name, feld.text())
+            )
+        )
+        self._zeile("name", "Name", feld)
+        {
+            "quelle": self._quelle, "platz": self._platz, "flaeche": self._flaeche,
+            "schnitt": self._schnitt, "gruppe": self._gruppe,
+        }[art]()  # fmt: skip
+
+    def _zeile(self, schluessel: str, text: str, feld: QWidget) -> QWidget:
+        self.felder[schluessel] = feld
+        self._form.addRow(text, feld)
+        return feld
+
+    def _spaeter(self, signal, *werte):
+        """Erst nach dem Ereignis: Danach entstehen die Felder neu, auch das ausloesende."""
+        QTimer.singleShot(0, lambda: signal.emit(*werte))
+
+    def _aendere(self, schluessel: str, baue):
+        try:
+            neu = baue()
+        except ValueError as fehler:
+            self._spaeter(self.fehler, str(fehler))
+            return
+        self._spaeter(self.geaendert, self._art, self._name, neu, schluessel)
+
+    def _zahl(self, schluessel, text, wert, setze, von=-GRENZE_M, bis=GRENZE_M, **angaben):
+        feld = self._zeile(schluessel, text, zahlenfeld(wert, von, bis, **angaben))
+        feld.valueChanged.connect(lambda x: self._aendere(schluessel, lambda: setze(x)))
+
+    def _ort(self, ort_m, setze):
+        for i, achse in enumerate("xyz"):
+            self._zahl(
+                achse, achse, ort_m[i], einheit="m",
+                setze=lambda x, i=i: setze((*ort_m[:i], x, *ort_m[i + 1 :])),
+            )  # fmt: skip
+
+    def _quelle(self):
+        q: Quelle = self._wert
+        self._box()
+        self._ort(tuple(q.position_m), lambda ort: replace(q, position_m=ort))
+        self._winkel("azimut_grad", "Drehung")
+        self._winkel("elevation_grad", "Neigung")
+        self._winkel("rollen_grad", "Rollen")
+        self._ansteuerung()
+
+    def _box(self):
+        """Typ und Pegel, bei Gruppen gemeinsam fuer alle Boxen."""
+        objekt, alle = self._wert, bearbeiten.boxen(self._wert)
+        typ, typen = QComboBox(), bearbeiten.boxtypen()
+        for text, wert in typen.items():
+            typ.addItem(text, wert)
+        muster = {id(q.richtcharakteristik) for q in alle}
+        q = alle[0]
+        jetzt = [i for i, m in enumerate(typen.values()) if len(muster) == 1 and id(m) in muster]
+        if not jetzt:  # die Kopie im Projekt, auch ohne Eintrag in der Datenbank
+            name = q.lautsprecher.name if q.lautsprecher else "eigene Richtcharakteristik"
+            typ.insertItem(0, f"{name if len(muster) == 1 else 'verschiedene'} (im Projekt)", None)
+        typ.setCurrentIndex(jetzt[0] if jetzt else 0)
+        typ.currentIndexChanged.connect(
+            lambda _: self._aendere(
+                "typ",
+                lambda: (
+                    objekt
+                    if typ.currentData() is None
+                    else bearbeiten.mit_typ(objekt, typ.currentData())
+                ),
+            )
+        )
+        self._zeile("typ", "Typ", typ)
+        importieren = QPushButton("Lautsprecherdaten importieren …")
+        importieren.clicked.connect(lambda: self._spaeter(self.box_import_gewuenscht, self._name))
+        self._form.addRow(importieren)
+        pegel = {float(b.pegel_1m_db) if np.ndim(b.pegel_1m_db) == 0 else None for b in alle}
+        if len(pegel) == 1 and None not in pegel:
+            self._zahl(
+                "pegel", "Pegel in 1 m" if len(alle) == 1 else "Pegel je Box", pegel.pop(),
+                lambda x: bearbeiten.mit_boxen(objekt, lambda b: replace(b, pegel_1m_db=x)),
+                0, 200, stellen=1, schritt=1, einheit="dB",
+            )  # fmt: skip
+
+    def _winkel(self, feld: str, text: str):
+        objekt = self._wert
+        self._zahl(
+            feld, text, getattr(objekt, feld), lambda x: replace(objekt, **{feld: x}), -360, 360,
+            stellen=1, schritt=1, einheit="°",
+        )  # fmt: skip
+
+    def _ansteuerung(self):
+        """Pegel, Zeit, Polaritaet und Filter; heissen bei Quelle, Line-Array und Gruppe gleich."""
+        objekt = self._wert
+        self._zahl(
+            "verstaerkung", "Verstärkung", objekt.verstaerkung_db,
+            lambda x: replace(objekt, verstaerkung_db=x), -100, 60, stellen=1, schritt=1,
+            einheit="dB",
+        )  # fmt: skip
+        self._zahl(
+            "verzoegerung", "Verzögerung", 1e3 * objekt.verzoegerung_s,
+            lambda x: replace(objekt, verzoegerung_s=x / 1e3), 0, 5000, einheit="ms",
+        )  # fmt: skip
+        polung = QCheckBox("umgekehrt", checked=objekt.invertiert)
+        polung.toggled.connect(
+            lambda an: self._aendere("polung", lambda: replace(objekt, invertiert=an))
+        )
+        self._zeile("polung", "Polarität", polung)
+        texte = "\n".join(filtertext(f) for f in objekt.filter) or "keine"
+        self._form.addRow("Filter", QLabel(texte, wordWrap=True))
+        self._knopf("filter", "EQ und Weichen …", lambda: self._wuensche_filter(ALLE))
+
+    def _knopf(self, schluessel: str, text: str, ziel) -> QPushButton:
+        knopf = QPushButton(text)
+        knopf.clicked.connect(lambda: ziel())
+        self.felder[schluessel] = knopf
+        self._form.addRow(knopf)
+        return knopf
+
+    def _wuensche_filter(self, element: int):
+        self._spaeter(self.filter_gewuenscht, self._art, self._name, element)
+
+    def _platz(self):
+        self._ort(tuple(self._wert), lambda ort: ort)
+        name = self._name
+        self._knopf("platzblick", "Blick von hier", lambda: self.platzblick_gewuenscht.emit(name))
+
+    def _gruppe(self):
+        if isinstance(self._wert, LineArray):
+            self._line_array()
+            return
+        g: Gruppe = self._wert
+        self._box()
+        self._ort(g.position_m, lambda ort: replace(g, position_m=ort))
+        self._winkel("azimut_grad", "Drehung")
+        self._ansteuerung()
+        self._form.addRow(QLabel("Boxen, Orte ab dem Nullpunkt der Gruppe, x ist vorne:",
+                                 wordWrap=True))  # fmt: skip
+        namen, boxen = list(g.quellen), list(g.quellen.values())
+        zeilen = [
+            [*(zahlentext(f"{x:.2f}") for x in q.position_m), _grad(q.azimut_grad),
+             zahlentext(f"{q.verstaerkung_db:.1f}"), zahlentext(f"{1e3 * q.verzoegerung_s:.2f}"),
+             "ja" if q.invertiert else "nein"]
+            for q in boxen
+        ]  # fmt: skip
+
+        def setze(i, j, text):
+            q = boxen[i]
+            if j == 6:
+                if text.strip().casefold() not in {"ja", "nein"}:
+                    raise ValueError("Umgepolt: bitte ja oder nein eintragen.")
+                neu = {"invertiert": text.strip().casefold() == "ja"}
+            elif j < 3:
+                neu = {"position_m": (*q.position_m[:j], lies_zahl(text), *q.position_m[j + 1 :])}
+            elif j == 5:
+                if (zeit := lies_zahl(text)) < 0:
+                    raise ValueError("Die Verzögerung darf nicht negativ sein.")
+                neu = {"verzoegerung_s": zeit / 1e3}
+            else:
+                neu = {("azimut_grad", "verstaerkung_db")[j - 3]: lies_zahl(text)}
+            return replace(g, quellen={**g.quellen, namen[i]: replace(q, **neu)})
+
+        koepfe = ["x in m", "y in m", "z in m", "Drehung", "Gain dB", "Delay ms", "umgepolt"]
+        self._tafel("boxen", koepfe, zeilen, setze, namen)
+
+    def _line_array(self):
+        a: LineArray = self._wert
+        self._box()
+        anzahl = QSpinBox(minimum=1, maximum=64, value=a.anzahl)
+        anzahl.setKeyboardTracking(False)
+        anzahl.valueChanged.connect(
+            lambda n: self._aendere("anzahl", lambda: bearbeiten.mit_anzahl(a, n))
+        )
+        self._zeile("anzahl", "Elemente", anzahl)
+        self._zahl("hoehe", "Elementhöhe", a.hoehe_m, lambda x: replace(a, hoehe_m=x), 0.05, 3,
+                   stellen=3, schritt=0.01, einheit="m")  # fmt: skip
+        self._ort(a.position_m, lambda ort: replace(a, position_m=ort))
+        self.felder["z"].setToolTip("Vordere Oberkante des obersten Elements")
+        self._winkel("azimut_grad", "Drehung")
+        self._winkel("neigung_grad", "Neigung oben")
+        unten = zahlentext(f"{a.unterkante_m:.2f}")
+        self._form.addRow("Unterkante", QLabel(f"{unten} m hoch"))
+        gains = a.gain_je_element_db or (0.0,) * a.anzahl
+        folgen = a.filter_je_element or ((),) * a.anzahl
+        zeilen = [
+            [_grad(a.splay_grad[i - 1]) if i else None, (_grad(neigung),),
+             zahlentext(f"{gains[i]:.1f}"), (str(len(folgen[i]) or "–"),)]
+            for i, neigung in enumerate(a.neigungen_grad)
+        ]  # fmt: skip
+
+        def setze(i, j, text):
+            wert = lies_zahl(text)
+            return bearbeiten.mit_element(a, i, **{"splay_grad" if j == 0 else "gain_db": wert})
+
+        self._form.addRow(QLabel("Elemente von oben, Winkel zum Element darüber:", wordWrap=True))
+        tafel = self._tafel("elemente", ["Winkel", "Neigung", "Gain dB", "Filter"], zeilen, setze)
+        self._knopf(
+            "elementfilter", "Filter des gewählten Elements …",
+            lambda: self._wuensche_filter(max(tafel.currentRow(), 0)),
+        )  # fmt: skip
+        erlaubt = QLineEdit("; ".join(_grad(w) for w in a.erlaubte_splay_grad or ()))
+        erlaubt.setPlaceholderText("alle, sonst z. B. 0; 1; 2,5; 5")
+        erlaubt.setToolTip("Winkel, die das Flugwerk zulässt. Andere lehnt das Programm ab.")
+
+        def setze_erlaubte():
+            neu = _winkelliste(erlaubt.text())
+            return replace(a, erlaubte_splay_grad=neu)
+
+        erlaubt.editingFinished.connect(
+            lambda: erlaubt.isModified() and self._aendere("erlaubt", setze_erlaubte)
+        )
+        self._zeile("erlaubt", "Flugwerk", erlaubt)
+        self._ansteuerung()
+
+    def _tafel(self, schluessel, koepfe, zeilen, setze, namen=None) -> QTableWidget:
+        """Tabelle zum Aendern; ein Tupel ist nur zu lesen, None bleibt leer.
+
+        setze(zeile, spalte, text) liefert das neue Objekt.
+        """
+        tafel = QTableWidget(len(zeilen), len(koepfe))
+        tafel.setHorizontalHeaderLabels(koepfe)
+        tafel.setVerticalHeaderLabels(namen or [str(i + 1) for i in range(len(zeilen))])
+        for i, zeile in enumerate(zeilen):
+            for j, text in enumerate(zeile):
+                fest = text is None or isinstance(text, tuple)
+                feld = QTableWidgetItem((text or ("–",))[0] if fest else text)
+                if fest:
+                    feld.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                    feld.setForeground(QColor("#5a6370"))
+                tafel.setItem(i, j, feld)
+        tafel.resizeColumnsToContents()
+        tafel.setMinimumHeight(min(34 + 31 * len(zeilen), 300))
+        tafel.cellChanged.connect(
+            lambda i, j: self._aendere(
+                f"{schluessel} {i} {j}", lambda: setze(i, j, tafel.item(i, j).text())
+            )
+        )
+        self.felder[schluessel] = tafel
+        self._form.addRow(tafel)
+        return tafel
+
+    def _flaeche(self):
+        f: Publikumsflaeche = self._wert
+
+        def neu(**angaben):
+            alt = {"ecken_m": f.ecken_m, "hoehe_m": f.hoehe_m, "raster_m": f.raster_m}
+            return Publikumsflaeche(**{**alt, **angaben})
+
+        self._zahl("hoehe", "Ohrhöhe", f.hoehe_m, lambda x: neu(hoehe_m=x), 0, 3, einheit="m")
+        self._zahl("raster", "Raster", f.raster_m, lambda x: neu(raster_m=x), 0.1, 20, einheit="m")
+        groesse = f"{zahlentext(f'{f.flaeche_m2:.0f}')} m², {len(f.punkte_m)} Plätze"
+        self._form.addRow("Größe", QLabel(groesse))
+        self._kennwerte()
+        self._ecken(f.ecken_m, lambda ecken: neu(ecken_m=ecken))
+
+    def _kennwerte(self):
+        """Boden und Kennwerte einer Publikumsflaeche, nur zum Lesen."""
+        p = self._projekt
+        if boden := boden_unter(p.raum, self._wert):
+            schicht = schichten(p.raum)
+            alpha = {n: mittelwert(schicht[n].material.absorptionsgrad) for n in boden}
+            texte = [f"{n} (α = {zahlentext(f'{a:.2f}')})" for n, a in alpha.items()]
+            feld = QLabel(", ".join(texte), wordWrap=True)
+            feld.setToolTip("Schicht unter dem Publikum, Absorptionsgrad bei 500 Hz und 1 kHz")
+            self._form.addRow("Boden", feld)
+        alle = flaechenwerte(p, self._name, self._gegen)
+        if not alle:
+            text = f"Noch keine Kennwerte: rechts unter Orte „{self._name}“ wählen und rechnen."
+            self._form.addRow(QLabel(text, wordWrap=True))
+        for name, zeilen in alle.items():
+            tafel, titel = QWidget(), QLabel(name, wordWrap=True)
+            gitter = QGridLayout(tafel)
+            gitter.setContentsMargins(0, 0, 0, 6)
+            gitter.setVerticalSpacing(2)
+            gitter.setColumnStretch(0, 1)
+            schrift = titel.font()
+            schrift.setBold(True)
+            titel.setFont(schrift)
+            gitter.addWidget(titel, 0, 0, 1, 3)
+            if zeilen is None:
+                gitter.addWidget(QLabel("Veraltet, bitte neu rechnen."), 1, 0, 1, 3)
+            for i, zeile in enumerate([("", "Mittel", "Bereich"), *zeilen] if zeilen else []):
+                for j, text in enumerate(zeile):
+                    feld = QLabel(text, wordWrap=j == 0)
+                    feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    if j:
+                        feld.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+                    gitter.addWidget(feld, i + 1, j)
+            self._form.addRow(tafel)
+
+    def _ecken(self, ecken_m: np.ndarray, setze):
+        def lies(i, j, text):
+            ecken = ecken_m.copy()
+            ecken[i, j] = lies_zahl(text)
+            return setze(ecken)
+
+        self._form.addRow(QLabel("Eckpunkte am Boden"))
+        zeilen = [[zahlentext(f"{x:.2f}") for x in ecke] for ecke in ecken_m]
+        tafel = self._tafel("ecken", ["x in m", "y in m", "z in m"], zeilen, lies)
+        tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        dazu, weg, knoepfe = QPushButton("Ecke einfügen"), QPushButton("Ecke löschen"), QWidget()
+        reihe = QHBoxLayout(knoepfe)
+        reihe.setContentsMargins(0, 0, 0, 0)
+        reihe.addWidget(dazu)
+        reihe.addWidget(weg)
+
+        def fuege_ein():
+            i = max(tafel.currentRow(), 0)
+            mitte = (ecken_m[i] + ecken_m[(i + 1) % len(ecken_m)]) / 2
+            return setze(np.insert(ecken_m, i + 1, mitte, axis=0))
+
+        dazu.clicked.connect(lambda: self._aendere("ecke dazu", fuege_ein))
+        weg.setEnabled(len(ecken_m) > 3)
+        weg.clicked.connect(
+            lambda: self._aendere(
+                "ecke weg", lambda: setze(np.delete(ecken_m, max(tafel.currentRow(), 0), axis=0))
+            )
+        )
+        self._form.addRow(knoepfe)
+
+    def _schnitt(self):
+        s: Schnittebene = self._wert
+        if s.hoehe_m is not None:
+            self._zahl("hoehe", "Höhe z", s.hoehe_m, lambda x: replace(s, hoehe_m=x), einheit="m")
+        else:
+            for feld, text in (("von_m", "Von"), ("bis_m", "Bis")):
+                for i, achse in enumerate("xy"):
+                    ort = getattr(s, feld)
+                    self._zahl(
+                        f"{feld} {achse}", f"{text} {achse}", ort[i], einheit="m",
+                        setze=lambda x, f=feld, o=ort, i=i: replace(
+                            s, **{f: (*o[:i], x, *o[i + 1 :])}
+                        ),
+                    )  # fmt: skip
+        self._zahl("raster", "Raster", s.raster_m, lambda x: replace(s, raster_m=x), 0.05, 20,
+                   einheit="m")  # fmt: skip
+
+    def _schicht(self, projekt: Projekt, name: str):
+        s = schichten(projekt.raum)[name]
+        self._form.addRow("Schicht", QLabel(name, wordWrap=True))
+        self._form.addRow("Fläche", QLabel(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
+        anzeige = QComboBox()
+        for wort, deckkraft in SICHTBARKEIT.items():
+            anzeige.addItem(wort, deckkraft)
+        anzeige.setCurrentIndex(anzeige.findData(self.sichtbarkeit.get(name, 1.0)))
+        anzeige.setToolTip("Betrifft nur das Bild, gerechnet wird immer mit der Fläche")
+        anzeige.currentIndexChanged.connect(
+            lambda _: self._spaeter(self.sichtbarkeit_gewuenscht, name, anzeige.currentData())
+        )
+        self._zeile("anzeige", "Anzeige", anzeige)
+        text = QLabel(s.materialtext, wordWrap=True)
+        self._form.addRow("Material", text)
+        knopf = QPushButton("Material zuweisen …")
+        knopf.clicked.connect(lambda: self._spaeter(self.material_gewuenscht, name))
+        self.felder["material"] = knopf
+        self._form.addRow(knopf)
+        if s.zugewiesen:
+            alpha = np.broadcast_to(s.material.absorptionsgrad, 28)
+            zeilen = [f"{f} Hz: {zahlentext(f'{alpha[nr]:.2f}')}" for f, nr in OKTAVEN.items()]
+            self._form.addRow("Absorption", QLabel("\n".join(zeilen)))
+        else:
+            hinweis = "Bis dahin rechnet das Programm mit Absorptionsgrad 0,10."
+            self._form.addRow(QLabel(hinweis, wordWrap=True))
+        streu = zahlenfeld(mittelwert(s.material.streugrad), 0, 1, schritt=0.05)
+        streu.setToolTip("0,05 für glatte Flächen, 0,3 bis 0,7 für Publikum und starke Gliederung")
+        streu.valueChanged.connect(lambda x: self._spaeter(self.streugrad, name, x))
+        self._zeile("streugrad", "Streugrad", streu)
+        if np.ndim(s.material.streugrad) and np.ptp(s.material.streugrad) > 0:
+            hinweis = "Je Terz verschieden, hier das Mittel bei 500 Hz und 1 kHz. "
+            hinweis += "Eine Änderung gilt für alle Terzen."
+            self._form.addRow(QLabel(hinweis, wordWrap=True))
+        if s.material.eintrag and s.zugewiesen:
+            quelle = QLabel(s.material.eintrag.herkunft, wordWrap=True)
+            quelle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self._form.addRow("Quelle", quelle)
+
+
+def _winkelliste(text: str) -> tuple[float, ...] | None:
+    teile = text.replace("°", " ").replace(";", " ").split()
+    return tuple(lies_zahl(t) for t in teile) or None
+
+
+def _grad(wert: float) -> str:
+    return zahlentext(f"{wert:.2f}".rstrip("0").rstrip("."))

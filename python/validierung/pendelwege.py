@@ -14,7 +14,7 @@ import arni
 import arni_laden
 import numpy as np
 
-from raumakustik import Material, Quelle, energie_zeit_kurve, kennwerte, mit_materialien, quader
+from akufora import Material, Quelle, energie_zeit_kurve, kennwerte, mit_materialien, quader
 
 SEEDS = 16
 STRAHLEN = 10_000

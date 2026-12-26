@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Vergleich mit gemessenen Daten (BRAS CR2 bis CR4); laeuft nur mit RAUMAKUSTIK_DATEN."""
+"""Vergleich mit gemessenen Daten (BRAS CR2 bis CR4); laeuft nur mit AKUFORA_DATEN."""
 
 import re
 
@@ -7,13 +7,13 @@ import bras
 import numpy as np
 import pytest
 
-from raumakustik import Impulsantwort, echo_kriterium, lade_skp
-from raumakustik.echo import ARTEN
+from akufora import Impulsantwort, echo_kriterium, lade_skp
+from akufora.echo import ARTEN
 
 ordner = bras.datenordner()
 pytestmark = pytest.mark.skipif(
     ordner is None or not all(bras.modellpfad(ordner, s).exists() for s in bras.SZENEN.values()),
-    reason="BRAS-Daten fehlen (RAUMAKUSTIK_DATEN)",
+    reason="BRAS-Daten fehlen (AKUFORA_DATEN)",
 )
 VOLUMEN_M3 = {"CR2": 146.1, "CR3": 3330.6, "CR4": 8656.5}  # laut mat_CR*.txt
 

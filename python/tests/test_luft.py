@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik.luft import Luft
+from akufora.luft import Luft
 
 OKTAVEN = 1000.0 * 10 ** (0.3 * np.arange(-4, 4))  # exakte Mitten, 63 Hz bis 8 kHz
 

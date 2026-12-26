@@ -1,4 +1,4 @@
-Raumakustik ist freie Software unter der GNU General Public License, Version 3 oder neuer, siehe
+Akufora ist freie Software unter der GNU General Public License, Version 3 oder neuer, siehe
 LICENSE.txt. Der Quelltext liegt als Quelltext.zip im Programmordner.
 
 Das Programm enthält die folgenden Bibliotheken. Ihre Lizenztexte liegen in den gleichnamigen

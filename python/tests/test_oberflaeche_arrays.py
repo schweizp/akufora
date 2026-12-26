@@ -13,7 +13,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Glocke,
     Hochpass,
     LineArray,
@@ -25,10 +25,10 @@ from raumakustik import (  # noqa: E402
     lade_projekt,
     niere,
 )
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.eigenschaften import ALLE  # noqa: E402
-from raumakustik.oberflaeche.filterdialog import FLANKEN, Filterdialog  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.eigenschaften import ALLE  # noqa: E402
+from akufora.oberflaeche.filterdialog import FLANKEN, Filterdialog  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 BOX = Quelle((0, 0, 0), 100.0)
 
@@ -139,8 +139,8 @@ def test_array_im_fenster(app, f, meldungen, monkeypatch, tmp_path):
     )
     f._verdoppele()
     assert f.projekt.gruppen["Line-Array 2"].position_m[1] == array.position_m[1] + 1
-    assert f.speichere(tmp_path / "a.raumakustik")
-    geladen = lade_projekt(tmp_path / "a.raumakustik").gruppen["Line-Array 1"]
+    assert f.speichere(tmp_path / "a.akufora")
+    geladen = lade_projekt(tmp_path / "a.akufora").gruppen["Line-Array 1"]
     assert geladen.elemente() == array.elemente() and geladen.splay_grad == array.splay_grad
 
 

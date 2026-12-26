@@ -14,15 +14,15 @@ for paket in (
 
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from raumakustik import kern, oberflaeche  # noqa: E402
-from raumakustik.benutzerdatenbank import benutzerordner  # noqa: E402
-from raumakustik.oberflaeche import selbsttest  # noqa: E402
-from raumakustik.oberflaeche.fenster import _melde_fehler, uebersetze_qt  # noqa: E402
+from akufora import kern, oberflaeche  # noqa: E402
+from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
+from akufora.oberflaeche import selbsttest  # noqa: E402
+from akufora.oberflaeche.fenster import _melde_fehler, uebersetze_qt  # noqa: E402
 
 
 def test_selbsttest_benennt_was_fehlt(monkeypatch, tmp_path):
     bericht = tmp_path / "bericht.txt"
-    monkeypatch.setattr("sys.argv", ["raumakustik", "--selbsttest", str(bericht)])
+    monkeypatch.setattr("sys.argv", ["akufora", "--selbsttest", str(bericht)])
     monkeypatch.setattr(kern, "modul", None)
     monkeypatch.setattr(selbsttest, "TEILE", {"Kern": selbsttest._kern, "Leer": lambda: None})
     assert oberflaeche.starte() == 1

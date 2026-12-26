@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Material,
     Projekt,
     Quelle,
@@ -13,7 +13,7 @@ from raumakustik import (
     zeichne_ballon,
     zeichne_polar,
 )
-from raumakustik.abstrahlung import ballonkoerper, richtpegel_db, staerkste_richtung
+from akufora.abstrahlung import ballonkoerper, richtpegel_db, staerkste_richtung
 
 NIERE = Quelle((0, 0, 0), richtcharakteristik=niere)
 BANDPASS = [125, 1000]

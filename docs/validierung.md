@@ -787,7 +787,7 @@ BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert.
 Die Daten liegen nicht im Repository. Aus den BRAS-Archiven werden diese Dateien gebraucht
 (CRx: CR2 bis CR4):
 
-| Ziel unter `$RAUMAKUSTIK_DATEN/referenzdaten/bras/` | Herkunft |
+| Ziel unter `$AKUFORA_DATEN/referenzdaten/bras/` | Herkunft |
 | --- | --- |
 | `CRx/RIRs/CRx_RIR_*_Dodecahedron.wav` | `1_scene_descriptions-CRx.zip`, `RIRs/wav` |
 | `CRx/kennwerte/Evaluation_CRx_*.txt` | `4_additional_data.zip`, `Room acoustic parameters/data` |
@@ -808,7 +808,7 @@ Die Daten der Nikolauskapelle (270 MB) lädt `python validierung/nikolauskapelle
 Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 
 ```
-$env:RAUMAKUSTIK_DATEN = "D:\dev\raumakustik-sim"
+$env:AKUFORA_DATEN = "D:\dev\raumakustik-sim"
 python validierung/bras.py CR4 initial 2000
 ```
 
@@ -829,7 +829,7 @@ python validierung/reflektor.py
 python validierung/cardioid.py
 ```
 
-Der Vergleich mit PFFDTD braucht dessen Quelltext in `$RAUMAKUSTIK_DATEN/vergleich/pffdtd/quelle` und eine
+Der Vergleich mit PFFDTD braucht dessen Quelltext in `$AKUFORA_DATEN/vergleich/pffdtd/quelle` und eine
 eigene Python-Umgebung daneben in `venv`; die Pakete nennt der Kopf des Skripts. Der Quader dauert rund
 1 Minute, der gedrehte Quader höchstens 5 und CR2 rund 9:
 

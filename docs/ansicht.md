@@ -1,7 +1,7 @@
 # 3D-Ansicht
 
 Das Raummodell als Bild, mit eingefärbten Publikumsflächen und Lautsprechern. Ausgabe als PNG, SVG
-oder PDF (nach der Dateiendung). Benötigt matplotlib: `pip install "raumakustik[karte]"`.
+oder PDF (nach der Dateiendung). Benötigt matplotlib: `pip install "akufora[karte]"`.
 
 ```python
 for name in ("Parkett", "Rang"):

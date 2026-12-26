@@ -14,12 +14,12 @@ import bras
 import numpy as np
 import pyroomacoustics as pra
 
-from raumakustik.direktschall import Quelle
-from raumakustik.geometrie import Material, Polygon, Raum, gleiche_punkte
-from raumakustik.import_obj import FANG_IMPORT_M, _flaechenvektor, _lies, _richte_aus, _teile_kanten
-from raumakustik.kennwerte import kennwerte
-from raumakustik.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from raumakustik.statistik import nachhallzeit_eyring
+from akufora.direktschall import Quelle
+from akufora.geometrie import Material, Polygon, Raum, gleiche_punkte
+from akufora.import_obj import FANG_IMPORT_M, _flaechenvektor, _lies, _richte_aus, _teile_kanten
+from akufora.kennwerte import kennwerte
+from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.statistik import nachhallzeit_eyring
 
 QUELLBAND, RECHENBAND = 17, 3
 SCHRITT_S = 0.004
@@ -99,7 +99,7 @@ def vergleiche(ordner, szene, satz, strahlen, streugrad=None) -> tuple[float, fl
 def main():
     ordner = bras.datenordner()
     if ordner is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     szene, satz, strahlen = bras.SZENEN[sys.argv[1]], sys.argv[2], int(sys.argv[3])
     streugrad = float(sys.argv[4]) if len(sys.argv) > 4 else None
     wir, fremd, eyring = vergleiche(ordner, szene, satz, strahlen, streugrad)

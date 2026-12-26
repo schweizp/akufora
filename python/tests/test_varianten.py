@@ -4,7 +4,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Material,
     Projekt,
     Publikumsflaeche,
@@ -20,7 +20,7 @@ from raumakustik import (
     zeichne_differenz,
     zeichne_karte,
 )
-from raumakustik.farbskala import differenzskala
+from akufora.farbskala import differenzskala
 
 PARKETT = [(2, 1, 0), (12, 1, 0), (12, 7, 0), (2, 7, 0)]
 
@@ -49,8 +49,8 @@ def test_stumm_und_solo(tmp_path):
     np.testing.assert_array_equal(mitte, terzpegel([projekt.quellen["M"]], punkte))
 
     # Der Zustand gehoert zum Projekt, stumme Quellen bleiben darin
-    projekt.speichere(tmp_path / "p.raumakustik")
-    zurueck = lade_projekt(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
+    zurueck = lade_projekt(tmp_path / "p.akufora")
     assert zurueck.stumm == {"L", "R"} and list(zurueck.quellen) == ["L", "M", "R"]
     assert zurueck.ist_aktuell("Mitte") and not zurueck.ist_aktuell("Alle")
     # Wieder eingeschaltet: Das alte Ergebnis gilt ohne neue Rechnung
@@ -105,7 +105,7 @@ def aufruf(monkeypatch):
         aufrufe.append((werte, titel, angaben))
         zeichne_karte(flaeche, werte, pfad, titel, **angaben)
 
-    monkeypatch.setattr("raumakustik.karte.zeichne_karte", merke)
+    monkeypatch.setattr("akufora.karte.zeichne_karte", merke)
     return aufrufe
 
 
@@ -281,7 +281,7 @@ def drei_varianten():
 
 def test_vergleich_mit_gemeinsamer_skala(tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
-    from raumakustik import vergleich
+    from akufora import vergleich
 
     gemalt = []
     echt = vergleich._male_karte
@@ -374,7 +374,7 @@ def test_varianten_in_der_projektdatei(tmp_path):
     leiser.berechne("D", "direktschall", "Parkett")
     projekt.varianten.append(leiser)
     assert leiser.varianten == [] and projekt.variante("Dritte").varianten == []
-    pfad = tmp_path / "p.raumakustik"
+    pfad = tmp_path / "p.akufora"
     projekt.speichere(pfad)
     zurueck = lade_projekt(pfad)
     (v,) = zurueck.varianten
@@ -398,7 +398,7 @@ def test_varianten_in_der_projektdatei(tmp_path):
 
 
 def test_vergleich_uebernimmt_isolinien_und_ziel(monkeypatch, tmp_path):
-    from raumakustik import Darstellung, Projekt, vergleich
+    from akufora import Darstellung, Projekt, vergleich
 
     a = Projekt("A", quellen={"PA": Quelle((0, 4, 4), 100)})
     a.publikum["Parkett"] = Publikumsflaeche([(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)])

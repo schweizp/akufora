@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Erzeugt die Materialdatenbanken aus der Tabelle der PTB und pyroomacoustics.
 
-- src/raumakustik/daten/materialien.json: allgemeine Baustoffe, wird mitgeliefert
+- src/akufora/daten/materialien.json: allgemeine Baustoffe, wird mitgeliefert
 - daten/hersteller/materialien.json: Produkte, nur lokal (von .gitignore ausgeschlossen)
 
 Aufruf im Ordner python: python werkzeuge/baue_materialdatenbank.py
@@ -24,10 +24,10 @@ from pathlib import Path
 import pyroomacoustics
 import xlrd
 
-from raumakustik.materialien import ALPHA_MAX, KATEGORIE_PUBLIKUM, Eintrag, Materialdatenbank
+from akufora.materialien import ALPHA_MAX, KATEGORIE_PUBLIKUM, Eintrag, Materialdatenbank
 
 WURZEL = Path(__file__).parents[2]
-ZIEL = WURZEL / "python/src/raumakustik/daten/materialien.json"
+ZIEL = WURZEL / "python/src/akufora/daten/materialien.json"
 ZIEL_HERSTELLER = WURZEL / "daten/hersteller/materialien.json"
 PTB = WURZEL / "daten/hersteller/ptb_absorption/abstab_wf.xls"
 PTB_VERSION = "Stand 2012"

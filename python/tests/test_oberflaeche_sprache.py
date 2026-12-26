@@ -12,7 +12,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Material,
     Projekt,
     Publikumsflaeche,
@@ -22,8 +22,8 @@ from raumakustik import (  # noqa: E402
     nr_kurve,
     quader,
 )
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.sprachdialog import (  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.sprachdialog import (  # noqa: E402
     EIGENE,
     GRENZKURVE,
     IN_1M,
@@ -136,8 +136,8 @@ def test_im_fenster(app, p, monkeypatch, tmp_path):
     # Nur dieser Stand, und beides steht in der Projektdatei
     f.setze_sprache(Sprachsituation())
     assert f.geaendert and "ohne Störgeräusch" in f.beschriftung.text()
-    f.speichere(tmp_path / "a.raumakustik")
-    neu = lade_projekt(tmp_path / "a.raumakustik")
+    f.speichere(tmp_path / "a.akufora")
+    neu = lade_projekt(tmp_path / "a.akufora")
     assert neu.sprache == Sprachsituation() and neu.varianten[0].sprache == b.sprache
     f.geaendert = False
     f.close()

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     EnergieZeitKurve,
     Impulsantwort,
     Material,
@@ -17,9 +17,9 @@ from raumakustik import (
     zeichne_impulsantwort,
     zeichne_reflektogramm,
 )
-from raumakustik.baender import exakte_mittenfrequenzen, oktavenergie, oktavmitten
-from raumakustik.direktschall import P_BEZUG_PA
-from raumakustik.spiegelquellen import Ankunft
+from akufora.baender import exakte_mittenfrequenzen, oktavenergie, oktavmitten
+from akufora.direktschall import P_BEZUG_PA
+from akufora.spiegelquellen import Ankunft
 
 FS = 24_000
 
@@ -208,8 +208,8 @@ def test_projekt(achse, tmp_path):
     # 1,2 s genuegen fuer T30: der Raum hat nach Sabine 0,85 s
     kurve = projekt.berechne("Nachhall", strahlen=1000, dauer_s=1.2, radius_m=0.5).daten
     projekt.berechne("Direkt", "direktschall", flaeche="Parkett")
-    projekt.speichere(tmp_path / "p.raumakustik")
-    projekt = lade_projekt(tmp_path / "p.raumakustik")
+    projekt.speichere(tmp_path / "p.akufora")
+    projekt = lade_projekt(tmp_path / "p.akufora")
     ziel = tmp_path / "d.png"
 
     projekt.zeichne_diagramm("Nachhall", ziel)

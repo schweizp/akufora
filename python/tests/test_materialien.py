@@ -7,9 +7,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from raumakustik import Eintrag, lade_materialien, lade_materialien_csv, nachhallzeit_sabine, quader
-from raumakustik.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from raumakustik.materialien import KATEGORIE_PUBLIKUM, Materialdatenbank
+from akufora import Eintrag, lade_materialien, lade_materialien_csv, nachhallzeit_sabine, quader
+from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
+from akufora.materialien import KATEGORIE_PUBLIKUM, Materialdatenbank
 
 HERSTELLERDATEN = Path(__file__).parents[2] / "daten/hersteller/materialien.json"
 

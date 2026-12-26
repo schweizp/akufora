@@ -14,7 +14,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 from PySide6.QtCore import QPoint, Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QToolTip, QWidget  # noqa: E402
 
-from raumakustik import (  # noqa: E402
+from akufora import (  # noqa: E402
     Material,
     Projekt,
     Publikumsflaeche,
@@ -22,9 +22,9 @@ from raumakustik import (  # noqa: E402
     Schnittebene,
     quader,
 )
-from raumakustik.oberflaeche import fenster  # noqa: E402
-from raumakustik.oberflaeche.karte import karte  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora.oberflaeche import fenster  # noqa: E402
+from akufora.oberflaeche.karte import karte  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 SEITE = 1.5
 # Steigt nach hinten von 0 auf 2 m

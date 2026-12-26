@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Glocke,
     Luft,
     Material,
@@ -17,12 +17,12 @@ from raumakustik import (
     staerkemass_db,
     terzpegel,
 )
-from raumakustik.abstrahlung import freifeldpegel_10m_db
-from raumakustik.geometrie import Polygon, Raum
-from raumakustik.laufzeit import erste_ankunft_s
-from raumakustik.raytracing import EnergieZeitKurve
-from raumakustik.sprache import einzahlwerte
-from raumakustik.statistik import nachhallzeit_eyring
+from akufora.abstrahlung import freifeldpegel_10m_db
+from akufora.geometrie import Polygon, Raum
+from akufora.laufzeit import erste_ankunft_s
+from akufora.raytracing import EnergieZeitKurve
+from akufora.sprache import einzahlwerte
+from akufora.statistik import nachhallzeit_eyring
 
 TERZ_1K = 17
 
@@ -41,7 +41,7 @@ def test_staerkemass_im_freifeld():
     quelle = Quelle((0, 0, 0), 93)
     luft = Luft()
     pegel = terzpegel([quelle], [(10, 0, 0), (0, 5, 0)], luft)
-    from raumakustik.baender import exakte_mittenfrequenzen
+    from akufora.baender import exakte_mittenfrequenzen
 
     daempfung = luft.daempfung_db_m(exakte_mittenfrequenzen())
     g = staerkemass_db(pegel, quelle)
@@ -82,7 +82,7 @@ def test_staerkemass_im_hallfeld(saal):
 
 def test_mittel_ist_oktavweise():
     """Verschiedene Terzpegel: Verhaeltnis je Oktave, dann Mittel in dB."""
-    from raumakustik.groessen import kurvenwerte
+    from akufora.groessen import kurvenwerte
 
     terzen = np.zeros(28)
     terzen[13:19] = [0, 3, 6, 10, 0, 0]

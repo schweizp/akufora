@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Dieselben Faelle und Sollwerte wie python/tests/test_raytracing.py: Wuerfel mit 10 m Kante.
-#include "raumakustik/raytracing.hpp"
+#include "akufora/raytracing.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -10,12 +10,12 @@
 
 #include "pruefung.hpp"
 #include "raeume.hpp"
-#include "raumakustik/statistik.hpp"
+#include "akufora/statistik.hpp"
 
-using raumakustik::Kurven;
-using raumakustik::Raum;
-using raumakustik::Strahlauftrag;
-using raumakustik::Vektor;
+using akufora::Kurven;
+using akufora::Raum;
+using akufora::Strahlauftrag;
+using akufora::Vektor;
 
 namespace {
 const std::vector<Vektor> kWuerfel{{0, 0, 0}, {10, 0, 0}, {10, 10, 0}, {0, 10, 0}};
@@ -115,8 +115,8 @@ void nachhall() {
     fall.daempfung[1] = 0.02;
     fall.rechne(3.0);
     const double exponent = -std::log(1 - 0.2);
-    const std::vector<raumakustik::Flaeche> waende{{600, 0.2}};
-    const double eyring = raumakustik::nachhallzeit_eyring(1000, waende);
+    const std::vector<akufora::Flaeche> waende{{600, 0.2}};
+    const double eyring = akufora::nachhallzeit_eyring(1000, waende);
     const double soll = eyring / (1 - 0.34 / 2 * exponent);
     pruefung::nahe(fall.nachhallzeit_s(0) / soll, 1, 0.03, "Diffuser Wuerfel: Nachhallzeit");
     const double mit_luft = 1 / (1 / soll + 0.02 * kC / 60);

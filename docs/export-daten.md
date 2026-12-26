@@ -50,7 +50,7 @@ Abtastrate der Rechnung). Zeichen, die in Dateinamen nicht erlaubt sind, werden 
 ## Impulsantworten als SOFA
 
 Alle Plätze in einer Datei, mit Orten und absolutem Schalldruck, für Forschung und Programme, die
-SOFA (AES69) lesen. Benötigt sofar: `pip install "raumakustik[sofa]"`. Zum Anhören und für einfache
+SOFA (AES69) lesen. Benötigt sofar: `pip install "akufora[sofa]"`. Zum Anhören und für einfache
 Messprogramme ist WAV der bessere Weg.
 
 | Feld | Inhalt |

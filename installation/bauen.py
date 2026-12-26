@@ -21,7 +21,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 WURZEL = HIER.parent
 NUR_BAU = {"altgraph", "pefile", "pip", "pyinstaller", "pyinstaller-hooks-contrib",
-           "pywin32-ctypes", "raumakustik", "setuptools"}  # fmt: skip
+           "pywin32-ctypes", "akufora", "setuptools"}  # fmt: skip
 LIZENZNAMEN = ("licen", "copying", "notice", "copyright", "authors")
 
 
@@ -86,7 +86,7 @@ def laufzeit() -> list[Path]:
 def pruefe(programm: Path, ordner: Path):
     """Selbsttest des fertigen Programms, ohne Zugriff auf Python und Benutzerdaten hier."""
     umgebung = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRT"))}
-    umgebung |= {"RAUMAKUSTIK_BENUTZERDATEN": str(ordner / "benutzer")}
+    umgebung |= {"AKUFORA_BENUTZERDATEN": str(ordner / "benutzer")}
     if sys.platform == "win32":
         umgebung["PATH"] = rf"{os.environ['SystemRoot']}\System32"
     bericht = ordner / "selbsttest.txt"
@@ -102,9 +102,9 @@ def baue_msi(wix: Path, programm: Path, fassung: str, ziel: Path):
     erweiterung = "WixToolset.UI.wixext/5.0.2"
     fuehre_aus(wix, "extension", "add", erweiterung, cwd=ziel.parent)
     fuehre_aus(
-        wix, "build", HIER / "windows/raumakustik.wxs", "-arch", "x64", "-culture", "de-DE",
+        wix, "build", HIER / "windows/akufora.wxs", "-arch", "x64", "-culture", "de-DE",
         "-ext", "WixToolset.UI.wixext", "-d", f"Fassung={fassung}", "-d", f"Programm={programm}",
-        "-d", f"Symbol={HIER / 'raumakustik.ico'}", "-pdbtype", "none", "-o", ziel, cwd=ziel.parent,
+        "-d", f"Symbol={HIER / 'akufora.ico'}", "-pdbtype", "none", "-o", ziel, cwd=ziel.parent,
     )  # fmt: skip
 
 
@@ -113,20 +113,20 @@ def main():
     leser.add_argument("ziel", type=Path)
     leser.add_argument("--wix", type=Path, help="wix.exe, Version 5.0.2; ohne Angabe kein MSI")
     wahl = leser.parse_args()
-    if not list((WURZEL / "python/src/raumakustik").glob("_kern*")):
+    if not list((WURZEL / "python/src/akufora").glob("_kern*")):
         raise SystemExit("Der Rechenkern fehlt, erst bauen: docs/rechenkern.md")
-    fassung = metadata.version("raumakustik")
+    fassung = metadata.version("akufora")
     ziel = wahl.ziel.resolve()
     ziel.mkdir(parents=True, exist_ok=True)
     umgebung = dict(os.environ)
     if sys.platform == "win32":
-        umgebung["RAUMAKUSTIK_LAUFZEIT"] = os.pathsep.join(map(str, laufzeit()))
+        umgebung["AKUFORA_LAUFZEIT"] = os.pathsep.join(map(str, laufzeit()))
     fuehre_aus(
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--log-level", "WARN",
-        "--distpath", ziel, "--workpath", ziel / "zwischenstand", HIER / "raumakustik.spec",
+        "--distpath", ziel, "--workpath", ziel / "zwischenstand", HIER / "akufora.spec",
         env=umgebung,
     )  # fmt: skip
-    ordner = ziel / "Raumakustik"
+    ordner = ziel / "Akufora"
     lege_lizenzen_an(ordner / "Lizenzen")
     shutil.copyfile(WURZEL / "LICENSE", ordner / "LICENSE.txt")
     stand = subprocess.run(
@@ -136,13 +136,13 @@ def main():
         print("Achtung: nicht committete Aenderungen, der beigelegte Quelltext weicht ab")
     fuehre_aus("git", "archive", "--format=zip", "-o", ordner / "Quelltext.zip", "HEAD", cwd=WURZEL)
     system = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
-    name = f"Raumakustik-{fassung}-{system}"
-    programm = ordner / ("Raumakustik.exe" if sys.platform == "win32" else "Raumakustik")
+    name = f"Akufora-{fassung}-{system}"
+    programm = ordner / ("Akufora.exe" if sys.platform == "win32" else "Akufora")
     beginn = time.monotonic()
     with tempfile.TemporaryDirectory() as test, ThreadPoolExecutor() as nebenher:
         arbeiten = [
             nebenher.submit(pruefe, programm, Path(test)),
-            nebenher.submit(shutil.make_archive, ziel / name, "zip", ziel, "Raumakustik"),
+            nebenher.submit(shutil.make_archive, ziel / name, "zip", ziel, "Akufora"),
         ]
         if wahl.wix:
             msi = ziel / f"{name}.msi"

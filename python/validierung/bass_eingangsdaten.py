@@ -23,12 +23,12 @@ import numpy as np
 from bras_wand import DECKE
 from fdtd_aufwand import saal
 
-from raumakustik.baender import exakte_mittenfrequenzen
-from raumakustik.fdtd import wellenantwort
-from raumakustik.geometrie import Material, Raum, Schwinger
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.baender import exakte_mittenfrequenzen
+from akufora.fdtd import wellenantwort
+from akufora.geometrie import Material, Raum, Schwinger
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.messung import kurve_aus_impulsantworten
 
 PUNKTE_JE_WELLENLAENGE = 12.0  # bei der hoechsten Frequenz
 MIKROFON_M = (0.1, 0.25)  # Versatz der Mikrofone, je Achse in beide Richtungen
@@ -151,7 +151,7 @@ def gegen_messung(name: str, alle: dict, baender):
 def main():
     name = sys.argv[1] if len(sys.argv) > 1 else "saal"
     if name == "CR2" and bras.datenordner() is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     raum, _, punkte, _, baender, _ = grundfall(name)
     namen = list(faelle(name))
     with ProcessPoolExecutor(8) as pool:

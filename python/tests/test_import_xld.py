@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from raumakustik import (
+from akufora import (
     Glocke,
     LineArray,
     Projekt,
@@ -23,7 +23,7 @@ from raumakustik import (
 )
 
 # https://www.afmg.eu/sites/default/files/2024-09/Example%20files.zip
-THEATER = Path(os.environ.get("RAUMAKUSTIK_DATEN", "fehlt")) / "xld/Theater.xld"
+THEATER = Path(os.environ.get("AKUFORA_DATEN", "fehlt")) / "xld/Theater.xld"
 KOPF = '; Kommentar\n"FileType","Loudspeakers"\n"Format",4.1\n"LengthUnit","m"\n;\n'
 FLACH = ",".join(["-12"] * 21)
 

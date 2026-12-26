@@ -13,11 +13,11 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
 
 from PySide6.QtWidgets import QApplication, QLabel  # noqa: E402
 
-from raumakustik import Projekt, Publikumsflaeche, Quelle  # noqa: E402
-from raumakustik.oberflaeche import bearbeiten, fenster  # noqa: E402
-from raumakustik.oberflaeche.beispiel import beispielprojekt  # noqa: E402
-from raumakustik.oberflaeche.karte import flaechenwerte  # noqa: E402
-from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
+from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.karte import flaechenwerte  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 

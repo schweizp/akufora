@@ -1,7 +1,7 @@
 # Raummodelle importieren
 
 ```python
-from raumakustik import Material, lade_obj
+from akufora import Material, lade_obj
 
 raum = lade_obj("saal.obj", {"Putz": Material("Putz", 0.03), "Boden": Material("Boden", 0.1)})
 print(raum.pruefe())  # leere Liste: Hülle ist geschlossen
@@ -17,7 +17,7 @@ pip install -e "./python[skp]"
 ```
 
 ```python
-from raumakustik import lade_skp
+from akufora import lade_skp
 
 raum = lade_skp("saal.skp", {"Putz": Material("Putz", 0.03), "Boden": Material("Boden", 0.1)})
 ```
@@ -38,7 +38,7 @@ pip install -e "./python[ifc]"
 ```
 
 ```python
-from raumakustik import Material, ifc_materialien, ifc_raeume, lade_ifc
+from akufora import Material, ifc_materialien, ifc_raeume, lade_ifc
 
 for r in ifc_raeume("theater.ifc"):          # der größte Raum zuerst
     print(r.name, r.kennung, round(r.volumen_m3))
@@ -90,12 +90,12 @@ stimmen bis auf eine Ausnahme auf 0,01 % mit den Angaben von Revit überein, bei
 fehlen 1,4 %. Mit Einbauten sind 287 Räume geschlossen, bei dreien (zwei Treppenhäuser, eine Halle)
 meldet `Raum.pruefe` je drei offene Kanten. Ein echter Saal und Dateien aus ArchiCAD oder in IFC 4
 fehlen noch. Für den Test das Modell `Duplex_A` nach `ifc/Duplex_A.ifc` im Ordner von
-`RAUMAKUSTIK_DATEN` legen.
+`AKUFORA_DATEN` legen.
 
 ## glTF-Dateien (.glb, .gltf)
 
 ```python
-from raumakustik import lade_gltf
+from akufora import lade_gltf
 
 raum = lade_gltf("saal.glb", {"Putz": Material("Putz", 0.03), "": Material("ohne", 0.1)}, ohne=["Stühle"])
 ```
@@ -117,7 +117,7 @@ pip install -e "./python[dxf]"
 ```
 
 ```python
-from raumakustik import lade_dxf
+from akufora import lade_dxf
 
 raum = lade_dxf("saal.dxf", {"WAENDE": Material("Putz", 0.03), "BODEN": Material("Parkett", 0.07)})
 ```
@@ -139,7 +139,7 @@ Die meisten CAD-Pläne sind zweidimensional. Geschlossene Linienzüge daraus pas
 [Baukasten](baukasten.md):
 
 ```python
-from raumakustik import Saal, dxf_grundrisse
+from akufora import Saal, dxf_grundrisse
 
 plaene = dxf_grundrisse("grundriss.dxf")     # {"SAAL": [Ecken, …], "STUETZEN": [Ecken, …]} in Metern
 saal = Saal(plaene["SAAL"][0], 6, boden=parkett, waende=putz, decke=decke)

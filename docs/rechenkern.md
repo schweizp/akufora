@@ -1,7 +1,7 @@
 # Rechenkern in C++
 
 Der Kern in `cpp/` übernimmt Schritt für Schritt die Rechnungen des Python-Prototyps. Die Python-Schnittstelle
-bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `raumakustik` von selbst, sonst rechnet Python.
+bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `akufora` von selbst, sonst rechnet Python.
 
 | Teil | im Kern | Bemerkung |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `raumakustik` von selbst
 ## Bauen
 
 Compiler, CMake und Ninja wie im [README](../README.md) beschrieben, dazu die Umgebung `.venv` mit dem Paket
-`raumakustik`. Beim ersten Mal lädt CMake Embree, oneTBB und pybind11 als offizielle Pakete (rund 100 MB, entpackt
+`akufora`. Beim ersten Mal lädt CMake Embree, oneTBB und pybind11 als offizielle Pakete (rund 100 MB, entpackt
 rund 400 MB in `build/_pakete`) und prüft ihre Prüfsummen.
 
 ```
@@ -35,15 +35,15 @@ Stand der Prüfung:
 | macOS (Apple Silicon und Intel) | nur übersetzt, nicht ausgeführt | nur übersetzt, nicht ausgeführt |
 
 - **Apple Silicon:** Das oneTBB-Paket für macOS enthält nur Programme für Intel. CMake baut oneTBB dort aus dem
-  Quelltext. Auf anderen Systemen geht das mit `-DRAUMAKUSTIK_TBB_QUELLTEXT=ON`.
+  Quelltext. Auf anderen Systemen geht das mit `-DAKUFORA_TBB_QUELLTEXT=ON`.
 - **CI:** `.github/workflows` baut und testet auf allen drei Systemen. Sie ist noch nie gelaufen, weil das
   Repository noch nicht auf GitHub liegt.
 
-Das Modul `_kern` landet mit seinen Bibliotheken in `python/src/raumakustik/` und wird nicht eingecheckt.
+Das Modul `_kern` landet mit seinen Bibliotheken in `python/src/akufora/` und wird nicht eingecheckt.
 Nach einem Wechsel der Python-Version muss es neu gebaut werden.
 
-- `RAUMAKUSTIK_KERN=python` schaltet den Kern ab, zum Beispiel zum Vergleichen.
-- `RAUMAKUSTIK_KERN=cpp` verlangt ihn: Fehlt er, gibt es eine Fehlermeldung statt der langsamen Rechnung.
+- `AKUFORA_KERN=python` schaltet den Kern ab, zum Beispiel zum Vergleichen.
+- `AKUFORA_KERN=cpp` verlangt ihn: Fehlt er, gibt es eine Fehlermeldung statt der langsamen Rechnung.
 
 ## Genauigkeit
 

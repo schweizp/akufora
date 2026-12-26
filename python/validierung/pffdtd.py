@@ -3,7 +3,7 @@
 
 Aufruf: python validierung/pffdtd.py [quader|gedreht|cr2]
 
-PFFDTD liegt in RAUMAKUSTIK_DATEN/vergleich/pffdtd: der Quelltext in `quelle`, eine eigene
+PFFDTD liegt in AKUFORA_DATEN/vergleich/pffdtd: der Quelltext in `quelle`, eine eigene
 Python-Umgebung mit numba, h5py, scipy, matplotlib, psutil, tqdm, resampy und memory_profiler in
 `venv`. Beide Programme bekommen Dreiecke derselben Flaechen, dieselbe Wandadmittanz, dieselbe
 Schallgeschwindigkeit und denselben Puls. PFFDTD bildet schraege Flaechen als Treppen mit
@@ -25,18 +25,18 @@ import gitterstreuung
 import h5py
 import numpy as np
 
-from raumakustik.baender import exakte_mittenfrequenzen
-from raumakustik.export_gltf import dreiecke
-from raumakustik.fdtd import GUETE, WellenAntwort, wandadmittanz, wellenantwort
-from raumakustik.geometrie import Material, Raum, extrusion, quader
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.messung import kurve_aus_impulsantworten
+from akufora.baender import exakte_mittenfrequenzen
+from akufora.export_gltf import dreiecke
+from akufora.fdtd import GUETE, WellenAntwort, wandadmittanz, wellenantwort
+from akufora.geometrie import Material, Raum, extrusion, quader
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.messung import kurve_aus_impulsantworten
 
 
 def ordner() -> Path | None:
     """Ordner mit PFFDTD und seiner Umgebung oder None, wenn etwas fehlt."""
-    wurzel = os.environ.get("RAUMAKUSTIK_DATEN")
+    wurzel = os.environ.get("AKUFORA_DATEN")
     if not wurzel:
         return None
     pfad = Path(wurzel) / "vergleich" / "pffdtd"
@@ -65,7 +65,7 @@ def wellenantwort_pffdtd(
     f_max_hz: float = 250.0, luft: Luft | None = None, kerne: int = 8,
     alle_seiten: bool = False,
 ) -> WellenAntwort:  # fmt: skip
-    """Wie `raumakustik.fdtd.wellenantwort`, gerechnet von PFFDTD.
+    """Wie `akufora.fdtd.wellenantwort`, gerechnet von PFFDTD.
 
     alle_seiten: In Zellen an Kanten und Ecken zaehlt PFFDTD nur eine der Waende als absorbierend.
         True zaehlt alle; das ist nur bei achsparallelen Waenden richtig.
@@ -185,7 +185,7 @@ def vergleich_cr2(satz: str = "fitted", aufloesungen=(13.0, 14.5)):
     """Seminarraum CR2, 50 bis 250 Hz: Messung, unsere FDTD und PFFDTD an 10 Positionen."""
     daten, szene = bras.datenordner(), bras.CR2
     if daten is None:
-        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (RAUMAKUSTIK_DATEN)")
+        sys.exit("BRAS-Daten fehlen, siehe Kopf von bras.py (AKUFORA_DATEN)")
     raum = bras.raum(daten, szene, satz)
     baender, mitten = list(bras_bass.BAENDER), exakte_mittenfrequenzen()
     c = szene.luft.schallgeschwindigkeit_m_s
@@ -231,7 +231,7 @@ def vergleich_cr2(satz: str = "fitted", aufloesungen=(13.0, 14.5)):
 
 def main():
     if ordner() is None:
-        sys.exit("PFFDTD fehlt, siehe Kopf dieser Datei (RAUMAKUSTIK_DATEN)")
+        sys.exit("PFFDTD fehlt, siehe Kopf dieser Datei (AKUFORA_DATEN)")
     faelle = {"quader": vergleich_quader, "gedreht": vergleich_gedreht, "cr2": vergleich_cr2}
     for name in sys.argv[1:] or faelle:
         faelle[name]()

@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 
-from raumakustik import Material, lade_skp, quader
+from akufora import Material, lade_skp, quader
 
 openskp = pytest.importorskip("openskp")
 
@@ -97,5 +97,5 @@ def test_fehlerfaelle(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="kaputt.skp ist nicht lesbar"):
         lade_skp(tmp_path / "kaputt.skp", {})
     monkeypatch.setitem(sys.modules, "openskp", None)
-    with pytest.raises(ImportError, match=r"raumakustik\[skp\]"):
+    with pytest.raises(ImportError, match=r"akufora\[skp\]"):
         lade_skp(tmp_path / "kaputt.skp", {})

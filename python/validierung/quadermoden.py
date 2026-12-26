@@ -13,15 +13,15 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
-from raumakustik.baender import TERZ_MITTENFREQUENZEN
-from raumakustik.direktschall import Quelle
-from raumakustik.fdtd import admittanz_aus_absorption, wellenantwort
-from raumakustik.geometrie import Material, quader
-from raumakustik.impulsantwort import Impulsantwort
-from raumakustik.kennwerte import kennwerte
-from raumakustik.luft import Luft
-from raumakustik.raytracing import energie_zeit_kurve
-from raumakustik.statistik import SABINE_KONSTANTE
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.direktschall import Quelle
+from akufora.fdtd import admittanz_aus_absorption, wellenantwort
+from akufora.geometrie import Material, quader
+from akufora.impulsantwort import Impulsantwort
+from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
+from akufora.raytracing import energie_zeit_kurve
+from akufora.statistik import SABINE_KONSTANTE
 
 ABTASTRATE_HZ = 1000
 BAENDER = slice(2, 11)  # 31,5 bis 200 Hz
