@@ -1,4 +1,4 @@
-# Pflichtenheft: Raumakustik-Simulation für Veranstaltungssäle
+# Pflichtenheft: Akufora – Raumakustik-Simulation für Veranstaltungssäle
 
 Stand: 26.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
 
@@ -30,7 +30,7 @@ Stand: 26.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2D
 
 ## Zielsetzung und Abgrenzung
 
-Die Applikation berechnet, wie Lautsprecher in einem gegebenen Veranstaltungssaal klingen: Direktschallpegel, Reflexionen, Nachhall und Sprachverständlichkeit auf den Publikumsflächen. Sie soll Planung und Einmessung von Beschallungsanlagen in Sälen von etwa 200 bis 20.000 m³ unterstützen; der größte derzeit betreute Saal hat rund 12.000 m³, der Rest ist Reserve.
+Die Applikation **Akufora** berechnet, wie Lautsprecher in einem gegebenen Veranstaltungssaal klingen: Direktschallpegel, Reflexionen, Nachhall und Sprachverständlichkeit auf den Publikumsflächen. Sie soll Planung und Einmessung von Beschallungsanlagen in Sälen von etwa 200 bis 20.000 m³ unterstützen; der größte derzeit betreute Saal hat rund 12.000 m³, der Rest ist Reserve.
 
 **Im Umfang (Vorschlag):**
 
@@ -377,7 +377,7 @@ Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Obe
 
 Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validierung stützt sich auf veröffentlichte Messdaten.
 
-- **Ablage:** Große Datensätze werden nicht eingecheckt, sondern per Download-Skript in einen lokalen Datenordner geladen (`$RAUMAKUSTIK_DATEN/referenzdaten/`). Kleine Auszüge unter CC BY, CC BY-SA oder MIT dürfen mit Quellenangabe ins Repository. Daten mit Lizenz „nicht kommerziell“ und Herstellerdaten bleiben ausschließlich lokal.
+- **Ablage:** Große Datensätze werden nicht eingecheckt, sondern per Download-Skript in einen lokalen Datenordner geladen (`$AKUFORA_DATEN/referenzdaten/`). Kleine Auszüge unter CC BY, CC BY-SA oder MIT dürfen mit Quellenangabe ins Repository. Daten mit Lizenz „nicht kommerziell“ und Herstellerdaten bleiben ausschließlich lokal.
 - **Tests:** Tests mit nur lokal verfügbaren Daten (Herstellerdaten, nicht-kommerzielle Datensätze) überspringen sich, wenn die Daten fehlen. Die automatischen Builds laufen nur mit Daten, die mitverteilt werden dürfen.
 - **Erfolgskriterium:** Abweichungen im Bereich der hörbaren Unterschiede (JND) bzw. im Streubereich des BRAS-Round-Robins, nicht exakte Gleichheit. Die Autoren von BRAS empfehlen die realen Räume wegen höherer Messunsicherheit nicht als direkte Referenz.
 - **Kalibrierte Materialien:** Bei BRAS und der Nikolauskapelle sind die Materialwerte an die Messung angepasst. Sie prüfen das Rechenverfahren, nicht die Materialvorhersage; ein Kennwert, auf den kalibriert wurde, ist keine unabhängige Prüfung.
