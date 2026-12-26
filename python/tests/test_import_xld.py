@@ -128,6 +128,7 @@ def test_fehlende_boxen(datei):
     pfad = datei(eintrag("A", modell="x"), eintrag("B", modell="y"))
     with pytest.raises(ValueError, match="angegeben fuer: x, y"):
         lade_xld(pfad, {})
+    assert list(lade_xld(pfad, {"x": None, "y": Quelle((0, 0, 0))})) == ["B"]
 
 
 @pytest.mark.parametrize(

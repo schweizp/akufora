@@ -105,15 +105,15 @@ def lies_xld(
 
 def lade_xld(
     pfad: str | Path,
-    boxen: Mapping[str, Lautsprecher | Quelle | LineArray],
+    boxen: Mapping[str, Lautsprecher | Quelle | LineArray | None],
     ursprung_m: Sequence[float] = (0.0, 0.0, 0.0),
     drehung_grad: float = 0.0,
 ) -> dict[str, Quelle | LineArray]:
     """Die Anlage als Quellen und Line-Arrays nach Namen.
 
     boxen: je Modell der Datei (siehe `lies_xld`) die Messdaten, eine Quelle als Vorlage oder ein
-        Line-Array als Vorlage. Ort und Ausrichtung kommen aus der Datei, Gain, Delay und Filter der
-        Vorlage gelten zusaetzlich.
+        Line-Array als Vorlage; None laesst das Modell aus. Ort und Ausrichtung kommen aus der
+        Datei, Gain, Delay und Filter der Vorlage gelten zusaetzlich.
     """
     eintraege = lies_xld(pfad, ursprung_m, drehung_grad)
     if fehlt := sorted({e.modell for e in eintraege} - set(boxen)):
@@ -121,6 +121,8 @@ def lade_xld(
     ergebnis: dict[str, Quelle | LineArray] = {}
     for e in eintraege:
         box = boxen[e.modell]
+        if box is None:
+            continue
         vorlage = box.quelle((0, 0, 0)) if isinstance(box, Lautsprecher) else box
         gain = max(e.pegel_db)
         eq = tuple(p - gain for p in e.pegel_db)

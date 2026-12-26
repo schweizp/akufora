@@ -110,6 +110,7 @@ Tabellen mit Herstellerdaten gehören nach `daten/hersteller/` und nicht ins Rep
 
 XLD überträgt die ganze Anlage: Ort, Ausrichtung, Delay, Gain und EQ jeder Box. Messdaten sind nicht
 enthalten, nur der Name des Modells. Die Daten der Boxen kommen deshalb aus einer SOFA- oder CSV-Datei.
+In der [Desktop-Oberfläche](oberflaeche.md#anlagen-aus-ease-focus-xld) führt ein Dialog durch den Import.
 
 ```python
 from raumakustik import lade_lautsprecher_csv, lade_sofa, lies_xld
@@ -123,7 +124,7 @@ projekt.zeichne_ansicht("anlage.png")                   # Lage und Ausrichtung p
 ```
 
 - `boxen` ordnet jedem Modellnamen Daten zu. Möglich ist auch eine Quelle als Vorlage, etwa
-  `Quelle((0, 0, 0))` für eine Kugel, oder ein `LineArray`.
+  `Quelle((0, 0, 0))` für eine Kugel, oder ein `LineArray`. `None` lässt das Modell aus.
 - **Lage im Raum:** `ursprung_m` ist der Punkt der Datei, der im Raummodell der Nullpunkt wird. Danach dreht
   `drehung_grad` die Anlage um diesen Punkt, von oben gesehen gegen den Uhrzeigersinn.
 - **Achsen:** 0° zeigt in der Datei nach −y, 90° nach +x. So steht es im

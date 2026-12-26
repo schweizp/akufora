@@ -182,7 +182,7 @@ class Projekt:
     def importiere_xld(
         self,
         pfad: str | Path,
-        boxen: Mapping[str, Lautsprecher | Quelle | LineArray],
+        boxen: Mapping[str, Lautsprecher | Quelle | LineArray | None],
         ersetzen: bool = False,
         **lage,
     ) -> list[str]:

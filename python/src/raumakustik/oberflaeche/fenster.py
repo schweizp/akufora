@@ -45,8 +45,11 @@ from raumakustik.geometrie import Raum
 from raumakustik.groessen import GROESSEN
 from raumakustik.gruppe import LineArray
 from raumakustik.import_ifc import ifc_raeume
+from raumakustik.import_xld import lies_xld
 from raumakustik.impulsantwort import Impulsantwort
+from raumakustik.lautsprecher import Lautsprecher
 from raumakustik.oberflaeche import ausgabe, bearbeiten
+from raumakustik.oberflaeche.anlagendialog import Anlagenangaben
 from raumakustik.oberflaeche.beispiel import beispielprojekt
 from raumakustik.oberflaeche.bilder import Bilder
 from raumakustik.oberflaeche.dialoge import (
@@ -161,6 +164,7 @@ class Fenster(QMainWindow):
             None,
             ("Raummodell &importieren …", None, self._importiere_modell),
             ("&Rechtecksaal anlegen …", None, self._lege_saal_an),
+            ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
             None,
             ("B&eenden", taste.Quit, self.close),
         )
@@ -961,22 +965,27 @@ class Fenster(QMainWindow):
             self.projekt.raum = bearbeiten.mit_streugrad(self.projekt.raum, schicht, streugrad)
 
     def _importiere_box(self, quelle: str):
+        if wahl := self._frage_boxdatei():
+            self.importiere_box(wahl[0], quelle, **wahl[1])
+
+    def _frage_boxdatei(self, name: str = "") -> tuple[str, dict] | None:
+        """Messdatei mit Name und Hersteller; name ist der Vorschlag."""
         pfad, _ = QFileDialog.getOpenFileName(
             self, "Lautsprecherdaten importieren", "", "Lautsprecher (*.sofa *.csv *.h5)"
         )
         if not pfad:
-            return
+            return None
         dialog = Boxangaben(Path(pfad).name, self)
+        dialog.name.setText(name)
         if not dialog.exec():
-            return
-        angaben = {
+            return None
+        return pfad, {
             "name": dialog.name.text().strip() or None,
             "hersteller": dialog.hersteller.text().strip() or None,
         }
-        self.importiere_box(pfad, quelle, **angaben)
 
-    def importiere_box(self, pfad: str | Path, quelle: str, **angaben):
-        """Messdaten in die Benutzerdatenbank und zugleich in eine Quelle oder Gruppe."""
+    def _lies_box(self, pfad: str | Path, **angaben) -> tuple[str, Lautsprecher] | None:
+        """Messdaten in die Benutzerdatenbank; Kennung und Lautsprecher, None nach einem Fehler."""
         datenbank = Benutzerdatenbank()
         try:
             with warnings.catch_warnings(record=True) as hinweise:
@@ -985,15 +994,62 @@ class Fenster(QMainWindow):
             box = datenbank.lade_lautsprecher(kennung)
         except Exception as fehler:
             self._melde(f"Der Lautsprecher lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
+            return None
+        if hinweise:
+            texte = [str(h.message) for h in hinweise]
+            self._melde("Der Lautsprecher ist importiert. Hinweise dazu:\n\n" + _kurz(texte))
+        return kennung, box
+
+    def importiere_box(self, pfad: str | Path, quelle: str, **angaben):
+        """Messdaten in die Benutzerdatenbank und zugleich in eine Quelle oder Gruppe."""
+        if (gelesen := self._lies_box(pfad, **angaben)) is None:
             return
         with self._aenderung():
             feld = self.projekt.gruppen
             if quelle in self.projekt.quellen:
                 feld = self.projekt.quellen
-            feld[quelle] = bearbeiten.mit_box(feld[quelle], box)
-        if hinweise:
+            feld[quelle] = bearbeiten.mit_box(feld[quelle], gelesen[1])
+
+    def _importiere_anlage(self):
+        pfad, _ = QFileDialog.getOpenFileName(
+            self, "Anlage importieren", "", "Anlage aus EASE Focus (*.xld)"
+        )
+        if pfad:
+            self.importiere_anlage(pfad)
+
+    def importiere_anlage(self, pfad: str | Path):
+        """Lautsprecher einer XLD-Datei zusaetzlich zu den vorhandenen."""
+
+        def lies(**lage):
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # einmal gemeldet genuegt
+                return lies_xld(pfad, **lage)
+
+        def hole_box(modell: str) -> str | None:
+            wahl = self._frage_boxdatei(modell)
+            gelesen = self._lies_box(wahl[0], **wahl[1]) if wahl else None
+            return gelesen and gelesen[0]
+
+        try:
+            with warnings.catch_warnings(record=True) as hinweise:
+                warnings.simplefilter("always")
+                lies_xld(pfad)
+        except (OSError, ValueError) as fehler:
+            self._melde(f"Die Anlage lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
+            return
+        dialog = Anlagenangaben(str(pfad), lies, self.projekt, hole_box, self)
+        if not dialog.exec():
+            return
+        namen = []
+        with self._aenderung(), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            boxen, ersetzen = dialog.boxen(), dialog.ersetzen.isChecked()
+            namen = self.projekt.importiere_xld(pfad, boxen, ersetzen, **dialog.angaben())
+        if namen:
+            self.statusBar().showMessage(f"{len(namen)} Lautsprecher importiert", 5000)
+        if namen and hinweise:
             texte = [str(h.message) for h in hinweise]
-            self._melde("Der Lautsprecher ist importiert. Hinweise dazu:\n\n" + _kurz(texte))
+            self._melde("Die Anlage ist importiert. Hinweise dazu:\n\n" + _kurz(texte))
 
     # Ergebnisse
 

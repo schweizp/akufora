@@ -42,6 +42,27 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays. Was die Rechnung leistet und was
 nicht, steht unter [Line-Arrays](line-arrays.md). Lasten und Statik prüft das Programm nicht.
 
+## Anlagen aus EASE Focus (XLD)
+
+*Datei → Anlage aus EASE Focus importieren (XLD)* übernimmt Ort, Ausrichtung, Delay, Gain und EQ aller
+Lautsprecher einer Datei. Was schon im Projekt steht, bleibt. Der ganze Import lässt sich mit einem Schritt
+rückgängig machen.
+
+1. **Messdaten je Modell:** XLD enthält keine, nur den Namen des Modells. Heißt ein eigener Lautsprecher genauso,
+   ist er schon gewählt. Sonst über *Datei …* eine SOFA- oder CSV-Datei angeben, ein einfaches Muster nehmen oder
+   das Modell mit *nicht importieren* auslassen.
+2. **Maximalpegel:** Gain und EQ in der Datei gelten relativ zum Maximalpegel der Box. Bei einfachen Mustern gehört
+   er in das Feld *Maximalpegel in 1 m*, die Vorgabe von 94 dB ist nur ein Platzhalter. Messdaten bringen ihren
+   Pegel mit; er ist nicht immer der Maximalpegel.
+3. **Line-Arrays:** Die Datei nennt nur einen Eintrag je Array. Zahl und Höhe der Elemente im Dialog eintragen, die
+   Winkel danach in den Eigenschaften. Steht ein passendes Array schon im Projekt, übernimmt *wie „…“* seinen Aufbau
+   samt Winkeln.
+4. **Lage:** Angeben, welcher Punkt der Datei der Nullpunkt des Raums wird und wie die Anlage gedreht ist. Darunter
+   steht laufend, wie weit Anlage und Raum reichen und welche Lautsprecher außerhalb liegen.
+
+Achsen, Bezugspunkte und Grenzen des Formats stehen in
+[Lautsprecherdaten importieren](import-lautsprecher.md#xld-anlagen-aus-ease-focus).
+
 ## Varianten vergleichen
 
 Eine Variante ist ein zweiter Stand desselben Projekts, etwa mit Vorhang, anderer Bestuhlung oder anderen
@@ -99,8 +120,8 @@ und Stufen lassen sich bisher nur über [Python](diagramme.md) einstellen.
 
 ## Was noch fehlt
 
-Anlagen aus XLD lassen sich bisher nur über [Python](projektdatei.md) importieren. Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
-öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
+Farben und Stufen der Karten lassen sich nur über [Python](diagramme.md) einstellen. Die Projektdatei ist
+dieselbe: In Python vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
 ## Aufbau
@@ -111,7 +132,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

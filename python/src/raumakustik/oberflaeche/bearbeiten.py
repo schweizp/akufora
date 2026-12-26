@@ -332,6 +332,43 @@ def sub_niere(box: Quelle, abstand_m: float, ort_m, luft: Luft) -> Gruppe:
     return Gruppe({"vorne": vorne, "hinten": hinten}, ort_m)
 
 
+# Anlagen aus XLD
+
+
+def passender_typ(modell: str, typen: Mapping[str, object]) -> str:
+    """Beschriftung der Messdaten, deren Name dem Modell entspricht, sonst die Kugel."""
+
+    def kern(text: str) -> str:
+        return "".join(z for z in text.casefold() if z.isalnum())
+
+    namen = [t for t in typen if t not in EINFACH]
+    if gesucht := kern(modell):
+        for text in namen:
+            if kern(text) == gesucht:
+                return text
+        for text in namen:  # davor der Hersteller, "4" darf aber nicht zu "x-14" passen
+            if text.casefold().endswith(f" {modell.casefold()}"):
+                return text
+    return next(iter(EINFACH))
+
+
+def xld_vorlage(typ, pegel_db: float, anzahl: int, hoehe_m: float) -> Quelle | LineArray | None:
+    """Vorlage fuer `lade_xld`; None, wenn das Modell ausgelassen wird.
+
+    typ: wie bei `mit_typ`, None oder ein Line-Array des Projekts. Von diesem gilt nur der Aufbau:
+        Gain, Delay und EQ des ganzen Arrays kommen aus der Datei.
+    pegel_db: Pegel in 1 m, nur fuer Boxen ohne Messdaten.
+    anzahl: mehr als 1 ergibt ein Line-Array ohne Winkel zwischen den Elementen.
+    """
+    if typ is None:
+        return None
+    if isinstance(typ, LineArray):
+        return replace(typ, verstaerkung_db=0.0, verzoegerung_s=0.0, filter=())
+    pegel = pegel_db if callable(typ) else 94.0
+    box = mit_typ(Quelle((0, 0, 0), pegel), typ)
+    return box if anzahl == 1 else LineArray(box, (0, 0, 0), hoehe_m, [0.0] * (anzahl - 1))
+
+
 class Verlauf:
     """Fruehere Staende eines Projekts zum Zuruecknehmen; Ergebnisse gehoeren nicht dazu."""
 
