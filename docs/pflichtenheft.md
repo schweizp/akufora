@@ -178,8 +178,8 @@ Die Materialdaten bestimmen die Genauigkeit stärker als der Algorithmus. Jedes 
 
 **Datenfelder je Material:**
 
-- Absorptionsgrad α je Oktavband 63 Hz–8 kHz (optional Terz), gemessen nach ISO 354
-- Streugrad s je Oktavband nach ISO 17497-1; fehlt er, Default nach Oberflächentyp (z. B. 0,05 glatt, 0,3–0,7 Publikum)
+- Absorptionsgrad α je Terzband, gemessen nach ISO 354; liegen nur Oktavwerte vor (meist 63 Hz–8 kHz), gilt jeder Wert für die drei Terzen seines Oktavbands, und die Herkunft wird als „aus Oktaven übertragen“ vermerkt
+- Streugrad s je Terzband nach ISO 17497-1 (Oktavwerte wie beim Absorptionsgrad übertragen); fehlt er, Default nach Oberflächentyp (z. B. 0,05 glatt, 0,3–0,7 Publikum)
 - Optional Einzahlwerte αw und Absorberklasse nach ISO 11654, nur zur Anzeige
 - Zustand: besetzt/unbesetzt (Publikum, Gestühl)
 - Herkunft: Quelle, Messnorm, Montageart (z. B. Wandabstand), Datum
@@ -244,10 +244,10 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Frequenz:** einzelnes Terzband, frei gewählter Bandbereich oder breitbandig, A- oder Z-bewertet.
 - **Auflösung:** Rasterweite in Stufen wählbar: 2 m, 1 m, 0,5 m, 0,25 m und 0,1 m als feinste Stufe. Grobe Stufen dienen als schnelle Vorschau beim Verschieben von Lautsprechern (dafür gilt die 1-s-Vorgabe), feine Stufen für Detailbereiche und den Report. Bei feinen Stufen rechnen Reflexionen und Nachhall entsprechend länger; der Fortschritt wird angezeigt.
 - **Farbskala:** automatisch skaliert (Vorgabe) oder fest, stufig (z. B. 3-dB-Stufen) oder stufenlos; Legende immer mit Einheit und Frequenzangabe.
-- **Autoskalierung:** Bereich und Stufenbreite richten sich nach den Werten der Karte, damit kleine wie große Unterschiede gleich gut erkennbar sind. Vorgabe sind höchstens 20 Farbstufen mit runden Grenzen, einstellbar bis 40. Unterschiede unterhalb der Rechengenauigkeit werden nicht aufgespreizt, einzelne Ausreißer dehnen die Skala nicht. Je Größe abschaltbar, z. B. für feste Grenzen beim Vergleich mehrerer Karten.
+- **Autoskalierung:** Bereich und Stufenbreite richten sich nach den Werten der Karte, damit kleine wie große Unterschiede gleich gut erkennbar sind. Vorgabe sind höchstens 20 Farbstufen mit runden Grenzen, einstellbar bis 40. Unterschiede unterhalb der Rechengenauigkeit werden nicht aufgespreizt, einzelne Ausreißer dehnen die Skala nicht: Werte außerhalb zeigt die Legende mit offenen Enden („< x“, „> y“), Minimum und Maximum in der Statistik bleiben die echten Werte. Karten derselben Größe, die nebeneinander oder im selben Report stehen, erhalten automatisch eine gemeinsame Skala. Je Größe abschaltbar, z. B. für feste Grenzen über mehrere Projekte hinweg.
 - **Farbschemata:** vordefinierte Skalen zur Auswahl, darunter kontrastreiche Regenbogenskalen (z. B. Jet, Turbo), die feine Pegelunterschiede gut trennen, und Skalen, die auch bei Farbsehschwäche lesbar sind (z. B. Viridis, Cividis). Eigene Skalen lassen sich definieren, als Farben an frei wählbaren Werten oder Stufen; sie werden je Benutzer gespeichert und im Projekt mitgespeichert, damit Reports gleich aussehen. Standard ist Turbo; in den Einstellungen lässt sich eine andere Standardskala wählen.
 - **Isolinien und Zielbereiche:** Isolinien zuschaltbar; Zielwerte markieren, z. B. Abdeckung innerhalb ±3 dB vom Ziel-SPL oder STI unter 0,5 schraffiert.
-- **Toleranzband:** ein Bereich um einen Zielwert wird einheitlich in einer wählbaren Farbe dargestellt, z. B. Ziel-SPL ±2 dB. Obere und untere Grenze sind getrennt einstellbar (z. B. −3/+1 dB). Werte außerhalb behalten die Farbskala oder werden wahlweise je in einer eigenen Farbe für „zu leise“ und „zu laut“ gezeigt. Das funktioniert für jeden Kennwert, die Legende zeigt das Band mit seinen Grenzen, und der Anteil der Fläche im Band erscheint in der Statistik.
+- **Toleranzband:** ein Bereich um einen Zielwert wird einheitlich in einer wählbaren Farbe dargestellt, z. B. Ziel-SPL ±2 dB. Obere und untere Grenze sind getrennt einstellbar (z. B. −3/+1 dB). Werte außerhalb behalten die Farbskala oder werden wahlweise je in einer eigenen Farbe für „zu leise“ und „zu laut“ gezeigt. Das funktioniert für jeden Kennwert, die Legende zeigt das Band mit seinen Grenzen, und der Anteil der Fläche im Band erscheint in der Statistik. Bei automatischer Skalierung werden die Grenzen des Bands zu Stufengrenzen.
 - **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm.
 - **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten.
 - **Varianten:** Differenz-Mapping zwischen zwei Varianten (z. B. mit und ohne Vorhang) mit eigener, symmetrischer Farbskala.
