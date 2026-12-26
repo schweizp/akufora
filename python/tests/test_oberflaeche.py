@@ -82,7 +82,7 @@ def test_rechnen_karte_und_tabelle(app, fenster, meldungen):
     soll = beispielprojekt()
     soll.berechne("a", "direktschall", flaeche="Parkett")
     np.testing.assert_array_equal(fenster.projekt.kartenwerte(name), soll.kartenwerte("a"))
-    assert "168 Plätze" in fenster.beschriftung.text() and fenster._legende.count() >= 2
+    assert "168 Plätze" in fenster.beschriftung.text() and fenster._legende.count() == 1
 
     waehle(fenster, "direktschall", "Hörplätze")
     fenster.rechne()

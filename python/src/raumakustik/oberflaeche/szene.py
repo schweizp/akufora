@@ -173,10 +173,15 @@ class Szene:
     def _schraffur(self, auswahl: np.ndarray) -> np.ndarray:
         """Diagonalen durch die gewaehlten Zellen, bei feinem Raster nur durch einen Teil."""
         ecken = self._zellen
-        u, v = ecken[0, 1] - ecken[0, 0], ecken[0, 3] - ecken[0, 0]
+        # Jede Zelle mit ihren eigenen Kanten: Die Karte kann mehrere Flaechen haben
         ab = ecken[:, 0] - ecken[0, 0]
-        diagonale = np.round(ab @ u / (u @ u)) - np.round(ab @ v / (v @ v))
-        abstand = max(1, round(SCHRAFFUR * self.groesse_m / np.linalg.norm(u)))
+        spalte, zeile = (
+            np.floor(np.sum(ab * k, axis=1) / np.sum(k * k, axis=1) + 0.5 + 1e-6)
+            for k in (ecken[:, 1] - ecken[:, 0], ecken[:, 3] - ecken[:, 0])
+        )
+        diagonale = spalte - zeile
+        laenge = np.linalg.norm(ecken[:, 1] - ecken[:, 0], axis=1)
+        abstand = np.maximum(1, np.round(SCHRAFFUR * self.groesse_m / laenge))
         return ecken[auswahl & (diagonale % abstand == 0)][:, [0, 2]]
 
     def _zeichne_auf_karte(self, strecken: np.ndarray, breite: float):
@@ -309,20 +314,22 @@ class Szene:
         if not len(self._zellen):
             return None
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
-        # Alle Zellen sind gleiche Rechtecke in einer Ebene
-        ecke, u, v = self._zellen[:, 0], *(self._zellen[0, [1, 3]] - self._zellen[0, 0])
+        ecke = self._zellen[:, 0]
+        u, v = self._zellen[:, 1] - ecke, self._zellen[:, 3] - ecke
         normale = np.cross(u, v)
-        steigung = richtung @ normale
-        if abs(steigung) < 1e-6 * np.linalg.norm(normale):  # Blick genau laengs der Ebene
+        steigung = normale @ richtung
+        # Blick genau laengs der Ebene trifft nichts
+        steigung[np.abs(steigung) < 1e-6 * np.linalg.norm(normale, axis=1)] = np.nan
+        weite = np.sum((ecke - ort) * normale, axis=1) / steigung
+        lage = ort + weite[:, None] * richtung - ecke
+        a, b = (np.sum(lage * k, axis=1) / np.sum(k * k, axis=1) for k in (u, v))
+        innen = (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1) & (weite > 0)
+        if not innen.any():
             return None
-        weite = (ecke[0] - ort) @ normale / steigung
+        nr = int(np.argmin(np.where(innen, weite, np.inf)))  # die vorderste Flaeche
         _, wand = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
-        if not 0 < weite <= (np.inf if wand is None else (wand - ort) @ richtung + 1e-6):
-            return None
-        lage = ort + weite * richtung - ecke
-        a, b = lage @ u / (u @ u), lage @ v / (v @ v)
-        innen = (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1)
-        return int(np.argmax(innen)) if innen.any() else None
+        verdeckt = wand is not None and weite[nr] > (wand - ort) @ richtung + 1e-6
+        return None if verdeckt else nr
 
     def zieh_ort(
         self, ort_m, x: float, y: float, seitenverhaeltnis: float, senkrecht: bool

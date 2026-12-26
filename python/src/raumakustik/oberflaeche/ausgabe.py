@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import NamedTuple
 
 from raumakustik.impulsantwort import Impulsantwort
-from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich
+from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich, zugehoerige
 from raumakustik.projekt import Projekt
 from raumakustik.texte import zahlentext
 
@@ -133,7 +133,8 @@ def zeichne(
         if art == "karte":
             projekt.zeichne_karte(ergebnis, ziel, groesse=groesse, band_hz=band_hz)
         elif art == "ansicht":
-            projekt.zeichne_ansicht(ziel, ergebnis, groesse=groesse, band_hz=band_hz)
+            namen = zugehoerige(projekt, ergebnis)
+            projekt.zeichne_ansicht(ziel, namen, groesse=groesse, band_hz=band_hz)
         elif art == "vergleich":
             andere = vergleichbare(projekt, ergebnis, staende)
             erster, *weitere = [p for p in staende if p is projekt or p in andere]

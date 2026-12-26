@@ -149,8 +149,9 @@ def zeichne_vergleich(
     `Projekt.zeichne_karte`, gilt fuer alle Karten.
     spalten: Karten nebeneinander, ohne Angabe hoechstens 2. tabelle: Mittel der Kennwerte je
     Variante unter den Karten, mit dem Unterschied zur ersten.
-    stellen, isolinien, ziel und farben (einheit, stufe, grenzen, stufenlos, toleranzband): wie bei
-    `karte.zeichne_karte`. Ohne Angabe gelten Isolinien und Ziel aus der Darstellung des ersten.
+    stellen, isolinien, ziel und farben (einheit, stufe, grenzen, stufenlos, toleranzband,
+    automatisch, stufenzahl): wie bei `karte.zeichne_karte`. Ohne Angabe gelten
+    Isolinien und Ziel aus der Darstellung des ersten.
     """
     try:
         from matplotlib.figure import Figure

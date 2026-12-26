@@ -6,6 +6,7 @@ zum Starten als der Direktschall zum Rechnen.
 """
 
 import time
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import date
 
@@ -43,6 +44,10 @@ class Direktschalllauf:
         return len(self._punkte)
 
     @property
+    def fertig(self) -> bool:
+        return self._fertig == self.platzzahl
+
+    @property
     def je_platz_s(self) -> float:
         """Gemessene Rechenzeit je Platz; 0 vor dem ersten Abschnitt."""
         return self._dauer_s / self._fertig if self._fertig else 0.0
@@ -57,7 +62,7 @@ class Direktschalllauf:
             if time.perf_counter() - beginn > frist_s:
                 break
         self._dauer_s += time.perf_counter() - beginn
-        return self._fertig == self.platzzahl
+        return self.fertig
 
     def lege_ab(self):
         """Legt das fertige Ergebnis im Projekt ab, wie `Projekt.berechne`."""
@@ -71,22 +76,26 @@ class Direktschalllauf:
         )
 
 
-def vorschau(projekt: Projekt, name: str, vorlage: Ergebnis, vielfaches: int) -> Projekt:
-    """Kopie des Projekts, die nur dieses Ergebnis in einem groeberen Raster enthaelt."""
+def vorschau(projekt: Projekt, vorlagen: Mapping[str, Ergebnis], vielfaches: int) -> Projekt:
+    """Kopie des Projekts, die nur diese Ergebnisse in einem groeberen Raster enthaelt."""
     grob = replace(projekt, ergebnisse={}, varianten=[])
-    if vorlage.schnitt:
-        orte, ort = dict(projekt.schnitte), vorlage.schnitt
-        grob.schnitte = orte
-    else:
-        orte, ort = dict(projekt.publikum), vorlage.flaeche
-        grob.publikum = orte
+    grob.schnitte, grob.publikum = dict(projekt.schnitte), dict(projekt.publikum)
+    if not any(v.schnitt for v in vorlagen.values()):
         grob.raum = None  # spart die Pruefsumme ueber alle Raumflaechen
+    for name, vorlage in vorlagen.items():
+        _rechne_grob(grob, name, vorlage, vielfaches)
+    return grob
+
+
+def _rechne_grob(grob: Projekt, name: str, vorlage: Ergebnis, vielfaches: int):
+    orte = grob.schnitte if vorlage.schnitt else grob.publikum
+    ort = vorlage.schnitt or vorlage.flaeche
     fein = orte[ort]
     while True:
         try:
             orte[ort] = replace(fein, raster_m=fein.raster_m * vielfaches)
             grob.berechne(name, VERFAHREN, vorlage.flaeche or None, vorlage.schnitt or None)
-            return grob
+            return
         except ValueError:  # so grob, dass keine Zellmitte mehr in der Flaeche liegt
             if vielfaches == 1:
                 raise

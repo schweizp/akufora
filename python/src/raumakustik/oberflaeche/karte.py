@@ -6,9 +6,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from raumakustik.darstellung import MAX_FESTE_STUFEN
 from raumakustik.farbskala import differenzskala
 from raumakustik.groessen import GROESSEN, Frequenzwahl
 from raumakustik.karte import (
+    MAX_ISOLINIEN,
+    MAX_STUFEN,
     Einfaerbung,
     _dezimal,
     _grenzen,
@@ -16,6 +19,8 @@ from raumakustik.karte import (
     _unterschied,
     _zieltext,
     isolinien_m,
+    passende_stufe,
+    runde_grenzen,
 )
 from raumakustik.oberflaeche.bearbeiten import ortstext
 from raumakustik.projekt import Projekt
@@ -31,6 +36,7 @@ SPALTEN = {"pegel": 1, "t30": 2, "edt": 2, "c50": 1, "c80": 1, "d50": 2, "sti": 
 class Karte:
     """zellen_m (P, 4, 3) und farben (P, 3); stufen: (Farbe, Text) von oben nach unten.
 
+    einfarbig: so viele der letzten stufen gehoeren zum Toleranzband.
     anteile: zu jeder Stufe der Anteil der Plaetze (0..1), der ihre Farbe hat.
     verfehlt (P,): Plaetze ausserhalb des Zielbereichs, None ohne einen.
     linien: Isolinien als (Text, Strecken (K, 2, 3)).
@@ -48,6 +54,7 @@ class Karte:
     wertetext: Callable[[float], str]
     verfehlt: np.ndarray | None
     linien: list[tuple[str, np.ndarray]]
+    einfarbig: int
 
     def ablesung(self, nr: int) -> str:
         """Wert und Ort eines Platzes, in zwei Zeilen."""
@@ -80,6 +87,22 @@ def pruefe_vergleich(projekt: Projekt, gegen: Projekt, ergebnis: str, gleiche_pl
         raise ValueError(f"„{gegen.name}“ hat andere Plätze, deshalb gibt es keinen Unterschied.")
 
 
+def zugehoerige(projekt: Projekt, ergebnis: str, auch_veraltete: bool = False) -> list[str]:
+    """Dieses Ergebnis und die gleich gerechneten auf den uebrigen Publikumsflaechen."""
+
+    def art(e):  # der Empfangsradius richtet sich nach dem Abstand der Plaetze zur Wand
+        return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
+
+    e = projekt.ergebnisse[ergebnis]
+    namen, flaechen = [ergebnis], {e.flaeche}
+    for name, anderes in projekt.ergebnisse.items() if e.flaeche else ():
+        if anderes.flaeche and anderes.flaeche not in flaechen and art(anderes) == art(e):
+            if auch_veraltete or projekt.ist_aktuell(name):
+                namen.append(name)
+                flaechen.add(anderes.flaeche)
+    return namen
+
+
 def _punkte_m(projekt: Projekt, e) -> np.ndarray:
     if e.punkte:
         return np.array([projekt.punkte_m[name] for name in e.punkte], dtype=float)
@@ -93,25 +116,40 @@ def _mit_vorzeichen(wert: float, stellen: int) -> str:
 
 def karte(
     projekt: Projekt, ergebnis: str, groesse: str, band_hz: Frequenzwahl | None,
-    gegen: Projekt | None = None,
+    gegen: Projekt | None = None, mit: Sequence[str] = (),
 ) -> Karte:  # fmt: skip
     """Karte eines Ergebnisses auf Publikumsflaeche oder Schnittebene.
 
+    mit: Ergebnisse auf weiteren Flaechen in derselben Karte und Farbskala, siehe `zugehoerige`.
+        Was sich nicht auswerten oder vergleichen laesst, fehlt.
     gegen: Variante, deren Werte abgezogen werden.
     ValueError, wenn ein Ergebnis fehlt, veraltet oder an keinem Platz auswertbar ist.
     """
     e = projekt._kartenergebnis(ergebnis)
     zahl = _dezimal
+
+    def hole(name):
+        if gegen is None:
+            return projekt._werte(projekt._kartenergebnis(name), groesse, band_hz)
+        pruefe_vergleich(projekt, gegen, name)
+        werte, andere, text, vorgaben = projekt._gegenueber(gegen, name, groesse, band_hz)
+        return _unterschied(werte, andere), text, vorgaben
+
+    werte, text, vorgaben = hole(ergebnis)
+    teile = [(e, werte)]
+    for name in mit:
+        try:
+            teile.append((projekt._kartenergebnis(name), hole(name)[0]))
+        except ValueError:
+            continue
+    werte = np.concatenate([w for _, w in teile])
     if gegen is None:
-        werte, text, vorgaben = projekt._werte(e, groesse, band_hz)
         vorgaben = {**vorgaben, **projekt._darstellung(groesse)}
         skala_, auflagen = projekt._farbskala(None, groesse), projekt._auflagen(groesse)
         if "ziel" not in auflagen and GROESSEN[groesse].hoechstens is not None:
             auflagen["ziel"] = (-np.inf, GROESSEN[groesse].hoechstens)  # wie `zeichne_karte`
     else:
-        pruefe_vergleich(projekt, gegen, ergebnis)
-        werte, andere, text, vorgaben = projekt._gegenueber(gegen, ergebnis, groesse, band_hz)
-        werte, zahl = _unterschied(werte, andere), _mit_vorzeichen
+        zahl = _mit_vorzeichen
         text = f"{text}, „{projekt.name}“ minus „{gegen.name}“"
         vorgaben = {"stufe": 1.0, **vorgaben}
         skala_, auflagen = differenzskala(werte, vorgaben["stufe"]), {}
@@ -164,26 +202,41 @@ def karte(
         statistik += f", {zahlentext(f'{100 * anteil:.0f}')} % im Toleranzband"
     if s.ohne_wert:
         statistik += f", {s.ohne_wert} ohne Wert"
+    for teil, w in teile if len(teile) > 1 else ():
+        if np.isfinite(w).any():
+            t = flaechenstatistik(w)
+            statistik += (
+                f"\n{teil.flaeche}: Mittel {zahl(t.mittel, n)}{einheit}, "
+                f"{zahl(t.minimum, n)} bis {zahl(t.maximum, n)}{einheit}"
+            )
     if gegen is not None:
         strahlen = {p.ergebnisse[ergebnis].angaben.get("strahlen") for p in (projekt, gegen)}
         if len(strahlen) > 1:
             statistik += "\nAchtung: mit verschiedener Genauigkeit gerechnet"
-    ort = projekt._ort(e.flaeche or None, e.schnitt or None)
-    linien = auflagen.get("isolinien", ())
-    linien = isolinien_m(ort, werte, grenzen if linien is True else linien) if linien else {}
+    orte = [projekt._ort(teil.flaeche or None, teil.schnitt or None) for teil, _ in teile]
+    linien = auflagen.get("isolinien") or ()
+    if linien is True:
+        linien = runde_grenzen(grenzen, MAX_ISOLINIEN)
+    linien = [
+        linie
+        for ort, (_, w) in zip(orte, teile, strict=True)
+        if len(linien)
+        for linie in isolinien_m(ort, w, linien).items()
+    ]
     stellen = max(SPALTEN.get(groesse, 1), n)
     return Karte(
-        zellen_m=ort.zellen_m,
+        zellen_m=np.concatenate([ort.zellen_m for ort in orte]),
         farben=skala.farben(),
         stufen=legende,
         anteile=anteile,
         beschriftung=text,
         statistik=statistik,
         werte=werte,
-        punkte_m=ort.punkte_m,
+        punkte_m=np.concatenate([ort.punkte_m for ort in orte]),
         wertetext=lambda wert: f"{zahl(wert, stellen)}{einheit}",
         verfehlt=None if ziel is None else (werte < ziel[0]) | (werte > ziel[1]),
-        linien=[(_dezimal(w, _stellen(np.array([w]))), strecken) for w, strecken in linien.items()],
+        linien=[(_dezimal(w, _stellen(np.array([w]))), strecken) for w, strecken in linien],
+        einfarbig=len(skala.einfarbig),
     )
 
 
@@ -203,18 +256,38 @@ def gemeinsame_grenzen(
     stufe: float,
 ) -> tuple[float, float] | None:  # fmt: skip
     """Enden einer Skala, die fuer dieses Ergebnis in allen Staenden passt; None ohne Werte."""
+    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz)
+    if len(werte) == 0:
+        return None
+    grenzen = np.round(_grenzen(werte, stufe, hoechster, MAX_FESTE_STUFEN), 9)
+    return float(grenzen[0]), float(grenzen[-1])
+
+
+def gemeinsame_stufe(
+    staende: Sequence[Projekt],
+    ergebnis: str,
+    groesse: str,
+    band_hz: Frequenzwahl | None,
+    stufenzahl: int = MAX_STUFEN,
+) -> float:
+    """Automatische Stufe fuer dieses Ergebnis in allen Staenden, ohne Werte die uebliche."""
+    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz)
+    ueblich = GROESSEN[groesse].stufe
+    return passende_stufe(werte, ueblich, hoechster, stufenzahl) if len(werte) else ueblich
+
+
+def _werte_aller(staende, ergebnis, groesse, band_hz) -> tuple[np.ndarray, float]:
+    """Endliche Werte aller Staende und das obere Ende der Skala wie in `zeichne_karte`."""
     alle, oben = [], 100
     for p in staende:
         try:
-            alle.append(p.kartenwerte(ergebnis, groesse, band_hz))
+            for name in zugehoerige(p, ergebnis):
+                alle.append(p.kartenwerte(name, groesse, band_hz))
         except (KeyError, ValueError):  # nicht gerechnet, veraltet oder nicht auswertbar
             continue
         oben = 98 if p.ergebnisse[ergebnis].schnitt else 100
     werte = np.concatenate([w[np.isfinite(w)] for w in alle]) if alle else np.empty(0)
-    if len(werte) == 0:
-        return None
-    grenzen = np.round(_grenzen(werte, stufe, np.percentile(werte, oben)), 9)
-    return float(grenzen[0]), float(grenzen[-1])
+    return werte, float(np.percentile(werte, oben)) if len(werte) else np.nan
 
 
 def tabelle(

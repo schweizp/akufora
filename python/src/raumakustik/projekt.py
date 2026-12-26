@@ -72,9 +72,10 @@ from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
-# 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`;
+# 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`,
+# 5: mit eigener Stufenzahl dort;
 # geschrieben wird die niedrigste, die reicht
-VERSION = 4
+VERSION = 5
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -1086,10 +1087,12 @@ class Projekt:
     def _darstellung(self, groesse, angaben: Mapping | None = None) -> dict:
         """Gespeicherte Vorgaben fuer `karte.zeichne_karte`; angaben: was der Aufrufer festlegt."""
         eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
-        if eigene is None:
+        if callable(groesse):  # Einheit und uebliche Stufe sind nicht bekannt
             return {}
+        eigene = eigene or Darstellung()
         if {"stufe", "grenzen"} & set(angaben or ()):  # sonst gewaennen die festen Grenzen
             eigene = replace(eigene, stufe=None, von=None, bis=None)
+            return {**eigene.vorgaben(groesse or "pegel"), "automatisch": False}
         return eigene.vorgaben(groesse or "pegel")
 
     def _auflagen(self, groesse) -> dict:
@@ -1176,6 +1179,8 @@ class Projekt:
         version = 3 if self.varianten else 2 if self.gruppen else 1
         if any(d.auflagen() for d in self.darstellung.values()):
             version = 4
+        if any(d.stufenzahl for d in self.darstellung.values()):
+            version = 5
         kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}

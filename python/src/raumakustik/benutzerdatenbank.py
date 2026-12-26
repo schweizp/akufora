@@ -189,7 +189,7 @@ class Benutzerdatenbank:
         _ersetze(self._farbdatei, lambda datei: speichere_farbskalen(eigene, datei))
 
     def entferne_farbskala(self, name: str):
-        """Loescht eine eigene Farbskala; war sie der Standard, gilt wieder "blau"."""
+        """Loescht eine eigene Farbskala; war sie der Standard, gilt wieder `farbskala.STANDARD`."""
         eigene = self.farbskalen()
         del eigene[name]
         if self.standardfarbskala == name:

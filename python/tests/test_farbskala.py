@@ -91,7 +91,7 @@ def test_datei(tmp_path):
 
 def test_benutzerdatenbank(tmp_path):
     db = Benutzerdatenbank(tmp_path / "db")
-    assert db.farbskalen() == {} and db.standardfarbskala == "blau" and not db.ordner.exists()
+    assert db.farbskalen() == {} and db.standardfarbskala == "turbo" and not db.ordner.exists()
     db.speichere_farbskala(AMPEL)
     with pytest.raises(ValueError, match="gibt es schon"):
         db.speichere_farbskala(AMPEL)
@@ -103,7 +103,7 @@ def test_benutzerdatenbank(tmp_path):
     with pytest.raises(ValueError, match="gibt es nicht"):
         db.standardfarbskala = "Regen"
     db.entferne_farbskala("Ampel")
-    assert db.farbskalen() == {} and db.standardfarbskala == "blau"
+    assert db.farbskalen() == {} and db.standardfarbskala == "turbo"
     db.standardfarbskala = "turbo"
     assert Benutzerdatenbank(tmp_path / "db").standardfarbskala == "turbo"
 

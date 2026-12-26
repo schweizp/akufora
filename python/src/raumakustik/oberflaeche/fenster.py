@@ -6,7 +6,7 @@ import sys
 import time
 import traceback
 import warnings
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QToolTip,
@@ -53,6 +54,7 @@ from raumakustik.benutzerdatenbank import Benutzerdatenbank, benutzerordner
 from raumakustik.darstellung import Darstellung
 from raumakustik.direktschall import Quelle
 from raumakustik.export_daten import _dateinamen
+from raumakustik.farbskala import STANDARD
 from raumakustik.geometrie import Raum
 from raumakustik.groessen import GROESSEN, beschrifte_sti
 from raumakustik.gruppe import LineArray
@@ -75,15 +77,18 @@ from raumakustik.oberflaeche.dialoge import (
 )
 from raumakustik.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from raumakustik.oberflaeche.farbdialog import Farbdialog
+from raumakustik.oberflaeche.farben import Stufenlegende, Textfeld
 from raumakustik.oberflaeche.filterdialog import Filterdialog
 from raumakustik.oberflaeche.karte import (
     OHNE_BAND,
     Karte,
     gemeinsame_grenzen,
+    gemeinsame_stufe,
     hat_kurve,
     karte,
     pruefe_vergleich,
     tabelle,
+    zugehoerige,
 )
 from raumakustik.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
 from raumakustik.oberflaeche.sprachdialog import Sprachangaben
@@ -126,6 +131,7 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
+ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
 
@@ -147,9 +153,9 @@ class Fenster(QMainWindow):
         self._ansicht = ansicht
         self._start = 0.0
         self._bild: Karte | None = None  # die gezeigte Karte
-        self._lauf: nachfuehrung.Direktschalllauf | None = None  # fuellt die Karte nach
+        self._laeufe: dict[str, nachfuehrung.Direktschalllauf] = {}  # fuellen die Karte nach
         self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
-        # Projekt und Vergleichsstand in grobem Raster, solange `_lauf` rechnet
+        # Projekt und Vergleichsstand in grobem Raster, solange `_laeufe` rechnen
         self._vorschau: tuple[Projekt, Projekt | None] | None = None
         self._lauftakt = QTimer(self, singleShot=True)
         self._lauftakt.timeout.connect(self._rechne_nach)
@@ -178,6 +184,7 @@ class Fenster(QMainWindow):
         docks = {d.windowTitle(): d for d in self.findChildren(QDockWidget)}
         senkrecht = Qt.Orientation.Vertical
         self.resizeDocks([docks["Projekt"], docks["Eigenschaften"]], [400, 400], senkrecht)
+        self.resizeDocks([docks["Rechnen"], docks["Karte"]], [240, 620], senkrecht)
         self.resizeDocks([docks["Hörplätze"]], [150], senkrecht)
         self.statusBar()  # erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
         self._takt = QTimer(self, interval=200)
@@ -355,7 +362,7 @@ class Fenster(QMainWindow):
             auswahl.currentIndexChanged.connect(self._zeichne_karte)
         self.vergleich = QComboBox()
         self.vergleich.currentIndexChanged.connect(self._vergleiche)
-        self.beschriftung = QLabel(wordWrap=True)
+        self.beschriftung = Textfeld()
         self._legende = QVBoxLayout()
         self._legende.setSpacing(2)
         inhalt = QWidget()
@@ -376,7 +383,11 @@ class Fenster(QMainWindow):
         form.addRow(self.live)
         form.addRow(self.beschriftung)
         form.addRow(self._legende)
-        self._dock("Karte", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
+        rahmen = QScrollArea(widgetResizable=True, frameShape=QScrollArea.Shape.NoFrame)
+        rahmen.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rahmen.setMinimumWidth(inhalt.sizeHint().width())
+        rahmen.setWidget(inhalt)
+        self._dock("Karte", rahmen, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tafel = QTableWidget()
         self.tafel.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tafel.verticalHeader().hide()
@@ -532,6 +543,8 @@ class Fenster(QMainWindow):
         self.ort.clear()
         if p.punkte_m:
             self.ort.addItem("Hörplätze", {})
+        if len(p.publikum) > 1:
+            self.ort.addItem("Alle Publikumsflächen", {"alle_flaechen": True})
         for art, namen in (("flaeche", p.publikum), ("schnitt", p.schnitte)):
             for name in namen:
                 self.ort.addItem(name, {art: name})
@@ -1227,11 +1240,21 @@ class Fenster(QMainWindow):
         `_rechne_nach` holt den Rest nach.
         """
         self._lauftakt.stop()
-        self._lauf = self._vorschau = None
-        p = self.projekt
-        for name in dict.fromkeys((self._ergebnis, self._tafelergebnis)):
-            vorlage = self._direktschall(name) if self.live.isChecked() else None
-            if vorlage is None or (name in p.ergebnisse and p.ist_aktuell(name)):
+        self._laeufe, self._vorschau = {}, None
+        if not self.live.isChecked():
+            return
+        p, laeufe, karten = self.projekt, {}, {}
+        namen = [self._ergebnis]
+        for stand in (p, *self.staende()):
+            if self._ergebnis in stand.ergebnisse:
+                namen = zugehoerige(stand, self._ergebnis, auch_veraltete=True)
+                break
+        for name in dict.fromkeys((*namen, self._tafelergebnis)):
+            vorlage = self._direktschall(name)
+            if vorlage is None:
+                continue
+            if name in p.ergebnisse and p.ist_aktuell(name):
+                karten |= {} if vorlage.punkte else {name: vorlage}
                 continue
             try:
                 lauf = nachfuehrung.Direktschalllauf(p, name, vorlage)
@@ -1239,38 +1262,54 @@ class Fenster(QMainWindow):
                     lauf.rechne(np.inf)
                     lauf.lege_ab()
                 else:
-                    self._rechne_karte(lauf, name, vorlage)
+                    karten[name], laeufe[name] = vorlage, lauf
             except ValueError:  # Ort geloescht, alles stumm, Platz genau auf einem Lautsprecher
                 continue  # das Ergebnis bleibt veraltet
+        if laeufe:
+            with suppress(ValueError):
+                self._rechne_karten(laeufe, karten)
 
-    def _rechne_karte(self, lauf: nachfuehrung.Direktschalllauf, name: str, vorlage: Ergebnis):
-        if lauf.platzzahl * self._je_platz_s <= SCHRITT_S:
-            fertig = lauf.rechne(SCHRITT_S)
-            self._je_platz_s = lauf.je_platz_s
-            if fertig:
-                lauf.lege_ab()
+    def _rechne_karten(self, laeufe: dict, karten: dict[str, Ergebnis]):
+        """karten: alle Ergebnisse der Karte, laeufe: die veralteten davon."""
+        plaetze = sum(lauf.platzzahl for lauf in laeufe.values())
+        if plaetze * self._je_platz_s <= SCHRITT_S:
+            ende = time.perf_counter() + SCHRITT_S
+            for lauf in laeufe.values():
+                lauf.rechne(max(0.0, ende - time.perf_counter()))
+            self._je_platz_s = max(lauf.je_platz_s for lauf in laeufe.values())
+            if all(lauf.fertig for lauf in laeufe.values()):
+                for lauf in laeufe.values():
+                    lauf.lege_ab()
                 return
-        vielfaches = nachfuehrung.vielfaches_fuer(lauf.platzzahl, self._je_platz_s, SCHRITT_S)
-        grob, gegen = nachfuehrung.vorschau(self.projekt, name, vorlage, vielfaches), self.gegen
-        if gegen is not None and name in gegen.ergebnisse and gegen.ist_aktuell(name):
-            gegen = nachfuehrung.vorschau(gegen, name, gegen.ergebnisse[name], vielfaches)
-        self._vorschau, self._lauf = (grob, gegen), lauf
+        vielfaches = nachfuehrung.vielfaches_fuer(plaetze, self._je_platz_s, SCHRITT_S)
+        grob, gegen = nachfuehrung.vorschau(self.projekt, karten, vielfaches), self.gegen
+        if gegen is not None:
+            aktuell = {
+                n: gegen.ergebnisse[n]
+                for n in karten
+                if n in gegen.ergebnisse and gegen.ist_aktuell(n)
+            }
+            if self._ergebnis in aktuell:
+                gegen = nachfuehrung.vorschau(gegen, aktuell, vielfaches)
+        self._vorschau, self._laeufe = (grob, gegen), laeufe
         self._lauftakt.start(RUHE_MS)
 
     def _rechne_nach(self):
         """Der naechste Abschnitt fuer das volle Raster; dazwischen bleibt das Fenster bedienbar."""
+        laeufe = self._laeufe.values()
         try:
-            fertig = self._lauf.rechne(SCHRITT_S)
+            lauf = next(lauf for lauf in laeufe if not lauf.fertig)
+            lauf.rechne(SCHRITT_S)
         except ValueError:
-            fertig = False
-            self._lauf = None
+            pass  # das Ergebnis bleibt veraltet
         else:
-            self._je_platz_s = self._lauf.je_platz_s
-            if not fertig:
+            self._je_platz_s = lauf.je_platz_s
+            if not all(lauf.fertig for lauf in laeufe):
                 self._lauftakt.start(0)
                 return
-            self._lauf.lege_ab()
-        self._lauf = self._vorschau = None
+            for lauf in laeufe:
+                lauf.lege_ab()
+        self._laeufe, self._vorschau = {}, None
         self._fuelle_baum()
         self._zeichne_karte()
         self._frische_bilder_auf()
@@ -1333,8 +1372,10 @@ class Fenster(QMainWindow):
         if auf_flaeche:
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
             try:
-                bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen)
-                text = f"{self._ergebnis}\n{bild.beschriftung}\n{bild.statistik}"
+                namen = zugehoerige(projekt, self._ergebnis)
+                flaechen = [projekt.ergebnisse[n].flaeche for n in namen[1:]]
+                bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:])
+                text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
                 if self._vorschau:
                     text += "\nVorschau in grobem Raster, wird verfeinert …"
             except ValueError as fehler:
@@ -1356,7 +1397,12 @@ class Fenster(QMainWindow):
         self.beschriftung.setText(text)
         self._bild = bild
         QToolTip.hideText()  # ein abgelesener Wert gehoert zur vorigen Karte
-        for (farbe, stufe), anteil in zip(bild.stufen, bild.anteile, strict=True) if bild else ():
+        zeilen = list(zip(bild.stufen, bild.anteile, strict=True)) if bild else []
+        verlauf = len(zeilen) - (bild.einfarbig if bild else 0)
+        if verlauf > ZEILEN_MAX:
+            self._legende.addWidget(Stufenlegende(bild.stufen[:verlauf], bild.anteile[:verlauf]))
+            zeilen = zeilen[verlauf:]
+        for (farbe, stufe), anteil in zeilen:
             self._legende.addWidget(_legendenzeile(farbe, stufe, anteil, max(bild.anteile)))
         if self._ansicht is not None:
             self._ansicht.szene.zeige_karte(
@@ -1376,15 +1422,40 @@ class Fenster(QMainWindow):
         def grenzen(stufe: float):
             return gemeinsame_grenzen(self.staende(), self._ergebnis, groesse, band_hz, stufe)
 
-        dialog = Farbdialog(self.projekt, groesse, grenzen, self)
+        def automatik(stufenzahl: int):
+            return gemeinsame_stufe(self.staende(), self._ergebnis, groesse, band_hz, stufenzahl)
+
+        dialog = Farbdialog(self.projekt, groesse, grenzen, self, self.staende(), automatik)
         if not dialog.exec():
             return
+        skalen = {**self.projekt.farbskalen, **dialog.neue_skalen}
         try:
+            db = Benutzerdatenbank()
+            for skala in dialog.neue_skalen.values():
+                db.speichere_farbskala(skala, ersetzen=True)
+            standard = dialog.projektskala
             if dialog.standard.isChecked():
-                Benutzerdatenbank().standardfarbskala = dialog.projektskala
-        except OSError as fehler:
-            self._melde(f"Die Standardskala lässt sich nicht speichern:\n{fehler}")
-        self.setze_darstellung(groesse, dialog.projektskala, dialog.darstellung())
+                if standard in skalen and standard not in db.farbskalen():
+                    db.speichere_farbskala(skalen[standard])  # bisher nur im Projekt
+                db.standardfarbskala = standard
+            elif db.standardfarbskala in {
+                n for n, s in dialog.neue_skalen.items() if s.werte is not None
+            }:
+                db.standardfarbskala = STANDARD  # feste Werte passen nicht zu allen Groessen
+            for name in dialog.geloeschte & set(db.farbskalen()):
+                db.entferne_farbskala(name)
+        except (OSError, ValueError) as fehler:
+            self._melde(f"Die Farbskalen lassen sich nicht für alle Projekte speichern:\n{fehler}")
+        darstellung = dialog.darstellung()
+        gewaehlt = {dialog.projektskala, darstellung.farbskala}
+        for p in self.staende():
+            for name, skala in dialog.neue_skalen.items():
+                if name in gewaehlt or name in p.farbskalen:
+                    p.farbskalen[name] = skala
+        self.setze_darstellung(groesse, dialog.projektskala, darstellung)
+        for p in self.staende():
+            for name in dialog.geloeschte:
+                p.farbskalen.pop(name, None)
 
     def setze_darstellung(self, groesse: str, farbskala: str, darstellung: Darstellung):
         """Gilt fuer alle Varianten, damit gleiche Farben ueberall gleiche Werte bedeuten."""
@@ -1494,7 +1565,8 @@ class Fenster(QMainWindow):
         if e is not None and (e.flaeche or e.schnitt) and self.projekt.ist_aktuell(self._ergebnis):
             groesse = self.groesse.currentData()
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
-            angaben = {"ergebnisse": self._ergebnis, "groesse": groesse, "band_hz": band_hz}
+            namen = zugehoerige(self.projekt, self._ergebnis)
+            angaben = {"ergebnisse": namen, "groesse": groesse, "band_hz": band_hz}
         pfad = self._frage_ziel(
             "3D-Modell speichern", self.projekt.name, ".glb", "3D-Modell (*.glb)"
         )
@@ -1553,24 +1625,29 @@ class Fenster(QMainWindow):
     def rechne(self):
         """Startet die Rechnung mit den Einstellungen im Fenster."""
         verfahren = self.verfahren.currentData()
-        angaben = dict(self.ort.currentData(), verfahren=verfahren)
+        angaben, orte = {"verfahren": verfahren}, self.ort.currentData()
         if verfahren in MIT_STRAHLEN:
             angaben["strahlen"] = self.genauigkeit.currentData()
-        name = f"{VERFAHREN[verfahren]}: {self.ort.currentText()}"
         alle = self.alle.isChecked() and len(self.staende()) > 1
         ziele = [self.projekt]
         if alle:
             ziele += [p for p in self.staende() if p is not self.projekt]
         schlange = []
         for p in ziele:
-            try:
-                genau = self._rechenangaben(p, angaben)
-            except ValueError as fehler:
-                self._melde(f"„{p.name}“: {fehler}" if alle else str(fehler))
-                return
-            e = p.ergebnisse.get(name) if alle else None
-            if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
-                schlange.append((p, name, angaben))
+            je_ort = [(self.ort.currentText(), orte)]
+            if "alle_flaechen" in orte:
+                je_ort = [(flaeche, {"flaeche": flaeche}) for flaeche in p.publikum]
+            for ort, wo in je_ort:
+                name, was = f"{VERFAHREN[verfahren]}: {ort}", {**angaben, **wo}
+                try:
+                    genau = self._rechenangaben(p, was)
+                except ValueError as fehler:
+                    wer = [f"„{p.name}“"] * alle + [f"„{ort}“"] * (len(je_ort) > 1)
+                    self._melde(": ".join([", ".join(wer)] * bool(wer) + [str(fehler)]))
+                    return
+                e = p.ergebnisse.get(name) if alle else None
+                if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
+                    schlange.append((p, name, was))
         if not schlange:
             self.statusBar().showMessage("Alle Varianten sind schon gerechnet", 5000)
             return

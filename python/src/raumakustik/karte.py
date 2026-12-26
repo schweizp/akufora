@@ -25,7 +25,11 @@ from raumakustik.schnitt import Schnittraster
 from raumakustik.symbol import Symbol, gemeinsame_namen
 from raumakustik.texte import uebersetze, zahlentext
 
-MAX_STUFEN = 8
+MAX_STUFEN = 20  # Vorgabe, einstellbar bis `darstellung.MAX_FESTE_STUFEN`
+MAX_ISOLINIEN = 8  # an Stufengrenzen, mehr verdeckten die Karte
+FEINSTE_STUFE = 1 / 17  # der ueblichen Breite
+BESCHRIFTUNG_INCH = 0.17  # Abstand der Zahlen am Farbbalken
+_ZIFFERN = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8)  # der automatischen Stufen, mal Zehnerpotenz
 ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
 _BALKEN = "#8c8c8c"
@@ -36,12 +40,56 @@ def _dezimal(wert: float, stellen: int) -> str:
     return zahlentext(f"{wert:.{stellen}f}")
 
 
-def _grenzen(werte: np.ndarray, stufe: float, hoechster: float | None = None):
-    """Stufengrenzen von oben her: Einzelne Ausloeschungen sollen die Skala nicht dehnen."""
+def _grenzen(
+    werte: np.ndarray, stufe: float, hoechster: float | None = None, stufenzahl: int = MAX_STUFEN
+):
+    """Stufengrenzen von oben her, hoechstens stufenzahl Stufen.
+
+    Einzelne Ausloeschungen sollen die Skala nicht dehnen: Unter den leisesten 2 % folgt nur noch
+    eine Stufe.
+    """
     hoechster = werte.max() if hoechster is None else hoechster
     oben = np.floor(hoechster / stufe + 1e-9) + 1
-    unten = max(np.floor(werte.min() / stufe + 1e-9), oben - MAX_STUFEN)
+    unten = np.floor(werte.min() / stufe + 1e-9)
+    unten = max(unten, np.floor(np.percentile(werte, 2) / stufe + 1e-9) - 1, oben - stufenzahl)
     return np.arange(unten, oben + 1) * stufe
+
+
+def passende_stufe(
+    werte: np.ndarray, stufe: float, hoechster: float | None = None, stufenzahl: int = MAX_STUFEN
+) -> float:
+    """Kleinste runde Stufe, mit der die Werte in hoechstens stufenzahl Stufen passen.
+
+    Die leisesten 2 % zaehlen nicht, damit einzelne Ausloeschungen die Skala nicht dehnen.
+    stufe: uebliche Breite, daran haengt die feinste: 0,2 dB beim Pegel, 0,003 beim STI. Noch
+    feiner zeigte die Karte nur die Streuung der Rechnung.
+    werte: ohne nan und inf, mindestens einer.
+    """
+    hoechster = werte.max() if hoechster is None else hoechster
+    tiefster, feinste = np.percentile(werte, 2), stufe * FEINSTE_STUFE
+    zehner = int(np.floor(np.log10(feinste)))
+    while True:
+        for ziffer in _ZIFFERN:
+            breite = float(f"{ziffer}e{zehner}")
+            unten, oben = (np.floor(w / breite + 1e-9) for w in (tiefster, hoechster))
+            if breite >= feinste and oben + 1 - unten <= stufenzahl:
+                return breite
+        zehner += 1
+
+
+def jede_wievielte(anzahl: int, hoechstens: int) -> int:
+    """Abstand, in dem hoechstens so viele von anzahl Stufen eine Beschriftung bekommen."""
+    return next((k for k in (1, 2, 5) if anzahl <= k * hoechstens), -(-anzahl // hoechstens))
+
+
+def runde_grenzen(grenzen: np.ndarray, hoechstens: int) -> np.ndarray:
+    """Hoechstens so viele der Stufengrenzen, in gleichem Abstand und moeglichst runde."""
+    grenzen = np.asarray(grenzen, dtype=float)
+    k = jede_wievielte(len(grenzen), hoechstens)
+    nummern = np.arange(len(grenzen))
+    if k > 1 and np.allclose(np.diff(grenzen), grenzen[1] - grenzen[0]):
+        nummern = np.round(grenzen / (grenzen[1] - grenzen[0])).astype(int)
+    return grenzen[nummern % k == 0]
 
 
 class Einfaerbung:
@@ -53,14 +101,18 @@ class Einfaerbung:
 
     def __init__(
         self, werte, einheit="dB", stufe=3.0, grenzen=None, farbskala=STANDARD, stufenlos=False,
-        toleranzband=None, oben_prozent=100,
+        toleranzband=None, oben_prozent=100, automatisch=False,
+        stufenzahl=MAX_STUFEN,
     ):  # fmt: skip
         self.einheit, self.toleranzband = einheit, toleranzband
         if grenzen is None:
             if stufe <= 0:
                 raise ValueError("Stufe muss groesser 0 sein")
             endlich = werte[np.isfinite(werte)]
-            grenzen = _grenzen(endlich, stufe, np.percentile(endlich, oben_prozent))
+            hoechster = np.percentile(endlich, oben_prozent)
+            if automatisch:
+                stufe = passende_stufe(endlich, stufe, hoechster, stufenzahl)
+            grenzen = _grenzen(endlich, stufe, hoechster, stufenzahl)
         else:
             grenzen = np.asarray(grenzen, dtype=float)
             if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
@@ -118,12 +170,15 @@ class Einfaerbung:
 
         grenzen = self.grenzen
         kasten = achse.inset_axes([1.03, 0, breite, 1])
+        platz = achse.get_position().height * achse.figure.get_figheight() / BESCHRIFTUNG_INCH
+        zahlen = runde_grenzen(grenzen, max(2, int(platz)))
         legende = achse.figure.colorbar(
-            ScalarMappable(self.norm, self.tabelle), cax=kasten, ticks=grenzen, extend=self.pfeile
+            ScalarMappable(self.norm, self.tabelle), cax=kasten, ticks=zahlen, extend=self.pfeile
         )
         legende.outline.set_visible(False)
+        legende.minorticks_off()
         legende.ax.set_title(self.einheit, color=_NEBENTEXT, fontsize=9, loc="left")
-        legende.ax.set_yticklabels([_dezimal(g, _stellen(grenzen)) for g in grenzen])
+        legende.ax.set_yticklabels([_dezimal(g, _stellen(zahlen)) for g in zahlen])
         legende.ax.tick_params(colors=_NEBENTEXT, labelsize=8, length=0)
         if self.einfarbig:
             # Auf dem Farbbalken und mit genauen Grenzen unter der Karte
@@ -154,6 +209,7 @@ def _zeichne_histogramm(achse, werte, grenzen: np.ndarray, streuung: str, legend
     hoehen = [(von, bis, achse.get_yaxis_transform()) for von, bis in pairwise(grenzen)]
     # Werte ausserhalb der Skala stehen neben den Pfeilen des Farbbalkens
     hoehen = [(-0.05, 0.0, achse.transAxes), *hoehen, (1.0, 1.05, achse.transAxes)]
+    stufe_inch = achse.bbox.height / achse.figure.dpi / (len(grenzen) - 1)
     for anteil, (von, bis, lage) in zip(anteile, hoehen, strict=True):
         if anteil == 0:
             continue
@@ -161,9 +217,11 @@ def _zeichne_histogramm(achse, werte, grenzen: np.ndarray, streuung: str, legend
         achse.add_patch(
             Rectangle(
                 (links, von), balken, bis - von, transform=lage, clip_on=False,
-                facecolor=_BALKEN, edgecolor="white", linewidth=1.5,
+                facecolor=_BALKEN, edgecolor="white", linewidth=min(1.5, 9 * stufe_inch),
             )
         )  # fmt: skip
+        if stufe_inch < 0.14 and anteil < anteile.max():
+            continue  # sonst stuenden die Zahlen uebereinander
         prozent = _dezimal(100 * anteil, 0) if anteil >= 0.005 else "<1"
         achse.annotate(
             f"{prozent} %", (links + balken, (von + bis) / 2), (3, 0), xycoords=lage,
@@ -256,7 +314,12 @@ def _male_karte(
     for sammlung in (*flaechig, *schraffuren):
         achse.add_collection(sammlung)
     if isolinien is not False:
-        _zeichne_isolinien(achse, flaeche, werte, grenzen if isolinien is True else isolinien)
+        _zeichne_isolinien(
+            achse,
+            flaeche,
+            werte,
+            runde_grenzen(grenzen, MAX_ISOLINIEN) if isolinien is True else isolinien,
+        )
     if isinstance(flaeche, Schnittraster):
         schnitt = lage(flaeche.kanten_m)
         achse.add_collection(LineCollection(schnitt, colors=_NEBENTEXT, linewidths=1.4, zorder=3))
@@ -344,6 +407,8 @@ def zeichne_karte(
     toleranzband: Toleranzband | None = None,
     histogramm: bool = False,
     symbole: Mapping[str, Symbol] | None = None,
+    automatisch: bool = False,
+    stufenzahl: int = MAX_STUFEN,
 ):
     """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
@@ -351,22 +416,24 @@ def zeichne_karte(
         Schnittebenen endet die Skala oben am 98-%-Wert, sonst bestimmten sie die hohen Pegel
         dicht vor den Lautsprechern. Quellen abseits der Ebene sind Kreise statt Punkte.
     werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
-    stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens 8 Stufen nach
-        unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als aufsteigende
-        Stufengrenzen, zum Vergleich mehrerer Karten.
+    stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens stufenzahl Stufen
+        nach unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als
+        aufsteigende Stufengrenzen, zum Vergleich mehrerer Karten.
     stellen: Nachkommastellen in Legende und Statistik.
     quellen, raum: zusaetzlich einzeichnen. Plaetze ohne Wert (nan) sind grau mit Kreuzen.
     farbskala: "blau", "viridis", "cividis", "turbo", "jet" oder eine eigene. Hat die eigene feste
         Werte, bestimmt sie Bereich und Stufen; stufe, grenzen und stufenlos entfallen dann.
     stufenlos: fliessende Farben zwischen der untersten und obersten Grenze.
-    isolinien: True fuer Linien an den Stufengrenzen, sonst die Werte der Linien. Sie verbinden die
-        Zellmitten und enden deshalb eine halbe Zelle vor dem Rand.
+    isolinien: True fuer Linien an den Stufengrenzen (hoechstens 8), sonst die Werte der
+        Linien. Sie verbinden die Zellmitten und enden deshalb eine halbe Zelle vor dem Rand.
     ziel: untere und obere Grenze des Zielbereichs, einseitig mit -inf oder inf. Plaetze ausserhalb
         sind schraffiert, der Anteil im Ziel steht unter dem Titel.
     toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
         dem Titel. Auch zusammen mit ziel moeglich.
     histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
     symbole: gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
+    automatisch: Breite der Stufen nach den Werten waehlen (`passende_stufe`), ausgehend von stufe;
+        ohne Wirkung mit grenzen.
     """
     try:
         from matplotlib.figure import Figure
@@ -379,7 +446,8 @@ def zeichne_karte(
     zahlen = flaechenstatistik(werte)
     farben = Einfaerbung(
         werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
-        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100,
+        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100, automatisch=automatisch,
+        stufenzahl=stufenzahl,
     )  # fmt: skip
 
     # Rand fuer Achsen, Titel und Legende

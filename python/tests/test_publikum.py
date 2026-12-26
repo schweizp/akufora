@@ -107,7 +107,13 @@ def test_statistik():
 def test_stufen():
     np.testing.assert_allclose(_grenzen(np.array([91.0, 95.9]), 3), [90, 93, 96])
     np.testing.assert_allclose(_grenzen(np.array([90.0, 96.0]), 3), [90, 93, 96, 99])
-    np.testing.assert_allclose(_grenzen(np.array([20.0, 95.0]), 3), np.arange(72, 97, 3))
+    np.testing.assert_allclose(_grenzen(np.array([20.0, 95.0]), 3), np.arange(36, 97, 3))
+    np.testing.assert_allclose(
+        _grenzen(np.array([20.0, 95.0]), 3, stufenzahl=8), np.arange(72, 97, 3)
+    )
+    # Eine einzelne Ausloeschung: nur eine Stufe unter den uebrigen Werten
+    werte = np.append(np.linspace(90, 95, 200), 20)
+    np.testing.assert_allclose(_grenzen(werte, 3), [87, 90, 93, 96])
     np.testing.assert_allclose(_grenzen(np.array([5.0, 5.0]), 3), [3, 6])
 
 
@@ -117,7 +123,7 @@ def test_karte(tmp_path):
     x = f.punkte_m[:, 0]
     werte = np.where(x < 7, 80.0, 90.0)
     werte[0], werte[1] = np.nan, -np.inf
-    zeichne_karte(f, werte, tmp_path / "k.png", "Test", grenzen=[78, 84, 90, 96])
+    zeichne_karte(f, werte, tmp_path / "k.png", "Test", grenzen=[78, 84, 90, 96], farbskala="blau")
     bild = (bildlesen(tmp_path / "k.png")[:, :, :3] * 255).round().astype(int).reshape(-1, 3)
 
     def anteil(farbe):

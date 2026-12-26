@@ -227,7 +227,7 @@ def test_karte(tmp_path, ort):
     flaeche = projekt._ort(e.flaeche, e.schnitt)
     skala = Einfaerbung(
         summenpegel(e.daten.terzpegel_db(), "A"), farbskala="turbo",
-        oben_prozent=100 if ort == "Rang" else 98,
+        oben_prozent=100 if ort == "Rang" else 98, automatisch=True,
     )  # fmt: skip
     for zelle, farbe in zip(flaeche.zellen_m, np.round(skala.farben() * 255), strict=True):
         mitte = zelle.mean(axis=0)

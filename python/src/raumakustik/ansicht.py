@@ -172,7 +172,8 @@ def zeichne_ansicht(
     ballon_hz: zeigt statt der Lautsprechersymbole die Abstrahlung in dieser Terz, siehe
         `abstrahlung.ballonkoerper`.
     symbole: Beschriftung und Gehaeusehoehe fuer Quellen einer Gruppe, nach Namen der Quellen.
-    farben: einheit, stufe, grenzen, farbskala, stufenlos und toleranzband wie bei `zeichne_karte`.
+    farben: einheit, stufe, grenzen, farbskala, stufenlos, toleranzband, automatisch und
+        stufenzahl wie bei `zeichne_karte`.
     """
     try:
         from matplotlib.collections import LineCollection

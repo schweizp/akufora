@@ -12,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from raumakustik import (  # noqa: E402
     Darstellung,
@@ -163,7 +163,7 @@ def test_dialog_und_projektdatei(f, monkeypatch, tmp_path):
     assert Farbdialog(f.projekt, "pegel", lambda _: None).darstellung() == VOLL
     assert "im Ziel (84 bis 90 dB" in f.beschriftung.text()
     zeile = f._legende.itemAt(0).widget()
-    assert any(wort.text().endswith("%") for wort in zeile.findChildren(QLabel))
+    assert " % der Plätze" in zeile.text(0)
 
     # Aeltere Programme koennen die neuen Angaben nicht lesen und muessen die Datei ablehnen
     pfad = tmp_path / "p.raumakustik"

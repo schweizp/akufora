@@ -31,6 +31,10 @@ def beispielprojekt() -> Projekt:
         punkte_m={"Reihe 3": (9, 8, 1.2), "Mitte": (13, 6, 1.2), "Unter dem Rang": (20, 8, 1.2)},
         publikum={
             "Parkett": Publikumsflaeche([(7, 2, 0), (21, 2, 0), (21, 14, 0), (7, 14, 0)]),
+            # Oberseite des Rangs: 0,3 m ueber der Unterkante, 1 m Anstieg auf 6 m
+            "Rang": Publikumsflaeche(
+                [(x, y, 3.8 + (x - 18) / 6) for x, y in ((18.5, 1), (23, 1), (23, 15), (18.5, 15))]
+            ),
         },
         beschreibung="Beispiel zum Ausprobieren, Materialwerte sind Annahmen",
     )

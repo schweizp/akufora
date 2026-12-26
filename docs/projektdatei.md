@@ -51,7 +51,7 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |

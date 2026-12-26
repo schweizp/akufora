@@ -9,7 +9,7 @@ Unter Windows und Linux liegt `raumakustik` in der Umgebung, also `.venv\Scripts
 `.venv/bin/raumakustik`. Für Windows gibt es ein
 [Installationspaket](installation.md), das kein Python braucht.
 
-**Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Parkett* wählen, *Rechnen* drücken und danach
+**Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Alle Publikumsflächen* wählen, *Rechnen* drücken und danach
 unter *Karte* die Größe wechseln.
 
 ## Einen eigenen Saal anlegen
@@ -57,7 +57,7 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 - **Feines Raster:** Dauert die Rechnung zu lange, zeigt die Karte beim Ziehen eine Vorschau in gröberem Raster.
   Steht die Maus still, folgt das volle Raster; bis dahin steht *Vorschau* unter der Karte.
 - **Farben:** Ohne [feste Grenzen](#farben-linien-und-ziel) richtet sich der Farbbereich nach dem jeweils lautesten
-  Platz und kann beim Ziehen springen.
+  Platz, die Stufen nach der Streuung; beides kann beim Ziehen springen.
 - **Nur Direktschall:** Reflexionen, Nachhall und Bassbereich rechnen weiterhin erst auf *Rechnen*. Direktschall
   heißt ohne Raum und ohne Verdeckung.
 - *Bei Änderungen sofort neu rechnen* unter der Karte schaltet das Nachführen aus.
@@ -65,6 +65,15 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 Gemessen auf einem Rechner mit 20 logischen Kernen: 17 ms je Mausschritt im Beispielsaal. Mit zwei Arrays aus je 12
 Elementen mit Messdaten und EQ auf 12.288 Plätzen (Raster 0,25 m) rund 0,1 s je Schritt als Vorschau, das volle
 Raster steht 2 s nach dem Loslassen.
+
+## Mehrere Publikumsflächen
+
+*Orte → Alle Publikumsflächen* rechnet Parkett, Rang und weitere Flächen nacheinander. Die Karte zeigt alle Flächen
+gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und je Fläche.
+
+- Gemeinsam erscheinen nur Ergebnisse mit gleichem Verfahren und gleicher Genauigkeit, die nicht veraltet sind.
+- *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* nur die gewählte.
+- Bei Verfahren mit Ray Tracing oder Wellenrechnung dauert es je Fläche entsprechend länger.
 
 ## Werte in der Karte ablesen
 
@@ -173,13 +182,15 @@ die Karte im Saal, alle Bilder, den Report und das 3D-Modell, und zwar in allen 
 
 | Einstellung | Wirkung |
 | --- | --- |
-| Farbskala | Für alle Größen. Blau, Viridis und Cividis sind auch bei Farbsehschwäche lesbar, Turbo und Jet trennen feine Unterschiede. Eigene Skalen aus der [Benutzerdatenbank](benutzerdatenbank.md) stehen mit in der Liste; bringt eine eigene Skala feste Werte mit, gilt sie nur für diese Größe |
+| Farbskala | Für alle Größen. Vorgabe ist Turbo; Turbo und Jet trennen feine Unterschiede, Blau, Viridis und Cividis sind auch bei Farbsehschwäche lesbar. [Eigene Skalen](#eigene-farbskalen) stehen mit in der Liste; bringt eine feste Werte mit, gilt sie nur für diese Größe |
 | Auch für neue Projekte | Macht die Farbskala zum Standard auf diesem Rechner |
-| Breite einer Stufe | etwa 1 dB statt 3 dB. Ohne feste Grenzen zeigt die Karte höchstens 8 Stufen vom größten Wert nach unten |
+| Stufen und Bereich automatisch anpassen | Vorgabe. Wählt für jede Karte die Stufenbreite so, dass die Werte den ganzen Farbbereich nutzen, siehe [unten](#automatische-farbstufen) |
+| Höchstens so viele Stufen | Vorgabe 20, möglich sind 2 bis 40 |
+| Breite einer Stufe | Ohne Automatik, etwa 3 dB. Die Karte zeigt dann vom größten Wert nach unten höchstens so viele Stufen wie darüber eingestellt |
 | Fließende Übergänge | Farbverlauf statt Stufen |
-| Feste Grenzen | Der Bereich bleibt gleich, auch nach Änderungen und beim Umschalten der Variante. *Aus den Karten* wählt Grenzen, die für alle Varianten dieses Ergebnisses passen. Höchstens 20 Stufen |
+| Feste Grenzen | Ohne Automatik. Der Bereich bleibt gleich, auch nach Änderungen und beim Umschalten der Variante. *Aus den Karten* wählt Grenzen, die für alle Varianten dieses Ergebnisses passen. Höchstens 40 Stufen |
 | Stufe der Differenzkarte | Farbstufe beim Vergleich zweier Varianten |
-| Isolinien | Linien gleicher Werte, an allen Stufengrenzen oder an eigenen Werten, zum Beispiel `85; 88` |
+| Isolinien | Linien gleicher Werte, an höchstens 8 runden Stufengrenzen oder an eigenen Werten, zum Beispiel `85; 88` |
 | Histogramm | Nur für Bilder und Report, dort steht es neben der Farbskala. Im Fenster ist es immer zu sehen |
 | Zielbereich | *Mindestens*, *höchstens* oder beides. Plätze außerhalb sind schraffiert, etwa alle mit einem STI unter 0,5. Der Anteil der Plätze im Ziel steht unter der Karte |
 | Toleranzband | Färbt alle Plätze um einen Zielwert einheitlich, etwa 92 dB, bis 3 dB darunter und 1 dB darüber. Der Anteil der Plätze im Band steht unter der Karte. Wahlweise bekommen auch die Plätze daneben je eine Farbe |
@@ -189,11 +200,49 @@ deshalb meist nicht zu einer einzelnen Terz. *Vorgaben* stellt alles zurück. Di
 Projektdatei; *Rückgängig* betrifft sie nicht.
 
 Isolinien und Zielbereich erscheinen im Saal, in den 2D-Karten und im Report. Differenzkarten, das Bild der
-3D-Ansicht und das 3D-Modell zeigen sie nicht. Ältere Versionen des Programms lehnen Projekte mit Isolinien, Zielbereich oder
-Histogramm ab.
+3D-Ansicht und das 3D-Modell zeigen sie nicht. Ältere Versionen des Programms lehnen Projekte mit Isolinien, Zielbereich,
+Histogramm oder eigener Stufenzahl ab.
 
 Neben jeder Farbstufe steht, welcher Anteil der Plätze in ihr liegt, darüber Mittel, kleinster und größter Wert und
 Standardabweichung.
+
+### Automatische Farbstufen
+
+Kleine Unterschiede bekommen schmale Stufen, große breite: 0,3 dB, wenn der Pegel um 5 dB schwankt, 2 dB bei
+30 dB. Die Breite ist immer rund (1; 1,5; 2; 2,5; 3; 4; 5; 6 oder 8 mal eine Zehnerpotenz), mit höchstens 20 Stufen je
+Karte, auf Wunsch bis 40. Reicht der Unterschied für die feinste Breite nicht aus, sind es weniger Stufen.
+
+- **Dieselbe Farbe bedeutet nicht in jeder Karte dasselbe.** Auch ein sehr gleichmäßig beschallter Saal zeigt helle und
+  dunkle Farben. Maßgeblich sind die Zahlen der Legende. Zum Vergleich von Ständen oder Sälen die Automatik
+  ausschalten und feste Grenzen setzen; *Varianten → Karten nebeneinander* nutzt immer eine gemeinsame Skala.
+- **Untergrenze:** Feiner als 0,2 dB beim Pegel, 0,06 dB bei C50 und C80, 0,006 s bei T30 und 0,003 beim STI wird es nicht.
+  So feine Stufen zeigen bei T30 und C80 auch die Streuung der Strahlen: Ein Farbwechsel zwischen Nachbarplätzen ist dann
+  noch keine Aussage.
+- **Legende:** Bei mehr als 12 Stufen steht nur ein Teil der Zahlen daneben. Die Maus darüber nennt Bereich und Anteil jeder
+  Stufe.
+- **Ausreißer:** Die 2 % der Plätze mit den kleinsten Werten verbreitern die Stufen nicht.
+- **Ausschalten:** Die Stufe bleibt zunächst, wie die Automatik sie für alle Varianten gewählt hat, und lässt sich
+  dann ändern.
+- Differenzkarten behalten ihre eigene, feste Stufe. Skalen mit festen Werten passen sich nicht an.
+
+### Eigene Farbskalen
+
+*Neu …* legt eine Skala an und beginnt mit den Farben der gewählten, *Ändern …* und *Löschen* gibt es nur für eigene.
+Die Farben gelten auf eine von drei Arten:
+
+| Farben gelten | Bedeutung |
+| --- | --- |
+| Gleichmäßig über den Bereich der Karte | Wie bei den mitgelieferten Skalen, für alle Größen |
+| An festen Werten, dazwischen fließend | Zum Beispiel Blau bei 80 dB, Grün bei 95 dB, Rot bei 105 dB |
+| Stufen mit festen Grenzen | Zum Beispiel Rot bis STI 0,45, Gelb bis 0,6, darüber Grün |
+
+- **+** fügt über einer Farbe eine weitere ein, **−** entfernt sie. *Aus der Karte* verteilt die Werte über den Bereich
+  der gezeigten Karte.
+- Gespeichert wird erst mit *OK* im Fenster *Farben, Linien und Ziel*, und zwar in der
+  [Benutzerdatenbank](benutzerdatenbank.md) für alle Projekte. Verwendete Skalen liegen zusätzlich im Projekt.
+- Eine Änderung wirkt in allen Varianten des offenen Projekts. Andere Projekte behalten ihre Kopie. Ein anderer Name
+  beim Ändern legt eine zweite Skala an.
+- Braucht eine andere Größe die Skala noch, lässt sie sich nicht löschen.
 
 ## Ergebnisse ausgeben
 
@@ -229,8 +278,7 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlu
 
 ## Was noch fehlt
 
-Eigene Farbskalen anlegen geht nur über [Python](publikum.md#farbskalen). Die Projektdatei ist
-dieselbe: In Python vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
+In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen, die Projektdatei ist dieselbe. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
 ## Aufbau
@@ -241,7 +289,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `sprachdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

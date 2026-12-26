@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-STANDARD = "blau"
+STANDARD = "turbo"
 _BLAU = ("#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e")
 #: Name -> Farben von unten nach oben oder Name der Skala in matplotlib. Jet und Turbo trennen
 #: feine Unterschiede gut; blau, viridis und cividis sind auch bei Farbsehschwaeche und in

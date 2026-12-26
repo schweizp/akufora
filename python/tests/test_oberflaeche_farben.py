@@ -24,7 +24,7 @@ from raumakustik import (  # noqa: E402
 )
 from raumakustik.oberflaeche import fenster  # noqa: E402
 from raumakustik.oberflaeche.farbdialog import Farbdialog  # noqa: E402
-from raumakustik.oberflaeche.karte import gemeinsame_grenzen, karte  # noqa: E402
+from raumakustik.oberflaeche.karte import gemeinsame_grenzen, gemeinsame_stufe, karte  # noqa: E402
 
 ECKEN = [(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)]
 
@@ -76,9 +76,11 @@ def test_feste_grenzen_fuer_alle_varianten(f, monkeypatch, tmp_path):
     )
 
     def bediene(d):
+        d.automatisch.setChecked(False)
         d.fest.setChecked(True)
         assert d.von.value() <= werte.min() and d.bis.value() > werte.max() + 12
-        assert d.von.value() % 3 == 0 == d.bis.value() % 3
+        stufen = np.array([d.von.value(), d.bis.value()]) / d.stufe.value()
+        np.testing.assert_allclose(stufen, np.round(stufen))
 
     bedient(monkeypatch, bediene)
     f._stelle_farben_ein()
@@ -159,6 +161,7 @@ def test_farbskala(f, monkeypatch):
 
 def test_widerspruch_haelt_den_dialog_offen(f, monkeypatch):
     def bediene(d):
+        d.automatisch.setChecked(False)
         d.fest.setChecked(True)
         d.von.setValue(100)
         d.bis.setValue(90)
@@ -166,6 +169,63 @@ def test_widerspruch_haelt_den_dialog_offen(f, monkeypatch):
     bedient(monkeypatch, bediene)
     f._stelle_farben_ein()
     assert "ueber dem unteren" in f.meldungen[0] and not f.projekt.darstellung
+
+
+def test_automatik_abschalten(f, monkeypatch):
+    f.waehle_variante(f.projekt.varianten[0])  # ab hier zaehlt nur ein Stand mit Ergebnis
+    b, a = f.projekt, next(p for p in f.staende() if p is not f.projekt)
+    del a.ergebnisse["K"]
+    vorher = karte(b, "K", "pegel", None)
+
+    def aus(d):
+        assert d.automatisch.isChecked() and not d.stufe.isEnabled() and not d.fest.isEnabled()
+        d.automatisch.setChecked(False)
+        assert d.stufe.isEnabled() and d.fest.isEnabled() and not d.von.isEnabled()
+
+    # Ohne weitere Aenderung bleibt die Karte, wie sie ist, die Stufe aber fest
+    bedient(monkeypatch, aus)
+    f._stelle_farben_ein()
+    stufe = b.darstellung["pegel"].stufe
+    assert stufe is not None and karte(b, "K", "pegel", None).stufen == vorher.stufen
+    b.quellen["PA"] = Quelle((-30, 4, 4), 112)  # weit weg: viel kleinere Unterschiede
+    b.berechne("K", "direktschall", "Parkett")
+    von, bis = karte(b, "K", "pegel", None).stufen[0][1].removesuffix(" dB").split(" bis ")
+    breite = float(bis.replace(",", ".")) - float(von.replace(",", "."))
+    assert breite == pytest.approx(stufe) and stufe > gemeinsame_stufe([b], "K", "pegel", None)
+    # Die uebliche Stufe bleibt ebenfalls gespeichert, sonst waere es wieder die Automatik
+    bedient(monkeypatch, lambda d: d.stufe.setValue(3))
+    f._stelle_farben_ein()
+    assert b.darstellung["pegel"] == Darstellung(stufe=3.0)
+    bedient(monkeypatch, lambda d: d.automatisch.setChecked(True))
+    f._stelle_farben_ein()
+    assert not b.darstellung
+
+
+def test_stufenzahl_und_enge_legende(f, monkeypatch):
+    f.waehle_variante(f.projekt.varianten[0])
+
+    def vierzig(d):
+        vorher = d.stufe.value()
+        assert d.stufenzahl.value() == 20 and d.stufenzahl.maximum() == 40
+        d.stufenzahl.setValue(40)
+        assert d.stufe.value() < vorher  # zeigt gleich, was die Automatik daraus macht
+
+    bedient(monkeypatch, vierzig)
+    f._stelle_farben_ein()
+    assert [p.darstellung["pegel"] for p in f.staende()] == [Darstellung(stufenzahl=40)] * 2
+    k = f._bild
+    assert 20 < len(k.stufen) <= 40 and f._legende.count() == 1
+    legende = f._legende.itemAt(0).widget()
+    assert legende.height() <= 240 and not legende.grab().isNull()
+    prozent = sum(int(legende.text(i).split(": ")[1].split()[0].strip("<")) for i in range(5))
+    assert prozent == pytest.approx(100 * sum(k.anteile[:5]), abs=5)
+    # Das Toleranzband behaelt eigene Zeilen
+    f.projekt.darstellung["pegel"] = Darstellung(toleranzband=Toleranzband(0, 1, 1))
+    f._zeichne_karte()
+    assert f._bild.einfarbig == 1 and f._legende.count() >= 2
+    bedient(monkeypatch, lambda d: d._setze_zurueck())
+    f._stelle_farben_ein()
+    assert not f.projekt.darstellung
 
 
 def test_dialog_zeigt_das_gespeicherte(f):

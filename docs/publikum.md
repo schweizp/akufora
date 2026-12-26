@@ -242,11 +242,12 @@ Verzögerung um 40 ms größer werden (`verzoegerung_s`).
 Draufsicht mit Raumkanten und Lautsprechern, als PNG, SVG oder PDF je nach Dateiendung. Benötigt
 matplotlib: `pip install "raumakustik[karte]"`.
 
-- Stufen von 3 dB, änderbar mit `stufe`. Die Skala reicht vom größten Wert höchstens 8 Stufen nach
+- Die Breite der Farbstufen passt sich [automatisch](oberflaeche.md#automatische-farbstufen) den Werten an, fest
+  wird sie mit `stufe`, oder mit `automatisch=False` in der üblichen Breite von 3 dB. Die Skala reicht vom größten Wert höchstens 20 Stufen (`stufenzahl`, bis 40) nach
   unten, Kleineres bekommt die unterste Farbe (Pfeil an der Legende). `stufenlos=True` zeichnet
   fließende Übergänge.
 - `grenzen=[78, 81, 84, 87, 90]`: feste Skala, damit sich mehrere Karten vergleichen lassen.
-- `isolinien=True` zeichnet Linien an den Stufengrenzen, `isolinien=[85, 88]` an eigenen Werten.
+- `isolinien=True` zeichnet Linien an höchstens 8 runden Stufengrenzen, `isolinien=[85, 88]` an eigenen Werten.
 - `ziel=(84, 90)` schraffiert alle Plätze außerhalb des Zielbereichs und nennt den Anteil im Ziel.
   Einseitig: `ziel=(0.5, float("inf"))`, zum Beispiel für STI ab 0,5.
 - `toleranzband=Toleranzband(92, unter=3, ueber=1)` färbt alle Plätze von 89 bis 93 dB einheitlich,
@@ -343,7 +344,10 @@ projekt.darstellung["sti"] = Darstellung(toleranzband=Toleranzband(0.6, 0.05, 0.
 projekt.darstellung["c80"] = Darstellung(isolinien=(0, 3), ziel_von=0, histogramm=True)
 ```
 
-Das gilt für alle Karten dieser Größe, auch in der 3D-Ansicht, im Report und in der
+Ohne `stufe` und feste Grenzen passt sich die Stufenbreite [automatisch](oberflaeche.md#automatische-farbstufen) den
+Werten an. `Darstellung(stufe=3)` schaltet das für eine Größe ab, `Darstellung(stufenzahl=40)` erlaubt mehr Stufen als 20, `automatisch=False` beim Zeichnen für eine Karte.
+
+Die Angaben gelten für alle Karten dieser Größe, auch in der 3D-Ansicht, im Report und in der
 [Desktop-Oberfläche](oberflaeche.md#farben-linien-und-ziel), und steht in der Projektdatei. `variante` übernimmt es.
 `differenzstufe` setzt die Stufe der Differenzkarten, `farbskala` eine Skala nur für diese Größe. Angaben
 beim Zeichnen haben Vorrang: `stufe` oder `grenzen` dort ersetzen auch die festen Grenzen.
@@ -356,8 +360,8 @@ Zielbereich des ersten Projekts.
 
 | Name | Eigenschaft |
 | --- | --- |
-| `blau` (Standard), `viridis`, `cividis` | auch bei Farbsehschwäche und in Graustufen lesbar |
-| `turbo`, `jet` | Regenbogen, trennen feine Pegelunterschiede gut; bei Farbsehschwäche und in Graustufen kaum lesbar |
+| `blau`, `viridis`, `cividis` | auch bei Farbsehschwäche und in Graustufen lesbar |
+| `turbo` (Standard), `jet` | Regenbogen, trennen feine Pegelunterschiede gut; bei Farbsehschwäche und in Graustufen kaum lesbar |
 
 ```python
 from raumakustik import Benutzerdatenbank, Farbskala
@@ -377,7 +381,8 @@ projekt.zeichne_karte("Direktschall", "karte.png", farbskala="SPL")
 
 - Eine eigene Skala mit Werten legt Bereich und Stufen der Karte selbst fest. Ohne Werte verteilen sich
   ihre Farben gleichmäßig über den Bereich, wie bei den vordefinierten.
-- Eigene Skalen liegen in der [Benutzerdatenbank](benutzerdatenbank.md). Verwendet ein Projekt eine
+- Eigene Skalen lassen sich auch in der [Oberfläche](oberflaeche.md#eigene-farbskalen) anlegen. Sie liegen in der
+  [Benutzerdatenbank](benutzerdatenbank.md). Verwendet ein Projekt eine
   davon, kommt eine Kopie in die Projektdatei. Reports sehen so auf jedem Rechner gleich aus.
 - Die erste Karte legt die Standardskala des Projekts fest (`projekt.farbskala`). Wer das Projekt mit
   anderen Einstellungen öffnet, sieht trotzdem dieselben Farben.

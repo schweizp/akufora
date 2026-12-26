@@ -8,16 +8,20 @@ import numpy as np
 from raumakustik.farbskala import Toleranzband
 from raumakustik.groessen import groesse as finde_groesse
 
-MAX_FESTE_STUFEN = 20
+MAX_FESTE_STUFEN = 40
 
 
 @dataclass(frozen=True)
 class Darstellung:
-    """Ohne Angaben gelten die Vorgaben der Groesse, und der Bereich richtet sich nach den Werten.
+    """Ohne Angaben richten sich Bereich und Stufen nach den Werten.
 
-    stufe: Breite einer Farbstufe. von, bis: feste Enden der Skala, nur beide zusammen.
+    stufe: feste Breite einer Farbstufe; ohne sie waehlt `karte.passende_stufe` die Breite, bei
+        festen Enden gilt die uebliche der Groesse.
+    von, bis: feste Enden der Skala, nur beide zusammen.
     stufenlos, toleranzband: wie bei `karte.zeichne_karte`. differenzstufe: Breite einer Farbstufe
         in Differenzkarten.
+    stufenzahl: hoechstens so viele Stufen, wenn die Enden nicht fest sind; ohne sie
+        `karte.MAX_STUFEN`.
     farbskala: Name einer Farbskala nur fuer diese Groesse, etwa mit festen Werten; sonst gilt die
         des Projekts.
     isolinien, histogramm: wie bei `karte.zeichne_karte`. ziel_von, ziel_bis: Zielbereich, auch nur
@@ -35,11 +39,14 @@ class Darstellung:
     ziel_von: float | None = None
     ziel_bis: float | None = None
     histogramm: bool = False
+    stufenzahl: int | None = None
 
     def __post_init__(self):
         for stufe in (self.stufe, self.differenzstufe):
             if stufe is not None and not 0 < stufe < np.inf:
                 raise ValueError("Stufe muss groesser 0 sein")
+        if self.stufenzahl is not None and not 2 <= self.stufenzahl <= MAX_FESTE_STUFEN:
+            raise ValueError(f"Es gehen 2 bis {MAX_FESTE_STUFEN} Farbstufen")
         if (self.von is None) != (self.bis is None):
             raise ValueError("Feste Grenzen brauchen ein unteres und ein oberes Ende")
         if self.von is not None and not -np.inf < self.von < self.bis < np.inf:
@@ -62,13 +69,22 @@ class Darstellung:
             np.inf if self.ziel_bis is None else self.ziel_bis,
         )
 
+    @property
+    def automatisch(self) -> bool:
+        """Ob sich die Stufen nach den Werten richten."""
+        return self.stufe is None and self.von is None
+
     def vorgaben(self, groesse: str) -> dict:
         """Parameter fuer `karte.zeichne_karte`, ohne farbskala."""
         angaben = {}
+        if self.automatisch:
+            angaben["automatisch"] = True
         if self.stufe is not None:
             angaben["stufe"] = self.stufe
         if self.von is not None:
             angaben["grenzen"] = self.grenzen(groesse)
+        if self.stufenzahl is not None:
+            angaben["stufenzahl"] = self.stufenzahl
         if self.stufenlos:
             angaben["stufenlos"] = True
         if self.toleranzband is not None:

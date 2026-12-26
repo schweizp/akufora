@@ -27,6 +27,7 @@ from raumakustik import (
 )
 from raumakustik.geometrie import Schwinger
 from raumakustik.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
+from raumakustik.projekt import VERSION
 
 SCHNELL = dict(strahlen=500, dauer_s=0.3, radius_m=0.5)
 
@@ -220,7 +221,7 @@ def test_fehler(tmp_path):
     with zipfile.ZipFile(pfad) as archiv:
         gut = json.loads(archiv.read("projekt.json"))
     for inhalt, meldung in (
-        ({**gut, "version": 5}, "neuer"),
+        ({**gut, "version": VERSION + 1}, "neuer"),
         ({**gut, "format": "anderes"}, "keine Projektdatei"),
         ({k: w for k, w in gut.items() if k != "luft"}, "beschaedigt"),
         ({**gut, "flaechen": [{"name": "", "material": 0, "ecken_m": []}]}, "beschaedigt"),

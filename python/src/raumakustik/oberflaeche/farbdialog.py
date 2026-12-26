@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dialog fuer Farbskala, Stufen, Grenzen, Toleranzband, Isolinien und Ziel einer Groesse."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import numpy as np
 from PySide6.QtCore import QSize
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
-    QColorDialog,
     QComboBox,
     QDialogButtonBox,
     QFormLayout,
@@ -18,15 +17,19 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
 )
 
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
-from raumakustik.darstellung import Darstellung
-from raumakustik.farbskala import VORDEFINIERT, Farbskala, Toleranzband, _verlauf
+from raumakustik.darstellung import MAX_FESTE_STUFEN, Darstellung
+from raumakustik.farbskala import STANDARD, VORDEFINIERT, Farbskala, Toleranzband
 from raumakustik.groessen import GROESSEN
+from raumakustik.karte import MAX_STUFEN
 from raumakustik.oberflaeche.bearbeiten import lies_zahl
 from raumakustik.oberflaeche.dialoge import _Dialog, zahlenfeld
+from raumakustik.oberflaeche.farben import Farbknopf, streifen
+from raumakustik.oberflaeche.skalendialog import Skalendialog
 from raumakustik.projekt import Projekt
 from raumakustik.texte import zahlentext
 
@@ -40,29 +43,13 @@ BESCHREIBUNG = {
 STREIFEN = QSize(96, 14)
 
 
-class Farbknopf(QPushButton):
-    """Zeigt eine Farbe und laesst sie waehlen."""
-
-    def __init__(self, farbe: str):
-        super().__init__()
-        self.setze(farbe)
-        self.clicked.connect(self._waehle)
-
-    def setze(self, farbe: str):
-        self.farbe = farbe
-        feld = QPixmap(40, 14)
-        feld.fill(QColor(farbe))
-        self.setIconSize(feld.size())
-        self.setIcon(QIcon(feld))
-
-    def _waehle(self):
-        farbe = QColorDialog.getColor(QColor(self.farbe), self, "Farbe wählen")
-        if farbe.isValid():
-            self.setze(farbe.name())
-
-
 class Farbdialog(_Dialog):
-    """grenzen: liefert zu einer Stufenbreite passende feste Enden der Skala oder None."""
+    """grenzen: liefert zu einer Stufenbreite passende feste Enden der Skala oder None.
+
+    automatik: liefert zur Zahl der Stufen die Breite, die zur gezeigten Karte passt.
+    staende: alle Varianten, damit keine Farbskala verschwindet, die eine davon braucht.
+    neue_skalen, geloeschte: Aenderungen an eigenen Farbskalen; gelten erst mit OK.
+    """
 
     def __init__(
         self,
@@ -70,6 +57,8 @@ class Farbdialog(_Dialog):
         groesse: str,
         grenzen: Callable[[float], tuple[float, float] | None],
         eltern=None,
+        staende: Sequence[Projekt] = (),
+        automatik: Callable[[int], float] | None = None,
     ):
         art = GROESSEN[groesse]
         super().__init__(f"Farben, Linien und Ziel: {art.name}", eltern)
@@ -88,18 +77,34 @@ class Farbdialog(_Dialog):
         self._projektskala = projekt.farbskala or self._standard
         self.skala = QComboBox()
         self.skala.setIconSize(STREIFEN)
-        for name in VORDEFINIERT:
-            self.skala.addItem(_streifen(name), BESCHREIBUNG[name], name)
-        for name, skala in self._skalen.items():
-            text = name if skala.werte is None else f"{name} (feste Werte)"
-            self.skala.addItem(_streifen(skala), text, name)
-        self.skala.setCurrentIndex(
-            max(0, self.skala.findData(jetzt.farbskala or self._projektskala))
-        )
+        self._staende = staende or [projekt]
+        self._einheit = art.einheit
+        self.neue_skalen: dict[str, Farbskala] = {}
+        self.geloeschte: set[str] = set()
+        self._fuelle_skalen(jetzt.farbskala or self._projektskala)
+        self.neu, self.aendern = QPushButton("Neu …"), QPushButton("Ändern …")
+        self.loeschen = QPushButton("Löschen")
+        self.neu.setToolTip("Eigene Skala anlegen, ausgehend von der gewählten")
+        self.neu.clicked.connect(lambda: self._bearbeite(neu=True))
+        self.aendern.clicked.connect(lambda: self._bearbeite(neu=False))
+        self.loeschen.clicked.connect(self._loesche)
         self.standard = QCheckBox("Auch für neue Projekte verwenden")
         self.hinweis = QLabel(wordWrap=True)
         # Stufen
-        self.stufe = feld(jetzt.stufe or art.stufe, kleinste)
+        self.automatisch = QCheckBox("Stufen und Bereich automatisch an die Karte anpassen")
+        self.automatisch.setToolTip(
+            "Nutzt in jeder Karte den ganzen Farbbereich, sonst bleibt die Stufenbreite fest"
+        )
+        self.automatisch.setChecked(jetzt.automatisch)
+        self._automatik = automatik
+        self.stufenzahl = QSpinBox(minimum=2, maximum=MAX_FESTE_STUFEN)
+        self.stufenzahl.setValue(jetzt.stufenzahl or MAX_STUFEN)
+        self.stufenzahl.setToolTip(f"Bis {MAX_FESTE_STUFEN}; mehr Stufen zeigen feinere Übergänge")
+        beginn = art.stufe
+        if jetzt.automatisch and automatik:
+            beginn = automatik(self.stufenzahl.value())
+        self.stufe = feld(jetzt.stufe or beginn, kleinste)
+        self.stufe.setToolTip(f"Üblich: {zahlentext(f'{art.stufe:g}')} {art.einheit}".rstrip())
         self.stufenlos = QCheckBox("Fließende Übergänge statt Stufen")
         self.stufenlos.setChecked(jetzt.stufenlos)
         self.fest = QCheckBox("Feste Grenzen")
@@ -115,7 +120,7 @@ class Farbdialog(_Dialog):
         self.linien = QCheckBox("Isolinien bei")
         self.linien.setChecked(jetzt.isolinien is not False)
         self.linienwerte = QLineEdit()
-        self.linienwerte.setPlaceholderText("allen Stufengrenzen, sonst z. B. 85; 88")
+        self.linienwerte.setPlaceholderText("runden Stufengrenzen, sonst z. B. 85; 88")
         if not isinstance(jetzt.isolinien, bool):
             texte = (zahlentext(f"{w:g}") for w in jetzt.isolinien)
             self.linienwerte.setText("; ".join(texte))
@@ -152,8 +157,11 @@ class Farbdialog(_Dialog):
 
         form, unten = QFormLayout(), QFormLayout(self.band)
         form.addRow("Farbskala", self.skala)
+        form.addRow("", _reihe(self.neu, self.aendern, self.loeschen))
         form.addRow("", self.standard)
         form.addRow(self.hinweis)
+        form.addRow("", self.automatisch)
+        form.addRow("Höchstens so viele Stufen", self.stufenzahl)
         form.addRow("Breite einer Stufe", self.stufe)
         form.addRow("", self.stufenlos)
         form.addRow(self.fest, _reihe("von", self.von, "bis", self.bis, self.passend))
@@ -175,10 +183,77 @@ class Farbdialog(_Dialog):
         spalte.addWidget(self.knoepfe)
         self.skala.currentIndexChanged.connect(self._zeige)
         self.ausserhalb.toggled.connect(self._zeige)
+        self.automatisch.toggled.connect(self._zeige)
+        self.stufenzahl.valueChanged.connect(self._passe_stufe_an)
         self.fest.toggled.connect(self._beginne_fest)
         self.passend.clicked.connect(self._passe_grenzen_an)
         for haken in (self.linien, self.mindestens, self.hoechstens):
             haken.toggled.connect(self._zeige)
+        self._zeige()
+
+    def _fuelle_skalen(self, gewaehlt: str):
+        self.skala.blockSignals(True)
+        self.skala.clear()
+        for name in VORDEFINIERT:
+            self.skala.addItem(_streifen(name), BESCHREIBUNG[name], name)
+        for name, skala in self._skalen.items():
+            text = name if skala.werte is None else f"{name} (feste Werte)"
+            self.skala.addItem(_streifen(skala), text, name)
+        self.skala.setCurrentIndex(max(0, self.skala.findData(gewaehlt)))
+        self.skala.blockSignals(False)
+
+    def _bearbeite(self, neu: bool):
+        """Neue Skala mit den Farben der gewaehlten oder die gewaehlte eigene aendern."""
+        alt = self.skala.currentData()
+        name, nr = alt, 1
+        if neu:
+            name = "Eigene Skala"
+            while name in self._skalen:
+                nr += 1
+                name = f"Eigene Skala {nr}"
+        dialog = Skalendialog(
+            name,
+            self._skalen.get(alt, alt),
+            [n for n in self._skalen if neu or n != alt],
+            lambda: self._grenzen(self.stufe.value()),
+            self._einheit,
+            self,
+        )
+        if not dialog.exec():
+            return
+        skala = dialog.skala()
+        self._skalen[skala.name] = self.neue_skalen[skala.name] = skala
+        self.geloeschte.discard(skala.name)
+        if skala.werte is not None:  # feste Werte passen nicht zu allen Groessen
+            self._standard = STANDARD if self._standard == skala.name else self._standard
+            if self._projektskala == skala.name:
+                self._projektskala = self._standard
+        self._fuelle_skalen(skala.name)
+        self._zeige()
+
+    def _loesche(self):
+        name = self.skala.currentData()
+        nutzer = {
+            GROESSEN[g].name
+            for p in self._staende
+            for g, d in p.darstellung.items()
+            if d.farbskala == name and g != self._groesse
+        }
+        if nutzer:
+            QMessageBox.warning(
+                self,
+                self.windowTitle(),
+                f"„{name}“ wird noch gebraucht für: {', '.join(sorted(nutzer))}. "
+                "Dort zuerst eine andere Farbskala wählen.",
+            )
+            return
+        del self._skalen[name]
+        self.neue_skalen.pop(name, None)
+        self.geloeschte.add(name)
+        self._standard = STANDARD if self._standard == name else self._standard
+        if self._projektskala == name:
+            self._projektskala = self._standard
+        self._fuelle_skalen(self._projektskala)
         self._zeige()
 
     @property
@@ -206,10 +281,11 @@ class Farbdialog(_Dialog):
             raise ValueError("Der Zielbereich braucht eine untere oder obere Grenze.")
         if linien and (text := self.linienwerte.text().strip()):
             linien = tuple(lies_zahl(w) for w in text.split(";") if w.strip())
-        fest = self.fest.isChecked()
+        automatisch = self.automatisch.isChecked()
+        fest = self.fest.isChecked() and not automatisch
         stufe, differenz = self.stufe.value(), self.differenz.value()
         return Darstellung(
-            stufe=None if np.isclose(stufe, self._stufe) else stufe,
+            stufe=None if automatisch or (fest and np.isclose(stufe, self._stufe)) else stufe,
             von=self.von.value() if fest else None,
             bis=self.bis.value() if fest else None,
             stufenlos=self.stufenlos.isChecked(),
@@ -220,6 +296,7 @@ class Farbdialog(_Dialog):
             ziel_von=self.ziel_von.value() if ziel and self.mindestens.isChecked() else None,
             ziel_bis=self.ziel_bis.value() if ziel and self.hoechstens.isChecked() else None,
             histogramm=self.histogramm.isChecked(),
+            stufenzahl=None if (zahl := self.stufenzahl.value()) == MAX_STUFEN else zahl,
         )
 
     def accept(self):
@@ -240,6 +317,12 @@ class Farbdialog(_Dialog):
             self.zielbereich,
         ):  # fmt: skip
             haken.setChecked(False)
+        self.automatisch.setChecked(True)
+        self.stufenzahl.setValue(MAX_STUFEN)
+
+    def _passe_stufe_an(self, zahl: int):
+        if self._automatik and self.automatisch.isChecked():
+            self.stufe.setValue(self._automatik(zahl))
 
     def _beginne_fest(self, fest: bool):
         if fest and self.von.value() >= self.bis.value():
@@ -253,6 +336,8 @@ class Farbdialog(_Dialog):
 
     def _zeige(self, *_):
         eigene = self._feste_werte
+        for knopf in (self.aendern, self.loeschen):
+            knopf.setEnabled(self.skala.currentData() in self._skalen)
         self.hinweis.setText(
             "Diese Skala bringt ihre Grenzen mit und gilt nur für diese Größe."
             if eigene
@@ -261,10 +346,15 @@ class Farbdialog(_Dialog):
         self.standard.setEnabled(not eigene)
         if eigene:
             self.standard.setChecked(False)
-        for feld in (self.stufe, self.stufenlos, self.fest):
+        von_hand = not eigene and not self.automatisch.isChecked()
+        for feld in (self.automatisch, self.stufenlos):
             feld.setEnabled(not eigene)
+        for feld in (self.stufe, self.fest):
+            feld.setEnabled(von_hand)
+        fest = von_hand and self.fest.isChecked()
+        self.stufenzahl.setEnabled(not eigene and not fest)
         for feld in (self.von, self.bis, self.passend):
-            feld.setEnabled(self.fest.isChecked() and not eigene)
+            feld.setEnabled(fest)
         self.linienwerte.setEnabled(self.linien.isChecked())
         self.ziel_von.setEnabled(self.mindestens.isChecked())
         self.ziel_bis.setEnabled(self.hoechstens.isChecked())
@@ -282,14 +372,4 @@ def _reihe(*teile) -> QHBoxLayout:
 
 
 def _streifen(skala: Farbskala | str) -> QIcon:
-    """Die Farben von niedrig nach hoch."""
-    if isinstance(skala, Farbskala) and skala.stufig:
-        nummern = np.arange(STREIFEN.width()) * len(skala.farben) // STREIFEN.width()
-        farben = np.array([QColor(skala.farben[i]).getRgbF() for i in nummern])
-    else:
-        farben = _verlauf(skala)(np.linspace(0, 1, STREIFEN.width()))
-    zeile = np.round(farben[:, :3] * 255).astype(np.uint8)
-    bild = np.repeat(zeile[None], STREIFEN.height(), axis=0).tobytes()
-    breite, hoehe = STREIFEN.width(), STREIFEN.height()
-    daten = QImage(bild, breite, hoehe, 3 * breite, QImage.Format.Format_RGB888)
-    return QIcon(QPixmap.fromImage(daten.copy()))
+    return QIcon(streifen(skala, STREIFEN.width(), STREIFEN.height()))

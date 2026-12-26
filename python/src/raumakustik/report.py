@@ -27,7 +27,15 @@ from raumakustik.geometrie import Material, Raum
 from raumakustik.groessen import beschrifte_sti
 from raumakustik.gruppe import LineArray
 from raumakustik.impulsantwort import Impulsantwort
-from raumakustik.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal, _grenzen
+from raumakustik.karte import (
+    _LINIE,
+    _NEBENTEXT,
+    _TEXT,
+    MAX_STUFEN,
+    _dezimal,
+    _grenzen,
+    passende_stufe,
+)
 from raumakustik.kennwerte import kennwerte
 from raumakustik.projekt import Ergebnis, Projekt, _programmversion, _summenpegel
 from raumakustik.raytracing import EnergieZeitKurve
@@ -511,7 +519,11 @@ def _flaechen(seiten, projekt, wahl, karten):
             angaben = {"titel": f"{wo}, {text}", "werte": je_ergebnis[name], **angaben}
             if gleiche and "stufe" not in eigene and "grenzen" not in angaben:
                 alle = np.concatenate([je_ergebnis[n] for n in gleiche])
-                angaben["grenzen"] = _grenzen(alle[np.isfinite(alle)], angaben["stufe"])
+                alle, stufe = alle[np.isfinite(alle)], angaben["stufe"]
+                zahl = angaben.get("stufenzahl", MAX_STUFEN)
+                if angaben.get("automatisch"):
+                    stufe = passende_stufe(alle, stufe, stufenzahl=zahl)
+                angaben["grenzen"] = _grenzen(alle, stufe, stufenzahl=zahl)
             seiten.zeichne(projekt.zeichne_karte, name, **{**angaben, **eigene})
         zeile = [name, ort, _spanne(pegel[name], 1)]
         for groesse, stellen in (("T30", 2), ("C80", 1), ("STI", 2)):

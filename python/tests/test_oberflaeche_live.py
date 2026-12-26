@@ -97,14 +97,14 @@ def test_lauf_in_abschnitten():
 
 def test_vorschau_im_groberen_raster():
     p = saal(raster_m=0.25)
-    grob = vorschau(p, "K", p.ergebnisse["K"], 4)
+    grob = vorschau(p, {"K": p.ergebnisse["K"]}, 4)
     assert len(grob.kartenwerte("K")) == 64 and len(p.kartenwerte("K")) == 1024
     np.testing.assert_allclose(grob.kartenwerte("K"), saal().kartenwerte("K"))
     # Viel zu grob fuer diese L-Form, deren Mitte ausserhalb liegt: nur so grob wie moeglich
     winkel = [(4, 0, 0), (12, 0, 0), (12, 1, 0), (5, 1, 0), (5, 8, 0), (4, 8, 0)]
     p.publikum["Parkett"] = Publikumsflaeche(winkel, raster_m=0.5)
     p.berechne("K", "direktschall", "Parkett")
-    assert 0 < len(vorschau(p, "K", p.ergebnisse["K"], 64).kartenwerte("K")) < 60
+    assert 0 < len(vorschau(p, {"K": p.ergebnisse["K"]}, 64).kartenwerte("K")) < 60
     # 0,1 ms je Platz und 0,1 s Zeit erlauben 1000 Plaetze: 16-mal weniger, also 4-mal so grob
     assert vielfaches_fuer(16_000, 1e-4, 0.1) == 4 and vielfaches_fuer(1000, 1e-4, 0.1) == 1
 
@@ -116,7 +116,7 @@ def test_schnittebene():
     e = p.berechne("S", "direktschall", schnitt="S")
     p.quellen["PA"] = Quelle((1, 4, 4), 90)
     lauf = Direktschalllauf(p, "S", e)
-    assert lauf.rechne(np.inf) and len(vorschau(p, "S", e, 2).kartenwerte("S")) == 160
+    assert lauf.rechne(np.inf) and len(vorschau(p, {"S": e}, 2).kartenwerte("S")) == 160
     lauf.lege_ab()
     np.testing.assert_array_equal(p.kartenwerte("S"), neu_gerechnet(p, "S", None, "S"))
 
@@ -186,9 +186,9 @@ def test_vorschau_beim_ziehen(f, monkeypatch):
     assert "wird verfeinert" in f.beschriftung.text() and 0 < farben(f) < 100
     assert not p.ist_aktuell("K")
     # Ein weiterer Zug beginnt von vorn, am Ende gilt der letzte Ort
-    erster = f._lauf
+    erster = f._laeufe
     f._ziehe("quelle", "PA", np.array([3.0, 4.0, 4.0]))
-    assert f._lauf is not erster
+    assert f._laeufe and f._laeufe is not erster
     f._losgelassen()
     ende = time.monotonic() + 30
     while f._vorschau:
