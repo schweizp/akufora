@@ -808,7 +808,7 @@ Die Daten der Nikolauskapelle (270 MB) lädt `python validierung/nikolauskapelle
 Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 
 ```
-$env:AKUFORA_DATEN = "D:\dev\raumakustik-sim"
+$env:AKUFORA_DATEN = "D:\dev\akufora"
 python validierung/bras.py CR4 initial 2000
 ```
 
