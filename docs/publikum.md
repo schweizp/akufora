@@ -333,6 +333,20 @@ Stumme Quellen fehlen in Rechnung und Karte, bleiben aber im Projekt. Ergebnisse
 Zustand, in dem sie gerechnet wurden: Nach dem Umschalten sind sie veraltet, nach dem Zurückschalten
 ohne neue Rechnung wieder aktuell.
 
+### Farben im Projekt speichern
+
+```python
+from raumakustik import Darstellung, Toleranzband
+
+projekt.darstellung["pegel"] = Darstellung(stufe=2, von=84, bis=100)
+projekt.darstellung["sti"] = Darstellung(toleranzband=Toleranzband(0.6, 0.05, 0.4))
+```
+
+Das gilt für alle Karten dieser Größe, auch in der 3D-Ansicht, im Report und in der
+[Desktop-Oberfläche](oberflaeche.md#farben-und-stufen), und steht in der Projektdatei. `variante` übernimmt es.
+`differenzstufe` setzt die Stufe der Differenzkarten, `farbskala` eine Skala nur für diese Größe. Angaben
+beim Zeichnen haben Vorrang: `stufe` oder `grenzen` dort ersetzen auch die festen Grenzen.
+
 ### Farbskalen
 
 | Name | Eigenschaft |

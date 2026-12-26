@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Werte eines Ergebnisses fuer die Anzeige: Karte im Raum und Tabelle der Hoerplaetze."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
 from raumakustik.farbskala import differenzskala
 from raumakustik.groessen import GROESSEN, Frequenzwahl
-from raumakustik.karte import Einfaerbung, _dezimal, _stellen, _unterschied
+from raumakustik.karte import Einfaerbung, _dezimal, _grenzen, _stellen, _unterschied
 from raumakustik.projekt import Projekt
 from raumakustik.publikum import flaechenstatistik
+from raumakustik.texte import zahlentext
 
 OHNE_BAND = {"sti", "sprachpegel", "echo_sprache", "echo_musik"}
 #: Spalten der Tabelle: Groesse und Nachkommastellen
@@ -75,7 +77,8 @@ def karte(
     zahl = _dezimal
     if gegen is None:
         werte, text, vorgaben = projekt._werte(e, groesse, band_hz)
-        skala_ = projekt.farbskala or "blau"
+        vorgaben = {**vorgaben, **projekt._darstellung(groesse)}
+        skala_ = projekt._farbskala(None, groesse)
     else:
         pruefe_vergleich(projekt, gegen, ergebnis)
         werte, andere, text, vorgaben = projekt._gegenueber(gegen, ergebnis, groesse, band_hz)
@@ -85,24 +88,36 @@ def karte(
         skala_ = differenzskala(werte, vorgaben["stufe"])
     if not np.isfinite(werte).any():
         raise ValueError(f"{text}: an keinem Platz auswertbar")
-    skala = Einfaerbung(werte, farbskala=skala_, **vorgaben)
+    oben = 98 if e.schnitt else 100  # wie in `zeichne_karte`
+    skala = Einfaerbung(werte, farbskala=skala_, oben_prozent=oben, **vorgaben)
     grenzen, einheit = skala.grenzen, f" {skala.einheit}".rstrip()
     zahlen = [_dezimal(g, _stellen(grenzen)) for g in grenzen]
     mitten = (grenzen[1:] + grenzen[:-1]) / 2
+    # Stufen, die ganz unter einer eigenen Farbe des Toleranzbands liegen, kommen nicht vor
+    frei = [not _verdeckt(skala, a, b) for a, b in zip(grenzen[:-1], grenzen[1:], strict=True)]
     stufen = [
         (mitte, f"{von} bis {bis}{einheit}")
-        for mitte, von, bis in zip(mitten, zahlen[:-1], zahlen[1:], strict=True)
+        for mitte, von, bis, da in zip(mitten, zahlen[:-1], zahlen[1:], frei, strict=True)
+        if da
     ]
     if skala.pfeile in {"min", "both"}:
         stufen.insert(0, (-1e300, f"unter {zahlen[0]}{einheit}"))
     if skala.pfeile in {"max", "both"}:
         stufen.append((1e300, f"über {zahlen[-1]}{einheit}"))
     farben = skala.tabelle(skala.norm(np.array([w for w, _ in stufen])))[:, :3]
+    legende = [
+        ("#" + "".join(f"{round(255 * x):02x}" for x in farbe), text_)
+        for farbe, (_, text_) in zip(farben, stufen, strict=True)
+    ][::-1]
+    legende += [(farbe, text_) for _, farbe, text_ in skala.einfarbig]
     s, n = flaechenstatistik(werte), max(1, _stellen(grenzen))
     statistik = (
         f"{len(werte)} Plätze: Mittel {zahl(s.mittel, n)}{einheit}, "
         f"{zahl(s.minimum, n)} bis {zahl(s.maximum, n)}{einheit}"
     )
+    if skala.toleranzband is not None:
+        anteil = np.sum(skala.im_band) / np.isfinite(werte).sum()
+        statistik += f", {zahlentext(f'{100 * anteil:.0f}')} % im Toleranzband"
     if s.ohne_wert:
         statistik += f", {s.ohne_wert} ohne Wert"
     if gegen is not None:
@@ -112,13 +127,40 @@ def karte(
     return Karte(
         zellen_m=projekt._ort(e.flaeche or None, e.schnitt or None).zellen_m,
         farben=skala.farben(),
-        stufen=[
-            ("#" + "".join(f"{round(255 * x):02x}" for x in farbe), text_)
-            for farbe, (_, text_) in zip(farben, stufen, strict=True)
-        ][::-1],
+        stufen=legende,
         beschriftung=text,
         statistik=statistik,
     )
+
+
+def _verdeckt(skala: Einfaerbung, von: float, bis: float) -> bool:
+    band = skala.toleranzband
+    if band is None:
+        return False
+    unten, oben = band.grenzen
+    bereiche = [(unten, oben)]
+    bereiche += [(-np.inf, unten)] if band.farbe_unter else []
+    bereiche += [(oben, np.inf)] if band.farbe_ueber else []
+    return any(a - 1e-9 <= von and bis <= b + 1e-9 for a, b in bereiche)
+
+
+def gemeinsame_grenzen(
+    staende: Sequence[Projekt], ergebnis: str, groesse: str, band_hz: Frequenzwahl | None,
+    stufe: float,
+) -> tuple[float, float] | None:  # fmt: skip
+    """Enden einer Skala, die fuer dieses Ergebnis in allen Staenden passt; None ohne Werte."""
+    alle, oben = [], 100
+    for p in staende:
+        try:
+            alle.append(p.kartenwerte(ergebnis, groesse, band_hz))
+        except (KeyError, ValueError):  # nicht gerechnet, veraltet oder nicht auswertbar
+            continue
+        oben = 98 if p.ergebnisse[ergebnis].schnitt else 100
+    werte = np.concatenate([w[np.isfinite(w)] for w in alle]) if alle else np.empty(0)
+    if len(werte) == 0:
+        return None
+    grenzen = np.round(_grenzen(werte, stufe, np.percentile(werte, oben)), 9)
+    return float(grenzen[0]), float(grenzen[-1])
 
 
 def tabelle(

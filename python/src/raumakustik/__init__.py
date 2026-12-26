@@ -6,6 +6,7 @@ from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.baukasten import Dach, Saal, rechteck
 from raumakustik.benutzerdatenbank import Benutzerdatenbank
+from raumakustik.darstellung import Darstellung
 from raumakustik.diagramm import (
     zeichne_energie_zeit_kurve,
     zeichne_frequenzgang,
@@ -82,6 +83,7 @@ __all__ = [
     "Dach",
     "EnergieZeitKurve",
     "Ergebnis",
+    "Darstellung",
     "Farbskala",
     "Flaechenstatistik",
     "Glocke",

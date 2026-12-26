@@ -172,7 +172,8 @@ def zeichne_vergleich(
     werte, was = [w for w, _, _ in gerechnet], gerechnet[0][1]
     if groesse == "sti" and len({text for _, text, _ in gerechnet}) > 1:
         was = _zur_sti(projekte)
-    vorgaben = {"stellen": stellen, **_mit_stellen(gerechnet[0][2])}
+    gespeichert = projekte[0]._darstellung(groesse, farben)
+    vorgaben = {"stellen": stellen, **_mit_stellen({**gerechnet[0][2], **gespeichert})}
     stellen = vorgaben.pop("stellen")
     if ziel is None and groesse and finde_groesse(groesse).hoechstens is not None:
         ziel = (-np.inf, finde_groesse(groesse).hoechstens)
@@ -180,7 +181,7 @@ def zeichne_vergleich(
     schnitt = isinstance(flaechen[0], Schnittraster)
     skala = Einfaerbung(
         np.concatenate(werte),
-        farbskala=projekte[0]._farbskala(farbskala),
+        farbskala=projekte[0]._farbskala(farbskala, groesse),
         oben_prozent=98 if schnitt else 100,
         **{**vorgaben, **farben},
     )

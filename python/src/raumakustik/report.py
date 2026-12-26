@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from raumakustik.benutzerdatenbank import _ersetze
+from raumakustik.darstellung import Darstellung
 from raumakustik.diagramm import FARBEN, _hertz
 from raumakustik.direktschall import Quelle, kugel, niere, summenpegel
 from raumakustik.farbskala import STANDARD, Farbskala
@@ -502,9 +503,13 @@ def _flaechen(seiten, projekt, wahl, karten):
             )
             if je_ergebnis[name] is None or not np.isfinite(je_ergebnis[name]).any():
                 continue
-            angaben = {"titel": f"{wo}, {text}", "werte": je_ergebnis[name], **angaben}
+            kennung = groesse.lower()
             eigene = karten.get(name, {}) if groesse == "Pegel" else {"farbskala": skala}
-            if gleiche and "stufe" not in eigene:
+            if groesse != "Pegel" and projekt.darstellung.get(kennung, Darstellung()).farbskala:
+                eigene = {"farbskala": projekt._farbskala(None, kennung)}
+            angaben |= projekt._darstellung(kennung, eigene)
+            angaben = {"titel": f"{wo}, {text}", "werte": je_ergebnis[name], **angaben}
+            if gleiche and "stufe" not in eigene and "grenzen" not in angaben:
                 alle = np.concatenate([je_ergebnis[n] for n in gleiche])
                 angaben["grenzen"] = _grenzen(alle[np.isfinite(alle)], angaben["stufe"])
             seiten.zeichne(projekt.zeichne_karte, name, **{**angaben, **eigene})

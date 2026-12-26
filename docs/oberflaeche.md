@@ -81,10 +81,29 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
   nebeneinander gehen auch mit anderer Bestuhlung.
 - **Kleine Unterschiede:** T30 streut je Platz (siehe *Genauigkeit* unten). Bei einzelnen Plätzen ist ein
   Unterschied in dieser Größe noch keine Aussage, das Mittel über die Fläche ist verlässlicher.
-- **Umschalten ohne Differenz:** Die Farbskala der Karte richtet sich nach dem jeweiligen Stand. Zum Vergleich der
-  Farben die Karten nebeneinander nehmen.
+- **Umschalten ohne Differenz:** Ohne [feste Grenzen](#farben-und-stufen) richtet sich der Bereich der Farben nach
+  dem jeweiligen Stand. Mit festen Grenzen bedeutet dieselbe Farbe überall dasselbe.
 - Der Report beschreibt den angezeigten Stand. Eine gelöschte Variante kommt nicht zurück, das Programm fragt
   vorher.
+
+## Farben und Stufen
+
+Der Knopf *Farben und Stufen …* unter der Karte stellt ein, wie die gewählte Größe dargestellt wird. Das gilt für
+die Karte im Saal, alle Bilder, den Report und das 3D-Modell, und zwar in allen Varianten des Projekts.
+
+| Einstellung | Wirkung |
+| --- | --- |
+| Farbskala | Für alle Größen. Blau, Viridis und Cividis sind auch bei Farbsehschwäche lesbar, Turbo und Jet trennen feine Unterschiede. Eigene Skalen aus der [Benutzerdatenbank](benutzerdatenbank.md) stehen mit in der Liste; bringt eine eigene Skala feste Werte mit, gilt sie nur für diese Größe |
+| Auch für neue Projekte | Macht die Farbskala zum Standard auf diesem Rechner |
+| Breite einer Stufe | etwa 1 dB statt 3 dB. Ohne feste Grenzen zeigt die Karte höchstens 8 Stufen vom größten Wert nach unten |
+| Fließende Übergänge | Farbverlauf statt Stufen |
+| Feste Grenzen | Der Bereich bleibt gleich, auch nach Änderungen und beim Umschalten der Variante. *Aus den Karten* wählt Grenzen, die für alle Varianten dieses Ergebnisses passen. Höchstens 20 Stufen |
+| Stufe der Differenzkarte | Farbstufe beim Vergleich zweier Varianten |
+| Toleranzband | Färbt alle Plätze um einen Zielwert einheitlich, etwa 92 dB, bis 3 dB darunter und 1 dB darüber. Der Anteil der Plätze im Band steht unter der Karte. Wahlweise bekommen auch die Plätze daneben je eine Farbe |
+
+Feste Grenzen und Toleranzband einer Größe gelten für jede Terz. Beim Pegel passen Grenzen für den Summenpegel
+deshalb meist nicht zu einer einzelnen Terz. *Vorgaben* stellt alles zurück. Die Einstellungen stehen in der
+Projektdatei; *Rückgängig* betrifft sie nicht.
 
 ## Ergebnisse ausgeben
 
@@ -98,8 +117,7 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
 | 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
 
-Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines. Farben
-und Stufen lassen sich bisher nur über [Python](diagramme.md) einstellen.
+Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines.
 
 ## Was geht
 
@@ -120,7 +138,7 @@ und Stufen lassen sich bisher nur über [Python](diagramme.md) einstellen.
 
 ## Was noch fehlt
 
-Farben und Stufen der Karten lassen sich nur über [Python](diagramme.md) einstellen. Die Projektdatei ist
+Eigene Farbskalen anlegen, Isolinien und Zielbereiche gehen nur über [Python](publikum.md#karte). Die Projektdatei ist
 dieselbe: In Python vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
@@ -132,7 +150,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
 from raumakustik import kern
 from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, benutzerordner
+from raumakustik.darstellung import Darstellung
 from raumakustik.direktschall import Quelle
 from raumakustik.export_daten import _dateinamen
 from raumakustik.geometrie import Raum
@@ -62,9 +63,11 @@ from raumakustik.oberflaeche.dialoge import (
     Subangaben,
 )
 from raumakustik.oberflaeche.eigenschaften import ALLE, Eigenschaften
+from raumakustik.oberflaeche.farbdialog import Farbdialog
 from raumakustik.oberflaeche.filterdialog import Filterdialog
 from raumakustik.oberflaeche.karte import (
     OHNE_BAND,
+    gemeinsame_grenzen,
     hat_kurve,
     karte,
     pruefe_vergleich,
@@ -308,6 +311,9 @@ class Fenster(QMainWindow):
         form.addRow("Terz", self.band)
         form.addRow("Differenz zu", self.vergleich)
         self._kartenform = form
+        self.farben = QPushButton("Farben und Stufen …")
+        self.farben.clicked.connect(self._stelle_farben_ein)
+        form.addRow(self.farben)
         form.addRow(self.beschriftung)
         form.addRow(self._legende)
         self._dock("Karte", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
@@ -1098,6 +1104,7 @@ class Fenster(QMainWindow):
         groesse = self.groesse.currentData()
         self.groesse.setEnabled(auf_flaeche)
         self.band.setEnabled(auf_flaeche and groesse not in OHNE_BAND)
+        self.farben.setEnabled(auf_flaeche)
         bild, text = None, "Rechne eine Publikumsfläche oder Schnittebene, um eine Karte zu sehen."
         if auf_flaeche:
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
@@ -1122,6 +1129,39 @@ class Fenster(QMainWindow):
         if self._ansicht is not None:
             self._ansicht.szene.zeige_karte(*((bild.zellen_m, bild.farben) if bild else (None,)))
             self._ansicht.aktualisiere()
+
+    def _stelle_farben_ein(self):
+        groesse = self.groesse.currentData()
+        band_hz = None if groesse in OHNE_BAND else self.band.currentData()
+
+        def grenzen(stufe: float):
+            return gemeinsame_grenzen(self.staende(), self._ergebnis, groesse, band_hz, stufe)
+
+        dialog = Farbdialog(self.projekt, groesse, grenzen, self)
+        if not dialog.exec():
+            return
+        try:
+            if dialog.standard.isChecked():
+                Benutzerdatenbank().standardfarbskala = dialog.projektskala
+        except OSError as fehler:
+            self._melde(f"Die Standardskala lässt sich nicht speichern:\n{fehler}")
+        self.setze_darstellung(groesse, dialog.projektskala, dialog.darstellung())
+
+    def setze_darstellung(self, groesse: str, farbskala: str, darstellung: Darstellung):
+        """Gilt fuer alle Varianten, damit gleiche Farben ueberall gleiche Werte bedeuten."""
+        for p in self.staende():
+            for name in filter(None, (farbskala, darstellung.farbskala)):
+                if name in self.projekt.farbskalen:
+                    p.farbskalen[name] = self.projekt.farbskalen[name]
+                p._farbskala(name)  # legt eine Kopie eigener Skalen im Projekt ab
+            p.farbskala = farbskala
+            p.darstellung = {n: d for n, d in p.darstellung.items() if n != groesse}
+            if darstellung != Darstellung():
+                p.darstellung[groesse] = darstellung
+        self.geaendert = True
+        self._zeige_titel()
+        self._zeichne_karte()
+        self._frische_bilder_auf()
 
     # Ausgabe
 

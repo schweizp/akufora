@@ -30,6 +30,8 @@ from raumakustik.abstrahlung import BEREICH_DB
 from raumakustik.ansicht import zeichne_ansicht
 from raumakustik.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
 from raumakustik.benutzerdatenbank import Benutzerdatenbank, _ersetze
+from raumakustik.darstellung import Darstellung
+from raumakustik.darstellung import aus_json as darstellung_aus_json
 from raumakustik.diagramm import (
     _hertz,
     zeichne_energie_zeit_kurve,
@@ -145,6 +147,8 @@ class Projekt:
 
     farbskala: Name der Farbskala fuer Karten; None, bis die erste Karte die Standardskala des
         Benutzers uebernimmt. farbskalen: Kopien der verwendeten eigenen Farbskalen nach Namen.
+    darstellung: Stufen, feste Grenzen usw. der Karten je Groesse wie in `kartenwerte`; Angaben beim
+        Zeichnen haben Vorrang.
     gruppen: Line-Arrays und andere Gruppen; ihre Elemente zaehlen wie Quellen, auch bei der
         Energie-Zeit-Kurve phasenrichtig summiert. Aendern mit dataclasses.replace.
     stumm: Namen ausgeschalteter Quellen und Gruppen, siehe `schalte_stumm` und `solo`.
@@ -168,6 +172,7 @@ class Projekt:
     sprache: Sprachsituation = field(default_factory=Sprachsituation)
     gruppen: dict[str, LineArray | Gruppe] = field(default_factory=dict)
     varianten: list["Projekt"] = field(default_factory=list)
+    darstellung: dict[str, Darstellung] = field(default_factory=dict)
 
     def alle_quellen(self) -> dict[str, Quelle]:
         """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
@@ -408,6 +413,7 @@ class Projekt:
             titel = titel or f"{name}: {ergebnis}, {was}"
             if groesse and finde_groesse(groesse).hoechstens is not None:
                 vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
+            vorgaben |= self._darstellung(groesse, angaben)
             angaben = {**_mit_stellen(vorgaben), **angaben}
         elif not (groesse is None and band_hz is None and bewertung is None):
             raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
@@ -416,7 +422,7 @@ class Projekt:
             werte,
             pfad,
             titel or f"{name}: {ergebnis}",
-            farbskala=self._farbskala(farbskala),
+            farbskala=self._farbskala(farbskala, groesse),
             **{
                 "quellen": self.aktive_quellen(),
                 "raum": self.raum,
@@ -484,6 +490,9 @@ class Projekt:
             was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
         if vorgaben:
             vorgaben["stufe"] = 1.0 if groesse in (None, "pegel") else vorgaben["stufe"]
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        if eigene is not None and eigene.differenzstufe is not None:
+            vorgaben["stufe"] = eigene.differenzstufe
         return werte, gegen, was, vorgaben
 
     def zeichne_vergleich(
@@ -736,6 +745,7 @@ class Projekt:
                 if not quellen:
                     raise ValueError("Ohne aktive Quelle braucht der Blick ein blickziel_m")
                 angaben["blickziel_m"] = np.mean([q.position_m for q in quellen.values()], axis=0)
+        vorgaben |= self._darstellung(groesse, angaben) if ergebnisse else {}
         if titel is None:
             titel = self.name
             if von_platz is not None:
@@ -743,7 +753,7 @@ class Projekt:
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
         angaben.setdefault("symbole", self._symbole())
         if ergebnisse:
-            angaben["farbskala"] = self._farbskala(farbskala)
+            angaben["farbskala"] = self._farbskala(farbskala, groesse)
         zeichne_ansicht(
             self.raum, pfad, titel, flaechen, quellen,
             {n: p for n, p in self._plaetze(plaetze).items() if n != von_platz},
@@ -772,10 +782,11 @@ class Projekt:
         flaechen, namen, unterzeile, vorgaben = self._karten_im_raum(
             ergebnisse, groesse, band_hz, bewertung
         )
+        vorgaben |= self._darstellung(groesse, angaben) if ergebnisse else {}
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
         angaben.setdefault("symbole", self._symbole())
         if ergebnisse:
-            angaben["farbskala"] = self._farbskala(farbskala)
+            angaben["farbskala"] = self._farbskala(farbskala, groesse)
         speichere_gltf(
             self.raum, pfad, titel or self.name, flaechen, self.aktive_quellen(),
             self._plaetze(plaetze), namen=namen, **angaben,
@@ -1063,10 +1074,24 @@ class Projekt:
                 titel += f" ({box.name})"
         return q, titel
 
-    def _farbskala(self, wahl: Farbskala | str | None) -> Farbskala | str:
+    def _darstellung(self, groesse, angaben: Mapping | None = None) -> dict:
+        """Gespeicherte Vorgaben fuer `karte.zeichne_karte`; angaben: was der Aufrufer festlegt."""
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        if eigene is None:
+            return {}
+        if {"stufe", "grenzen"} & set(angaben or ()):  # sonst gewaennen die festen Grenzen
+            eigene = replace(eigene, stufe=None, von=None, bis=None)
+        return eigene.vorgaben(groesse or "pegel")
+
+    def _farbskala(self, wahl: Farbskala | str | None, groesse=None) -> Farbskala | str:
+        """groesse: ihre eigene Farbskala aus `darstellung` geht der des Projekts vor."""
         if isinstance(wahl, Farbskala):
             self.farbskalen[wahl.name] = wahl
             return wahl
+        if wahl is None and not callable(groesse):
+            eigene = self.darstellung.get(groesse or "pegel")
+            if eigene is not None and eigene.farbskala is not None:
+                return self._farbskala(eigene.farbskala)
         name = wahl or self.farbskala or Benutzerdatenbank().standardfarbskala
         if name not in VORDEFINIERT and name not in self.farbskalen:
             eigene = Benutzerdatenbank().farbskalen()
@@ -1141,6 +1166,11 @@ class Projekt:
         if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
             self._farbskala(None)  # Kopie aus der Benutzerdatenbank ins Projekt holen
         kopf["farbskala"] = self.farbskala
+        for d in self.darstellung.values():
+            if d.farbskala is not None:
+                self._farbskala(d.farbskala)
+        if eigene := {n: d.als_json() for n, d in self.darstellung.items() if d != Darstellung()}:
+            kopf["darstellung"] = eigene
         if self.sprache.mit_pegel:
             kopf["sprache"] = asdict(self.sprache)
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
@@ -1318,6 +1348,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         sprache=Sprachsituation(**daten.get("sprache", {})),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
         varianten=varianten,
+        darstellung={n: darstellung_aus_json(d) for n, d in daten.get("darstellung", {}).items()},
     )
 
 
