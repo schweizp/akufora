@@ -21,12 +21,26 @@ unter *Karte* die Größe wechseln.
    zuweisen*. Bis dahin gilt ein Platzhalter mit Absorptionsgrad 0,10, die Schicht ist rot markiert.
    Die Suche versteht gängige deutsche Begriffe auch bei englisch benannten Einträgen.
 3. **Lautsprecher, Hörplätze, Flächen:** über *Einfügen*. Alle Werte stehen unter *Eigenschaften*, eigene
-   Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren.
-4. **Verschieben in 3D:** Lautsprecher oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
+   Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren. Zu Arrays siehe unten.
+4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
    Umschalttaste nur nach oben und unten, in Schritten von 10 cm.
 
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
+
+## EQ, Line-Arrays und Sub-Arrays
+
+- **EQ und Weichen:** bei jedem Lautsprecher und Array unter *Eigenschaften → EQ und Weichen*. Hochpass und
+  Tiefpass (Linkwitz-Riley, Butterworth), Glocke und Terz-EQ wirken nacheinander, die Kurve zeigt die Summe
+  ([EQ und Frequenzweichen](eq.md)).
+- **Line-Array:** *Einfügen → Line-Array*. Ort ist die vordere Oberkante des obersten Elements. Die Tabelle nennt
+  je Element den Winkel zum Element darüber und den Gain; der Knopf darunter öffnet die Filter der gewählten
+  Zeile. Unter *Flugwerk* lassen sich die zulässigen Winkel eintragen, andere lehnt das Programm dann ab.
+- **Sub-Array:** *Einfügen → Sub-Array*, nebeneinander oder als Niere. Bei der Niere spielt der hintere Sub
+  umgepolt und um die Laufzeit des Abstands später. Ändert sich der Abstand, die Verzögerung mit anpassen.
+
+Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays. Was die Rechnung leistet und was
+nicht, steht unter [Line-Arrays](line-arrays.md). Lasten und Statik prüft das Programm nicht.
 
 ## Ergebnisse ausgeben
 
@@ -62,7 +76,7 @@ Stufen und Differenzkarten lassen sich bisher nur über [Python](diagramme.md) e
 
 ## Was noch fehlt
 
-Filter (EQ), Line-Arrays, Variantenvergleich und Anlagen aus XLD gehen bisher nur über
+Variantenvergleich und Anlagen aus XLD gehen bisher nur über
 [Python](projektdatei.md). Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
 öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
@@ -75,7 +89,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

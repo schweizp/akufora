@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Aendern eines Projekts, unabhaengig vom Fenster: Import, Materialien, Objekte, Rueckgaengig."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
 
+from raumakustik.benutzerdatenbank import Benutzerdatenbank
+from raumakustik.direktschall import Quelle, kugel, niere
 from raumakustik.geometrie import Material, Polygon, Raum, quader
+from raumakustik.gruppe import Gruppe, LineArray
 from raumakustik.import_dxf import lade_dxf
 from raumakustik.import_gltf import lade_gltf
 from raumakustik.import_ifc import lade_ifc
 from raumakustik.import_obj import lade_obj
 from raumakustik.import_skp import lade_skp
 from raumakustik.kalibrierung import mit_materialien
+from raumakustik.lautsprecher import Lautsprecher
+from raumakustik.luft import Luft
 from raumakustik.materialien import Eintrag
 from raumakustik.projekt import Projekt
 from raumakustik.publikum import MAX_NEIGUNG_GRAD
@@ -32,6 +37,10 @@ FELDER = {
     "quelle": "quellen", "gruppe": "gruppen", "platz": "punkte_m", "flaeche": "publikum",
     "schnitt": "schnitte",
 }  # fmt: skip
+
+
+#: Lautsprecher ohne Messdaten
+EINFACH = {"Kugel (ungerichtet)": kugel, "Niere (einfach)": niere}
 
 
 def platzhalter(schicht: str) -> Material:
@@ -197,14 +206,130 @@ def loesche(projekt: Projekt, art: str, name: str):
 
 def verschiebe(projekt: Projekt, art: str, name: str, ort_m):
     ort = tuple(float(x) for x in ort_m)
-    if art == "quelle":
-        projekt.quellen[name] = replace(projekt.quellen[name], position_m=ort)
+    if art in {"quelle", "gruppe"}:
+        feld = getattr(projekt, FELDER[art])
+        feld[name] = replace(feld[name], position_m=ort)
     else:
         projekt.punkte_m[name] = ort
 
 
 def ortstext(ort_m) -> str:
     return "; ".join(zahlentext(f"{x:.2f}") for x in ort_m) + " m"
+
+
+def lies_zahl(text: str) -> float:
+    """Zahl mit Komma oder Punkt; ValueError mit verstaendlichem Text."""
+    try:
+        zahl = float(text.replace("\N{MINUS SIGN}", "-").replace(",", ".").replace("+", ""))
+    except ValueError:
+        zahl = np.nan
+    if not np.isfinite(zahl):
+        raise ValueError(f"„{text}“ ist keine Zahl.")
+    return zahl
+
+
+# Lautsprecher, Line-Arrays und Gruppen
+
+
+def boxtypen() -> dict[str, object]:
+    """Beschriftung und Typ fuer `mit_typ`: einfache Muster und die Benutzerdatenbank."""
+    eigene = {
+        " ".join(filter(None, (a["hersteller"], a["name"]))): kennung
+        for kennung, a in Benutzerdatenbank().lautsprecher().items()
+    }
+    return {**EINFACH, **eigene}
+
+
+def boxen(objekt: Quelle | LineArray | Gruppe) -> list[Quelle]:
+    """Quellen, deren Messdaten ein Objekt benutzt."""
+    if isinstance(objekt, LineArray):
+        return [objekt.element]
+    return list(objekt.quellen.values()) if isinstance(objekt, Gruppe) else [objekt]
+
+
+def mit_boxen(objekt, aendere: Callable[[Quelle], Quelle]):
+    """Dasselbe Objekt mit geaenderten Boxen."""
+    if isinstance(objekt, LineArray):
+        return replace(objekt, element=aendere(objekt.element))
+    if isinstance(objekt, Gruppe):
+        return replace(objekt, quellen={n: aendere(q) for n, q in objekt.quellen.items()})
+    return aendere(objekt)
+
+
+def mit_box(objekt, box: Lautsprecher):
+    return mit_boxen(
+        objekt,
+        lambda q: replace(
+            q, richtcharakteristik=box.richtcharakteristik, lautsprecher=box,
+            pegel_1m_db=box.pegel_1m_db,
+        ),
+    )  # fmt: skip
+
+
+def mit_typ(objekt, typ):
+    """Andere Box an derselben Stelle; typ: Kennung in der Benutzerdatenbank, `kugel`, `niere`."""
+    if not callable(typ):
+        return mit_box(objekt, Benutzerdatenbank().lade_lautsprecher(typ))
+
+    def einfach(q: Quelle) -> Quelle:
+        pegel = q.pegel_1m_db if np.ndim(q.pegel_1m_db) == 0 else 94.0
+        return replace(q, richtcharakteristik=typ, lautsprecher=None, pegel_1m_db=pegel)
+
+    return mit_boxen(objekt, einfach)
+
+
+def mit_anzahl(array: LineArray, anzahl: int) -> LineArray:
+    """Mehr oder weniger Elemente unten; neue uebernehmen den letzten Winkel."""
+    alt = array.splay_grad
+    letzter = alt[-1] if alt else min(array.erlaubte_splay_grad or (0.0,), key=abs)
+
+    def passe_an(werte, neu):
+        return (*werte, *[neu] * anzahl)[:anzahl] if werte else ()
+
+    return replace(
+        array,
+        splay_grad=(*alt, *[letzter] * anzahl)[: anzahl - 1],
+        gain_je_element_db=passe_an(array.gain_je_element_db, 0.0),
+        filter_je_element=passe_an(array.filter_je_element, ()),
+    )
+
+
+def mit_element(array: LineArray, nr: int, splay_grad=None, gain_db=None, filter_=None):
+    """Aendert das Element nr (ab 0); splay_grad ist der Winkel zum Element darueber."""
+    neu = {}
+    if splay_grad is not None:
+        neu["splay_grad"] = _ersetzt(array.splay_grad, nr - 1, splay_grad)
+    if gain_db is not None:
+        gains = _ersetzt(array.gain_je_element_db or (0.0,) * array.anzahl, nr, gain_db)
+        neu["gain_je_element_db"] = gains if any(gains) else ()
+    if filter_ is not None:
+        folgen = _ersetzt(array.filter_je_element or ((),) * array.anzahl, nr, tuple(filter_))
+        neu["filter_je_element"] = folgen if any(folgen) else ()
+    return replace(array, **neu)
+
+
+def _ersetzt(werte: tuple, nr: int, neu) -> tuple:
+    return (*werte[:nr], neu, *werte[nr + 1 :])
+
+
+def sub_reihe(box: Quelle, anzahl: int, abstand_m: float, ort_m) -> Gruppe:
+    """Subs nebeneinander, mittig um ort_m; "1" steht links."""
+    y = ((anzahl - 1) / 2 - np.arange(anzahl)) * abstand_m
+    quellen = {str(i + 1): replace(box, position_m=(0.0, float(w), 0.0)) for i, w in enumerate(y)}
+    return Gruppe(quellen, ort_m)
+
+
+def sub_niere(box: Quelle, abstand_m: float, ort_m, luft: Luft) -> Gruppe:
+    """Zwei Subs hintereinander, die sich nach hinten ausloeschen.
+
+    Der hintere spielt umgepolt und um die Laufzeit des Abstands spaeter.
+    """
+    zeit = round(abstand_m / luft.schallgeschwindigkeit_m_s, 6)
+    vorne = replace(box, position_m=(0.0, 0.0, 0.0))
+    hinten = replace(
+        box, position_m=(-abstand_m, 0.0, 0.0), verzoegerung_s=zeit, invertiert=not box.invertiert
+    )
+    return Gruppe({"vorne": vorne, "hinten": hinten}, ort_m)
 
 
 class Verlauf:
@@ -236,7 +361,7 @@ class Verlauf:
         if schluessel is not None and schluessel == self._schluessel:
             return False
         self._schluessel = schluessel
-        self._zurueck = [*self._zurueck[1 - self.LAENGE :], self._stand(projekt)]
+        self._zurueck = [*self._zurueck[1 - self.LAENGE :], self.stand(projekt)]
         self._vor = []
         return True
 
@@ -250,18 +375,18 @@ class Verlauf:
         self._schluessel = None
 
     def zurueck(self, projekt: Projekt):
-        self._vor.append(self._stand(projekt))
-        self._stelle_her(projekt, self._zurueck.pop())
+        self._vor.append(self.stand(projekt))
+        self.stelle_her(projekt, self._zurueck.pop())
 
     def vor(self, projekt: Projekt):
-        self._zurueck.append(self._stand(projekt))
-        self._stelle_her(projekt, self._vor.pop())
+        self._zurueck.append(self.stand(projekt))
+        self.stelle_her(projekt, self._vor.pop())
 
-    def _stand(self, projekt: Projekt) -> dict:
+    def stand(self, projekt: Projekt) -> dict:
         werte = {feld: getattr(projekt, feld) for feld in self.FELDER}
         return {f: type(w)(w) if isinstance(w, dict | set) else w for f, w in werte.items()}
 
-    def _stelle_her(self, projekt: Projekt, stand: dict):
+    def stelle_her(self, projekt: Projekt, stand: dict):
         self._schluessel = None
         for feld, wert in stand.items():
             setattr(projekt, feld, wert)

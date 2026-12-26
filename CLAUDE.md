@@ -87,8 +87,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche: Säle anlegen und importieren, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
-  Karten, Diagramme, Report und Export gehen ([`docs/oberflaeche.md`](docs/oberflaeche.md)); EQ, Line-Arrays,
-  Variantenvergleich fehlen. Installationspaket für Windows (MSI, [`docs/installation.md`](docs/installation.md));
+  Karten, Diagramme, EQ, Line-Arrays, Report und Export gehen ([`docs/oberflaeche.md`](docs/oberflaeche.md));
+  Variantenvergleich und XLD-Import fehlen dort. Installationspaket für Windows (MSI, [`docs/installation.md`](docs/installation.md));
   für macOS und Linux noch keines.
 - Web-Plattform, GPU.
 

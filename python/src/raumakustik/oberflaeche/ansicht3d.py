@@ -16,7 +16,7 @@ from raumakustik.oberflaeche.szene import Szene  # noqa: E402
 class Ansicht3D(QVTKRenderWindowInteractor):
     """Drehen mit der linken Maustaste, verschieben mit der mittleren, Zoom mit dem Mausrad.
 
-    Ein Klick waehlt ein Objekt. Ist es ein Lautsprecher oder Hoerplatz, verschiebt Ziehen es auf
+    Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
     gleicher Hoehe, mit der Umschalttaste nur nach oben und unten.
     """
 
@@ -32,7 +32,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.SetInteractorStyle(vtkInteractorStyleTerrain())  # die z-Achse bleibt senkrecht
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
-        self._griff = None  # Versatz zwischen Objekt und Maus beim Ziehen
+        self._griff = None  # beim Ziehen: Ort des Objekts am Anfang und angefasster Punkt
 
     def showEvent(self, ereignis):
         super().showEvent(ereignis)
@@ -50,10 +50,10 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             auswahl = self.szene.auswahl
             if (
                 auswahl
-                and auswahl[0] in {"quelle", "platz"}
+                and auswahl[0] in {"quelle", "gruppe", "platz"}
                 and self.szene.treffer(*self._bildort(ereignis)) == auswahl
             ):
-                self._griff = self.szene.ort(auswahl)
+                self._griff = self.szene.griff(*self._bildort(ereignis))
                 return  # Ziehen dreht dann nicht zugleich das Bild
         super().mousePressEvent(ereignis)
 
@@ -62,10 +62,12 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             super().mouseMoveEvent(ereignis)
         elif self._weit_genug(ereignis):
             senkrecht = bool(ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-            ort = self.szene.zieh_ort(self._griff, *self._bildort(ereignis), senkrecht)
+            anfang, punkt = self._griff
+            ort = self.szene.zieh_ort(punkt, *self._bildort(ereignis), senkrecht)
             if ort is not None:
                 # Nur was sich bewegt, rastet auf 10 cm ein
-                ort = np.where(np.abs(ort - self._griff) > 1e-9, ort.round(1), self._griff)
+                weg = ort - punkt
+                ort = np.where(np.abs(weg) > 1e-9, (anfang + weg).round(1), anfang)
                 self.gezogen.emit(*self.szene.auswahl, ort)
 
     def mouseReleaseEvent(self, ereignis):

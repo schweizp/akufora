@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -91,6 +92,47 @@ class Boxangaben(_Dialog):
         form.addRow("Hersteller", self.hersteller)
         form.addRow(QLabel("Leere Felder: Es gelten die Angaben der Datei."))
         form.addRow(self.knoepfe)
+
+
+class Arrayangaben(_Dialog):
+    def __init__(self, typen: dict[str, object], eltern=None):
+        super().__init__("Line-Array einfügen", eltern)
+        form = QFormLayout(self)
+        self.typ = _typwahl(typen)
+        self.anzahl = QSpinBox(minimum=1, maximum=64, value=8)
+        self.hoehe = zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m")
+        form.addRow("Element", self.typ)
+        form.addRow("Anzahl", self.anzahl)
+        form.addRow("Höhe eines Elements", self.hoehe)
+        hinweis = "Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays."
+        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(self.knoepfe)
+
+
+class Subangaben(_Dialog):
+    def __init__(self, typen: dict[str, object], eltern=None):
+        super().__init__("Sub-Array einfügen", eltern)
+        form = QFormLayout(self)
+        self.typ, self.anordnung = _typwahl(typen), QComboBox()
+        self.anordnung.addItem("Nebeneinander", "reihe")
+        self.anordnung.addItem("Niere: zwei hintereinander", "niere")
+        self.anzahl = QSpinBox(minimum=2, maximum=64, value=4)
+        self.abstand = zahlenfeld(1.2, 0.1, 20, einheit="m")
+        self.anordnung.currentIndexChanged.connect(
+            lambda _: self.anzahl.setEnabled(self.anordnung.currentData() == "reihe")
+        )
+        form.addRow("Sub", self.typ)
+        form.addRow("Anordnung", self.anordnung)
+        form.addRow("Anzahl", self.anzahl)
+        form.addRow("Abstand der Mitten", self.abstand)
+        form.addRow(self.knoepfe)
+
+
+def _typwahl(typen: dict[str, object]) -> QComboBox:
+    wahl = QComboBox()
+    for text, typ in typen.items():
+        wahl.addItem(text, typ)
+    return wahl
 
 
 class Reportangaben(_Dialog):

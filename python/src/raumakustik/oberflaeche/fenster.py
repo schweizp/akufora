@@ -42,19 +42,23 @@ from raumakustik.direktschall import Quelle
 from raumakustik.export_daten import _dateinamen
 from raumakustik.geometrie import Raum
 from raumakustik.groessen import GROESSEN
+from raumakustik.gruppe import LineArray
 from raumakustik.import_ifc import ifc_raeume
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.oberflaeche import ausgabe, bearbeiten
 from raumakustik.oberflaeche.beispiel import beispielprojekt
 from raumakustik.oberflaeche.bilder import Bilder
 from raumakustik.oberflaeche.dialoge import (
+    Arrayangaben,
     Boxangaben,
     Materialwahl,
     Objangaben,
     Rechtecksaal,
     Reportangaben,
+    Subangaben,
 )
-from raumakustik.oberflaeche.eigenschaften import Eigenschaften
+from raumakustik.oberflaeche.eigenschaften import ALLE, Eigenschaften
+from raumakustik.oberflaeche.filterdialog import Filterdialog
 from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, karte, tabelle
 from raumakustik.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
 from raumakustik.projekt import Projekt, lade_projekt
@@ -159,6 +163,8 @@ class Fenster(QMainWindow):
         self._menue(
             "&Einfügen",
             ("&Lautsprecher", None, self._neue_quelle),
+            ("Line-&Array …", None, self._neues_array),
+            ("S&ub-Array …", None, self._neues_subarray),
             ("&Hörplatz", None, self._neuer_platz),
             ("&Publikumsfläche …", None, self._neue_flaeche),
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
@@ -219,6 +225,7 @@ class Fenster(QMainWindow):
         self.eigenschaften.streugrad.connect(self._setze_streugrad)
         self.eigenschaften.material_gewuenscht.connect(self._waehle_material)
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
+        self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
         self.eigenschaften.fehler.connect(self._lehne_ab)
         self._dock("Eigenschaften", self.eigenschaften, Qt.DockWidgetArea.LeftDockWidgetArea)
 
@@ -501,11 +508,17 @@ class Fenster(QMainWindow):
 
     @contextmanager
     def _aenderung(self, schluessel=None):
-        """Umgibt jede Aenderung des Projekts; ein ValueError erscheint als Meldung."""
+        """Umgibt jede Aenderung des Projekts.
+
+        Ein ValueError erscheint als Meldung, und das Projekt bleibt, wie es war.
+        """
+        vorher = self.verlauf.stand(self.projekt)
         neu = self.verlauf.merke(self.projekt, schluessel)
         try:
             yield
+            self.projekt.alle_quellen()  # doppelte Namen durch Elemente von Gruppen
         except ValueError as fehler:
+            self.verlauf.stelle_her(self.projekt, vorher)
             if neu:
                 self.verlauf.verwirf()
             self._melde(str(fehler))
@@ -554,7 +567,7 @@ class Fenster(QMainWindow):
 
     def _fuege_ein(self, art: str, stamm: str, objekt, name: str | None = None):
         vorhanden = self._namen(art)
-        if art == "quelle":
+        if art in {"quelle", "gruppe"}:
             vorhanden = {*self.projekt.alle_quellen(), *self.projekt.gruppen}
         if name is None or name in vorhanden:
             name = bearbeiten.neuer_name(stamm, vorhanden)
@@ -566,6 +579,50 @@ class Fenster(QMainWindow):
         self._fuege_ein(
             "quelle", "Lautsprecher", Quelle(bearbeiten.freier_ort(self.projekt.raum, 3.0))
         )
+
+    def _neues_array(self):
+        dialog = Arrayangaben(bearbeiten.boxtypen(), self)
+        if dialog.exec():
+            element = bearbeiten.mit_typ(Quelle((0, 0, 0)), dialog.typ.currentData())
+            splay = [0.0] * (dialog.anzahl.value() - 1)
+            array = LineArray(element, self._haengeort(), dialog.hoehe.value(), splay)
+            self._fuege_ein("gruppe", "Line-Array", array)
+
+    def _haengeort(self) -> tuple[float, float, float]:
+        if self.projekt.raum is None:
+            return 0.0, 0.0, 6.0
+        z = [f.ecken_m[:, 2] for f in self.projekt.raum.flaechen]
+        hoehe_m = max(w.max() for w in z) - min(w.min() for w in z)
+        return bearbeiten.freier_ort(self.projekt.raum, round(0.8 * hoehe_m, 1))
+
+    def _neues_subarray(self):
+        dialog = Subangaben(bearbeiten.boxtypen(), self)
+        if not dialog.exec():
+            return
+        box = bearbeiten.mit_typ(Quelle((0, 0, 0)), dialog.typ.currentData())
+        ort, abstand = bearbeiten.freier_ort(self.projekt.raum, 0.5), dialog.abstand.value()
+        if dialog.anordnung.currentData() == "reihe":
+            gruppe = bearbeiten.sub_reihe(box, dialog.anzahl.value(), abstand, ort)
+        else:
+            gruppe = bearbeiten.sub_niere(box, abstand, ort, self.projekt.luft)
+        self._fuege_ein("gruppe", "Subs", gruppe)
+
+    def _aendere_filter(self, art: str, name: str, element: int):
+        objekt = self._namen(art)[name]
+        if element == ALLE:
+            titel, alt = name, objekt.filter
+        else:
+            titel = f"{name}, Element {element + 1}"
+            alt = objekt.filter_je_element[element] if objekt.filter_je_element else ()
+        dialog = Filterdialog(titel, alt, self)
+        if not dialog.exec() or dialog.filter == alt:
+            return
+        if element == ALLE:
+            neu = replace(objekt, filter=dialog.filter)
+        else:
+            neu = bearbeiten.mit_element(objekt, element, filter_=dialog.filter)
+        self.verlauf.schliesse_schritt()
+        self._setze_objekt(art, name, neu, "filter")
 
     def _neuer_platz(self):
         ort = bearbeiten.freier_ort(self.projekt.raum, HOEHE_SITZEND_M)
@@ -606,13 +663,13 @@ class Fenster(QMainWindow):
 
     def _verdoppele(self):
         art, name = self.auswahl or ("", "")
-        if art not in {"quelle", "platz"}:
+        if art not in {"quelle", "gruppe", "platz"}:
             self.statusBar().showMessage("Verdoppeln geht bei Lautsprechern und Hörplätzen", 5000)
             return
         objekt = self._namen(art)[name]
-        x, y, z = objekt.position_m if art == "quelle" else objekt
+        x, y, z = objekt if art == "platz" else objekt.position_m
         ort = (float(x), float(y) + 1.0, float(z))
-        neu = replace(objekt, position_m=ort) if art == "quelle" else ort
+        neu = ort if art == "platz" else replace(objekt, position_m=ort)
         self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu)
 
     def _loesche(self):
@@ -729,7 +786,7 @@ class Fenster(QMainWindow):
         self.importiere_box(pfad, quelle, **angaben)
 
     def importiere_box(self, pfad: str | Path, quelle: str, **angaben):
-        """Uebernimmt Messdaten in die Benutzerdatenbank und setzt sie bei einer Quelle ein."""
+        """Messdaten in die Benutzerdatenbank und zugleich in eine Quelle oder Gruppe."""
         datenbank = Benutzerdatenbank()
         try:
             with warnings.catch_warnings(record=True) as hinweise:
@@ -740,10 +797,10 @@ class Fenster(QMainWindow):
             self._melde(f"Der Lautsprecher lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
             return
         with self._aenderung():
-            self.projekt.quellen[quelle] = replace(
-                self.projekt.quellen[quelle], richtcharakteristik=box.richtcharakteristik,
-                lautsprecher=box, pegel_1m_db=box.pegel_1m_db,
-            )  # fmt: skip
+            feld = self.projekt.gruppen
+            if quelle in self.projekt.quellen:
+                feld = self.projekt.quellen
+            feld[quelle] = bearbeiten.mit_box(feld[quelle], box)
         if hinweise:
             texte = [str(h.message) for h in hinweise]
             self._melde("Der Lautsprecher ist importiert. Hinweise dazu:\n\n" + _kurz(texte))

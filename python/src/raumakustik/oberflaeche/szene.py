@@ -76,6 +76,7 @@ class Szene:
         self._teile: dict[str, list] = {"raum": [], "projekt": [], "karte": []}
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
+        self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         self.auswahl: tuple[str, str] | None = None
 
@@ -91,6 +92,9 @@ class Szene:
         self.zeige_karte(None)
         self._ersetze("projekt", [])
         self._ziele = {}
+        self._gruppenort = {
+            ("gruppe", n): np.asarray(g.position_m, dtype=float) for n, g in projekt.gruppen.items()
+        }
         self._zeichne_auswahl()
         self._zeichne_quellen(projekt)
         for name, ort in projekt.punkte_m.items():
@@ -179,9 +183,17 @@ class Szene:
         ziel = anfang + richtung * ((ort_m - anfang) @ normale / (richtung @ normale))
         return np.array([*ort_m[:2], ziel[2]]) if senkrecht else np.array([*ziel[:2], ort_m[2]])
 
-    def ort(self, ziel: tuple[str, str]) -> np.ndarray:
-        """Ort einer Quelle oder eines Hoerplatzes in m."""
-        return self._ziele[ziel]
+    def griff(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[np.ndarray, np.ndarray]:
+        """Ort des gewaehlten Objekts und der Punkt daran, der dem Bildpunkt am naechsten liegt.
+
+        Bei Gruppen ist das eines ihrer Elemente. Beides in m.
+        """
+        punkte = [p for (art, n), p in self._ziele.items()
+                  if (art, n.split("\0")[0]) == self.auswahl]  # fmt: skip
+        lage = self.bildlage(np.array(punkte), seitenverhaeltnis)
+        abstand = np.hypot((lage[:, 0] - x) * seitenverhaeltnis, lage[:, 1] - y)
+        punkt = punkte[int(np.nanargmin(abstand))]
+        return self._gruppenort.get(self.auswahl, punkt), punkt
 
     def _abbildung(self, seitenverhaeltnis: float) -> np.ndarray:
         matrix = self.bild.GetActiveCamera().GetCompositeProjectionTransformMatrix(
