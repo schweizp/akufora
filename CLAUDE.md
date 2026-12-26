@@ -89,7 +89,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - Desktop-Oberfläche: Säle anlegen und importieren, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Diagramme, EQ, Line-Arrays,
-  XLD-Import, Variantenvergleich, Report und Export gehen
+  XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report und Export gehen
   ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspaket für Windows (MSI, [`docs/installation.md`](docs/installation.md));
   für macOS und Linux noch keines.
 - Web-Plattform, GPU.

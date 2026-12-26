@@ -583,16 +583,23 @@ class Projekt:
         ergebnis: mit "energie_zeit_kurve" oder "impulsantwort". platz: Name eines Hoerplatzes
         darin; ohne Angabe gilt das energetische Mittel aller Plaetze des Ergebnisses.
         """
+        mittel = self.sprachpegel_gegen_1m_db(ergebnis, platz)
+        self.sprache = replace(self.sprache, sprachpegel_1m_dba=float(pegel_dba - mittel))
+
+    def sprachpegel_gegen_1m_db(self, ergebnis: str, platz: str | None = None) -> float:
+        """Pegel der Sprache am Platz minus dem in 1 m vor der lautesten Box, in dB.
+
+        Angaben wie bei `stelle_sprachpegel_ein`.
+        """
         self._pruefe_aktuell(ergebnis)
         e = self.ergebnisse[ergebnis]
         nummern = list(self._platznummern(e, platz).values())
-        probe = replace(self.sprache, sprachpegel_1m_dba=0.0)
+        probe = Sprachsituation(sprachpegel_1m_dba=0.0)
         quellen = list(self.aktive_quellen().values())
         ist = sprachpegel_dba(_energiekurve(e.daten, nummern), probe, quellen)
         if not np.isfinite(ist).any():
             raise ValueError("An diesen Plaetzen kommt keine Sprache an")
-        mittel = 10 * np.log10(np.nanmean(10 ** (ist / 10)))
-        self.sprache = replace(self.sprache, sprachpegel_1m_dba=float(pegel_dba - mittel))
+        return float(10 * np.log10(np.nanmean(10 ** (ist / 10))))
 
     def echos(self, ergebnis: str, art: str = "sprache") -> dict[str, Echo]:
         """Plaetze mit hoerbarem Echo nach Dietsch und Kraak, das staerkste zuerst.

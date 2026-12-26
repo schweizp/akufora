@@ -146,6 +146,26 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 - Der Report beschreibt den angezeigten Stand. Eine gelöschte Variante kommt nicht zurück, das Programm fragt
   vorher.
 
+## Sprachverständlichkeit mit Störgeräusch
+
+Ohne weitere Angaben zeigt der STI nur den Einfluss von Hall und Echos und fällt im besetzten Saal zu gut aus.
+*Bearbeiten → Sprache und Störgeräusch …* ergänzt, was noch dazugehört. Derselbe Knopf steht unter der Karte, wenn
+der STI zu sehen ist. Eine neue Rechnung ist nicht nötig.
+
+1. **Störgeräusch am Platz:** am besten gemessene Pegel je Oktave eintragen. Ohne Messung die Grenzkurve NR aus der
+   Vorgabe für die Lüftung nehmen; sie enthält kein Publikum.
+2. **Pegel der Sprache:** im Mittel der Plätze eines Ergebnisses, an einem Hörplatz oder in 1 m vor dem lautesten
+   Lautsprecher. Beim Wechsel des Orts rechnet das Feld um, die Sprache bleibt gleich laut. Für die Plätze braucht es
+   ein aktuelles Ergebnis mit *Nachhall und Kennwerte* oder *Breitband-Impulsantwort*.
+
+- Gespeichert wird der Pegel in 1 m. Verschiebst du danach Lautsprecher, bleibt dieser gleich, der Pegel an den
+  Plätzen ändert sich also mit. Die Größe *Sprachpegel* zeigt ihn als Karte.
+- Mit mehreren Varianten gilt die Angabe wahlweise für alle.
+- Unter der Karte, in CSV-Tabellen und im Report steht, womit der STI gerechnet ist. *Rückgängig* betrifft die Angaben
+  nicht.
+
+Was genau gerechnet wird, steht unter [Sprachverständlichkeit](publikum.md#sprachverständlichkeit-mit-störgeräusch).
+
 ## Farben und Stufen
 
 Der Knopf *Farben und Stufen …* unter der Karte stellt ein, wie die gewählte Größe dargestellt wird. Das gilt für
@@ -211,7 +231,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `sprachdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

@@ -53,7 +53,7 @@ from raumakustik.darstellung import Darstellung
 from raumakustik.direktschall import Quelle
 from raumakustik.export_daten import _dateinamen
 from raumakustik.geometrie import Raum
-from raumakustik.groessen import GROESSEN
+from raumakustik.groessen import GROESSEN, beschrifte_sti
 from raumakustik.gruppe import LineArray
 from raumakustik.import_ifc import ifc_raeume
 from raumakustik.import_xld import lies_xld
@@ -85,9 +85,11 @@ from raumakustik.oberflaeche.karte import (
     tabelle,
 )
 from raumakustik.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
+from raumakustik.oberflaeche.sprachdialog import Sprachangaben
 from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
 from raumakustik.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from raumakustik.schnitt import Schnittebene
+from raumakustik.sprache import Sprachsituation
 from raumakustik.texte import zahlentext
 
 PROGRAMM = "Raumakustik"
@@ -199,12 +201,14 @@ class Fenster(QMainWindow):
             None,
             ("B&eenden", taste.Quit, self.close),
         )
-        self.zurueck, self.vor, _, _ = self._menue(
+        self.zurueck, self.vor, *_ = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
             ("&Wiederholen", taste.Redo, self._vor),
             ("&Verdoppeln", "Ctrl+D", self._verdoppele),
             ("&Löschen", taste.Delete, self._loesche),
+            None,
+            ("&Sprache und Störgeräusch …", None, self._stelle_sprache_ein),
         )
         self._menue(
             "&Einfügen",
@@ -361,6 +365,9 @@ class Fenster(QMainWindow):
         self.farben = QPushButton("Farben und Stufen …")
         self.farben.clicked.connect(self._stelle_farben_ein)
         form.addRow(self.farben)
+        self.sprachknopf = QPushButton("Sprache und Störgeräusch …")
+        self.sprachknopf.clicked.connect(self._stelle_sprache_ein)
+        form.addRow(self.sprachknopf)
         self.live = QCheckBox("Bei Änderungen sofort neu rechnen", checked=True)
         self.live.setToolTip("Der Direktschall folgt der Anlage, auch beim Ziehen im Saal")
         self.live.toggled.connect(self._zeige_projekt)
@@ -1316,6 +1323,10 @@ class Fenster(QMainWindow):
         self.groesse.setEnabled(auf_flaeche)
         self.band.setEnabled(auf_flaeche and groesse not in OHNE_BAND)
         self.farben.setEnabled(auf_flaeche)
+        kurve = e is not None and hat_kurve(projekt, self._ergebnis)
+        self._kartenform.setRowVisible(
+            self.sprachknopf, kurve and (not auf_flaeche or groesse in {"sti", "sprachpegel"})
+        )
         bild, text = None, "Rechne eine Publikumsfläche oder Schnittebene, um eine Karte zu sehen."
         if auf_flaeche:
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
@@ -1330,6 +1341,8 @@ class Fenster(QMainWindow):
                     text = "Alle Lautsprecher sind stumm."
         elif e is not None:
             text = "Die Werte stehen in der Tabelle der Hörplätze."
+            if kurve:
+                text += f"\n{beschrifte_sti(projekt.sprache)}."
             if self.gegen is not None:
                 text += f"\nIn Klammern der Unterschied zu „{self.gegen.name}“."
                 try:
@@ -1386,6 +1399,25 @@ class Fenster(QMainWindow):
         self._frische_bilder_auf()
 
     # Ausgabe
+
+    def _stelle_sprache_ein(self):
+        dialog = Sprachangaben(self.projekt, self._ergebnis, self)
+        if len(self.staende()) > 1:
+            dialog.biete_varianten_an(
+                all(p.sprache == self.projekt.sprache for p in self.staende())
+            )
+        if dialog.exec():
+            self.setze_sprache(dialog.situation(), dialog.alle.isChecked())
+
+    def setze_sprache(self, situation: Sprachsituation, alle_varianten: bool = False):
+        """Wirkt auf STI und Sprachpegel aller Ergebnisse, ohne neue Rechnung."""
+        for p in self.staende() if alle_varianten else [self.projekt]:
+            p.sprache = situation
+        self.geaendert = True
+        self._zeige_titel()
+        self._zeichne_karte()
+        self._fuelle_tabelle()
+        self._frische_bilder_auf()
 
     def _zeige_bilder(self):
         if self.bilder is None:
