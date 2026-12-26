@@ -56,7 +56,7 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 
 - **Feines Raster:** Dauert die Rechnung zu lange, zeigt die Karte beim Ziehen eine Vorschau in gröberem Raster.
   Steht die Maus still, folgt das volle Raster; bis dahin steht *Vorschau* unter der Karte.
-- **Farben:** Ohne [feste Grenzen](#farben-und-stufen) richtet sich der Farbbereich nach dem jeweils lautesten
+- **Farben:** Ohne [feste Grenzen](#farben-linien-und-ziel) richtet sich der Farbbereich nach dem jeweils lautesten
   Platz und kann beim Ziehen springen.
 - **Nur Direktschall:** Reflexionen, Nachhall und Bassbereich rechnen weiterhin erst auf *Rechnen*. Direktschall
   heißt ohne Raum und ohne Verdeckung.
@@ -141,7 +141,7 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
   nebeneinander gehen auch mit anderer Bestuhlung.
 - **Kleine Unterschiede:** T30 streut je Platz (siehe *Genauigkeit* unten). Bei einzelnen Plätzen ist ein
   Unterschied in dieser Größe noch keine Aussage, das Mittel über die Fläche ist verlässlicher.
-- **Umschalten ohne Differenz:** Ohne [feste Grenzen](#farben-und-stufen) richtet sich der Bereich der Farben nach
+- **Umschalten ohne Differenz:** Ohne [feste Grenzen](#farben-linien-und-ziel) richtet sich der Bereich der Farben nach
   dem jeweiligen Stand. Mit festen Grenzen bedeutet dieselbe Farbe überall dasselbe.
 - Der Report beschreibt den angezeigten Stand. Eine gelöschte Variante kommt nicht zurück, das Programm fragt
   vorher.
@@ -166,9 +166,9 @@ der STI zu sehen ist. Eine neue Rechnung ist nicht nötig.
 
 Was genau gerechnet wird, steht unter [Sprachverständlichkeit](publikum.md#sprachverständlichkeit-mit-störgeräusch).
 
-## Farben und Stufen
+## Farben, Linien und Ziel
 
-Der Knopf *Farben und Stufen …* unter der Karte stellt ein, wie die gewählte Größe dargestellt wird. Das gilt für
+Der Knopf *Farben, Linien und Ziel …* unter der Karte stellt ein, wie die gewählte Größe dargestellt wird. Das gilt für
 die Karte im Saal, alle Bilder, den Report und das 3D-Modell, und zwar in allen Varianten des Projekts.
 
 | Einstellung | Wirkung |
@@ -179,11 +179,21 @@ die Karte im Saal, alle Bilder, den Report und das 3D-Modell, und zwar in allen 
 | Fließende Übergänge | Farbverlauf statt Stufen |
 | Feste Grenzen | Der Bereich bleibt gleich, auch nach Änderungen und beim Umschalten der Variante. *Aus den Karten* wählt Grenzen, die für alle Varianten dieses Ergebnisses passen. Höchstens 20 Stufen |
 | Stufe der Differenzkarte | Farbstufe beim Vergleich zweier Varianten |
+| Isolinien | Linien gleicher Werte, an allen Stufengrenzen oder an eigenen Werten, zum Beispiel `85; 88` |
+| Histogramm | Nur für Bilder und Report, dort steht es neben der Farbskala. Im Fenster ist es immer zu sehen |
+| Zielbereich | *Mindestens*, *höchstens* oder beides. Plätze außerhalb sind schraffiert, etwa alle mit einem STI unter 0,5. Der Anteil der Plätze im Ziel steht unter der Karte |
 | Toleranzband | Färbt alle Plätze um einen Zielwert einheitlich, etwa 92 dB, bis 3 dB darunter und 1 dB darüber. Der Anteil der Plätze im Band steht unter der Karte. Wahlweise bekommen auch die Plätze daneben je eine Farbe |
 
-Feste Grenzen und Toleranzband einer Größe gelten für jede Terz. Beim Pegel passen Grenzen für den Summenpegel
+Feste Grenzen, eigene Werte für Isolinien, Zielbereich und Toleranzband einer Größe gelten für jede Terz. Beim Pegel passen Grenzen für den Summenpegel
 deshalb meist nicht zu einer einzelnen Terz. *Vorgaben* stellt alles zurück. Die Einstellungen stehen in der
 Projektdatei; *Rückgängig* betrifft sie nicht.
+
+Isolinien und Zielbereich erscheinen im Saal, in den 2D-Karten und im Report. Differenzkarten, das Bild der
+3D-Ansicht und das 3D-Modell zeigen sie nicht. Ältere Versionen des Programms lehnen Projekte mit Isolinien, Zielbereich oder
+Histogramm ab.
+
+Neben jeder Farbstufe steht, welcher Anteil der Plätze in ihr liegt, darüber Mittel, kleinster und größter Wert und
+Standardabweichung.
 
 ## Ergebnisse ausgeben
 
@@ -207,7 +217,7 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlu
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen |
-| Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Mittel und Bereich. Einzelne Werte zeigt die Maus im Saal |
+| Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
@@ -219,7 +229,7 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlu
 
 ## Was noch fehlt
 
-Eigene Farbskalen anlegen, Isolinien und Zielbereiche gehen nur über [Python](publikum.md#karte). Die Projektdatei ist
+Eigene Farbskalen anlegen geht nur über [Python](publikum.md#farbskalen). Die Projektdatei ist
 dieselbe: In Python vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 

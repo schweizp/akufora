@@ -220,7 +220,7 @@ def test_fehler(tmp_path):
     with zipfile.ZipFile(pfad) as archiv:
         gut = json.loads(archiv.read("projekt.json"))
     for inhalt, meldung in (
-        ({**gut, "version": 4}, "neuer"),
+        ({**gut, "version": 5}, "neuer"),
         ({**gut, "format": "anderes"}, "keine Projektdatei"),
         ({k: w for k, w in gut.items() if k != "luft"}, "beschaedigt"),
         ({**gut, "flaechen": [{"name": "", "material": 0, "ecken_m": []}]}, "beschaedigt"),

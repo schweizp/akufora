@@ -72,7 +72,9 @@ from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
-VERSION = 3  # 2: mit Gruppen, 3: mit Varianten; geschrieben wird die niedrigste, die reicht
+# 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`;
+# geschrieben wird die niedrigste, die reicht
+VERSION = 4
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -413,7 +415,7 @@ class Projekt:
             titel = titel or f"{name}: {ergebnis}, {was}"
             if groesse and finde_groesse(groesse).hoechstens is not None:
                 vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
-            vorgaben |= self._darstellung(groesse, angaben)
+            vorgaben |= self._darstellung(groesse, angaben) | self._auflagen(groesse)
             angaben = {**_mit_stellen(vorgaben), **angaben}
         elif not (groesse is None and band_hz is None and bewertung is None):
             raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
@@ -1090,6 +1092,11 @@ class Projekt:
             eigene = replace(eigene, stufe=None, von=None, bis=None)
         return eigene.vorgaben(groesse or "pegel")
 
+    def _auflagen(self, groesse) -> dict:
+        """Gespeicherte Isolinien, Zielbereich und Histogramm, siehe `Darstellung.auflagen`."""
+        eigene = None if callable(groesse) else self.darstellung.get(groesse or "pegel")
+        return {} if eigene is None else eigene.auflagen()
+
     def _farbskala(self, wahl: Farbskala | str | None, groesse=None) -> Farbskala | str:
         """groesse: ihre eigene Farbskala aus `darstellung` geht der des Projekts vor."""
         if isinstance(wahl, Farbskala):
@@ -1167,6 +1174,8 @@ class Projekt:
                     else:
                         gruppe[feld] = wert
         version = 3 if self.varianten else 2 if self.gruppen else 1
+        if any(d.auflagen() for d in self.darstellung.values()):
+            version = 4
         kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}

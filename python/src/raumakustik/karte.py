@@ -202,6 +202,15 @@ def _pruefe_werte(flaeche, werte) -> np.ndarray:
     return werte
 
 
+def _zieltext(ziel: Sequence[float]) -> str:
+    unten, oben = (_dezimal(z, _stellen(np.array([z]))) if np.isfinite(z) else "" for z in ziel)
+    if unten and oben:
+        return uebersetze("{unten} bis {oben}", unten=unten, oben=oben)
+    if unten:
+        return uebersetze("ab {unten}", unten=unten)
+    return uebersetze("bis {oben}", oben=oben)
+
+
 def _male_karte(
     achse, flaeche, werte, farben: Einfaerbung, mitte, spanne, stellen, quellen, raum, isolinien,
     ziel, symbole,
@@ -303,13 +312,7 @@ def _male_karte(
         mittel=text[0], unten=text[1], oben=text[2], e=e,
     )  # fmt: skip
     if ziel is not None:
-        bereich = [_dezimal(z, _stellen(np.array([z]))) if np.isfinite(z) else "" for z in ziel]
-        if all(bereich):
-            bereich = uebersetze("{unten} bis {oben}", unten=bereich[0], oben=bereich[1])
-        elif bereich[0]:
-            bereich = uebersetze("ab {unten}", unten=bereich[0])
-        else:
-            bereich = uebersetze("bis {oben}", oben=bereich[1])
+        bereich = _zieltext(ziel)
         anteil = _dezimal(100 * zahlen.anteil_im_ziel, 0)
         unterzeile += uebersetze(
             "; {anteil} % im Ziel ({bereich}{e}), übrige schraffiert",
@@ -443,18 +446,18 @@ def zeichne_differenz(
     zeichne_karte(flaeche, differenz, pfad, titel, stufe=stufe, **angaben)
 
 
-def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
-    from matplotlib.patheffects import withStroke
+def _platznetz(flaeche, werte: np.ndarray):
+    """Dreiecke zwischen benachbarten Plaetzen mit Wert, und die Auswahl dieser Plaetze.
+
+    None statt der Dreiecke, wenn die Plaetze keine Flaeche aufspannen.
+    """
     from matplotlib.tri import Triangulation
 
-    linien = np.unique(np.asarray(linien, dtype=float))
     gueltig = np.isfinite(werte)
     orte = flaeche.lage_m(flaeche.punkte_m[gueltig])
-    werte = werte[gueltig]
-    linien = linien[(linien > werte.min()) & (linien < werte.max())]
     # Eine einzelne Reihe von Plaetzen spannt keine Flaeche auf
-    if len(linien) == 0 or len(orte) < 3 or np.linalg.matrix_rank(orte - orte[0], tol=1e-6) < 2:
-        return
+    if len(orte) < 3 or np.linalg.matrix_rank(orte - orte[0], tol=1e-6) < 2:
+        return None, gueltig
     netz = Triangulation(*orte.T)
     # Dreiecke ueber Luecken und Einbuchtungen hinweg weglassen: laenger als eine Zelldiagonale
     ecken = orte[netz.triangles]
@@ -462,7 +465,41 @@ def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
     zelle = flaeche.lage_m(flaeche.zellen_m[0])
     diagonale = max(np.linalg.norm(zelle[2] - zelle[0]), np.linalg.norm(zelle[3] - zelle[1]))
     netz.set_mask(laengste > 1.01 * diagonale)
-    if netz.mask.all():
+    return (None if netz.mask.all() else netz), gueltig
+
+
+def isolinien_m(
+    flaeche: Publikumsflaeche | Schnittraster, werte, linien: Sequence[float]
+) -> dict[float, np.ndarray]:
+    """Je Wert die Strecken (K, 2, 3) seiner Linie im Raum, auf der Flaeche statt in Ohrhoehe.
+
+    Zwischen den Zellmitten linear interpoliert. Werte ohne Linie fehlen.
+    """
+    werte = _pruefe_werte(flaeche, werte)
+    netz, gueltig = _platznetz(flaeche, werte)
+    if netz is None:
+        return {}
+    dreiecke = netz.triangles[~netz.mask]
+    orte, w = flaeche.zellen_m[gueltig].mean(axis=1)[dreiecke], werte[gueltig][dreiecke]
+    orte_b, w_b = np.roll(orte, -1, axis=1), np.roll(w, -1, axis=1)
+    ergebnis = {}
+    for linie in np.unique(np.asarray(linien, dtype=float)):
+        kreuzt = (w >= linie) != (w_b >= linie)  # keine oder genau zwei der drei Kanten
+        if kreuzt.any():
+            anteil = ((linie - w[kreuzt]) / (w_b[kreuzt] - w[kreuzt]))[:, None]
+            punkte = orte[kreuzt] + anteil * (orte_b[kreuzt] - orte[kreuzt])
+            ergebnis[float(linie)] = punkte.reshape(-1, 2, 3)
+    return ergebnis
+
+
+def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
+    from matplotlib.patheffects import withStroke
+
+    linien = np.unique(np.asarray(linien, dtype=float))
+    netz, gueltig = _platznetz(flaeche, werte)
+    werte = werte[gueltig]
+    linien = linien[(linien > werte.min()) & (linien < werte.max())]
+    if netz is None or len(linien) == 0:
         return
     kurven = achse.tricontour(netz, werte, levels=linien, colors=_TEXT, linewidths=0.9, zorder=2.8)
     rand = [withStroke(linewidth=2.2, foreground="white")]

@@ -395,3 +395,21 @@ def test_varianten_in_der_projektdatei(tmp_path):
     with pytest.raises(ValueError, match="keine eigenen"):
         projekt.speichere(pfad)
     assert pfad.read_bytes() == inhalt
+
+
+def test_vergleich_uebernimmt_isolinien_und_ziel(monkeypatch, tmp_path):
+    from raumakustik import Darstellung, Projekt, vergleich
+
+    a = Projekt("A", quellen={"PA": Quelle((0, 4, 4), 100)})
+    a.publikum["Parkett"] = Publikumsflaeche([(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)])
+    a.darstellung["pegel"] = Darstellung(isolinien=(85,), ziel_bis=90)
+    b = a.variante("B")
+    for p in (a, b):
+        p.berechne("K", "direktschall", "Parkett")
+    gesehen, male = [], vergleich._male_karte
+    monkeypatch.setattr(vergleich, "_male_karte", lambda *w: gesehen.append(w[9:11]) or male(*w))
+    a.zeichne_vergleich("K", b, tmp_path / "v.png")
+    assert gesehen == 2 * [((85.0,), (-np.inf, 90))]
+    gesehen.clear()
+    a.zeichne_vergleich("K", b, tmp_path / "v.png", isolinien=False, ziel=(80, 95))
+    assert gesehen == 2 * [(False, (80, 95))]

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Dialog fuer Farbskala, Stufen, feste Grenzen und Toleranzband einer Groesse."""
+"""Dialog fuer Farbskala, Stufen, Grenzen, Toleranzband, Isolinien und Ziel einer Groesse."""
 
 from collections.abc import Callable
 
@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
@@ -24,8 +25,10 @@ from raumakustik.benutzerdatenbank import Benutzerdatenbank
 from raumakustik.darstellung import Darstellung
 from raumakustik.farbskala import VORDEFINIERT, Farbskala, Toleranzband, _verlauf
 from raumakustik.groessen import GROESSEN
+from raumakustik.oberflaeche.bearbeiten import lies_zahl
 from raumakustik.oberflaeche.dialoge import _Dialog, zahlenfeld
 from raumakustik.projekt import Projekt
+from raumakustik.texte import zahlentext
 
 BESCHREIBUNG = {
     "blau": "Blau",
@@ -69,7 +72,7 @@ class Farbdialog(_Dialog):
         eltern=None,
     ):
         art = GROESSEN[groesse]
-        super().__init__(f"Farben und Stufen: {art.name}", eltern)
+        super().__init__(f"Farben, Linien und Ziel: {art.name}", eltern)
         self._groesse, self._grenzen, self._stufe = groesse, grenzen, art.stufe
         jetzt = projekt.darstellung.get(groesse, Darstellung())
         stellen = 3 if art.stufe < 1 else 2
@@ -108,6 +111,30 @@ class Farbdialog(_Dialog):
         self.passend.setToolTip("Passend für die gezeigte Karte und dieselbe in allen Varianten")
         self._differenz = 1.0 if groesse == "pegel" else art.stufe  # wie `Projekt._gegenueber`
         self.differenz = feld(jetzt.differenzstufe or self._differenz, kleinste)
+        # Linien und Ziel
+        self.linien = QCheckBox("Isolinien bei")
+        self.linien.setChecked(jetzt.isolinien is not False)
+        self.linienwerte = QLineEdit()
+        self.linienwerte.setPlaceholderText("allen Stufengrenzen, sonst z. B. 85; 88")
+        if not isinstance(jetzt.isolinien, bool):
+            texte = (zahlentext(f"{w:g}") for w in jetzt.isolinien)
+            self.linienwerte.setText("; ".join(texte))
+        self.histogramm = QCheckBox("Histogramm neben den Karten in Bildern und Report")
+        self.histogramm.setChecked(jetzt.histogramm)
+        self.zielbereich = QGroupBox("Zielbereich: Plätze außerhalb schraffieren", checkable=True)
+        self.zielbereich.setChecked(jetzt.ziel is not None)
+        mitte = 0.5 if groesse == "sti" else 0.0
+        if jetzt.ziel is None and groesse != "sti" and (enden := grenzen(jetzt.stufe or art.stufe)):
+            mitte = round(sum(enden) / 2 / art.stufe) * art.stufe
+        self.mindestens, self.hoechstens = QCheckBox("mindestens"), QCheckBox("höchstens")
+        self.mindestens.setChecked(jetzt.ziel is None or jetzt.ziel_von is not None)
+        self.hoechstens.setChecked(jetzt.ziel_bis is not None)
+        self.ziel_von = feld(mitte if jetzt.ziel_von is None else jetzt.ziel_von)
+        self.ziel_bis = feld(
+            max(mitte, self.ziel_von.value()) + 2 * art.stufe
+            if jetzt.ziel_bis is None
+            else jetzt.ziel_bis
+        )
         # Toleranzband
         band = jetzt.toleranzband
         werte = band or Toleranzband(0.0, 2 * art.stufe, 2 * art.stufe)
@@ -135,16 +162,23 @@ class Farbdialog(_Dialog):
         unten.addRow("Erlaubt", _reihe("bis", self.unter, "darunter,", self.ueber, "darüber"))
         unten.addRow(self.ausserhalb)
         unten.addRow("Zu niedrig / zu hoch", _reihe(self.farbe_unter, self.farbe_ueber))
+        form.addRow(self.linien, self.linienwerte)
+        form.addRow("", self.histogramm)
+        reihe = _reihe(self.mindestens, self.ziel_von, self.hoechstens, self.ziel_bis)
+        self.zielbereich.setLayout(reihe)
         zurueck = self.knoepfe.addButton("Vorgaben", QDialogButtonBox.ButtonRole.ResetRole)
         zurueck.clicked.connect(self._setze_zurueck)
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
+        spalte.addWidget(self.zielbereich)
         spalte.addWidget(self.band)
         spalte.addWidget(self.knoepfe)
         self.skala.currentIndexChanged.connect(self._zeige)
         self.ausserhalb.toggled.connect(self._zeige)
         self.fest.toggled.connect(self._beginne_fest)
         self.passend.clicked.connect(self._passe_grenzen_an)
+        for haken in (self.linien, self.mindestens, self.hoechstens):
+            haken.toggled.connect(self._zeige)
         self._zeige()
 
     @property
@@ -167,6 +201,11 @@ class Farbdialog(_Dialog):
                 self.farbe_unter.farbe if daneben else None,
                 self.farbe_ueber.farbe if daneben else None,
             )  # fmt: skip
+        ziel, linien = self.zielbereich.isChecked(), self.linien.isChecked()
+        if ziel and not (self.mindestens.isChecked() or self.hoechstens.isChecked()):
+            raise ValueError("Der Zielbereich braucht eine untere oder obere Grenze.")
+        if linien and (text := self.linienwerte.text().strip()):
+            linien = tuple(lies_zahl(w) for w in text.split(";") if w.strip())
         fest = self.fest.isChecked()
         stufe, differenz = self.stufe.value(), self.differenz.value()
         return Darstellung(
@@ -177,6 +216,10 @@ class Farbdialog(_Dialog):
             toleranzband=band,
             differenzstufe=None if np.isclose(differenz, self._differenz) else differenz,
             farbskala=self.skala.currentData() if self._feste_werte else None,
+            isolinien=linien,
+            ziel_von=self.ziel_von.value() if ziel and self.mindestens.isChecked() else None,
+            ziel_bis=self.ziel_bis.value() if ziel and self.hoechstens.isChecked() else None,
+            histogramm=self.histogramm.isChecked(),
         )
 
     def accept(self):
@@ -191,7 +234,11 @@ class Farbdialog(_Dialog):
         self.skala.setCurrentIndex(self.skala.findData(self._standard))
         self.stufe.setValue(self._stufe)
         self.differenz.setValue(self._differenz)
-        for haken in (self.stufenlos, self.fest, self.band, self.ausserhalb):
+        self.linienwerte.clear()
+        for haken in (
+            self.stufenlos, self.fest, self.band, self.ausserhalb, self.linien, self.histogramm,
+            self.zielbereich,
+        ):  # fmt: skip
             haken.setChecked(False)
 
     def _beginne_fest(self, fest: bool):
@@ -218,6 +265,9 @@ class Farbdialog(_Dialog):
             feld.setEnabled(not eigene)
         for feld in (self.von, self.bis, self.passend):
             feld.setEnabled(self.fest.isChecked() and not eigene)
+        self.linienwerte.setEnabled(self.linien.isChecked())
+        self.ziel_von.setEnabled(self.mindestens.isChecked())
+        self.ziel_bis.setEnabled(self.hoechstens.isChecked())
         # Kinder einer Gruppe ohne Haken schaltet Qt selbst aus
         for knopf in (self.farbe_unter, self.farbe_ueber):
             knopf.setEnabled(self.ausserhalb.isChecked())

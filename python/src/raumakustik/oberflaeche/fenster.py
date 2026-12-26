@@ -20,6 +20,7 @@ from PySide6.QtGui import (
     QDesktopServices,
     QIcon,
     QKeySequence,
+    QPainter,
     QPixmap,
 )
 from PySide6.QtWidgets import (
@@ -124,6 +125,7 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # Direktschall nachfuehren: so lange darf ein Schritt das Fenster hoechstens aufhalten, und so lange
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
+BALKEN_PX = 60
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
 
@@ -362,7 +364,7 @@ class Fenster(QMainWindow):
         form.addRow("Terz", self.band)
         form.addRow("Differenz zu", self.vergleich)
         self._kartenform = form
-        self.farben = QPushButton("Farben und Stufen …")
+        self.farben = QPushButton("Farben, Linien und Ziel …")
         self.farben.clicked.connect(self._stelle_farben_ein)
         form.addRow(self.farben)
         self.sprachknopf = QPushButton("Sprache und Störgeräusch …")
@@ -1354,10 +1356,12 @@ class Fenster(QMainWindow):
         self.beschriftung.setText(text)
         self._bild = bild
         QToolTip.hideText()  # ein abgelesener Wert gehoert zur vorigen Karte
-        for farbe, stufe in bild.stufen if bild else ():
-            self._legende.addWidget(_legendenzeile(farbe, stufe))
+        for (farbe, stufe), anteil in zip(bild.stufen, bild.anteile, strict=True) if bild else ():
+            self._legende.addWidget(_legendenzeile(farbe, stufe, anteil, max(bild.anteile)))
         if self._ansicht is not None:
-            self._ansicht.szene.zeige_karte(*((bild.zellen_m, bild.farben) if bild else (None,)))
+            self._ansicht.szene.zeige_karte(
+                *((bild.zellen_m, bild.farben, bild.verfehlt, bild.linien) if bild else (None,))
+            )
             self._ansicht.aktualisiere()
 
     def _zeige_wert(self, nr: int | None, bildschirmort):
@@ -1684,7 +1688,8 @@ def _kurz(texte: list[str], hoechstens: int = 8) -> str:
     return "\n".join([*texte[:hoechstens], *mehr])
 
 
-def _legendenzeile(farbe: str, text: str) -> QWidget:
+def _legendenzeile(farbe: str, text: str, anteil: float, groesster: float) -> QWidget:
+    """Farbe, Wertebereich und der Anteil der Plaetze als Balken und Zahl."""
     zeile = QWidget()
     kasten, wort = QLabel(), QLabel(text)
     feld = QPixmap(28, 16)
@@ -1694,6 +1699,21 @@ def _legendenzeile(farbe: str, text: str) -> QWidget:
     reihe.setContentsMargins(0, 0, 0, 0)
     reihe.addWidget(kasten)
     reihe.addWidget(wort, 1)
+    prozent = "<1" if 0 < anteil < 0.005 else f"{100 * anteil:.0f}"
+    zahl, balken = QLabel(f"{prozent} %"), QLabel()
+    laenge = round(BALKEN_PX * anteil / groesster) if groesster else 0
+    feld = QPixmap(BALKEN_PX, 10)
+    feld.fill(QColor("transparent"))
+    if laenge:
+        maler = QPainter(feld)
+        maler.fillRect(0, 0, laenge, 10, QColor("#8b939c"))
+        maler.end()
+    balken.setPixmap(feld)
+    zeile.setToolTip("Anteil der Plätze mit dieser Farbe")
+    reihe.addWidget(balken)
+    reihe.addWidget(zahl)
+    zahl.setFixedWidth(zahl.fontMetrics().horizontalAdvance("100 %") + 2)
+    zahl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     return zeile
 
 

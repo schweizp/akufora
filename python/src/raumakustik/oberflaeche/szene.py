@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """3D-Szene eines Projekts mit VTK, unabhaengig vom Fenster."""
 
+from collections.abc import Sequence
+
 import numpy as np
 import vtkmodules.vtkInteractionStyle  # noqa: F401  meldet die Maussteuerung an
 import vtkmodules.vtkRenderingFreeType  # noqa: F401  meldet die Schrift an
@@ -35,6 +37,7 @@ BOX_STUMM = "#a9afb6"
 MESSUNG = "#00695c"
 KEGEL = "#b35c00"
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
+SCHRAFFUR = 0.02  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
 
@@ -137,8 +140,17 @@ class Szene:
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
         self._zeichne_messung()
 
-    def zeige_karte(self, zellen_m: np.ndarray | None, farben: np.ndarray | None = None):
-        """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle."""
+    def zeige_karte(
+        self,
+        zellen_m: np.ndarray | None,
+        farben: np.ndarray | None = None,
+        verfehlt: np.ndarray | None = None,
+        linien: Sequence[tuple[str, np.ndarray]] = (),
+    ):
+        """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle.
+
+        verfehlt (P,): Zellen mit Schraffur. linien: Isolinien als (Text, Strecken (K, 2, 3)).
+        """
         self._ersetze("karte", [])
         self._zellen = np.empty((0, 4, 3))
         if zellen_m is None:
@@ -150,6 +162,33 @@ class Szene:
         koerper = _koerper(netz, WAND, 1)
         koerper.GetMapper().ScalarVisibilityOn()
         self._lege("karte", koerper)
+        if verfehlt is not None and verfehlt.any():
+            self._zeichne_auf_karte(self._schraffur(verfehlt), 1)
+        for text, strecken in linien:
+            self._zeichne_auf_karte(strecken + [0, 0, ANHEBEN_M], 2)
+            mitten = strecken.mean(axis=1)
+            nr = np.argmin(np.linalg.norm(mitten - mitten.mean(axis=0), axis=1))
+            self._beschrifte(text, mitten[nr] + [0, 0, 2 * ANHEBEN_M], "karte")
+
+    def _schraffur(self, auswahl: np.ndarray) -> np.ndarray:
+        """Diagonalen durch die gewaehlten Zellen, bei feinem Raster nur durch einen Teil."""
+        ecken = self._zellen
+        u, v = ecken[0, 1] - ecken[0, 0], ecken[0, 3] - ecken[0, 0]
+        ab = ecken[:, 0] - ecken[0, 0]
+        diagonale = np.round(ab @ u / (u @ u)) - np.round(ab @ v / (v @ v))
+        abstand = max(1, round(SCHRAFFUR * self.groesse_m / np.linalg.norm(u)))
+        return ecken[auswahl & (diagonale % abstand == 0)][:, [0, 2]]
+
+    def _zeichne_auf_karte(self, strecken: np.ndarray, breite: float):
+        """Dunkle Linien mit hellem Saum, damit sie auf jeder Farbe zu sehen sind."""
+        if len(strecken) == 0:
+            return
+        for farbe, dicke, vorne in (("#ffffff", breite + 2, -4), (TEXT, breite, -8)):
+            koerper = _koerper(_netz(strecken, 2), farbe, dicke)
+            abbildung = koerper.GetMapper()  # vor der Karte, nicht in ihr
+            abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+            abbildung.SetRelativeCoincidentTopologyLineOffsetParameters(vorne, vorne)
+            self._lege("karte", koerper)
 
     def blicke(self, ansicht: str = "schraeg"):
         """Stellt die Kamera auf eine der `ansicht.ANSICHTEN` und zeigt den ganzen Raum."""

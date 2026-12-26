@@ -8,10 +8,18 @@ import numpy as np
 
 from raumakustik.farbskala import differenzskala
 from raumakustik.groessen import GROESSEN, Frequenzwahl
-from raumakustik.karte import Einfaerbung, _dezimal, _grenzen, _stellen, _unterschied
+from raumakustik.karte import (
+    Einfaerbung,
+    _dezimal,
+    _grenzen,
+    _stellen,
+    _unterschied,
+    _zieltext,
+    isolinien_m,
+)
 from raumakustik.oberflaeche.bearbeiten import ortstext
 from raumakustik.projekt import Projekt
-from raumakustik.publikum import flaechenstatistik
+from raumakustik.publikum import flaechenstatistik, haeufigkeit
 from raumakustik.texte import zahlentext
 
 OHNE_BAND = {"sti", "sprachpegel", "echo_sprache", "echo_musik"}
@@ -23,17 +31,23 @@ SPALTEN = {"pegel": 1, "t30": 2, "edt": 2, "c50": 1, "c80": 1, "d50": 2, "sti": 
 class Karte:
     """zellen_m (P, 4, 3) und farben (P, 3); stufen: (Farbe, Text) von oben nach unten.
 
+    anteile: zu jeder Stufe der Anteil der Plaetze (0..1), der ihre Farbe hat.
+    verfehlt (P,): Plaetze ausserhalb des Zielbereichs, None ohne einen.
+    linien: Isolinien als (Text, Strecken (K, 2, 3)).
     werte (P,) gelten an den Orten punkte_m (P, 3); wertetext macht daraus Zahl und Einheit.
     """
 
     zellen_m: np.ndarray
     farben: np.ndarray
     stufen: list[tuple[str, str]]
+    anteile: list[float]
     beschriftung: str
     statistik: str
     werte: np.ndarray
     punkte_m: np.ndarray
     wertetext: Callable[[float], str]
+    verfehlt: np.ndarray | None
+    linien: list[tuple[str, np.ndarray]]
 
     def ablesung(self, nr: int) -> str:
         """Wert und Ort eines Platzes, in zwei Zeilen."""
@@ -91,14 +105,16 @@ def karte(
     if gegen is None:
         werte, text, vorgaben = projekt._werte(e, groesse, band_hz)
         vorgaben = {**vorgaben, **projekt._darstellung(groesse)}
-        skala_ = projekt._farbskala(None, groesse)
+        skala_, auflagen = projekt._farbskala(None, groesse), projekt._auflagen(groesse)
+        if "ziel" not in auflagen and GROESSEN[groesse].hoechstens is not None:
+            auflagen["ziel"] = (-np.inf, GROESSEN[groesse].hoechstens)  # wie `zeichne_karte`
     else:
         pruefe_vergleich(projekt, gegen, ergebnis)
         werte, andere, text, vorgaben = projekt._gegenueber(gegen, ergebnis, groesse, band_hz)
         werte, zahl = _unterschied(werte, andere), _mit_vorzeichen
         text = f"{text}, „{projekt.name}“ minus „{gegen.name}“"
         vorgaben = {"stufe": 1.0, **vorgaben}
-        skala_ = differenzskala(werte, vorgaben["stufe"])
+        skala_, auflagen = differenzskala(werte, vorgaben["stufe"]), {}
     if not np.isfinite(werte).any():
         raise ValueError(f"{text}: an keinem Platz auswertbar")
     oben = 98 if e.schnitt else 100  # wie in `zeichne_karte`
@@ -106,28 +122,43 @@ def karte(
     grenzen, einheit = skala.grenzen, f" {skala.einheit}".rstrip()
     zahlen = [_dezimal(g, _stellen(grenzen)) for g in grenzen]
     mitten = (grenzen[1:] + grenzen[:-1]) / 2
+    # Plaetze mit der Farbe des Toleranzbands zaehlen nur dort
+    ohne_band = werte.copy()
+    for wahl, _, _ in skala.einfarbig:
+        ohne_band[wahl] = np.nan
+    unter, *je_stufe, ueber = haeufigkeit(ohne_band, grenzen)
     # Stufen, die ganz unter einer eigenen Farbe des Toleranzbands liegen, kommen nicht vor
     frei = [not _verdeckt(skala, a, b) for a, b in zip(grenzen[:-1], grenzen[1:], strict=True)]
     stufen = [
-        (mitte, f"{von} bis {bis}{einheit}")
-        for mitte, von, bis, da in zip(mitten, zahlen[:-1], zahlen[1:], frei, strict=True)
+        (mitte, f"{von} bis {bis}{einheit}", anteil)
+        for mitte, von, bis, da, anteil in zip(
+            mitten, zahlen[:-1], zahlen[1:], frei, je_stufe, strict=True
+        )
         if da
     ]
     if skala.pfeile in {"min", "both"}:
-        stufen.insert(0, (-1e300, f"unter {zahlen[0]}{einheit}"))
+        stufen.insert(0, (-1e300, f"unter {zahlen[0]}{einheit}", unter))
     if skala.pfeile in {"max", "both"}:
-        stufen.append((1e300, f"über {zahlen[-1]}{einheit}"))
-    farben = skala.tabelle(skala.norm(np.array([w for w, _ in stufen])))[:, :3]
+        stufen.append((1e300, f"über {zahlen[-1]}{einheit}", ueber))
+    farben = skala.tabelle(skala.norm(np.array([w for w, _, _ in stufen])))[:, :3]
     legende = [
         ("#" + "".join(f"{round(255 * x):02x}" for x in farbe), text_)
-        for farbe, (_, text_) in zip(farben, stufen, strict=True)
+        for farbe, (_, text_, _) in zip(farben, stufen, strict=True)
     ][::-1]
+    anteile = [float(a) for _, _, a in stufen][::-1]
     legende += [(farbe, text_) for _, farbe, text_ in skala.einfarbig]
-    s, n = flaechenstatistik(werte), max(1, _stellen(grenzen))
+    anteile += [float(np.mean(wahl)) for wahl, _, _ in skala.einfarbig]
+    ziel = auflagen.get("ziel")
+    s, n = flaechenstatistik(werte, ziel), max(1, _stellen(grenzen))
     statistik = (
         f"{len(werte)} Plätze: Mittel {zahl(s.mittel, n)}{einheit}, "
-        f"{zahl(s.minimum, n)} bis {zahl(s.maximum, n)}{einheit}"
+        f"{zahl(s.minimum, n)} bis {zahl(s.maximum, n)}{einheit}, "
+        f"Standardabweichung {_dezimal(s.standardabweichung, max(SPALTEN.get(groesse, 1), n))}"
+        f"{einheit}"
     )
+    if ziel is not None:
+        anteil = zahlentext(f"{100 * s.anteil_im_ziel:.0f}")
+        statistik += f"\n{anteil} % im Ziel ({_zieltext(ziel)}{einheit}), übrige schraffiert"
     if skala.toleranzband is not None:
         anteil = np.sum(skala.im_band) / np.isfinite(werte).sum()
         statistik += f", {zahlentext(f'{100 * anteil:.0f}')} % im Toleranzband"
@@ -138,16 +169,21 @@ def karte(
         if len(strahlen) > 1:
             statistik += "\nAchtung: mit verschiedener Genauigkeit gerechnet"
     ort = projekt._ort(e.flaeche or None, e.schnitt or None)
+    linien = auflagen.get("isolinien", ())
+    linien = isolinien_m(ort, werte, grenzen if linien is True else linien) if linien else {}
     stellen = max(SPALTEN.get(groesse, 1), n)
     return Karte(
         zellen_m=ort.zellen_m,
         farben=skala.farben(),
         stufen=legende,
+        anteile=anteile,
         beschriftung=text,
         statistik=statistik,
         werte=werte,
         punkte_m=ort.punkte_m,
         wertetext=lambda wert: f"{zahl(wert, stellen)}{einheit}",
+        verfehlt=None if ziel is None else (werte < ziel[0]) | (werte > ziel[1]),
+        linien=[(_dezimal(w, _stellen(np.array([w]))), strecken) for w, strecken in linien.items()],
     )
 
 

@@ -51,7 +51,7 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
@@ -75,7 +75,7 @@ ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit 
 | `gruppen` | je Name `art` (`line_array` oder `gruppe`) und die Angaben wie in [Line-Arrays](line-arrays.md); `element` bzw. `quellen` sind aufgebaut wie `quellen`; darf fehlen |
 | `stumm` | Namen der ausgeschalteten Quellen und Gruppen; darf fehlen |
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
-| `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`; darf fehlen |
+| `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` oder Liste von Werten), `ziel_von`, `ziel_bis`, `histogramm`; darf fehlen |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |

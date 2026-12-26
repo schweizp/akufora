@@ -340,12 +340,17 @@ from raumakustik import Darstellung, Toleranzband
 
 projekt.darstellung["pegel"] = Darstellung(stufe=2, von=84, bis=100)
 projekt.darstellung["sti"] = Darstellung(toleranzband=Toleranzband(0.6, 0.05, 0.4))
+projekt.darstellung["c80"] = Darstellung(isolinien=(0, 3), ziel_von=0, histogramm=True)
 ```
 
 Das gilt für alle Karten dieser Größe, auch in der 3D-Ansicht, im Report und in der
-[Desktop-Oberfläche](oberflaeche.md#farben-und-stufen), und steht in der Projektdatei. `variante` übernimmt es.
+[Desktop-Oberfläche](oberflaeche.md#farben-linien-und-ziel), und steht in der Projektdatei. `variante` übernimmt es.
 `differenzstufe` setzt die Stufe der Differenzkarten, `farbskala` eine Skala nur für diese Größe. Angaben
 beim Zeichnen haben Vorrang: `stufe` oder `grenzen` dort ersetzen auch die festen Grenzen.
+
+`isolinien` (`True` oder Werte), `ziel_von` und `ziel_bis` (auch nur eines davon) und `histogramm` wirken in 2D-Karten,
+Report und Oberfläche, nicht in Differenzkarten, 3D-Ansicht und glTF. `zeichne_vergleich` übernimmt Isolinien und
+Zielbereich des ersten Projekts.
 
 ### Farbskalen
 

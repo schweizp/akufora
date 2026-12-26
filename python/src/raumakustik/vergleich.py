@@ -139,7 +139,7 @@ def zeichne_vergleich(
     spalten: int | None = None,
     tabelle: bool = True,
     stellen: int = 1,
-    isolinien: bool | Sequence[float] = False,
+    isolinien: bool | Sequence[float] | None = None,
     ziel: Sequence[float] | None = None,
     **farben,
 ):
@@ -150,7 +150,7 @@ def zeichne_vergleich(
     spalten: Karten nebeneinander, ohne Angabe hoechstens 2. tabelle: Mittel der Kennwerte je
     Variante unter den Karten, mit dem Unterschied zur ersten.
     stellen, isolinien, ziel und farben (einheit, stufe, grenzen, stufenlos, toleranzband): wie bei
-    `karte.zeichne_karte`.
+    `karte.zeichne_karte`. Ohne Angabe gelten Isolinien und Ziel aus der Darstellung des ersten.
     """
     try:
         from matplotlib.figure import Figure
@@ -175,6 +175,11 @@ def zeichne_vergleich(
     gespeichert = projekte[0]._darstellung(groesse, farben)
     vorgaben = {"stellen": stellen, **_mit_stellen({**gerechnet[0][2], **gespeichert})}
     stellen = vorgaben.pop("stellen")
+    auflagen = projekte[0]._auflagen(groesse)
+    if isolinien is None:
+        isolinien = auflagen.get("isolinien", False)
+    if ziel is None:
+        ziel = auflagen.get("ziel")
     if ziel is None and groesse and finde_groesse(groesse).hoechstens is not None:
         ziel = (-np.inf, finde_groesse(groesse).hoechstens)
     flaechen = [p._ort(e.flaeche, e.schnitt) for p, e in zip(projekte, alle, strict=True)]

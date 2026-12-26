@@ -507,7 +507,7 @@ def _flaechen(seiten, projekt, wahl, karten):
             eigene = karten.get(name, {}) if groesse == "Pegel" else {"farbskala": skala}
             if groesse != "Pegel" and projekt.darstellung.get(kennung, Darstellung()).farbskala:
                 eigene = {"farbskala": projekt._farbskala(None, kennung)}
-            angaben |= projekt._darstellung(kennung, eigene)
+            angaben |= projekt._darstellung(kennung, eigene) | projekt._auflagen(kennung)
             angaben = {"titel": f"{wo}, {text}", "werte": je_ergebnis[name], **angaben}
             if gleiche and "stufe" not in eigene and "grenzen" not in angaben:
                 alle = np.concatenate([je_ergebnis[n] for n in gleiche])

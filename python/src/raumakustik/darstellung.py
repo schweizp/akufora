@@ -20,6 +20,8 @@ class Darstellung:
         in Differenzkarten.
     farbskala: Name einer Farbskala nur fuer diese Groesse, etwa mit festen Werten; sonst gilt die
         des Projekts.
+    isolinien, histogramm: wie bei `karte.zeichne_karte`. ziel_von, ziel_bis: Zielbereich, auch nur
+        eine der beiden. Diese vier gelten nicht fuer Differenzkarten.
     """
 
     stufe: float | None = None
@@ -29,6 +31,10 @@ class Darstellung:
     toleranzband: Toleranzband | None = None
     differenzstufe: float | None = None
     farbskala: str | None = None
+    isolinien: bool | tuple[float, ...] = False
+    ziel_von: float | None = None
+    ziel_bis: float | None = None
+    histogramm: bool = False
 
     def __post_init__(self):
         for stufe in (self.stufe, self.differenzstufe):
@@ -38,6 +44,23 @@ class Darstellung:
             raise ValueError("Feste Grenzen brauchen ein unteres und ein oberes Ende")
         if self.von is not None and not -np.inf < self.von < self.bis < np.inf:
             raise ValueError("Das obere Ende der Skala muss ueber dem unteren liegen")
+        if not isinstance(self.isolinien, bool):
+            linien = tuple(sorted({float(w) for w in self.isolinien}))
+            if not linien or not np.all(np.isfinite(linien)):
+                raise ValueError("Isolinien brauchen mindestens einen Wert")
+            object.__setattr__(self, "isolinien", linien)
+        if self.ziel is not None and not self.ziel[0] < self.ziel[1]:
+            raise ValueError("Das obere Ende des Zielbereichs muss ueber dem unteren liegen")
+
+    @property
+    def ziel(self) -> tuple[float, float] | None:
+        """Zielbereich, einseitig mit -inf oder inf."""
+        if self.ziel_von is None and self.ziel_bis is None:
+            return None
+        return (
+            -np.inf if self.ziel_von is None else self.ziel_von,
+            np.inf if self.ziel_bis is None else self.ziel_bis,
+        )
 
     def vorgaben(self, groesse: str) -> dict:
         """Parameter fuer `karte.zeichne_karte`, ohne farbskala."""
@@ -50,6 +73,17 @@ class Darstellung:
             angaben["stufenlos"] = True
         if self.toleranzband is not None:
             angaben["toleranzband"] = self.toleranzband
+        return angaben
+
+    def auflagen(self) -> dict:
+        """Was `karte.zeichne_karte` ueber die Farben zeichnet; die 3D-Bilder koennen das nicht."""
+        angaben = {}
+        if self.isolinien is not False:
+            angaben["isolinien"] = self.isolinien
+        if self.ziel is not None:
+            angaben["ziel"] = self.ziel
+        if self.histogramm:
+            angaben["histogramm"] = True
         return angaben
 
     def grenzen(self, groesse: str) -> np.ndarray:
