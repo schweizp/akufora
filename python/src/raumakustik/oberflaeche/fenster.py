@@ -15,6 +15,7 @@ from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QDockWidget,
     QFileDialog,
@@ -59,9 +60,15 @@ from raumakustik.oberflaeche.dialoge import (
 )
 from raumakustik.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from raumakustik.oberflaeche.filterdialog import Filterdialog
-from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, karte, tabelle
+from raumakustik.oberflaeche.karte import (
+    OHNE_BAND,
+    hat_kurve,
+    karte,
+    pruefe_vergleich,
+    tabelle,
+)
 from raumakustik.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
-from raumakustik.projekt import Projekt, lade_projekt
+from raumakustik.projekt import Ergebnis, Projekt, lade_projekt
 from raumakustik.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from raumakustik.schnitt import Schnittebene
 from raumakustik.texte import zahlentext
@@ -102,10 +109,13 @@ class Fenster(QMainWindow):
 
     def __init__(self, projekt: Projekt | None = None, ansicht: QWidget | None = None):
         super().__init__()
-        self.projekt = projekt or Projekt(OHNE_NAMEN)
+        self.projekt = projekt or Projekt(OHNE_NAMEN)  # der angezeigte Stand
+        self.grund = self.projekt  # das Projekt der Datei, zu dem die Varianten gehoeren
+        self.gegen: Projekt | None = None  # Stand, mit dem verglichen wird
         self.pfad: Path | None = None
         self.geaendert = False
         self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
+        self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
         self.bilder: Bilder | None = None
         self._ergebnis: str | None = None  # angezeigtes
         self._tafelergebnis: str | None = None  # zuletzt angezeigtes an Hoerplaetzen
@@ -113,7 +123,8 @@ class Fenster(QMainWindow):
         self._start = 0.0
         self.auswahl: tuple[str, str] | None = None  # Art und Name, siehe `bearbeiten.FELDER`
         self.verlauf = bearbeiten.Verlauf()
-        self._geprueft: tuple[Raum | None, list[str]] = (None, [])
+        self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
+        self._geprueft: list[tuple[Raum, list[str]]] = []
         self.setCentralWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
         self._baue_menue()
         self._baue_projektbaum()
@@ -171,6 +182,15 @@ class Fenster(QMainWindow):
             ("Schnittebene, &senkrecht", None, lambda: self._neuer_schnitt(False)),
         )
         self._menue(
+            "&Varianten",
+            ("&Neue Variante …", "Ctrl+Shift+N", self._neue_variante),
+            ("&Umbenennen …", None, self._benenne_variante_um),
+            ("&Löschen", None, self._loesche_variante),
+            None,
+            ("Karten neben&einander …", None, self._zeige_vergleich),
+            ("&Kennwerte als Tabelle (CSV) …", None, self._exportiere_vergleich),
+        )
+        self._menue(
             "Aus&gabe",
             ("&Diagramme und Bilder …", "Ctrl+B", self._zeige_bilder),
             ("&Report erstellen (PDF) …", "Ctrl+R", self._erstelle_report),
@@ -215,7 +235,17 @@ class Fenster(QMainWindow):
         self.baum.setHeaderHidden(True)
         self.baum.itemChanged.connect(self._schalte)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
-        self._dock("Projekt", self.baum, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.variante = QComboBox()
+        self.variante.setToolTip("Angezeigter und bearbeiteter Stand des Projekts")
+        self.variante.currentIndexChanged.connect(
+            lambda nr: self.waehle_variante(self.staende()[nr])
+        )
+        inhalt = QWidget()
+        spalte = QVBoxLayout(inhalt)
+        spalte.setContentsMargins(0, 0, 0, 0)
+        spalte.addWidget(self.variante)
+        spalte.addWidget(self.baum)
+        self._dock("Projekt", inhalt, Qt.DockWidgetArea.LeftDockWidgetArea)
 
     def _baue_eigenschaften(self):
         self.eigenschaften = Eigenschaften()
@@ -238,6 +268,8 @@ class Fenster(QMainWindow):
         self.genauigkeit.setCurrentIndex(1)
         self.verfahren.currentIndexChanged.connect(self._zeige_erklaerung)
         self._erklaerung = QLabel(wordWrap=True)
+        self.alle = QCheckBox("Alle Varianten rechnen")
+        self.alle.setToolTip("Nacheinander; was schon gerechnet und aktuell ist, bleibt")
         self.knopf = QPushButton("Rechnen")
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
@@ -247,6 +279,8 @@ class Fenster(QMainWindow):
         form.addRow(self._erklaerung)
         form.addRow("Orte", self.ort)
         form.addRow("Genauigkeit", self.genauigkeit)
+        form.addRow(self.alle)
+        self._rechenform = form
         form.addRow(self.knopf)
         form.addRow(self._balken)
         self._dock("Rechnen", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
@@ -259,6 +293,8 @@ class Fenster(QMainWindow):
             self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
         for auswahl in (self.groesse, self.band):
             auswahl.currentIndexChanged.connect(self._zeichne_karte)
+        self.vergleich = QComboBox()
+        self.vergleich.currentIndexChanged.connect(self._vergleiche)
         self.beschriftung = QLabel(wordWrap=True)
         self._legende = QVBoxLayout()
         self._legende.setSpacing(2)
@@ -266,6 +302,8 @@ class Fenster(QMainWindow):
         form = QFormLayout(inhalt)
         form.addRow("Größe", self.groesse)
         form.addRow("Terz", self.band)
+        form.addRow("Differenz zu", self.vergleich)
+        self._kartenform = form
         form.addRow(self.beschriftung)
         form.addRow(self._legende)
         self._dock("Karte", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
@@ -279,8 +317,10 @@ class Fenster(QMainWindow):
 
     def setze_projekt(self, projekt: Projekt, pfad: str | Path | None = None):
         self.projekt, self.pfad = projekt, Path(pfad) if pfad else None
+        self.grund, self.gegen = projekt, None
         self.geaendert, self._ergebnis, self._tafelergebnis = False, None, None
         self.auswahl, self.verlauf = None, bearbeiten.Verlauf()
+        self._verlaeufe = {id(projekt): self.verlauf}
         self._zeige_projekt()
         self._blicke("schraeg")
         if projekt.ergebnisse:
@@ -296,15 +336,16 @@ class Fenster(QMainWindow):
         return True
 
     def speichere(self, pfad: str | Path) -> bool:
-        if self.projekt.name == OHNE_NAMEN:
-            self.projekt.name = Path(pfad).stem
+        if self.grund.name == OHNE_NAMEN:
+            self.grund.name = self._freier_name(Path(pfad).stem, self.grund)
         try:
-            self.projekt.speichere(pfad)
+            self.grund.speichere(pfad)
         except (OSError, ValueError) as fehler:
             self._melde(f"Die Datei lässt sich nicht speichern:\n{pfad}\n\n{fehler}")
             return False
         self.pfad, self.geaendert = Path(pfad), False
         self._zeige_titel()
+        self._fuelle_varianten()
         return True
 
     def _neu(self):
@@ -329,7 +370,7 @@ class Fenster(QMainWindow):
         return self.speichere(self.pfad) if self.pfad else self._speichere_unter()
 
     def _speichere_unter(self) -> bool:
-        vorschlag = str(self.pfad or f"{self.projekt.name}.raumakustik")
+        vorschlag = str(self.pfad or f"{self.grund.name}.raumakustik")
         pfad, _ = QFileDialog.getSaveFileName(self, "Projekt speichern", vorschlag, DATEIEN)
         if not pfad:
             return False
@@ -346,7 +387,7 @@ class Fenster(QMainWindow):
         if not self.geaendert:
             return True
         wahl = QMessageBox.question(
-            self, PROGRAMM, f"Änderungen an „{self.projekt.name}“ speichern?",
+            self, PROGRAMM, f"Änderungen an „{self.grund.name}“ speichern?",
             knopf.Save | knopf.Discard | knopf.Cancel,
         )  # fmt: skip
         return self._speichere() if wahl == knopf.Save else wahl == knopf.Discard
@@ -365,7 +406,8 @@ class Fenster(QMainWindow):
 
     def _zeige_titel(self):
         stern = "*" if self.geaendert else ""
-        self.setWindowTitle(f"{self.projekt.name}{stern} – {PROGRAMM}")
+        stand = "" if self.projekt is self.grund else f" – {self.projekt.name}"
+        self.setWindowTitle(f"{self.grund.name}{stern}{stand} – {PROGRAMM}")
 
     def _zeige_projekt(self):
         if self.auswahl and self.auswahl[1] not in self._namen(self.auswahl[0]):
@@ -373,6 +415,7 @@ class Fenster(QMainWindow):
         self.zurueck.setEnabled(self.verlauf.kann_zurueck)
         self.vor.setEnabled(self.verlauf.kann_vor)
         self._zeige_titel()
+        self._fuelle_varianten()
         self._fuelle_orte()
         self._fuelle_baum()
         self._zeige_erklaerung()
@@ -392,12 +435,16 @@ class Fenster(QMainWindow):
             return bearbeiten.schichten(self.projekt.raum)
         return getattr(self.projekt, bearbeiten.FELDER[art])
 
-    def _raumfehler(self) -> list[str]:
+    def _raumfehler(self, raum: Raum | None) -> list[str]:
         """Fehler der Huelle; die Pruefung laeuft je Raum nur einmal."""
-        raum = self.projekt.raum
-        if raum is not self._geprueft[0]:
-            self._geprueft = (raum, raum.pruefe() if raum else [])
-        return self._geprueft[1]
+        if raum is None:
+            return []
+        for geprueft, fehler in self._geprueft:
+            if geprueft is raum:
+                return fehler
+        fehler = raum.pruefe()
+        self._geprueft = [*self._geprueft[-7:], (raum, fehler)]
+        return fehler
 
     def _fuelle_orte(self):
         p, vorher = self.projekt, self.ort.currentText()
@@ -416,7 +463,7 @@ class Fenster(QMainWindow):
         self.baum.clear()
         zweig = self._zweig("Raum")
         if p.raum is not None:
-            fehler = self._raumfehler()
+            fehler = self._raumfehler(p.raum)
             texte = [
                 f"{len(p.raum.flaechen)} Flächen, Hülle {'offen' if fehler else 'geschlossen'}"
             ]
@@ -504,6 +551,148 @@ class Fenster(QMainWindow):
             self._ansicht.szene.blicke(ansicht)
             self._ansicht.aktualisiere()
 
+    # Varianten
+
+    def staende(self) -> list[Projekt]:
+        """Das Projekt der Datei und seine Varianten."""
+        return [self.grund, *self.grund.varianten]
+
+    def _freier_name(self, name: str, fuer: Projekt | None = None) -> str:
+        """Der Name, mit Nummer, wenn ihn schon ein anderer Stand hat."""
+        andere = {p.name for p in self.staende() if p is not fuer}
+        return bearbeiten.neuer_name(name, andere) if name in andere else name
+
+    def _fuelle_varianten(self):
+        staende = self.staende()
+        for feld in (self.variante, self.vergleich):
+            feld.blockSignals(True)
+            feld.clear()
+        self.variante.addItems([p.name for p in staende])
+        self.variante.setCurrentIndex([p is self.projekt for p in staende].index(True))
+        self.vergleich.addItem("–", None)
+        for nr, p in enumerate(staende):
+            if p is not self.projekt:
+                self.vergleich.addItem(p.name, nr)
+                if p is self.gegen:
+                    self.vergleich.setCurrentIndex(self.vergleich.count() - 1)
+        for feld in (self.variante, self.vergleich):
+            feld.blockSignals(False)
+        mehrere = len(staende) > 1
+        self.variante.setVisible(mehrere)
+        self._rechenform.setRowVisible(self.alle, mehrere)
+        self._kartenform.setRowVisible(self.vergleich, mehrere)
+
+    def waehle_variante(self, projekt: Projekt):
+        """Zeigt einen anderen Stand; Blick, Auswahl, Groesse und Terz bleiben."""
+        if projekt is self.projekt:
+            return
+        if self.gegen is projekt:
+            self.gegen = self.projekt  # derselbe Vergleich, anders herum
+        self.verlauf.schliesse_schritt()
+        self.projekt = projekt
+        self.verlauf = self._verlaeufe.setdefault(id(projekt), bearbeiten.Verlauf())
+        if self._ergebnis is None and projekt.ergebnisse:
+            self._ergebnis = next(reversed(projekt.ergebnisse))
+        self._zeige_projekt()
+        if self._ergebnis in projekt.ergebnisse:
+            self.zeige_ergebnis(self._ergebnis)
+
+    def _vergleiche(self):
+        nr = self.vergleich.currentData()
+        self.gegen = None if nr is None else self.staende()[nr]
+        self._zeichne_karte()
+        self._fuelle_tabelle()
+
+    def _neue_variante(self):
+        name = self._frage_name("Neue Variante", bearbeiten.neuer_name("Variante", self._belegt()))
+        if name is not None:
+            self.lege_variante_an(name)
+
+    def lege_variante_an(self, name: str):
+        """Kopie des angezeigten Stands ohne Ergebnisse; danach ist sie zu sehen."""
+        neu, vorher = self.projekt.variante(name), self.projekt
+        self.grund.varianten.append(neu)
+        self.geaendert = True
+        self.waehle_variante(neu)
+        self.gegen = vorher
+        self._zeige_projekt()
+
+    def _belegt(self) -> set[str]:
+        return {p.name for p in self.staende()}
+
+    def _frage_name(self, titel: str, vorschlag: str, frei: str | None = None) -> str | None:
+        """Ein Name, den noch kein Stand hat, ausser er heisst frei; None bei Abbruch."""
+        name, ok = QInputDialog.getText(self, titel, "Name:", text=vorschlag)
+        name = name.strip()
+        if not ok or not name:
+            return None
+        if name in self._belegt() - {frei}:
+            self._melde(f"„{name}“ gibt es schon.")
+            return None
+        return name
+
+    def _benenne_variante_um(self):
+        name = self._frage_name("Umbenennen", self.projekt.name, self.projekt.name)
+        if name is not None and name != self.projekt.name:
+            with self._aenderung():
+                self.projekt.name = name
+
+    def _loesche_variante(self):
+        p = self.projekt
+        if p is self.grund:
+            self._melde(
+                f"„{p.name}“ ist die Grundlage des Projekts und lässt sich nicht löschen. "
+                "Wähle zuerst links oben die Variante, die weg soll."
+                if len(self.staende()) > 1
+                else "Das Projekt hat noch keine Varianten."
+            )
+            return
+        if self.rechnung is not None:
+            self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
+            return
+        frage = (
+            f"Die Variante „{p.name}“ mit ihren Ergebnissen löschen? "
+            "Das lässt sich nicht rückgängig machen."
+        )
+        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+            return
+        self.waehle_variante(self.grund)
+        self.gegen = None if self.gegen is p else self.gegen
+        self.grund.varianten = [v for v in self.grund.varianten if v is not p]
+        self._verlaeufe.pop(id(p), None)
+        self.geaendert = True
+        self._zeige_projekt()
+
+    def _vergleichbare(self) -> list[Projekt]:
+        """Staende mit dem angezeigten Ergebnis, der angezeigte eingeschlossen; sonst Meldung."""
+        name, p = self._ergebnis, self.projekt
+        if name in p.ergebnisse and p.ist_aktuell(name):
+            andere = ausgabe.vergleichbare(p, name, self.staende())
+            if andere:
+                return [s for s in self.staende() if s is p or s in andere]
+        self._melde(
+            "Dafür braucht es dasselbe aktuelle Ergebnis in mindestens zwei Varianten. "
+            "Rechts „Alle Varianten rechnen“ ankreuzen und rechnen."
+            if len(self.staende()) > 1
+            else "Das Projekt hat noch keine Varianten: Varianten → Neue Variante."
+        )
+        return []
+
+    def _zeige_vergleich(self):
+        if self._vergleichbare():
+            self._zeige_bilder()
+            self.bilder.waehle_art("vergleich")
+
+    def _exportiere_vergleich(self):
+        if staende := self._vergleichbare():
+            name = self._ergebnis
+            pfad = self._frage_ziel(
+                "Vergleich speichern", f"{name} - Varianten", ".csv", "Tabelle für Excel (*.csv)"
+            )
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
+                self._schreibe(pfad, staende[0].exportiere_vergleich, name, staende[1:], pfad)
+
     # Bearbeiten
 
     @contextmanager
@@ -538,6 +727,7 @@ class Fenster(QMainWindow):
 
     def _gehe(self, schritt):
         schritt(self.projekt)
+        self.projekt.name = self._freier_name(self.projekt.name, self.projekt)
         self.geaendert = True
         self._zeige_projekt()
 
@@ -736,7 +926,7 @@ class Fenster(QMainWindow):
             self._melde(f"Das Modell lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
             return
         self._setze_raum(raum, Path(pfad).stem)
-        texte = [*self._raumfehler(), *(str(h.message) for h in hinweise)]
+        texte = [*self._raumfehler(raum), *(str(h.message) for h in hinweise)]
         if texte:
             self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
 
@@ -756,7 +946,7 @@ class Fenster(QMainWindow):
         with self._aenderung():
             self.projekt.raum = raum
             if name and self.projekt.name == OHNE_NAMEN:
-                self.projekt.name = name
+                self.projekt.name = self._freier_name(name, self.projekt)
             self.auswahl = None
         self._blicke("schraeg")
 
@@ -827,8 +1017,8 @@ class Fenster(QMainWindow):
         self.tafel.clear()
         koepfe, zeilen = [], []
         try:
-            if self._tafelergebnis is not None:
-                koepfe, zeilen = tabelle(self.projekt, self._tafelergebnis)
+            if self._tafelergebnis in self.projekt.ergebnisse:
+                koepfe, zeilen = tabelle(self.projekt, self._tafelergebnis, self.gegen)
         except ValueError as fehler:
             koepfe, zeilen = [str(fehler)], []
         self.tafel.setColumnCount(len(koepfe))
@@ -856,12 +1046,20 @@ class Fenster(QMainWindow):
         if auf_flaeche:
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
             try:
-                bild = karte(self.projekt, self._ergebnis, groesse, band_hz)
+                bild = karte(self.projekt, self._ergebnis, groesse, band_hz, self.gegen)
                 text = f"{self._ergebnis}\n{bild.beschriftung}\n{bild.statistik}"
             except ValueError as fehler:
                 text = str(fehler)
         elif e is not None:
             text = "Die Werte stehen in der Tabelle der Hörplätze."
+            if self.gegen is not None:
+                text += f"\nIn Klammern der Unterschied zu „{self.gegen.name}“."
+                try:
+                    pruefe_vergleich(self.projekt, self.gegen, self._ergebnis)
+                except ValueError as fehler:
+                    text = str(fehler)
+        elif self._ergebnis is not None:
+            text = f"„{self._ergebnis}“ ist in „{self.projekt.name}“ noch nicht gerechnet."
         self.beschriftung.setText(text)
         for farbe, stufe in bild.stufen if bild else ():
             self._legende.addWidget(_legendenzeile(farbe, stufe))
@@ -876,21 +1074,22 @@ class Fenster(QMainWindow):
             self.bilder = Bilder(self)
         self.bilder.show()
         self.bilder.raise_()
-        self.bilder.zeige_projekt(self.projekt, self._ergebnis)
+        self.bilder.zeige_projekt(self.projekt, self._ergebnis, self.staende())
 
     def _frische_bilder_auf(self):
         if self.bilder is not None and self.bilder.isVisible():
-            self.bilder.zeige_projekt(self.projekt)
+            self.bilder.zeige_projekt(self.projekt, staende=self.staende())
 
     def _erstelle_report(self):
         if self.rechnung is not None:
             self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
             return
         p = self.projekt
-        dialog = Reportangaben(p.name, {n: p.ist_aktuell(n) for n in p.ergebnisse}, self)
+        titel = p.name if p is self.grund else f"{self.grund.name}, {p.name}"
+        dialog = Reportangaben(titel, {n: p.ist_aktuell(n) for n in p.ergebnisse}, self)
         if not dialog.exec():
             return
-        pfad = self._frage_ziel("Report speichern", f"{p.name} - Report", ".pdf", "PDF (*.pdf)")
+        pfad = self._frage_ziel("Report speichern", f"{titel} - Report", ".pdf", "PDF (*.pdf)")
         if pfad:
             self.rechnung = Reportlauf(p, pfad, dialog.ergebnisse(), **dialog.angaben())
             self._beginne_lauf()
@@ -1000,21 +1199,53 @@ class Fenster(QMainWindow):
     def rechne(self):
         """Startet die Rechnung mit den Einstellungen im Fenster."""
         verfahren = self.verfahren.currentData()
-        orte = self.ort.currentData()
-        angaben = dict(orte, verfahren=verfahren)
+        angaben = dict(self.ort.currentData(), verfahren=verfahren)
+        if verfahren in MIT_STRAHLEN:
+            angaben["strahlen"] = self.genauigkeit.currentData()
         name = f"{VERFAHREN[verfahren]}: {self.ort.currentText()}"
-        if verfahren in GESCHLOSSEN and self._raumfehler():
-            self._melde(
-                "Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n"
-                + _kurz(self._raumfehler())
-            )
+        alle = self.alle.isChecked() and len(self.staende()) > 1
+        ziele = [self.projekt]
+        if alle:
+            ziele += [p for p in self.staende() if p is not self.projekt]
+        schlange = []
+        for p in ziele:
+            try:
+                genau = self._rechenangaben(p, angaben)
+            except ValueError as fehler:
+                self._melde(f"„{p.name}“: {fehler}" if alle else str(fehler))
+                return
+            e = p.ergebnisse.get(name) if alle else None
+            if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
+                schlange.append((p, name, angaben))
+        if not schlange:
+            self.statusBar().showMessage("Alle Varianten sind schon gerechnet", 5000)
             return
+        self._warteschlange = schlange
+        self._starte_naechste()
+
+    def _rechenangaben(self, projekt: Projekt, angaben: dict) -> dict:
+        """Parameter fuer diesen Stand; ValueError, wenn er sich so nicht rechnen laesst."""
+        orte = {k: angaben[k] for k in ("flaeche", "schnitt") if k in angaben}
+        for ort in orte.values():
+            if ort not in projekt.publikum and ort not in projekt.schnitte:
+                raise ValueError(f"„{ort}“ gibt es in diesem Stand nicht.")
+        if not orte and not projekt.punkte_m:
+            raise ValueError("Es gibt keine Hörplätze.")
+        if angaben["verfahren"] in GESCHLOSSEN and (fehler := self._raumfehler(projekt.raum)):
+            raise ValueError(
+                "Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n" + _kurz(fehler)
+            )
+        if angaben["verfahren"] in MIT_STRAHLEN:
+            return {**angaben, "radius_m": empfangsradius_m(projekt, **orte)}
+        return angaben
+
+    def _starte_naechste(self):
+        projekt, name, angaben = self._warteschlange.pop(0)
         try:
-            if verfahren in MIT_STRAHLEN:
-                angaben["strahlen"] = self.genauigkeit.currentData()
-                angaben["radius_m"] = empfangsradius_m(self.projekt, **orte)
-            self.rechnung = Rechnung(self.projekt, name, **angaben)
+            # Erst jetzt: Der Stand kann sich seit dem Druck auf den Knopf geaendert haben
+            self.rechnung = Rechnung(projekt, name, **self._rechenangaben(projekt, angaben))
         except (ValueError, OSError) as fehler:
+            self._warteschlange = []
             self._melde(str(fehler))
             return
         self._beginne_lauf()
@@ -1027,7 +1258,7 @@ class Fenster(QMainWindow):
     def brich_ab(self):
         self._takt.stop()
         self.rechnung.brich_ab()
-        self.rechnung = None
+        self.rechnung, self._warteschlange = None, []
         self._zeige_lauf(False)
         self.statusBar().showMessage("Abgebrochen", 5000)
 
@@ -1035,35 +1266,45 @@ class Fenster(QMainWindow):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
         self.knopf.setEnabled(laeuft or self.ort.count() > 0)
         self._balken.setVisible(laeuft)
-        for auswahl in (self.verfahren, self.ort, self.genauigkeit):
+        for auswahl in (self.verfahren, self.ort, self.genauigkeit, self.alle):
             auswahl.setEnabled(not laeuft)
         if not laeuft:
             self._zeige_erklaerung()
 
     def _frage_ab(self):
         dauer = time.monotonic() - self._start
-        rechnung = self.rechnung
+        rechnung, was = self.rechnung, self.rechnung.name
+        if isinstance(rechnung, Rechnung) and len(self.staende()) > 1:
+            was += f" in „{rechnung.projekt.name}“"
         try:
             ergebnis = rechnung.abfrage()
         except RuntimeError as fehler:
+            self._warteschlange = []
             self._beende_rechnung()
-            self._melde(f"{rechnung.name}: fehlgeschlagen\n\n{fehler}")
+            self._melde(f"{was}: fehlgeschlagen\n\n{fehler}")
             return
         if ergebnis is None:
-            self.statusBar().showMessage(f"{rechnung.name}: läuft seit {dauer:.0f} s")
+            rest = f", danach noch {len(self._warteschlange)}" if self._warteschlange else ""
+            self.statusBar().showMessage(f"{was}: läuft seit {dauer:.0f} s{rest}")
             return
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
             self._biete_an(ergebnis)
             return
         self.geaendert = True
-        self._ergebnis = rechnung.name
         self._zeige_titel()
-        self._fuelle_baum()
-        self.zeige_ergebnis(rechnung.name)
+        if rechnung.projekt is self.projekt:
+            self._ergebnis = rechnung.name
+            self._fuelle_baum()
+            self.zeige_ergebnis(rechnung.name)
+        else:  # ein anderer Stand, vielleicht der, mit dem verglichen wird
+            self._zeichne_karte()
+            self._fuelle_tabelle()
         self._frische_bilder_auf()
         dauer = zahlentext(f"{dauer:.1f}")
-        self.statusBar().showMessage(f"{rechnung.name}: fertig nach {dauer} s")
+        self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
+        if self._warteschlange:
+            self._starte_naechste()
 
     def _biete_an(self, pfad: Path):
         self.statusBar().showMessage(f"Gespeichert: {pfad}")
@@ -1078,6 +1319,14 @@ class Fenster(QMainWindow):
 
     def _melde(self, text: str):
         QMessageBox.warning(self, PROGRAMM, text)
+
+
+def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
+    """Ob ein Ergebnis mit diesen Angaben gerechnet ist."""
+    fest = {"verfahren": ergebnis.verfahren, "flaeche": ergebnis.flaeche}
+    fest["schnitt"] = ergebnis.schnitt
+    gerechnet = {**ergebnis.angaben, **fest}
+    return all(gerechnet.get(k) == wert for k, wert in angaben.items())
 
 
 def _kurz(texte: list[str], hoechstens: int = 8) -> str:

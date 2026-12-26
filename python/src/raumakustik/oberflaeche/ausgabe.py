@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Welche Bilder es zu einem Projekt gibt und wie sie entstehen, ohne Qt."""
 
+import warnings
+from collections.abc import Sequence
 from typing import NamedTuple
 
 from raumakustik.impulsantwort import Impulsantwort
-from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve
+from raumakustik.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich
 from raumakustik.projekt import Projekt
 from raumakustik.texte import zahlentext
 
@@ -12,7 +14,7 @@ KURVEN_MAX = 8  # so viele Plaetze zeigt ein Diagramm gemeinsam
 
 
 class Bildart(NamedTuple):
-    """ort: "platz" eines Ergebnisses, "hoerplatz" des Projekts, "quelle" oder leer.
+    """ort: "platz" eines Ergebnisses, "hoerplatz" des Projekts, "quelle", "variante" oder leer.
 
     einzeln: nur ein Platz je Bild. band: ob sich eine Terz waehlen laesst; ohne: was dann gilt.
     """
@@ -31,10 +33,13 @@ BILDARTEN = {
     "impulsantwort": Bildart("Impulsantwort", "platz", einzeln=True),
     "karte": Bildart("Karte", band=True),
     "ansicht": Bildart("3D-Ansicht mit Karte", band=True),
+    "vergleich": Bildart("Varianten nebeneinander", band=True),
+    "differenz": Bildart("Differenz zu einer Variante", "variante", band=True),
     "reflektogramm": Bildart("Reflektogramm", "hoerplatz", True, band=True, ohne="A-bewertet"),
     "polar": Bildart("Polardiagramm", "quelle"),
     "ballon": Bildart("Abstrahlballon", "quelle"),
 }
+KARTEN = {"karte", "ansicht", "vergleich", "differenz"}  # mit waehlbarer Groesse
 OHNE_ERGEBNIS = {"reflektogramm", "polar", "ballon"}
 
 
@@ -43,8 +48,23 @@ def aktuelle(projekt: Projekt) -> list[str]:
     return [name for name in projekt.ergebnisse if projekt.ist_aktuell(name)]
 
 
-def bildarten(projekt: Projekt, ergebnis: str | None) -> list[str]:
-    """Kennungen der moeglichen Bilder, siehe `BILDARTEN`."""
+def vergleichbare(
+    projekt: Projekt, ergebnis: str, staende: Sequence[Projekt], gleiche_plaetze: bool = False
+) -> list[Projekt]:
+    """Andere Staende mit demselben, noch aktuellen Ergebnis."""
+    andere = []
+    for p in staende:
+        if p is not projekt:
+            try:
+                pruefe_vergleich(projekt, p, ergebnis, gleiche_plaetze)
+            except ValueError:
+                continue
+            andere.append(p)
+    return andere
+
+
+def bildarten(projekt: Projekt, ergebnis: str | None, staende: Sequence[Projekt] = ()) -> list[str]:
+    """Kennungen der moeglichen Bilder, siehe `BILDARTEN`. staende: Projekt und Varianten."""
     arten = []
     if ergebnis is not None:
         e = projekt.ergebnisse[ergebnis]
@@ -55,6 +75,10 @@ def bildarten(projekt: Projekt, ergebnis: str | None) -> list[str]:
             arten.append("impulsantwort")
         if e.flaeche or e.schnitt:
             arten += ["karte", "ansicht"] if projekt.raum else ["karte"]
+            if vergleichbare(projekt, ergebnis, staende):
+                arten.append("vergleich")
+            if vergleichbare(projekt, ergebnis, staende, gleiche_plaetze=True):
+                arten.append("differenz")
     if projekt.punkte_m and projekt.aktive_quellen():
         arten.append("reflektogramm")
     if projekt.alle_quellen():
@@ -62,9 +86,16 @@ def bildarten(projekt: Projekt, ergebnis: str | None) -> list[str]:
     return arten
 
 
-def orte(projekt: Projekt, ergebnis: str | None, art: str) -> dict[str, object]:
-    """Beschriftung und Wert der waehlbaren Plaetze oder Lautsprecher; None sind alle Plaetze."""
+def orte(
+    projekt: Projekt, ergebnis: str | None, art: str, staende: Sequence[Projekt] = ()
+) -> dict[str, object]:
+    """Beschriftung und Wert der waehlbaren Plaetze, Lautsprecher oder Varianten.
+
+    None sind alle Plaetze.
+    """
     was = BILDARTEN[art]
+    if was.ort == "variante":
+        return {p.name: p.name for p in vergleichbare(projekt, ergebnis, staende, True)}
     if was.ort == "quelle":
         return {name: name for name in [*projekt.quellen, *projekt.gruppen]}
     if was.ort == "hoerplatz":
@@ -87,7 +118,7 @@ def orte(projekt: Projekt, ergebnis: str | None, art: str) -> dict[str, object]:
 
 def zeichne(
     projekt: Projekt, art: str, ziel, ergebnis: str | None = None, ort=None,
-    groesse: str = "pegel", band_hz: float | None = None,
+    groesse: str = "pegel", band_hz: float | None = None, staende: Sequence[Projekt] = (),
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -95,7 +126,7 @@ def zeichne(
     """
     from matplotlib import rc_context
 
-    if groesse in OHNE_BAND and art in {"karte", "ansicht"}:
+    if groesse in OHNE_BAND and art in KARTEN:
         band_hz = None
     # Namen mit $ sind keine Formeln, Schrift in SVG und PDF bleibt Text
     with rc_context({"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}):
@@ -103,6 +134,15 @@ def zeichne(
             projekt.zeichne_karte(ergebnis, ziel, groesse=groesse, band_hz=band_hz)
         elif art == "ansicht":
             projekt.zeichne_ansicht(ziel, ergebnis, groesse=groesse, band_hz=band_hz)
+        elif art == "vergleich":
+            andere = vergleichbare(projekt, ergebnis, staende)
+            erster, *weitere = [p for p in staende if p is projekt or p in andere]
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
+                erster.zeichne_vergleich(ergebnis, weitere, ziel, groesse=groesse, band_hz=band_hz)
+        elif art == "differenz":
+            (gegen,) = [p for p in staende if p.name == ort]
+            projekt.zeichne_differenz(ergebnis, gegen, ziel, groesse, band_hz=band_hz)
         elif art == "reflektogramm":
             projekt.zeichne_reflektogramm(ort, ziel, band_hz=band_hz)
         elif art == "polar":

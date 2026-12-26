@@ -35,6 +35,13 @@ projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe
 - Quellen brauchen Messdaten (`Lautsprecher.quelle`), `kugel` oder `niere`. Selbst geschriebene
   Richtcharakteristiken lassen sich nicht speichern.
 
+## Varianten
+
+`projekt.variante("Mit Vorhang", raum=anderer_raum)` legt eine unabhängige Kopie ohne Ergebnisse an. Mit
+`projekt.varianten.append(kopie)` gehört sie zum Projekt und steht nach dem Speichern in derselben Datei. Die
+Namen müssen sich unterscheiden. Vergleichen: `kopie.zeichne_differenz(...)` und `projekt.zeichne_vergleich(...)`,
+siehe [Publikumsflächen und Karten](publikum.md), oder in der [Desktop-Oberfläche](oberflaeche.md).
+
 ## Weitergeben
 
 `projekt.exportiere(pfad)` schreibt dieselbe Datei wie `speichere` und warnt, wenn Daten von
@@ -44,13 +51,14 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `raumakustik-projekt`, Version 1 oder, mit Gruppen, Version 2. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `raumakustik-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
 | `projekt.json` | gesamte Struktur, siehe unten |
 | `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
 | `ergebnisse.h5` | je Ergebnis eine Gruppe; fehlt ohne Ergebnisse |
+| `varianten/<n>.raumakustik` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 
 | Feld in `projekt.json` | Inhalt |
 | --- | --- |

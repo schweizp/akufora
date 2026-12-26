@@ -364,3 +364,34 @@ def test_vergleich_lehnt_unpassendes_ab(tmp_path):
     leiser.schalte_stumm("M")
     with pytest.raises(ValueError, match="'Leiser' ist veraltet"):
         leer.vergleichswerte("Direkt", leiser)
+
+
+def test_varianten_in_der_projektdatei(tmp_path):
+    projekt = saal()
+    projekt.berechne("D", "direktschall", "Parkett")
+    leiser = projekt.variante("Leiser")
+    leiser.quellen["L"] = replace(leiser.quellen["L"], verstaerkung_db=-6)
+    leiser.berechne("D", "direktschall", "Parkett")
+    projekt.varianten.append(leiser)
+    assert leiser.varianten == [] and projekt.variante("Dritte").varianten == []
+    pfad = tmp_path / "p.raumakustik"
+    projekt.speichere(pfad)
+    zurueck = lade_projekt(pfad)
+    (v,) = zurueck.varianten
+    assert (zurueck.name, v.name) == ("Leer", "Leiser")
+    assert v.quellen["L"].verstaerkung_db == -6 and zurueck.quellen["L"].verstaerkung_db == 0
+    for alt, neu in ((projekt, zurueck), (leiser, v)):
+        assert neu.ist_aktuell("D")
+        np.testing.assert_allclose(
+            neu.ergebnisse["D"].daten.pegel_db, alt.ergebnisse["D"].daten.pegel_db, rtol=1e-6
+        )
+
+    # Bei einem Fehler bleibt die vorhandene Datei, wie sie war
+    inhalt = pfad.read_bytes()
+    leiser.name = "Leer"
+    with pytest.raises(ValueError, match="verschiedene Namen"):
+        projekt.speichere(pfad)
+    leiser.name, leiser.varianten = "Leiser", [saal()]
+    with pytest.raises(ValueError, match="keine eigenen"):
+        projekt.speichere(pfad)
+    assert pfad.read_bytes() == inhalt

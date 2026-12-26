@@ -413,6 +413,17 @@ def zeichne_karte(
     bild.savefig(pfad, bbox_inches="tight")
 
 
+def _unterschied(werte, vergleich) -> np.ndarray:
+    """werte - vergleich; nan, wo einer der beiden fehlt."""
+    werte, vergleich = np.asarray(werte, dtype=float), np.asarray(vergleich, dtype=float)
+    if werte.shape != vergleich.shape:
+        raise ValueError("Beide Varianten brauchen gleich viele Werte")
+    differenz = np.full(werte.shape, np.nan)
+    beide = np.isfinite(werte) & np.isfinite(vergleich)
+    differenz[beide] = werte[beide] - vergleich[beide]
+    return differenz
+
+
 def zeichne_differenz(
     flaeche: Publikumsflaeche | Schnittraster,
     werte,
@@ -427,12 +438,7 @@ def zeichne_differenz(
     Plaetze, an denen einer der beiden Werte fehlt, sind grau mit Kreuzen.
     angaben: wie bei `zeichne_karte`.
     """
-    werte, vergleich = np.asarray(werte, dtype=float), np.asarray(vergleich, dtype=float)
-    if werte.shape != vergleich.shape:
-        raise ValueError("Beide Varianten brauchen gleich viele Werte")
-    differenz = np.full(werte.shape, np.nan)
-    beide = np.isfinite(werte) & np.isfinite(vergleich)
-    differenz[beide] = werte[beide] - vergleich[beide]
+    differenz = _unterschied(werte, vergleich)
     angaben = {"farbskala": differenzskala(differenz, stufe), **angaben}
     zeichne_karte(flaeche, differenz, pfad, titel, stufe=stufe, **angaben)
 

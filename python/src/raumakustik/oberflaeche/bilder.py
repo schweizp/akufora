@@ -2,6 +2,7 @@
 """Fenster mit Diagrammen, Karten und Abstrahlung zum Ansehen, Speichern und Kopieren."""
 
 import io
+from collections.abc import Sequence
 from pathlib import Path
 
 from PySide6.QtCore import Qt
@@ -24,6 +25,7 @@ from raumakustik.baender import TERZ_MITTENFREQUENZEN
 from raumakustik.groessen import GROESSEN
 from raumakustik.oberflaeche.ausgabe import (
     BILDARTEN,
+    KARTEN,
     OHNE_ERGEBNIS,
     aktuelle,
     bildarten,
@@ -75,7 +77,7 @@ class Bilder(QDialog):
     def __init__(self, eltern=None):
         super().__init__(eltern)
         self.setWindowTitle("Diagramme und Bilder")
-        self.projekt = Projekt("")
+        self.projekt, self.staende = Projekt(""), []
         self.art, self.ergebnis, self.ort = QComboBox(), QComboBox(), QComboBox()
         self.groesse, self.band = QComboBox(), QComboBox()
         self.band.addItem("Alle", None)
@@ -109,13 +111,22 @@ class Bilder(QDialog):
         reihe.addWidget(self.feld, 1)
         self.resize(1150, 600)
 
-    def zeige_projekt(self, projekt: Projekt, ergebnis: str | None = None):
-        """Fuellt die Auswahl neu; ergebnis waehlt eines aus, sonst bleibt das bisherige."""
-        self.projekt = projekt
+    def zeige_projekt(
+        self, projekt: Projekt, ergebnis: str | None = None, staende: Sequence[Projekt] = ()
+    ):
+        """Fuellt die Auswahl neu; ergebnis waehlt eines aus, sonst bleibt das bisherige.
+
+        staende: das Projekt und seine Varianten, zum Vergleichen.
+        """
+        self.projekt, self.staende = projekt, list(staende)
         namen = aktuelle(projekt)
         vorher = ergebnis if ergebnis in namen else self.ergebnis.currentData()
         _fuelle(self.ergebnis, {n: n for n in namen} or {"(noch keines)": None}, vorher)
         self._fuelle_arten()
+
+    def waehle_art(self, art: str):
+        if (nr := self.art.findData(art)) >= 0:
+            self.art.setCurrentIndex(nr)
 
     def angaben(self) -> dict:
         """Parameter fuer `ausgabe.zeichne`."""
@@ -127,7 +138,7 @@ class Bilder(QDialog):
 
     def speichere(self, pfad: str | Path) -> bool:
         try:
-            zeichne(self.projekt, ziel=pfad, **self.angaben())
+            zeichne(self.projekt, ziel=pfad, staende=self.staende, **self.angaben())
         except (OSError, ValueError) as fehler:
             text = f"Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}"
             QMessageBox.warning(self, self.windowTitle(), text)
@@ -135,7 +146,7 @@ class Bilder(QDialog):
         return True
 
     def _fuelle_arten(self):
-        arten = bildarten(self.projekt, self.ergebnis.currentData())
+        arten = bildarten(self.projekt, self.ergebnis.currentData(), self.staende)
         _fuelle(self.art, {BILDARTEN[a].name: a for a in arten}, self.art.currentData())
         self._fuelle_orte()
 
@@ -146,13 +157,13 @@ class Bilder(QDialog):
             self.feld.zeige_text("Noch kein Bild möglich: Es fehlen Lautsprecher und Ergebnisse.")
             return
         was = BILDARTEN[art]
-        _fuelle(self.ort, orte(self.projekt, ergebnis, art), self.ort.currentData())
+        _fuelle(self.ort, orte(self.projekt, ergebnis, art, self.staende), self.ort.currentData())
         self._form.setRowVisible(self.ort, bool(was.ort))
         self._form.labelForField(self.ort).setText(
-            "Lautsprecher" if was.ort == "quelle" else "Hörplatz"
+            {"quelle": "Lautsprecher", "variante": "Verglichen mit"}.get(was.ort, "Hörplatz")
         )
         self.ergebnis.setEnabled(art not in OHNE_ERGEBNIS or self.ergebnis.count() > 1)
-        mit_groesse = art in {"karte", "ansicht"}
+        mit_groesse = art in KARTEN
         self._form.setRowVisible(self.groesse, mit_groesse)
         if mit_groesse:
             groessen = GROESSEN if hat_kurve(self.projekt, ergebnis) else ["pegel"]
@@ -165,13 +176,11 @@ class Bilder(QDialog):
 
     def _zeichne(self):
         angaben = self.angaben()
-        self.band.setEnabled(
-            angaben["art"] not in {"karte", "ansicht"} or angaben["groesse"] not in OHNE_BAND
-        )
+        self.band.setEnabled(angaben["art"] not in KARTEN or angaben["groesse"] not in OHNE_BAND)
         puffer, bild = io.BytesIO(), QPixmap()
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            zeichne(self.projekt, ziel=puffer, **angaben)
+            zeichne(self.projekt, ziel=puffer, staende=self.staende, **angaben)
             bild.loadFromData(puffer.getvalue())
             self.feld.zeige(bild)
         except (ValueError, ImportError) as fehler:

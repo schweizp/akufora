@@ -42,20 +42,43 @@ vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen ble
 Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays. Was die Rechnung leistet und was
 nicht, steht unter [Line-Arrays](line-arrays.md). Lasten und Statik prüft das Programm nicht.
 
+## Varianten vergleichen
+
+Eine Variante ist ein zweiter Stand desselben Projekts, etwa mit Vorhang, anderer Bestuhlung oder anderen
+Lautsprechern. Alle Stände liegen in derselben Projektdatei.
+
+1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse. Links oben steht danach eine
+   Auswahl; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
+2. Rechts *Alle Varianten rechnen* ankreuzen und rechnen. Was schon mit denselben Einstellungen gerechnet und
+   aktuell ist, bleibt stehen.
+3. *Differenz zu* unter *Karte* zeigt den Unterschied zu einem anderen Stand: rot mehr, blau weniger, grau kaum
+   Unterschied. In der Tabelle der Hörplätze steht er in Klammern.
+4. *Varianten → Karten nebeneinander* zeigt alle Stände mit gemeinsamer Farbskala und den Mitteln der Kennwerte,
+   *Kennwerte als Tabelle (CSV)* speichert die Zahlen.
+
+- **Gleiche Plätze:** Differenzen gibt es nur, wenn die Plätze in beiden Ständen am selben Ort liegen. Karten
+  nebeneinander gehen auch mit anderer Bestuhlung.
+- **Kleine Unterschiede:** T30 streut je Platz (siehe *Genauigkeit* unten). Bei einzelnen Plätzen ist ein
+  Unterschied in dieser Größe noch keine Aussage, das Mittel über die Fläche ist verlässlicher.
+- **Umschalten ohne Differenz:** Die Farbskala der Karte richtet sich nach dem jeweiligen Stand. Zum Vergleich der
+  Farben die Karten nebeneinander nehmen.
+- Der Report beschreibt den angezeigten Stand. Eine gelöschte Variante kommt nicht zurück, das Programm fragt
+  vorher.
+
 ## Ergebnisse ausgeben
 
 Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben, sie müssen neu gerechnet werden.
 
 | Eintrag | Inhalt |
 | --- | --- |
-| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Reflektogramm, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Varianten nebeneinander, Differenzkarte, Reflektogramm, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
 | Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
 | 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
 
-Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines. Farben,
-Stufen und Differenzkarten lassen sich bisher nur über [Python](diagramme.md) einstellen.
+Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines. Farben
+und Stufen lassen sich bisher nur über [Python](diagramme.md) einstellen.
 
 ## Was geht
 
@@ -76,8 +99,7 @@ Stufen und Differenzkarten lassen sich bisher nur über [Python](diagramme.md) e
 
 ## Was noch fehlt
 
-Variantenvergleich und Anlagen aus XLD gehen bisher nur über
-[Python](projektdatei.md). Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
+Anlagen aus XLD lassen sich bisher nur über [Python](projektdatei.md) importieren. Die Projektdatei ist dieselbe: In Python vorbereitete Projekte lassen sich hier
 öffnen, ändern und rechnen. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
@@ -91,7 +113,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
 | `eigenschaften.py`, `filterdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
-| `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis |
+| `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `beispiel.py` | Beispielsaal |

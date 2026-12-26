@@ -70,7 +70,7 @@ from raumakustik.texte import uebersetze, zahlentext
 from raumakustik.wege import Weg, waehle_wege
 
 FORMAT = "raumakustik-projekt"
-VERSION = 2  # 2: mit Gruppen; ohne Gruppen schreibt das Programm weiterhin Version 1
+VERSION = 3  # 2: mit Gruppen, 3: mit Varianten; geschrieben wird die niedrigste, die reicht
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -150,6 +150,7 @@ class Projekt:
     stumm: Namen ausgeschalteter Quellen und Gruppen, siehe `schalte_stumm` und `solo`.
     sprache: Sprachpegel und Stoergeraeusch fuer den STI in Karten, Tabellen und Report. Eine
         Aenderung braucht keine neue Rechnung.
+    varianten: weitere Staende, die mit in dieselbe Projektdatei gehoeren, siehe `variante`.
     """
 
     name: str
@@ -166,6 +167,7 @@ class Projekt:
     schnitte: dict[str, Schnittebene] = field(default_factory=dict)
     sprache: Sprachsituation = field(default_factory=Sprachsituation)
     gruppen: dict[str, LineArray | Gruppe] = field(default_factory=dict)
+    varianten: list["Projekt"] = field(default_factory=list)
 
     def alle_quellen(self) -> dict[str, Quelle]:
         """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
@@ -240,13 +242,15 @@ class Projekt:
         """Kopie ohne Ergebnisse, etwa variante("Mit Vorhang", raum=anderer_raum).
 
         Quellen, Plaetze usw. der Kopie lassen sich aendern, ohne dieses Projekt zu beruehren.
+        Soll sie in dieselbe Projektdatei, gehoert sie in die Liste `varianten`.
         """
         kopien = {
             feld: type(wert)(wert)
             for feld, wert in vars(self).items()
             if isinstance(wert, dict | set) and feld != "ergebnisse"
         }
-        return replace(self, **{**kopien, "name": name, "ergebnisse": {}, **aenderungen})
+        leer = {"ergebnisse": {}, "varianten": []}
+        return replace(self, **{**kopien, "name": name, **leer, **aenderungen})
 
     def kalibriert(
         self, name: str, nachhallzeit_s: Mapping[float, float], **angaben
@@ -439,19 +443,11 @@ class Projekt:
             aus den Daten eines Ergebnisses einen Wert je Platz macht. Ohne Angabe der Summenpegel.
         angaben: Stufe, Einheit usw. wie bei `karte.zeichne_differenz`.
         """
-        e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
+        werte, gegen, was, vorgaben = self._gegenueber(
+            vergleich, ergebnis, groesse, band_hz, bewertung
+        )
+        e = self.ergebnisse[ergebnis]
         flaeche = self._ort(e.flaeche, e.schnitt)
-        andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
-        if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
-            raise ValueError("Die Varianten haben verschiedene Plaetze")
-        werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
-        gegen = vergleich._werte(anderes, groesse, band_hz, bewertung)[0]
-        if groesse is None and band_hz is None and bewertung is None:
-            was = was.split(", ")[0]
-        if groesse == "sti" and self.sprache != vergleich.sprache:
-            was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
-        if vorgaben:
-            vorgaben["stufe"] = 1.0 if groesse in (None, "pegel") else vorgaben["stufe"]
         if titel is None:
             was = f"{ergebnis}, {was}" if was else ergebnis
             titel = uebersetze(
@@ -472,6 +468,23 @@ class Projekt:
                 **angaben,
             },
         )
+
+    def _gegenueber(self, vergleich: "Projekt", ergebnis: str, groesse, band_hz, bewertung=None):
+        """Werte je Platz hier und in der Variante, Beschriftung und Vorgaben wie bei `_werte`."""
+        e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
+        flaeche = self._ort(e.flaeche, e.schnitt)
+        andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
+        if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
+            raise ValueError("Die Varianten haben verschiedene Plaetze")
+        werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+        gegen = vergleich._werte(anderes, groesse, band_hz, bewertung)[0]
+        if groesse in (None, "pegel") and band_hz is None and bewertung is None:
+            was = was.split(", ")[0]
+        if groesse == "sti" and self.sprache != vergleich.sprache:
+            was = "STI"  # jede Variante gilt mit ihren eigenen Bedingungen
+        if vorgaben:
+            vorgaben["stufe"] = 1.0 if groesse in (None, "pegel") else vorgaben["stufe"]
+        return werte, gegen, was, vorgaben
 
     def zeichne_vergleich(
         self, ergebnis: str, varianten: "Projekt | Sequence[Projekt]", pfad: str | Path, **angaben
@@ -1066,7 +1079,7 @@ class Projekt:
 
     def importierte_daten(self) -> list[str]:
         """Lautsprecher und importierte Materialien, deren Daten in der Projektdatei stehen."""
-        zeilen = []
+        zeilen = [z for v in self.varianten for z in v.importierte_daten()]
         for box in (q.lautsprecher for q in self.alle_quellen().values()):
             if box is not None:
                 zeilen.append(
@@ -1090,7 +1103,16 @@ class Projekt:
             )
 
     def speichere(self, pfad: str | Path):
-        """Schreibt die Projektdatei; bei einem Fehler bleibt eine vorhandene unversehrt."""
+        """Schreibt die Projektdatei samt `varianten`; eine vorhandene bleibt bei Fehlern heil."""
+        namen = [self.name, *(v.name for v in self.varianten)]
+        if len(set(namen)) < len(namen):
+            raise ValueError("Die Varianten brauchen verschiedene Namen")
+        if any(v.varianten for v in self.varianten):
+            raise ValueError("Varianten duerfen keine eigenen Varianten haben")
+        _ersetze(Path(pfad), self._schreibe)
+
+    def _schreibe(self, ziel):
+        """Schreibt das Archiv in eine Datei oder einen Puffer."""
         struktur, boxen = self._eingaben(self.quellen)
         if self.gruppen:
             self.alle_quellen()  # prueft die Namen
@@ -1112,7 +1134,8 @@ class Projekt:
                         gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
                     else:
                         gruppe[feld] = wert
-        kopf = {"format": FORMAT, "version": VERSION if self.gruppen else 1}
+        version = 3 if self.varianten else 2 if self.gruppen else 1
+        kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}
         if self.farbskala not in {None, *VORDEFINIERT, *self.farbskalen}:
@@ -1130,15 +1153,16 @@ class Projekt:
             default=lambda zahl: zahl.item(),  # NumPy-Zahlen in den Angaben
         )
 
-        def schreibe(ziel):
-            with zipfile.ZipFile(ziel, "w") as archiv:
-                archiv.writestr("projekt.json", text, zipfile.ZIP_DEFLATED)
-                for nr, inhalt in enumerate(boxen):
-                    archiv.writestr(f"lautsprecher/{nr}.h5", inhalt)
-                if angaben:
-                    archiv.writestr("ergebnisse.h5", puffer.getvalue())
-
-        _ersetze(Path(pfad), schreibe)
+        with zipfile.ZipFile(ziel, "w") as archiv:
+            archiv.writestr("projekt.json", text, zipfile.ZIP_DEFLATED)
+            for nr, inhalt in enumerate(boxen):
+                archiv.writestr(f"lautsprecher/{nr}.h5", inhalt)
+            if angaben:
+                archiv.writestr("ergebnisse.h5", puffer.getvalue())
+            for nr, variante in enumerate(self.varianten):
+                inhalt = io.BytesIO()
+                variante._schreibe(inhalt)
+                archiv.writestr(f"varianten/{nr}.raumakustik", inhalt.getvalue())
 
     def _eingaben(self, aktive: dict[str, Quelle]) -> tuple[dict, list[bytes]]:
         """Eingaben als JSON-Struktur und die Dateien der verwendeten Lautsprecher."""
@@ -1250,7 +1274,7 @@ def lade_projekt(pfad: str | Path) -> Projekt:
         raise ValueError(f"{pfad} ist keine oder eine beschaedigte Projektdatei") from fehler
 
 
-def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
+def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projekt:
     daten = json.loads(archiv.read("projekt.json"))
     if not isinstance(daten, dict) or daten.get("format") != FORMAT:
         raise ValueError(f"{archiv.filename} ist keine Projektdatei von raumakustik")
@@ -1272,6 +1296,12 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         with h5py.File(io.BytesIO(archiv.read("ergebnisse.h5")), "r") as datei:
             for name, angaben in daten["ergebnisse"].items():
                 ergebnisse[name] = _lies_ergebnis(angaben, datei)
+    varianten, nr = [], 0
+    while mit_varianten and f"varianten/{nr}.raumakustik" in archiv.namelist():
+        inhalt = io.BytesIO(archiv.read(f"varianten/{nr}.raumakustik"))
+        with zipfile.ZipFile(inhalt) as inneres:
+            varianten.append(_lies_projekt(inneres, mit_varianten=False))
+        nr += 1
     return Projekt(
         name=daten["name"],
         raum=Raum(flaechen) if flaechen else None,
@@ -1287,6 +1317,7 @@ def _lies_projekt(archiv: zipfile.ZipFile) -> Projekt:
         stumm=set(daten.get("stumm", ())),
         sprache=Sprachsituation(**daten.get("sprache", {})),
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
+        varianten=varianten,
     )
 
 

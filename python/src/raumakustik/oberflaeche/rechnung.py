@@ -35,6 +35,11 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
     return min(RADIUS_M, 0.99 * float(abstand))
 
 
+def _kopie(projekt: Projekt, ergebnisse: dict) -> Projekt:
+    """Fuer den anderen Prozess, ohne die Varianten mit ihren Ergebnissen."""
+    return replace(projekt, ergebnisse=ergebnisse, varianten=[])
+
+
 def _rechne(projekt: Projekt, name: str, angaben: dict) -> Ergebnis:
     return projekt.berechne(name, **angaben)
 
@@ -110,7 +115,7 @@ class Rechnung(_Auftrag):
         self.projekt = projekt
         # Schon hier: Nach dem Kopieren ergaeben Boxdaten eine andere Pruefsumme
         self._eingabe = projekt.pruefsumme(angaben.get("flaeche"), angaben.get("schnitt"))
-        super().__init__(name, _rechne, replace(projekt, ergebnisse={}), name, angaben)
+        super().__init__(name, _rechne, _kopie(projekt, {}), name, angaben)
 
     def abfrage(self) -> Ergebnis | None:
         """Legt das fertige Ergebnis auch im Projekt ab."""
@@ -126,4 +131,4 @@ class Reportlauf(_Auftrag):
 
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
-        super().__init__("Report", _berichte, replace(projekt, ergebnisse=wahl), pfad, angaben)
+        super().__init__("Report", _berichte, _kopie(projekt, wahl), pfad, angaben)
