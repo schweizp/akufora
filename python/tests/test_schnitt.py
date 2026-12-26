@@ -21,6 +21,7 @@ from raumakustik import (
 from raumakustik.fdtd import _Wellenrechnung
 from raumakustik.geometrie import Polygon, Raum
 from raumakustik.karte import _grenzen
+from raumakustik.texte import textsprache
 
 PUTZ = Material("Putz", 0.1)
 C = 343.2
@@ -268,3 +269,16 @@ def test_karte_im_schnitt(tmp_path):
     # Skala endet am uebergebenen hoechsten Wert, nicht bei einzelnen Spitzen
     werte = np.append(np.linspace(70, 90, 99), 120)
     np.testing.assert_allclose(_grenzen(werte, 3, 90)[[0, -1]], [69, 93])
+
+
+def test_raster_wird_wiederverwendet():
+    raum = quader(6, 4, 3, PUTZ)
+    raster = Schnittebene(hoehe_m=1.0).raster(raum)
+    assert Schnittebene(hoehe_m=1.0).raster(raum) is raster
+    assert Schnittebene(hoehe_m=1.0).raster(quader(6, 4, 3, PUTZ)) is not raster
+    with pytest.raises(ValueError):  # gemeinsam genutzt, deshalb schreibgeschuetzt
+        raster.punkte_m[0] = 0
+    schraeg = Schnittebene(von_m=(0.5, 0), bis_m=(6, 4))
+    assert schraeg.raster(raum).achsennamen[0] == "Strecke ab (0,5 m; 0 m) in m"
+    with textsprache("en"):
+        assert "0.5 m" in schraeg.raster(raum).achsennamen[0]

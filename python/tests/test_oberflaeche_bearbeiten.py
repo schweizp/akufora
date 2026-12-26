@@ -247,6 +247,7 @@ def test_verlauf_ist_begrenzt():
 
 
 def test_aenderung_macht_ergebnis_veraltet(f, meldungen):
+    f.live.setChecked(False)
     f.projekt.berechne("Pegel", verfahren="direktschall", flaeche="Parkett")
     f._zeige_projekt()
     f.zeige_ergebnis("Pegel")

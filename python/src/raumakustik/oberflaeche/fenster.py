@@ -11,6 +11,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
@@ -49,7 +50,7 @@ from raumakustik.import_ifc import ifc_raeume
 from raumakustik.import_xld import lies_xld
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.lautsprecher import Lautsprecher
-from raumakustik.oberflaeche import ausgabe, bearbeiten
+from raumakustik.oberflaeche import ausgabe, bearbeiten, nachfuehrung
 from raumakustik.oberflaeche.anlagendialog import Anlagenangaben
 from raumakustik.oberflaeche.beispiel import beispielprojekt
 from raumakustik.oberflaeche.bilder import Bilder
@@ -107,6 +108,9 @@ ANSICHTEN = {
     "vorne": "Von vorne",
     "seite": "Von der Seite",
 }
+# Direktschall nachfuehren: so lange darf ein Schritt das Fenster hoechstens aufhalten, und so lange
+# ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
+SCHRITT_S, RUHE_MS = 0.08, 150
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
 
@@ -127,6 +131,12 @@ class Fenster(QMainWindow):
         self._tafelergebnis: str | None = None  # zuletzt angezeigtes an Hoerplaetzen
         self._ansicht = ansicht
         self._start = 0.0
+        self._lauf: nachfuehrung.Direktschalllauf | None = None  # fuellt die Karte nach
+        self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
+        # Projekt und Vergleichsstand in grobem Raster, solange `_lauf` rechnet
+        self._vorschau: tuple[Projekt, Projekt | None] | None = None
+        self._lauftakt = QTimer(self, singleShot=True)
+        self._lauftakt.timeout.connect(self._rechne_nach)
         self.auswahl: tuple[str, str] | None = None  # Art und Name, siehe `bearbeiten.FELDER`
         self.verlauf = bearbeiten.Verlauf()
         self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
@@ -314,6 +324,10 @@ class Fenster(QMainWindow):
         self.farben = QPushButton("Farben und Stufen …")
         self.farben.clicked.connect(self._stelle_farben_ein)
         form.addRow(self.farben)
+        self.live = QCheckBox("Bei Änderungen sofort neu rechnen", checked=True)
+        self.live.setToolTip("Der Direktschall folgt der Anlage, auch beim Ziehen im Saal")
+        self.live.toggled.connect(self._zeige_projekt)
+        form.addRow(self.live)
         form.addRow(self.beschriftung)
         form.addRow(self._legende)
         self._dock("Karte", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
@@ -406,6 +420,7 @@ class Fenster(QMainWindow):
         if not self._darf_verwerfen():
             ereignis.ignore()
             return
+        self._lauftakt.stop()
         if self.bilder is not None:
             self.bilder.close()
         if self._ansicht is not None:
@@ -424,6 +439,7 @@ class Fenster(QMainWindow):
             self.auswahl = None
         self.zurueck.setEnabled(self.verlauf.kann_zurueck)
         self.vor.setEnabled(self.verlauf.kann_vor)
+        self._fuehre_nach()
         self._zeige_titel()
         self._fuelle_varianten()
         self._fuelle_orte()
@@ -610,6 +626,7 @@ class Fenster(QMainWindow):
     def _vergleiche(self):
         nr = self.vergleich.currentData()
         self.gegen = None if nr is None else self.staende()[nr]
+        self._fuehre_nach()
         self._zeichne_karte()
         self._fuelle_tabelle()
 
@@ -753,13 +770,22 @@ class Fenster(QMainWindow):
             self.auswahl = (art, neu.strip())
 
     def _ziehe(self, art: str, name: str, ort_m):
-        """Waehrend des Ziehens nur das Bild, der Rest folgt beim Loslassen."""
+        """Waehrend des Ziehens nur Bild und Direktschall, der Rest folgt beim Loslassen."""
+        alt = self._namen(art)[name]
+        if np.allclose(alt if art == "platz" else alt.position_m, ort_m):
+            return  # noch im selben 10-cm-Schritt
         self.verlauf.merke(self.projekt, ("ziehen", art, name))
         bearbeiten.verschiebe(self.projekt, art, name, ort_m)
         self.geaendert = True
         self.statusBar().showMessage(f"{name}: {bearbeiten.ortstext(ort_m)}")
-        self._ansicht.szene.zeige(self.projekt)
-        self._ansicht.aktualisiere()
+        self._fuehre_nach()
+        # Hoerplaetze aendern nur die Tabelle, die Karte bleibt stehen
+        self._ansicht.szene.zeige(self.projekt, mit_karte=art == "platz")
+        if art == "platz":
+            self._ansicht.aktualisiere()
+        else:
+            self._zeichne_karte()
+        self._fuelle_tabelle()
 
     def _losgelassen(self):
         self.verlauf.schliesse_schritt()
@@ -1059,6 +1085,69 @@ class Fenster(QMainWindow):
 
     # Ergebnisse
 
+    def _direktschall(self, name: str | None) -> Ergebnis | None:
+        """Das Ergebnis, wenn es Direktschall ist; fehlt es im Stand, das eines anderen Stands."""
+        for p in (self.projekt, *self.staende()):
+            if name in p.ergebnisse:
+                e = p.ergebnisse[name]
+                return e if e.verfahren == nachfuehrung.VERFAHREN else None
+        return None
+
+    def _fuehre_nach(self):
+        """Rechnet angezeigten Direktschall neu, wenn er fehlt oder veraltet ist.
+
+        Reicht die Zeit nicht fuer alle Plaetze, entsteht eine Vorschau in grobem Raster, und
+        `_rechne_nach` holt den Rest nach.
+        """
+        self._lauftakt.stop()
+        self._lauf = self._vorschau = None
+        p = self.projekt
+        for name in dict.fromkeys((self._ergebnis, self._tafelergebnis)):
+            vorlage = self._direktschall(name) if self.live.isChecked() else None
+            if vorlage is None or (name in p.ergebnisse and p.ist_aktuell(name)):
+                continue
+            try:
+                lauf = nachfuehrung.Direktschalllauf(p, name, vorlage)
+                if vorlage.punkte:
+                    lauf.rechne(np.inf)
+                    lauf.lege_ab()
+                else:
+                    self._rechne_karte(lauf, name, vorlage)
+            except ValueError:  # Ort geloescht, alles stumm, Platz genau auf einem Lautsprecher
+                continue  # das Ergebnis bleibt veraltet
+
+    def _rechne_karte(self, lauf: nachfuehrung.Direktschalllauf, name: str, vorlage: Ergebnis):
+        if lauf.platzzahl * self._je_platz_s <= SCHRITT_S:
+            fertig = lauf.rechne(SCHRITT_S)
+            self._je_platz_s = lauf.je_platz_s
+            if fertig:
+                lauf.lege_ab()
+                return
+        vielfaches = nachfuehrung.vielfaches_fuer(lauf.platzzahl, self._je_platz_s, SCHRITT_S)
+        grob, gegen = nachfuehrung.vorschau(self.projekt, name, vorlage, vielfaches), self.gegen
+        if gegen is not None and name in gegen.ergebnisse and gegen.ist_aktuell(name):
+            gegen = nachfuehrung.vorschau(gegen, name, gegen.ergebnisse[name], vielfaches)
+        self._vorschau, self._lauf = (grob, gegen), lauf
+        self._lauftakt.start(RUHE_MS)
+
+    def _rechne_nach(self):
+        """Der naechste Abschnitt fuer das volle Raster; dazwischen bleibt das Fenster bedienbar."""
+        try:
+            fertig = self._lauf.rechne(SCHRITT_S)
+        except ValueError:
+            fertig = False
+            self._lauf = None
+        else:
+            self._je_platz_s = self._lauf.je_platz_s
+            if not fertig:
+                self._lauftakt.start(0)
+                return
+            self._lauf.lege_ab()
+        self._lauf = self._vorschau = None
+        self._fuelle_baum()
+        self._zeichne_karte()
+        self._frische_bilder_auf()
+
     def zeige_ergebnis(self, name: str):
         self._ergebnis = name
         e = self.projekt.ergebnisse[name]
@@ -1070,6 +1159,7 @@ class Fenster(QMainWindow):
             self.groesse.addItem(GROESSEN[groesse].name, groesse)
         self.groesse.setCurrentIndex(max(self.groesse.findData(vorher), 0))
         self.groesse.blockSignals(False)
+        self._fuehre_nach()
         self._zeichne_karte()
         if e.punkte:
             self._tafelergebnis = name
@@ -1099,7 +1189,10 @@ class Fenster(QMainWindow):
         while (teil := self._legende.takeAt(0)) is not None:
             teil.widget().hide()
             teil.widget().deleteLater()
-        e = self.projekt.ergebnisse.get(self._ergebnis)
+        projekt, gegen = self._vorschau or (self.projekt, self.gegen)
+        e = projekt.ergebnisse.get(self._ergebnis)
+        direkt = self._direktschall(self._ergebnis) is not None
+        self._kartenform.setRowVisible(self.live, direkt)
         auf_flaeche = e is not None and bool(e.flaeche or e.schnitt)
         groesse = self.groesse.currentData()
         self.groesse.setEnabled(auf_flaeche)
@@ -1109,10 +1202,14 @@ class Fenster(QMainWindow):
         if auf_flaeche:
             band_hz = None if groesse in OHNE_BAND else self.band.currentData()
             try:
-                bild = karte(self.projekt, self._ergebnis, groesse, band_hz, self.gegen)
+                bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen)
                 text = f"{self._ergebnis}\n{bild.beschriftung}\n{bild.statistik}"
+                if self._vorschau:
+                    text += "\nVorschau in grobem Raster, wird verfeinert …"
             except ValueError as fehler:
                 text = str(fehler)
+                if direkt and not projekt.aktive_quellen():
+                    text = "Alle Lautsprecher sind stumm."
         elif e is not None:
             text = "Die Werte stehen in der Tabelle der Hörplätze."
             if self.gegen is not None:

@@ -106,6 +106,7 @@ def test_differenz_ohne_fenster():
 def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
     f, saal = fenster, fenster.projekt
     assert f.variante.isHidden()
+    f.live.setChecked(False)
     rechne(app, f, "Parkett")
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Lauter", True))
     f._neue_variante()

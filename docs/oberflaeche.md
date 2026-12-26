@@ -23,10 +23,30 @@ unter *Karte* die Größe wechseln.
 3. **Lautsprecher, Hörplätze, Flächen:** über *Einfügen*. Alle Werte stehen unter *Eigenschaften*, eigene
    Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren. Zu Arrays siehe unten.
 4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
-   Umschalttaste nur nach oben und unten, in Schritten von 10 cm.
+   Umschalttaste nur nach oben und unten, in Schritten von 10 cm. Der Direktschall folgt dabei laufend, siehe unten.
 
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
+
+## Lautsprecher einrichten: Direktschall folgt laufend
+
+1. Einmal *Direktschall* für eine Publikumsfläche oder Schnittebene rechnen, sodass die Karte zu sehen ist.
+2. Lautsprecher ziehen, drehen, stumm schalten, Pegel, Delay oder EQ ändern: Karte und Werte rechnen sofort neu,
+   ebenso der Direktschall in der Tabelle der Hörplätze. Das gilt auch nach *Rückgängig*.
+3. In einer neuen Variante entsteht dieselbe Karte von selbst. Mit *Differenz zu* ist beim Ziehen direkt zu sehen,
+   was sich gegenüber dem anderen Stand ändert.
+
+- **Feines Raster:** Dauert die Rechnung zu lange, zeigt die Karte beim Ziehen eine Vorschau in gröberem Raster.
+  Steht die Maus still, folgt das volle Raster; bis dahin steht *Vorschau* unter der Karte.
+- **Farben:** Ohne [feste Grenzen](#farben-und-stufen) richtet sich der Farbbereich nach dem jeweils lautesten
+  Platz und kann beim Ziehen springen.
+- **Nur Direktschall:** Reflexionen, Nachhall und Bassbereich rechnen weiterhin erst auf *Rechnen*. Direktschall
+  heißt ohne Raum und ohne Verdeckung.
+- *Bei Änderungen sofort neu rechnen* unter der Karte schaltet das Nachführen aus.
+
+Gemessen auf einem Rechner mit 20 logischen Kernen: 17 ms je Mausschritt im Beispielsaal. Mit zwei Arrays aus je 12
+Elementen mit Messdaten und EQ auf 12.288 Plätzen (Raster 0,25 m) rund 0,1 s je Schritt als Vorschau, das volle
+Raster steht 2 s nach dem Loslassen.
 
 ## EQ, Line-Arrays und Sub-Arrays
 
@@ -130,8 +150,9 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlu
 | Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Mittel und Bereich |
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
-- **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, ist das Ergebnis als „veraltet“ markiert und
-  verschwindet aus Karte und Tabelle. Die Rechnung mit denselben Einstellungen ersetzt es.
+- **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
+  Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle. Die Rechnung mit
+  denselben Einstellungen ersetzt es.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.
@@ -154,5 +175,6 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `beispiel.py` | Beispielsaal |

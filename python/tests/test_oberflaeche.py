@@ -92,6 +92,7 @@ def test_rechnen_karte_und_tabelle(app, fenster, meldungen):
 
 
 def test_stumm_macht_ergebnis_veraltet(app, fenster):
+    fenster.live.setChecked(False)
     fenster.projekt.berechne("Karte", "direktschall", flaeche="Parkett")
     fenster.setze_projekt(fenster.projekt)
     assert "Plätze" in fenster.beschriftung.text()

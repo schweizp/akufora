@@ -3,6 +3,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
@@ -42,8 +43,8 @@ class Schnittebene:
                 raise ValueError("von_m und bis_m muessen verschieden sein")
 
     def raster(self, raum: Raum) -> "Schnittraster":
-        """Rasterpunkte im Raum."""
-        return Schnittraster(self, raum)
+        """Rasterpunkte im Raum; die zuletzt gebrauchten Raster bleiben im Speicher."""
+        return _raster(self, raum)
 
 
 class Schnittraster:
@@ -58,21 +59,18 @@ class Schnittraster:
         if ebene.hoehe_m is not None:
             self._ursprung = np.array([0.0, 0.0, ebene.hoehe_m])
             self._achsen = np.eye(3)[:2]
-            self.achsennamen = ("x in m", "y in m")
+            self._waagrecht = "x in m"
         else:
             von = np.array([*ebene.von_m, 0.0])
             u = np.array([*ebene.bis_m, 0.0]) - von
             u /= np.linalg.norm(u)
-            name = uebersetze(
-                "Strecke ab ({x} m; {y} m) in m",
-                x=zahlentext(f"{von[0]:g}"), y=zahlentext(f"{von[1]:g}"),
-            )  # fmt: skip
+            name = None
             for achse in (0, 1):
                 if abs(u[1 - achse]) < _AUF_ACHSE:  # Beschriftung mit der Raumkoordinate
                     u, name = np.eye(3)[achse], f"{'xy'[achse]} in m"
                     von[achse] = 0.0
             self._ursprung, self._achsen = von, np.stack([u, [0.0, 0.0, 1.0]])
-            self.achsennamen = (name, "z in m")
+            self._waagrecht = name
         self.normale = np.cross(*self._achsen)
         self.kanten_m = _schnittkanten(raum, self._ursprung, self.normale)
         if not len(self.kanten_m):
@@ -92,6 +90,18 @@ class Schnittraster:
         self.punkte_m = mitten[innen]
         ecken = unten + (gitter[innen, None] + umlauf) * schritt
         self.zellen_m = self._ursprung + ecken @ self._achsen
+        for feld in (self.punkte_m, self.zellen_m, self.kanten_m):
+            feld.setflags(write=False)  # dasselbe Raster geht an mehrere Aufrufer
+
+    @property
+    def achsennamen(self) -> tuple[str, str]:
+        """Beschriftung der Zeichenachsen in der aktuellen Sprache."""
+        if self.ebene.hoehe_m is not None:
+            return self._waagrecht, "y in m"
+        if self._waagrecht is not None:
+            return self._waagrecht, "z in m"
+        x, y = (zahlentext(f"{w:g}") for w in self._ursprung[:2])
+        return uebersetze("Strecke ab ({x} m; {y} m) in m", x=x, y=y), "z in m"
 
     def lage_m(self, punkte_m) -> np.ndarray:
         """Zeichenkoordinaten (..., 2) von Raumpunkten (..., 3), senkrecht auf die Ebene."""
@@ -99,6 +109,11 @@ class Schnittraster:
 
     def abstand_m(self, punkte_m) -> np.ndarray:
         return np.abs((np.asarray(punkte_m, dtype=float) - self._ursprung) @ self.normale)
+
+
+@lru_cache(maxsize=8)
+def _raster(ebene: Schnittebene, raum: Raum) -> Schnittraster:
+    return Schnittraster(ebene, raum)
 
 
 def _schnittkanten(raum: Raum, ursprung: np.ndarray, normale: np.ndarray) -> np.ndarray:

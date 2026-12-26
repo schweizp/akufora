@@ -84,12 +84,16 @@ class Szene:
     def groesse_m(self) -> float:
         return float(np.max(self._oben - self._unten))  # laengste Seite
 
-    def zeige(self, projekt: Projekt):
-        """Zeichnet Raum, Quellen, Plaetze und Umrisse neu, `auswahl` farbig; ohne Karte."""
+    def zeige(self, projekt: Projekt, mit_karte: bool = False):
+        """Zeichnet Raum, Quellen, Plaetze und Umrisse neu, `auswahl` farbig.
+
+        mit_karte: Die gezeigte Karte bleibt stehen, sonst verschwindet sie.
+        """
         if projekt.raum is not self._raum or projekt.raum is None:
             self._raum = projekt.raum
             self._zeichne_raum(projekt)
-        self.zeige_karte(None)
+        if not mit_karte:
+            self.zeige_karte(None)
         self._ersetze("projekt", [])
         self._ziele = {}
         self._gruppenort = {
