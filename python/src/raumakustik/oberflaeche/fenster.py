@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QToolTip,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -68,6 +69,7 @@ from raumakustik.oberflaeche.farbdialog import Farbdialog
 from raumakustik.oberflaeche.filterdialog import Filterdialog
 from raumakustik.oberflaeche.karte import (
     OHNE_BAND,
+    Karte,
     gemeinsame_grenzen,
     hat_kurve,
     karte,
@@ -131,6 +133,7 @@ class Fenster(QMainWindow):
         self._tafelergebnis: str | None = None  # zuletzt angezeigtes an Hoerplaetzen
         self._ansicht = ansicht
         self._start = 0.0
+        self._bild: Karte | None = None  # die gezeigte Karte
         self._lauf: nachfuehrung.Direktschalllauf | None = None  # fuellt die Karte nach
         self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
         # Projekt und Vergleichsstand in grobem Raster, solange `_lauf` rechnet
@@ -151,6 +154,7 @@ class Fenster(QMainWindow):
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
             ansicht.losgelassen.connect(self._losgelassen)
+            ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         docks = {d.windowTitle(): d for d in self.findChildren(QDockWidget)}
@@ -1221,11 +1225,18 @@ class Fenster(QMainWindow):
         elif self._ergebnis is not None:
             text = f"„{self._ergebnis}“ ist in „{self.projekt.name}“ noch nicht gerechnet."
         self.beschriftung.setText(text)
+        self._bild = bild
+        QToolTip.hideText()  # ein abgelesener Wert gehoert zur vorigen Karte
         for farbe, stufe in bild.stufen if bild else ():
             self._legende.addWidget(_legendenzeile(farbe, stufe))
         if self._ansicht is not None:
             self._ansicht.szene.zeige_karte(*((bild.zellen_m, bild.farben) if bild else (None,)))
             self._ansicht.aktualisiere()
+
+    def _zeige_wert(self, nr: int | None, bildschirmort):
+        """Wert und Ort neben der Maus, solange sie ueber einer Zelle der Karte steht."""
+        text = "" if nr is None or self._bild is None else self._bild.ablesung(nr)
+        QToolTip.showText(bildschirmort, text, self._ansicht)
 
     def _stelle_farben_ein(self):
         groesse = self.groesse.currentData()

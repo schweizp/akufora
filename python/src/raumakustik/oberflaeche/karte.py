@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Werte eines Ergebnisses fuer die Anzeige: Karte im Raum und Tabelle der Hoerplaetze."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -9,6 +9,7 @@ import numpy as np
 from raumakustik.farbskala import differenzskala
 from raumakustik.groessen import GROESSEN, Frequenzwahl
 from raumakustik.karte import Einfaerbung, _dezimal, _grenzen, _stellen, _unterschied
+from raumakustik.oberflaeche.bearbeiten import ortstext
 from raumakustik.projekt import Projekt
 from raumakustik.publikum import flaechenstatistik
 from raumakustik.texte import zahlentext
@@ -20,13 +21,25 @@ SPALTEN = {"pegel": 1, "t30": 2, "edt": 2, "c50": 1, "c80": 1, "d50": 2, "sti": 
 
 @dataclass(frozen=True, eq=False)
 class Karte:
-    """zellen_m (P, 4, 3) und farben (P, 3); stufen: (Farbe, Text) von oben nach unten."""
+    """zellen_m (P, 4, 3) und farben (P, 3); stufen: (Farbe, Text) von oben nach unten.
+
+    werte (P,) gelten an den Orten punkte_m (P, 3); wertetext macht daraus Zahl und Einheit.
+    """
 
     zellen_m: np.ndarray
     farben: np.ndarray
     stufen: list[tuple[str, str]]
     beschriftung: str
     statistik: str
+    werte: np.ndarray
+    punkte_m: np.ndarray
+    wertetext: Callable[[float], str]
+
+    def ablesung(self, nr: int) -> str:
+        """Wert und Ort eines Platzes, in zwei Zeilen."""
+        wert = self.werte[nr]
+        text = self.wertetext(wert) if np.isfinite(wert) else "nicht auswertbar"
+        return f"{text}\n{ortstext(self.punkte_m[nr])}"
 
 
 def hat_kurve(projekt: Projekt, ergebnis: str) -> bool:
@@ -124,12 +137,17 @@ def karte(
         strahlen = {p.ergebnisse[ergebnis].angaben.get("strahlen") for p in (projekt, gegen)}
         if len(strahlen) > 1:
             statistik += "\nAchtung: mit verschiedener Genauigkeit gerechnet"
+    ort = projekt._ort(e.flaeche or None, e.schnitt or None)
+    stellen = max(SPALTEN.get(groesse, 1), n)
     return Karte(
-        zellen_m=projekt._ort(e.flaeche or None, e.schnitt or None).zellen_m,
+        zellen_m=ort.zellen_m,
         farben=skala.farben(),
         stufen=legende,
         beschriftung=text,
         statistik=statistik,
+        werte=werte,
+        punkte_m=ort.punkte_m,
+        wertetext=lambda wert: f"{zahl(wert, stellen)}{einheit}",
     )
 
 

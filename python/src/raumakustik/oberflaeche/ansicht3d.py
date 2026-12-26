@@ -17,12 +17,14 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     """Drehen mit der linken Maustaste, verschieben mit der mittleren, Zoom mit dem Mausrad.
 
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
-    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten.
+    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten. Ohne gedrueckte Taste meldet
+    `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
     """
 
     angeklickt = Signal(str, str)  # Art und Name, beide leer neben allen Objekten
     gezogen = Signal(str, str, object)  # Art, Name, neuer Ort
     losgelassen = Signal()
+    gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
     def __init__(self, eltern=None):
         super().__init__(eltern)
@@ -60,6 +62,9 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def mouseMoveEvent(self, ereignis):
         if self._griff is None:
             super().mouseMoveEvent(ereignis)
+            if not ereignis.buttons():
+                nr = self.szene.zelle(*self._bildort(ereignis))
+                self.gezeigt.emit(nr, ereignis.globalPosition().toPoint())
         elif self._weit_genug(ereignis):
             senkrecht = bool(ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             anfang, punkt = self._griff

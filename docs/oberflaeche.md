@@ -48,6 +48,15 @@ Gemessen auf einem Rechner mit 20 logischen Kernen: 17 ms je Mausschritt im Beis
 Elementen mit Messdaten und EQ auf 12.288 Plätzen (Raster 0,25 m) rund 0,1 s je Schritt als Vorschau, das volle
 Raster steht 2 s nach dem Loslassen.
 
+## Werte in der Karte ablesen
+
+Die Maus ohne gedrückte Taste über die Karte im Saal führen: Neben ihr stehen Wert und Ort (x; y; z), in jeder
+Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* der Unterschied.
+
+- Der Wert gilt für den Hörplatz in der Mitte der Rasterzelle, nichts ist dazwischen geschätzt. Bei
+  Publikumsflächen ist z die Ohrhöhe, auf ansteigenden samt Boden. Für genauere Orte das Raster der Fläche verkleinern.
+- *nicht auswertbar* heißt, dass es an diesem Platz keinen Wert gibt, etwa für T30.
+
 ## EQ, Line-Arrays und Sub-Arrays
 
 - **EQ und Weichen:** bei jedem Lautsprecher und Array unter *Eigenschaften → EQ und Weichen*. Hochpass und
@@ -147,7 +156,7 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlu
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen |
-| Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Mittel und Bereich |
+| Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Mittel und Bereich. Einzelne Werte zeigt die Maus im Saal |
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.

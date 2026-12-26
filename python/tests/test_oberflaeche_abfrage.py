@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Werte der Karte unter der Maus ablesen."""
+
+import os
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
+    pytest.importorskip(paket, exc_type=ImportError)
+
+from PySide6.QtCore import QPoint, Signal  # noqa: E402
+from PySide6.QtWidgets import QApplication, QToolTip, QWidget  # noqa: E402
+
+from raumakustik import (  # noqa: E402
+    Material,
+    Projekt,
+    Publikumsflaeche,
+    Quelle,
+    Schnittebene,
+    quader,
+)
+from raumakustik.oberflaeche import fenster  # noqa: E402
+from raumakustik.oberflaeche.karte import karte  # noqa: E402
+from raumakustik.oberflaeche.szene import Szene  # noqa: E402
+
+SEITE = 1.5
+# Steigt nach hinten von 0 auf 2 m
+RAMPE = [(4, 1, 0), (12, 1, 2), (12, 7, 2), (4, 7, 0)]
+
+
+class Ansicht(QWidget):
+    """Wie die 3D-Ansicht, aber ohne Grafikausgabe."""
+
+    angeklickt, losgelassen = Signal(str, str), Signal()
+    gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
+
+    def __init__(self):
+        super().__init__()
+        self.szene = Szene()
+
+    def aktualisiere(self):
+        pass
+
+    def schliesse(self):
+        pass
+
+
+def saal():
+    p = Projekt("A", raum=quader(14, 8, 6, Material("Putz", 0.1)))
+    p.quellen["PA"] = Quelle((1, 4, 5), 100)
+    p.publikum["Rang"] = Publikumsflaeche(RAMPE)
+    p.schnitte["laengs"] = Schnittebene(von_m=(0, 4), bis_m=(1, 4), raster_m=1)
+    return p
+
+
+@pytest.mark.parametrize("blick", ["schraeg", "oben", "vorne", "seite"])
+@pytest.mark.parametrize("ort", ["Rang", "laengs"])
+def test_jede_zelle_wird_getroffen(blick, ort):
+    p, s = saal(), Szene()
+    zellen = (p.publikum | {"laengs": p.schnitte["laengs"].raster(p.raum)})[ort].zellen_m
+    s.zeige(p)
+    s.zeige_karte(zellen, np.zeros((len(zellen), 3)))
+    s.blicke(blick)
+    if ort == "laengs" and blick in {"oben", "vorne"}:
+        assert s.zelle(0, 0, SEITE) is None  # Blick laengs der Ebene
+        return
+    # Ein Punkt neben der Mitte, damit vertauschte Achsen auffielen
+    punkte = (
+        zellen[:, 0] + 0.3 * (zellen[:, 1] - zellen[:, 0]) + 0.8 * (zellen[:, 3] - zellen[:, 0])
+    )
+    lage = s.bildlage(punkte + [0, 0, 0.02], SEITE)
+    assert [s.zelle(x, y, SEITE) for x, y in lage] == list(range(len(zellen)))
+    assert s.zelle(-0.99, 0.99, SEITE) is None  # neben dem Saal
+    s.zeige_karte(None)
+    assert s.zelle(*lage[0], SEITE) is None
+
+
+def test_verdeckte_zelle():
+    p, s = saal(), Szene()
+    zellen = p.publikum["Rang"].zellen_m
+    s.zeige(p)
+    s.blicke("oben")
+    # Eine Karte unter dem Boden ist nicht zu sehen
+    s.zeige_karte(zellen - [0, 0, 5], np.zeros((len(zellen), 3)))
+    x, y = s.bildlage(zellen[10].mean(axis=0) - [0, 0, 5], SEITE)[0]
+    assert s.zelle(x, y, SEITE) is None
+
+
+def test_ablesung():
+    p = saal()
+    p.berechne("K", "direktschall", "Rang")
+    bild = karte(p, "K", "pegel", 1000.0)
+    ort = bild.punkte_m[0]
+    # Freifeld: Pegel in 1 m minus 20 lg(r), Luftdaempfung ist auf 5 m unter 0,05 dB
+    pegel = 100 - 20 * np.log10(np.linalg.norm(ort - [1, 4, 5]))
+    assert bild.werte[0] == pytest.approx(pegel, abs=0.1)
+    zahl = f"{bild.werte[0]:.1f}".replace(".", ",")
+    # Erste Zelle: Mitte 0,5 m quer; Ohrhoehe ueber der Rampe
+    assert bild.ablesung(0).startswith(f"{zahl} dB\n") and bild.ablesung(0).endswith(" m")
+    assert "; ".join(f"{x:.2f}".replace(".", ",") for x in ort) in bild.ablesung(0)
+    ohne = replace(bild, werte=np.full(len(bild.werte), np.nan))
+    assert ohne.ablesung(0).startswith("nicht auswertbar\n")
+    b = p.variante("B")
+    b.quellen["PA"] = Quelle((1, 4, 5), 103)
+    b.berechne("K", "direktschall", "Rang")
+    assert karte(b, "K", "pegel", None, p).ablesung(3).startswith("+3,0 dB\n")
+
+
+def test_im_fenster(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    texte = []
+    monkeypatch.setattr(QToolTip, "showText", lambda _ort, text, _teil: texte.append(text))
+    monkeypatch.setattr(QToolTip, "hideText", lambda: texte.append("weg"))
+    p = saal()
+    p.berechne("K", "direktschall", "Rang")
+    ansicht = Ansicht()
+    f = fenster.Fenster(p, ansicht)
+    ansicht.gezeigt.emit(None, QPoint(5, 5))
+    assert texte[-1] == ""  # noch keine Karte
+    f.zeige_ergebnis("K")
+    ansicht.gezeigt.emit(7, QPoint(5, 5))
+    assert texte[-1] == karte(p, "K", "pegel", None).ablesung(7)
+    # Mit der Karte aendert sich auch der Wert
+    f._setze_objekt("quelle", "PA", Quelle((1, 4, 5), 106), "pegel")
+    assert texte[-1] == "weg"
+    ansicht.gezeigt.emit(7, QPoint(5, 5))
+    assert texte[-1] == karte(p, "K", "pegel", None).ablesung(7) != texte[0]
+    f.geaendert = False
+    f.close()
+    app.processEvents()

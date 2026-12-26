@@ -78,6 +78,7 @@ class Szene:
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
+        self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
         self.auswahl: tuple[str, str] | None = None
 
     @property
@@ -116,9 +117,11 @@ class Szene:
     def zeige_karte(self, zellen_m: np.ndarray | None, farben: np.ndarray | None = None):
         """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle."""
         self._ersetze("karte", [])
+        self._zellen = np.empty((0, 4, 3))
         if zellen_m is None:
             return
-        netz = _netz(zellen_m + [0, 0, ANHEBEN_M], 4)
+        self._zellen = zellen_m + [0, 0, ANHEBEN_M]
+        netz = _netz(self._zellen, 4)
         werte = numpy_to_vtk(np.round(np.asarray(farben) * 255).astype(np.uint8), deep=True)
         netz.GetCellData().SetScalars(werte)
         koerper = _koerper(netz, WAND, 1)
@@ -164,8 +167,27 @@ class Szene:
                 art, name = list(self._ziele)[int(np.argmin(abstand))]
                 return art, name.split("\0")[0]
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
-        nr = _erstes_dreieck(self._dreiecke, ort, richtung)
+        nr, _ = _erstes_dreieck(self._dreiecke, ort, richtung)
         return None if nr is None else ("schicht", self._schicht[nr])
+
+    def zelle(self, x: float, y: float, seitenverhaeltnis: float) -> int | None:
+        """Nummer der Rasterzelle der Karte an einem Bildpunkt; None daneben und hinter Waenden."""
+        if not len(self._zellen):
+            return None
+        ort, richtung = self.strahl(x, y, seitenverhaeltnis)
+        # Alle Zellen sind gleiche Rechtecke in einer Ebene
+        ecke, u, v = self._zellen[:, 0], *(self._zellen[0, [1, 3]] - self._zellen[0, 0])
+        normale = np.cross(u, v)
+        steigung = richtung @ normale
+        if abs(steigung) < 1e-6 * np.linalg.norm(normale):  # Blick genau laengs der Ebene
+            return None
+        weite = (ecke[0] - ort) @ normale / steigung
+        if not 0 < weite <= _erstes_dreieck(self._dreiecke, ort, richtung)[1] + 1e-6:
+            return None
+        lage = ort + weite * richtung - ecke
+        a, b = lage @ u / (u @ u), lage @ v / (v @ v)
+        innen = (a >= 0) & (a <= 1) & (b >= 0) & (b <= 1)
+        return int(np.argmax(innen)) if innen.any() else None
 
     def zieh_ort(
         self, ort_m, x: float, y: float, seitenverhaeltnis: float, senkrecht: bool
@@ -306,10 +328,13 @@ class Szene:
         self._lege("projekt", schild)
 
 
-def _erstes_dreieck(dreiecke_m: np.ndarray, ort, richtung) -> int | None:
-    """Nummer des ersten Dreiecks (D, 3, 3), dessen Vorderseite ein Strahl trifft."""
+def _erstes_dreieck(dreiecke_m: np.ndarray, ort, richtung) -> tuple[int | None, float]:
+    """Nummer des ersten Dreiecks (D, 3, 3), dessen Vorderseite ein Strahl trifft, und Weite in m.
+
+    None und unendlich, wenn er keines trifft.
+    """
     if not len(dreiecke_m):
-        return None
+        return None, np.inf
     a, b, c = np.moveaxis(dreiecke_m, 1, 0)
     normale = np.cross(b - a, c - a)
     steigung = normale @ richtung
@@ -321,7 +346,7 @@ def _erstes_dreieck(dreiecke_m: np.ndarray, ort, richtung) -> int | None:
             innen &= np.einsum("ij,ij->i", np.cross(q - p, punkt - p), normale) >= 0
     weite = np.where(innen & (weite > 0), weite, np.inf)
     nr = int(np.argmin(weite))
-    return nr if np.isfinite(weite[nr]) else None
+    return (nr if np.isfinite(weite[nr]) else None), float(weite[nr])
 
 
 _SEITEN = [(achse, vorzeichen) for achse in range(3) for vorzeichen in (-1, 1)]

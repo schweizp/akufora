@@ -31,7 +31,7 @@ class Ansicht(QWidget):
     """Wie die 3D-Ansicht, aber ohne Grafikausgabe."""
 
     angeklickt, losgelassen = Signal(str, str), Signal()
-    gezogen = Signal(str, str, object)
+    gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
 
     def __init__(self):
         super().__init__()
