@@ -34,9 +34,10 @@ from akufora.karte import (
     MAX_STUFEN,
     _dezimal,
     _grenzen,
-    passende_stufe,
+    automatische_grenzen,
 )
 from akufora.kennwerte import kennwerte
+from akufora.materialien import aus_oktaven
 from akufora.projekt import Ergebnis, Projekt, _programmversion, _summenpegel
 from akufora.raytracing import EnergieZeitKurve
 from akufora.sprache import einzahlwerte
@@ -49,6 +50,12 @@ NUTZBREITE_PT = BREITE_PT - 2 * RAND_PT
 BILD_DPI = 200  # bezogen auf die Originalgroesse; im Report rund 280
 MAX_FLATTERECHOS = 10  # im Report; alle liefert Projekt.flatterechos
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Nummer der mittleren Terz
+
+#: Angaben zur 3D-Ansicht, mit denen sie eine andere Skala braucht als die Karten
+_EIGENE_SKALA = {
+    "ergebnisse", "groesse", "band_hz", "bewertung", "farbskala", "stufe", "grenzen",
+    "automatisch", "stufenzahl", "toleranzband",
+}  # fmt: skip
 
 _VERFAHREN = {
     "direktschall": "Direktschall, Quellen phasenrichtig summiert, ohne Verdeckung",
@@ -195,7 +202,38 @@ def _auf_flaeche(e: Ergebnis) -> bool:
 
 
 def _vergleichbar(a: Ergebnis, b: Ergebnis) -> bool:
-    return (a.verfahren, a.angaben) == (b.verfahren, b.angaben)
+    def art(e):  # der Empfangsradius richtet sich nach dem Abstand der Plaetze zur Wand
+        return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
+
+    return art(a) == art(b)
+
+
+def _pegelart(e: Ergebnis) -> str:
+    """Beschriftung des Pegels; nur gleich beschriftete Karten teilen eine Skala.
+
+    Mit Reflexionen und Nachhall ist der Pegel viel gleichmaessiger: In einer Skala mit dem reinen
+    Direktschall waeren seine Karten fast einfarbig.
+    """
+    if e.verfahren == "direktschall":
+        return _t("Direktschall dB(A), 20 Hz bis 10 kHz")
+    return _summenpegel(e)[1]
+
+
+def _gemeinsame_grenzen(wahl, werte: dict[str, np.ndarray], angaben: dict) -> np.ndarray:
+    """Stufengrenzen fuer alle Karten einer Groesse im Report.
+
+    angaben: stufe und die Vorgaben des Projekts. Auf Schnittebenen zaehlen wie in `zeichne_karte`
+    die lautesten 2 % dicht an den Lautsprechern nicht.
+    """
+    werte = {n: w[np.isfinite(w)] for n, w in werte.items()}
+    werte = {n: w for n, w in werte.items() if len(w)}
+    oben = max(np.percentile(w, 98 if wahl[n].schnitt else 100) for n, w in werte.items())
+    alle, zahl = np.concatenate([*werte.values()]), angaben.get("stufenzahl", MAX_STUFEN)
+    if not angaben.get("automatisch"):
+        return _grenzen(alle, angaben["stufe"], oben, zahl)
+    band = angaben.get("toleranzband")
+    band = () if band is None else band.grenzen
+    return automatische_grenzen(alle, angaben["stufe"], oben, zahl, band)
 
 
 def _kurve(e: Ergebnis) -> EnergieZeitKurve | None:
@@ -214,15 +252,32 @@ def _deckblatt(seiten, projekt, titel, bearbeiter, wahl, ansicht):
     if projekt.beschreibung:
         seiten.text(projekt.beschreibung, abstand=10)
     if projekt.raum:
-        # Gemeinsame Skala nur fuer Karten desselben Verfahrens
+        # Ein Bild zeigt nur Karten desselben Verfahrens, ihre Skala gilt im ganzen Report
         flaechen: dict[str, str] = {}
         for name, e in wahl.items():
             erste = next(iter(flaechen.values()), name)
             if e.flaeche and _vergleichbar(e, wahl[erste]):
                 flaechen.setdefault(e.flaeche, name)
+        skala = {"stufe": 3.0, **projekt._darstellung("pegel")}
+        art = _pegelart(wahl[next(iter(flaechen.values()))]) if flaechen else ""
+        unterzeile = {}
+        if flaechen and not ansicht.keys() & {"ergebnisse", "groesse", "band_hz", "bewertung",
+                                              "ballon_hz"}:  # fmt: skip
+            unterzeile = {"unterzeile": f"{', '.join(flaechen.values())}: {art}"}
+        if flaechen and "grenzen" not in skala and not ansicht.keys() & _EIGENE_SKALA:
+            pegel = {
+                n: _summenpegel(e)[0]
+                for n, e in wahl.items()
+                if _auf_flaeche(e) and _pegelart(e) == art
+            }
+            skala = {"grenzen": _gemeinsame_grenzen(wahl, pegel, skala)}
+        else:
+            skala = {}
         seiten.zeichne(
             projekt.zeichne_ansicht,
             **{
+                **skala,
+                **unterzeile,
                 "ergebnisse": list(flaechen.values()),
                 "plaetze": True,
                 "titel": _t("Raum"),
@@ -477,7 +532,8 @@ def _flatterechos(seiten, projekt):
 def _herkunft(m: Material) -> str:
     if m.eintrag is None:
         return _t("eigene Angabe, ohne Quelle")
-    return ", ".join(filter(None, [m.eintrag.hersteller, m.eintrag.herkunft]))
+    oktaven = _t("aus Oktaven übertragen") if aus_oktaven(m) else ""
+    return ", ".join(filter(None, [m.eintrag.hersteller, m.eintrag.herkunft, oktaven]))
 
 
 def _flaechen(seiten, projekt, wahl, karten):
@@ -492,15 +548,15 @@ def _flaechen(seiten, projekt, wahl, karten):
     kurven = {n: _kurve(e) for n, e in wahl.items()}
     sprache = projekt.sprache, list(projekt.aktive_quellen().values())
     werte = {n: {} if k is None else einzahlwerte(k, *sprache) for n, k in kurven.items()}
-    # Gleiche Farbe heisst gleicher Wert: gemeinsame Grenzen fuer vergleichbare Publikumsflaechen
-    flaechen = {n: e for n, e in wahl.items() if e.flaeche}
+    # Gleiche Farbe heisst gleicher Wert: gemeinsame Grenzen je Groesse. Reiner Direktschall,
+    # Gesamtpegel und unbewertete Pegel sind verschiedene Groessen.
+    pegelart = {n: _pegelart(e) for n, e in wahl.items()}
     zeilen = []
     for name, e in wahl.items():
         ort = e.flaeche or e.schnitt
         wo = ort if ort == name else f"{ort}: {name}"
-        gleiche = [n for n, f in flaechen.items() if e.flaeche and _vergleichbar(e, f)]
         for groesse, text, angaben in (
-            ("Pegel", _summenpegel(e)[1], {"stufe": 3.0}),
+            ("Pegel", pegelart[name], {"stufe": 3.0}),
             ("C80", _t("C80, Mittel 500 Hz und 1 kHz"), {"stufe": 1.0}),
             ("STI", beschrifte_sti(projekt.sprache), {"stufe": 0.05, "einheit": "", "stellen": 2}),
         ):
@@ -515,13 +571,13 @@ def _flaechen(seiten, projekt, wahl, karten):
                 eigene = {"farbskala": projekt._farbskala(None, kennung)}
             angaben |= projekt._darstellung(kennung, eigene) | projekt._auflagen(kennung)
             angaben = {"titel": f"{wo}, {text}", "werte": je_ergebnis[name], **angaben}
-            if gleiche and "stufe" not in eigene and "grenzen" not in angaben:
-                alle = np.concatenate([je_ergebnis[n] for n in gleiche])
-                alle, stufe = alle[np.isfinite(alle)], angaben["stufe"]
-                zahl = angaben.get("stufenzahl", MAX_STUFEN)
-                if angaben.get("automatisch"):
-                    stufe = passende_stufe(alle, stufe, stufenzahl=zahl)
-                angaben["grenzen"] = _grenzen(alle, stufe, stufenzahl=zahl)
+            if "stufe" not in eigene and "grenzen" not in angaben:
+                gleiche = {
+                    n: w
+                    for n, w in je_ergebnis.items()
+                    if w is not None and (groesse != "Pegel" or pegelart[n] == pegelart[name])
+                }
+                angaben["grenzen"] = _gemeinsame_grenzen(wahl, gleiche, angaben)
             seiten.zeichne(projekt.zeichne_karte, name, **{**angaben, **eigene})
         zeile = [name, ort, _spanne(pegel[name], 1)]
         for groesse, stellen in (("T30", 2), ("C80", 1), ("STI", 2)):

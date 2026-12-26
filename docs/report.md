@@ -43,8 +43,9 @@ projekt.erstelle_report(
 - **Ergebnisse:** Ohne Auswahl kommen alle hinein, die noch zum Modell passen. Veraltete fehlen mit
   einer Warnung; ausdrücklich genannt sind sie ein Fehler.
 - **`karten`** ändert die Pegelkarte eines Ergebnisses, mit den Angaben von
-  [Karten](publikum.md#karte). Ohne eigene Stufen haben Publikumsflächen mit gleichem Rechenverfahren
-  dieselbe Skala: Gleiche Farbe heißt gleicher Wert.
+  [Karten](publikum.md#karte). Ohne eigene Stufen haben alle Karten einer Größe dieselbe
+  Skala, auch Schnittebenen und die Titelseite: Gleiche Farbe heißt gleicher Wert. Reiner Direktschall,
+  Gesamtpegel mit Reflexionen und die unbewerteten Pegel einer Wellenrechnung gelten als verschiedene Größen.
 - **`ansicht`** nimmt die Angaben der [3D-Ansicht](ansicht.md).
 - **`weitere_bilder`** hängt Bilddateien (PNG, JPEG) an, etwa Variantenvergleiche, Differenzkarten oder Reflektogramme.
 

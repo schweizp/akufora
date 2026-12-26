@@ -39,8 +39,20 @@ KATEGORIE_PUBLIKUM = "Publikum und Bestuhlung"
 _IMPORTANGABEN = ("hersteller", "originaldatei", "version", "importdatum")
 
 
+_OKTAVEN = TERZ_MITTENFREQUENZEN[2::3]  # 31,5 Hz bis 8 kHz
+
+
 def _terzwerte(werte: Mapping[float, float]) -> np.ndarray:
-    """Umrechnung auf 28 Terzen, linear ueber log(f); ausserhalb gilt der Randwert."""
+    """Umrechnung auf 28 Terzen; ausserhalb des gemessenen Bereichs gilt der Randwert.
+
+    Oktavwerte gelten fuer die drei Terzen ihrer Oktave (Pflichtenheft, Abschnitt Materialien),
+    zwischen Terzwerten und fuer fehlende Oktaven wird linear ueber log(f) interpoliert.
+    """
+    if set(werte) <= set(_OKTAVEN):
+        je_oktave = np.interp(
+            np.log(_OKTAVEN), np.log(sorted(werte)), [werte[x] for x in sorted(werte)]
+        )
+        return np.append(je_oktave[0], np.repeat(je_oktave, 3))  # 20 Hz gehoert zu keiner davon
     nenn = np.array(TERZ_MITTENFREQUENZEN)
     # Nennfrequenz -> exakte Mittenfrequenz, damit Terzwerte unveraendert bleiben
     f = [exakte_mittenfrequenzen()[np.argmin(np.abs(np.log(nenn / x)))] for x in sorted(werte)]
@@ -91,6 +103,11 @@ class Eintrag:
         """Gemessener Bereich; ausserhalb gilt in `material` der Randwert."""
         return min(self.absorptionsgrad), max(self.absorptionsgrad)
 
+    @property
+    def aus_oktaven(self) -> bool:
+        """Ob der Absorptionsgrad nur je Oktave gemessen ist."""
+        return set(self.absorptionsgrad) <= set(_OKTAVEN)
+
     def material(self, streugrad: float | Sequence[float] | None = None) -> Material:
         """Material fuer die Rechnung, Absorptionsgrad auf 1 begrenzt.
 
@@ -106,6 +123,17 @@ class Eintrag:
                 streugrad = STREUGRAD_GLATT
         alpha = np.minimum(_terzwerte(self.absorptionsgrad), 1.0)
         return Material(self.name, alpha, streugrad, eintrag=self)
+
+
+def aus_oktaven(m: Material) -> bool:
+    """Ob der Absorptionsgrad aus Oktavwerten der Quelle uebertragen ist.
+
+    Nicht nach einer Kalibrierung und nicht in Projekten, die noch mit Zwischenwerten rechnen.
+    """
+    if m.eintrag is None or not m.eintrag.aus_oktaven:
+        return False
+    alpha = np.minimum(_terzwerte(m.eintrag.absorptionsgrad), 1.0)
+    return bool(np.allclose(m.absorptionsgrad, alpha, atol=1e-9))
 
 
 def eintrag_als_json(e: Eintrag) -> dict:

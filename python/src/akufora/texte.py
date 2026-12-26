@@ -62,6 +62,7 @@ ENGLISCH = {
     "Strecke ab ({x} m; {y} m) in m": "Distance from ({x} m; {y} m) in m",
     "{ort}: {was}, „{name}“ minus „{vergleich}“": "{ort}: {was}, “{name}” minus “{vergleich}”",
     "{projekt}: Blick von {platz}": "{projekt}: view from {platz}",
+    "Direktschall dB(A), 20 Hz bis 10 kHz": "Direct sound dB(A), 20 Hz to 10 kHz",
     "Summenpegel dB(A), 20 Hz bis 10 kHz": "Overall level dB(A), 20 Hz to 10 kHz",
     "Summenpegel unbewertet, 20 bis {bis} Hz": "Overall level unweighted, 20 to {bis} Hz",
     # Diagramme
@@ -211,6 +212,7 @@ ENGLISCH = {
     "Fläche in m²": "Area in m²",
     "Quelle der Daten": "Data source",
     "eigene Angabe, ohne Quelle": "user input, no source given",
+    "aus Oktaven übertragen": "transferred from octave bands",
     "Absorptionsgrad je Oktave in Hz, Mittel der drei Terzen. Gerechnet wird mit Terzwerten.": (
         "Absorption coefficient per octave in Hz, mean of the three third-octave bands. The "
         "calculation uses third-octave values."

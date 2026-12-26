@@ -4,8 +4,14 @@
 import numpy as np
 import pytest
 
-from akufora import Darstellung, Projekt, Publikumsflaeche, Quelle, lade_projekt
-from akufora.karte import MAX_STUFEN, Einfaerbung, passende_stufe, runde_grenzen
+from akufora import Darstellung, Projekt, Publikumsflaeche, Quelle, Toleranzband, lade_projekt
+from akufora.karte import (
+    MAX_STUFEN,
+    Einfaerbung,
+    automatische_grenzen,
+    passende_stufe,
+    runde_grenzen,
+)  # fmt: skip
 
 
 @pytest.mark.parametrize(
@@ -30,6 +36,34 @@ def test_passende_stufe(von, bis, ueblich, erwartet):
 def test_einzelne_ausloeschung_dehnt_die_skala_nicht():
     werte = np.append(np.linspace(90, 99.9, 200), 20.0)
     assert passende_stufe(werte, 3.0) == 0.5
+
+
+def test_ausreisser_nach_oben_hinter_offenem_ende():
+    werte = np.append(np.linspace(90, 99.9, 200), 120.0)
+    skala = Einfaerbung(werte, automatisch=True)
+    np.testing.assert_allclose(skala.grenzen, np.arange(90, 100.1, 0.5))
+    assert skala.pfeile == "max"
+    # Mit freien Stufen reicht die Skala an beiden Enden eine Stufe weiter
+    werte = np.r_[89.9, np.full(100, 91.05), np.full(100, 91.55), 92.0]
+    np.testing.assert_allclose(automatische_grenzen(werte, 3.0), np.linspace(90.8, 91.8, 6))
+
+
+def test_grenzen_des_toleranzbands_sind_stufengrenzen():
+    werte = np.linspace(85, 94.9, 500)
+
+    def grenzen(ziel, unter, ueber, stufenzahl=20):
+        band = Toleranzband(ziel, unter, ueber)
+        return Einfaerbung(
+            werte, automatisch=True, toleranzband=band, stufenzahl=stufenzahl
+        ).grenzen
+
+    np.testing.assert_allclose(grenzen(90, 2, 2), np.arange(85, 95.1, 0.5))  # geht schon auf
+    np.testing.assert_allclose(grenzen(90, 1.2, 1.2), np.linspace(84.6, 95.4, 19))  # etwas breiter
+    # Geht nichts auf, ruecken die naechsten Grenzen ans Band
+    g = grenzen(90, 1.13, 0.37)
+    assert {88.87, 90.37} <= set(np.round(g, 9)) and len(g) == 21
+    assert 0.2 < np.diff(g).min() and np.diff(g).max() < 0.8
+    assert len(grenzen(80, 1, 1)) == 21  # Band ausserhalb der Werte
 
 
 @pytest.mark.parametrize("spanne", [5, 9, 15, 40, 70])

@@ -57,8 +57,9 @@ for e in daten.suche("rigips schlitzplatte"):
 
 ## Was beim Rechnen zu beachten ist
 
-- **Bereich:** Die meisten Quellen nennen Oktaven von 125 Hz bis 4 kHz. Zwischen den Messwerten wird
-  über log(f) interpoliert, außerhalb gilt der Randwert. Unter 100 Hz sind die Werte daher meist
+- **Bereich:** Die meisten Quellen nennen Oktaven von 125 Hz bis 4 kHz. Jeder Oktavwert gilt
+  für die drei Terzen seines Bands; Report und Oberfläche nennen das bei der Quelle „aus Oktaven übertragen“.
+  Zwischen Terzwerten und für fehlende Oktaven wird über log(f) interpoliert, außerhalb gilt der Randwert. Unter 100 Hz sind die Werte daher meist
   geschätzt, `bereich_hz` zeigt den gemessenen Bereich.
 - **Streugrad:** Keine der beiden Quellen nennt ihn für diese Stoffe. Angenommen werden 0,05, für
   Publikum und Bestuhlung 0,3 bis 0,7. Mit `material(streugrad=...)` lässt er sich vorgeben.

@@ -6,7 +6,7 @@ Braucht matplotlib (freie, PSF-aehnliche Lizenz), Extra "karte".
 
 from collections.abc import Mapping, Sequence
 from copy import copy
-from itertools import pairwise
+from itertools import count, pairwise
 from pathlib import Path
 
 import numpy as np
@@ -60,21 +60,69 @@ def passende_stufe(
 ) -> float:
     """Kleinste runde Stufe, mit der die Werte in hoechstens stufenzahl Stufen passen.
 
-    Die leisesten 2 % zaehlen nicht, damit einzelne Ausloeschungen die Skala nicht dehnen.
+    Die leisesten und die lautesten 2 % zaehlen nicht, damit einzelne Ausreisser die Skala nicht
+    dehnen, etwa Ausloeschungen oder Plaetze dicht am Lautsprecher.
     stufe: uebliche Breite, daran haengt die feinste: 0,2 dB beim Pegel, 0,003 beim STI. Noch
     feiner zeigte die Karte nur die Streuung der Rechnung.
     werte: ohne nan und inf, mindestens einer.
     """
+    tiefster, oberster = np.percentile(werte, (2, 98))
+    hoechster = oberster if hoechster is None else min(oberster, hoechster)
+    for breite in _runde_breiten(stufe * FEINSTE_STUFE):
+        unten, oben = (np.floor(w / breite + 1e-9) for w in (tiefster, hoechster))
+        if oben + 1 - unten <= stufenzahl:
+            return breite
+
+
+def _runde_breiten(ab: float):
+    """Runde Stufenbreiten aufsteigend, ohne Ende."""
+    for zehner in count(int(np.floor(np.log10(ab)))):
+        yield from (b for z in _ZIFFERN if (b := float(f"{z}e{zehner}")) >= ab)
+
+
+def automatische_grenzen(
+    werte: np.ndarray, stufe: float, hoechster: float | None = None, stufenzahl: int = MAX_STUFEN,
+    band: Sequence[float] = (),
+) -> np.ndarray:  # fmt: skip
+    """Stufengrenzen in der Breite von `passende_stufe`.
+
+    Fuer die uebrigen 2 % an jedem Ende kommt je eine Stufe dazu, wenn noch eine frei ist; was dann
+    ausserhalb liegt, zeigt die Legende mit offenem Ende.
+    band: Werte, die Stufengrenzen sein muessen, soweit sie in der Skala liegen.
+    """
     hoechster = werte.max() if hoechster is None else hoechster
-    tiefster, feinste = np.percentile(werte, 2), stufe * FEINSTE_STUFE
-    zehner = int(np.floor(np.log10(feinste)))
-    while True:
-        for ziffer in _ZIFFERN:
-            breite = float(f"{ziffer}e{zehner}")
-            unten, oben = (np.floor(w / breite + 1e-9) for w in (tiefster, hoechster))
-            if breite >= feinste and oben + 1 - unten <= stufenzahl:
-                return breite
-        zehner += 1
+    breite = passende_stufe(werte, stufe, hoechster, stufenzahl)
+    tiefster, oberster = np.percentile(werte, (2, 98))
+    band = [g for g in band if tiefster < g < min(oberster, hoechster)]
+    if band:
+        # Lieber etwas breitere Stufen, die am Band aufgehen, als ungleiche
+        for weiter in _runde_breiten(breite):
+            if weiter > 2 * breite:
+                break
+            if np.allclose(
+                np.divide(band, weiter), np.round(np.divide(band, weiter)), rtol=0, atol=1e-6
+            ):
+                breite = weiter
+                break
+
+    def nummer(wert):
+        return int(np.floor(wert / breite + 1e-9))
+
+    unten, oben = nummer(tiefster), nummer(min(oberster, hoechster)) + 1
+    if oben - unten < stufenzahl and nummer(hoechster) >= oben:
+        oben += 1
+    if oben - unten < stufenzahl and nummer(werte.min()) < unten:
+        unten -= 1
+    grenzen = list(np.arange(unten, oben + 1) * breite)
+    innen = grenzen[1:-1]
+    for g in band:  # ersetzt die naechste Grenze
+        if innen:
+            naechste = min(innen, key=lambda x: abs(x - g))
+            innen.remove(naechste)
+            grenzen.remove(naechste)
+        if g not in grenzen:
+            grenzen.append(g)
+    return np.array(sorted(grenzen))
 
 
 def jede_wievielte(anzahl: int, hoechstens: int) -> int:
@@ -111,8 +159,10 @@ class Einfaerbung:
             endlich = werte[np.isfinite(werte)]
             hoechster = np.percentile(endlich, oben_prozent)
             if automatisch:
-                stufe = passende_stufe(endlich, stufe, hoechster, stufenzahl)
-            grenzen = _grenzen(endlich, stufe, hoechster, stufenzahl)
+                band = () if toleranzband is None else toleranzband.grenzen
+                grenzen = automatische_grenzen(endlich, stufe, hoechster, stufenzahl, band)
+            else:
+                grenzen = _grenzen(endlich, stufe, hoechster, stufenzahl)
         else:
             grenzen = np.asarray(grenzen, dtype=float)
             if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):

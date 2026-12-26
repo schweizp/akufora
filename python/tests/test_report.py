@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import warnings
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -173,13 +174,50 @@ def test_gemeinsame_skala_der_flaechen(projekt, tmp_path, monkeypatch):
         aufrufe[name] = angaben
         zeichne(self, name, pfad, **angaben)
 
+    def merke_ansicht(self, pfad, **angaben):
+        aufrufe["Titelseite"] = angaben
+        ansicht(self, pfad, **angaben)
+
+    ansicht = Projekt.zeichne_ansicht
     monkeypatch.setattr(Projekt, "zeichne_karte", merke)
+    monkeypatch.setattr(Projekt, "zeichne_ansicht", merke_ansicht)
     projekt.erstelle_report(tmp_path / "r.pdf")
     np.testing.assert_array_equal(aufrufe["Parkett"]["grenzen"], aufrufe["Rang"]["grenzen"])
-    assert aufrufe["Parkett"]["titel"].startswith("Parkett, Summenpegel dB(A)")
-    assert "grenzen" not in aufrufe["Schnitt"]
+    assert aufrufe["Parkett"]["titel"].startswith("Parkett, Direktschall dB(A)")
+    # Auch Schnittebene und Titelseite zeigen Direktschall
+    for name in ("Schnitt", "Titelseite"):
+        np.testing.assert_array_equal(aufrufe[name]["grenzen"], aufrufe["Rang"]["grenzen"])
+    projekt.erstelle_report(tmp_path / "r.pdf", ansicht={"stufe": 2})
+    assert "grenzen" not in aufrufe["Titelseite"]
     projekt.erstelle_report(tmp_path / "r.pdf", karten={"Rang": {"stufe": 1}})
     assert aufrufe["Rang"]["stufe"] == 1 and "grenzen" not in aufrufe["Rang"]
+
+
+def test_direktschall_und_gesamtpegel_haben_eigene_skalen(projekt, tmp_path, monkeypatch):
+    projekt.publikum["Rang"] = Publikumsflaeche([(8, 1, 3), (11, 1, 3), (11, 7, 3), (8, 7, 3)])
+    for ort in ("Parkett", "Rang"):
+        projekt.berechne(f"{ort} direkt", "direktschall", flaeche=ort)
+        direkt = projekt.ergebnisse[f"{ort} direkt"]
+        # Bekannte Werte: gesamt 20 dB lauter als der Direktschall
+        daten = replace(direkt.daten, pegel_db=direkt.daten.pegel_db + 20)
+        projekt.ergebnisse[f"{ort} gesamt"] = replace(direkt, verfahren="reflexionen", daten=daten)
+    aufrufe = {}
+    monkeypatch.setattr(
+        Projekt, "zeichne_karte", lambda self, name, pfad, **a: aufrufe.update({name: a})
+    )
+    monkeypatch.setattr(
+        Projekt, "zeichne_ansicht", lambda self, pfad, **a: aufrufe.update(Titelseite=a)
+    )
+    monkeypatch.setattr(modul._Seiten, "zeichne", lambda self, f, *a, **k: f(*a, None, **k))
+    projekt.erstelle_report(tmp_path / "r.pdf")
+    grenzen = {n: a["grenzen"] for n, a in aufrufe.items()}
+    np.testing.assert_array_equal(grenzen["Parkett direkt"], grenzen["Rang direkt"])
+    np.testing.assert_array_equal(grenzen["Parkett gesamt"], grenzen["Rang gesamt"])
+    np.testing.assert_array_equal(grenzen["Titelseite"], grenzen["Parkett direkt"])
+    np.testing.assert_allclose(grenzen["Parkett gesamt"], grenzen["Parkett direkt"] + 20)
+    assert "Direktschall dB(A)" in aufrufe["Rang direkt"]["titel"]
+    assert aufrufe["Titelseite"]["unterzeile"].startswith("Parkett direkt, Rang direkt: Direkt")
+    assert "Summenpegel dB(A)" in aufrufe["Rang gesamt"]["titel"]
 
 
 def test_auswahl_und_veraltete_ergebnisse(projekt, seiten, tmp_path):

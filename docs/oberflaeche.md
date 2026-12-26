@@ -226,13 +226,17 @@ Karte, auf Wunsch bis 40. Reicht der Unterschied für die feinste Breite nicht a
 
 - **Dieselbe Farbe bedeutet nicht in jeder Karte dasselbe.** Auch ein sehr gleichmäßig beschallter Saal zeigt helle und
   dunkle Farben. Maßgeblich sind die Zahlen der Legende. Zum Vergleich von Ständen oder Sälen die Automatik
-  ausschalten und feste Grenzen setzen; *Varianten → Karten nebeneinander* nutzt immer eine gemeinsame Skala.
+  ausschalten und feste Grenzen setzen; *Varianten → Karten nebeneinander* und
+  der Report nutzen je Größe immer eine gemeinsame Skala.
 - **Untergrenze:** Feiner als 0,2 dB beim Pegel, 0,06 dB bei C50 und C80, 0,006 s bei T30 und 0,003 beim STI wird es nicht.
   So feine Stufen zeigen bei T30 und C80 auch die Streuung der Strahlen: Ein Farbwechsel zwischen Nachbarplätzen ist dann
   noch keine Aussage.
 - **Legende:** Bei mehr als 12 Stufen steht nur ein Teil der Zahlen daneben. Die Maus darüber nennt Bereich und Anteil jeder
   Stufe.
-- **Ausreißer:** Die 2 % der Plätze mit den kleinsten Werten verbreitern die Stufen nicht.
+- **Ausreißer:** Die 2 % der Plätze mit den kleinsten und die 2 % mit den größten Werten verbreitern die Stufen nicht. Was
+  außerhalb liegt, steht in der Legende als „unter …“ oder „über …“. Minimum und Maximum in der Statistik bleiben die
+  echten Werte.
+- **Toleranzband:** Seine Grenzen sind immer auch Stufengrenzen. Dafür werden die Stufen etwas breiter oder am Band ungleich.
 - **Ausschalten:** Die Stufe bleibt zunächst, wie die Automatik sie für alle Varianten gewählt hat, und lässt sich
   dann ändern.
 - Differenzkarten behalten ihre eigene, feste Stufe. Skalen mit festen Werten passen sich nicht an.

@@ -255,6 +255,7 @@ class Materialwahl(_Dialog):
         if e is not None:
             von, bis = (zahlentext(f"{f:g}") for f in e.bereich_hz)
             text = f"Gemessen von {von} bis {bis} Hz. Quelle: {e.herkunft}"
+            text += ", aus Oktaven übertragen" if e.aus_oktaven else ""
             text += f"\n{e.bemerkung}" if e.bemerkung else ""
         self.herkunft.setText(text)
 

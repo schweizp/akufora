@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import json
 import re
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -9,7 +10,7 @@ import pytest
 
 from akufora import Eintrag, lade_materialien, lade_materialien_csv, nachhallzeit_sabine, quader
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from akufora.materialien import KATEGORIE_PUBLIKUM, Materialdatenbank
+from akufora.materialien import KATEGORIE_PUBLIKUM, Materialdatenbank, aus_oktaven
 
 HERSTELLERDATEN = Path(__file__).parents[2] / "daten/hersteller/materialien.json"
 
@@ -26,12 +27,25 @@ def test_umrechnung_auf_terzen():
     # Messwerte bleiben, dazwischen linear ueber log(f), ausserhalb Randwert
     for f, soll in ((125, 0.1), (250, 0.2), (1000, 0.6), (20, 0.1), (10000, 0.6), (500, 0.4)):
         assert werte[f] == pytest.approx(soll)
-    assert werte[160] == pytest.approx(0.1 + 0.1 / 3)
+    # Jeder Oktavwert gilt fuer seine drei Terzen, 500 Hz fehlt und liegt dazwischen
+    assert alpha[7:19] == pytest.approx([0.1] * 3 + [0.2] * 3 + [0.4] * 3 + [0.6] * 3)
+    # Mit einem Terzwert dazwischen linear ueber log(f)
+    e = eintrag(absorptionsgrad={125.0: 0.1, 250.0: 0.2, 400.0: 0.2})
+    assert e.material().absorptionsgrad[9] == pytest.approx(0.1 + 0.1 / 3)
+    assert not e.aus_oktaven and not aus_oktaven(e.material())
     # Terzwerte kommen unveraendert zurueck, Werte ueber 1 begrenzt
     terzen = np.linspace(0.1, 1.2, 28)
     e = eintrag(absorptionsgrad=dict(zip(TERZ_MITTENFREQUENZEN, terzen, strict=True)))
     np.testing.assert_allclose(e.material().absorptionsgrad, np.minimum(terzen, 1), atol=1e-12)
     assert e.bereich_hz == (20, 10000)
+
+
+def test_vermerk_aus_oktaven():
+    m = eintrag().material()
+    assert eintrag().aus_oktaven and aus_oktaven(m)
+    # Aeltere Projekte rechnen noch mit Zwischenwerten, kalibrierte Werte sind andere
+    assert not aus_oktaven(replace(m, absorptionsgrad=np.linspace(0.1, 0.6, 28)))
+    assert not aus_oktaven(replace(m, eintrag=None))
 
 
 def test_streugrad():

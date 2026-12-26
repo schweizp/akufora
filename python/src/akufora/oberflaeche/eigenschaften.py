@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from akufora.direktschall import Quelle
 from akufora.gruppe import Gruppe, LineArray
+from akufora.materialien import aus_oktaven
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
@@ -481,7 +482,9 @@ class Eigenschaften(QScrollArea):
             hinweis += "Eine Änderung gilt für alle Terzen."
             self._form.addRow(QLabel(hinweis, wordWrap=True))
         if s.material.eintrag and s.zugewiesen:
-            quelle = QLabel(s.material.eintrag.herkunft, wordWrap=True)
+            text = s.material.eintrag.herkunft
+            text += ", aus Oktaven übertragen" if aus_oktaven(s.material) else ""
+            quelle = QLabel(text, wordWrap=True)
             quelle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self._form.addRow("Quelle", quelle)
 
