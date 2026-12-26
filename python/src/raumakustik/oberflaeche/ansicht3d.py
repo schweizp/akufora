@@ -17,12 +17,14 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     """Drehen mit der linken Maustaste, verschieben mit der mittleren, Zoom mit dem Mausrad.
 
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
-    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten. Ohne gedrueckte Taste meldet
+    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten. Am Zielpunkt des gewaehlten
+    Lautsprechers dreht Ziehen ihn dorthin. Ohne gedrueckte Taste meldet
     `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
     """
 
     angeklickt = Signal(str, str)  # Art und Name, beide leer neben allen Objekten
     gezogen = Signal(str, str, object)  # Art, Name, neuer Ort
+    gerichtet = Signal(str, str, object)  # Art, Name, neuer Zielpunkt
     losgelassen = Signal()
     gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
@@ -34,6 +36,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.SetInteractorStyle(vtkInteractorStyleTerrain())  # die z-Achse bleibt senkrecht
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
+        self._zielt = False  # der Zielpunkt ist angefasst
         self._griff = None  # beim Ziehen: Ort des Objekts am Anfang und angefasster Punkt
 
     def showEvent(self, ereignis):
@@ -49,18 +52,22 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def mousePressEvent(self, ereignis):
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._gedrueckt = ereignis.position()
-            auswahl = self.szene.auswahl
-            if (
-                auswahl
-                and auswahl[0] in {"quelle", "gruppe", "platz"}
-                and self.szene.treffer(*self._bildort(ereignis)) == auswahl
-            ):
+            auswahl, treffer = self.szene.auswahl, self.szene.treffer(*self._bildort(ereignis))
+            if treffer and treffer[0] == "ziel":
+                self._zielt = True
+                return
+            if auswahl and auswahl[0] in {"quelle", "gruppe", "platz"} and treffer == auswahl:
                 self._griff = self.szene.griff(*self._bildort(ereignis))
                 return  # Ziehen dreht dann nicht zugleich das Bild
         super().mousePressEvent(ereignis)
 
     def mouseMoveEvent(self, ereignis):
-        if self._griff is None:
+        if self._zielt:
+            if self._weit_genug(ereignis):
+                ziel = self.szene.zielort(*self._bildort(ereignis))
+                if ziel is not None:
+                    self.gerichtet.emit(*self.szene.auswahl, ziel)
+        elif self._griff is None:
             super().mouseMoveEvent(ereignis)
             if not ereignis.buttons():
                 nr = self.szene.zelle(*self._bildort(ereignis))
@@ -76,13 +83,13 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 self.gezogen.emit(*self.szene.auswahl, ort)
 
     def mouseReleaseEvent(self, ereignis):
-        if self._griff is None:
+        if self._griff is None and not self._zielt:
             super().mouseReleaseEvent(ereignis)
             if self._gedrueckt is not None and not self._weit_genug(ereignis):
                 treffer = self.szene.treffer(*self._bildort(ereignis))
                 self.angeklickt.emit(*(treffer or ("", "")))
         else:
-            self._griff = None
+            self._griff, self._zielt = None, False
             self.losgelassen.emit()
         self._gedrueckt = None
 

@@ -19,13 +19,17 @@ from vtkmodules.vtkRenderingCore import (
 from raumakustik.ansicht import ANSICHTEN
 from raumakustik.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from raumakustik.geometrie import Raum
+from raumakustik.gruppe import Gruppe
+from raumakustik.oberflaeche.ausrichtung import achsen, kegel
 from raumakustik.projekt import Projekt
+from raumakustik.texte import zahlentext
 
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
 GEWAEHLT = "#d1395a"
 GEWAEHLTE_WAND = "#f3b6c3"
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
 BOX_STUMM = "#a9afb6"
+KEGEL = "#b35c00"
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
@@ -80,6 +84,10 @@ class Szene:
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
         self.auswahl: tuple[str, str] | None = None
+        self.kegel_hz: float | None = None  # Terz der Abstrahlkegel, None ohne
+        self.ohne_kegel: list[str] = []  # Lautsprecher, die dort keinen haben
+        self._ziel: np.ndarray | None = None  # Zielpunkt des gewaehlten Lautsprechers
+        self._nur_drehen = False  # er laesst sich nicht neigen
 
     @property
     def groesse_m(self) -> float:
@@ -102,6 +110,8 @@ class Szene:
         }
         self._zeichne_auswahl()
         self._zeichne_quellen(projekt)
+        self._zeichne_achsen(projekt)
+        self._zeichne_kegel(projekt)
         for name, ort in projekt.punkte_m.items():
             halb = max(0.1, 0.004 * self.groesse_m)
             wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
@@ -158,7 +168,10 @@ class Szene:
         return np.where(bild[:, 3:] > 0, bild[:, :2] / bild[:, 3:], np.nan)
 
     def treffer(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[str, str] | None:
-        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, sonst die Schicht."""
+        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, sonst die Schicht.
+
+        Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel".
+        """
         if self._ziele:
             lage = self.bildlage(np.array(list(self._ziele.values())), seitenverhaeltnis)
             abstand = np.hypot((lage[:, 0] - x) * seitenverhaeltnis, lage[:, 1] - y)
@@ -167,8 +180,8 @@ class Szene:
                 art, name = list(self._ziele)[int(np.argmin(abstand))]
                 return art, name.split("\0")[0]
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
-        nr, _ = _erstes_dreieck(self._dreiecke, ort, richtung)
-        return None if nr is None else ("schicht", self._schicht[nr])
+        (nr,), (weite,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
+        return ("schicht", self._schicht[nr]) if np.isfinite(weite) else None
 
     def zelle(self, x: float, y: float, seitenverhaeltnis: float) -> int | None:
         """Nummer der Rasterzelle der Karte an einem Bildpunkt; None daneben und hinter Waenden."""
@@ -182,7 +195,8 @@ class Szene:
         if abs(steigung) < 1e-6 * np.linalg.norm(normale):  # Blick genau laengs der Ebene
             return None
         weite = (ecke[0] - ort) @ normale / steigung
-        if not 0 < weite <= _erstes_dreieck(self._dreiecke, ort, richtung)[1] + 1e-6:
+        _, (wand,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
+        if not 0 < weite <= wand + 1e-6:
             return None
         lage = ort + weite * richtung - ecke
         a, b = lage @ u / (u @ u), lage @ v / (v @ v)
@@ -208,6 +222,18 @@ class Szene:
             return None
         ziel = anfang + richtung * ((ort_m - anfang) @ normale / (richtung @ normale))
         return np.array([*ort_m[:2], ziel[2]]) if senkrecht else np.array([*ziel[:2], ort_m[2]])
+
+    def zielort(self, x: float, y: float, seitenverhaeltnis: float) -> np.ndarray | None:
+        """Worauf der gewaehlte Lautsprecher zeigen soll, wenn sein Zielpunkt am Bildpunkt liegt.
+
+        Das ist die Raumflaeche unter der Maus. Ohne Raum und bei Gruppen, die sich nur drehen
+        lassen, der Ort auf der Hoehe des bisherigen Ziels. None neben dem Raum.
+        """
+        if self._nur_drehen or not len(self._dreiecke):
+            return self.zieh_ort(self._ziel, x, y, seitenverhaeltnis, False)
+        ort, richtung = self.strahl(x, y, seitenverhaeltnis)
+        _, (weite,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
+        return ort + weite * richtung if np.isfinite(weite) else None
 
     def griff(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[np.ndarray, np.ndarray]:
         """Ort des gewaehlten Objekts und der Punkt daran, der dem Bildpunkt am naechsten liegt.
@@ -317,6 +343,71 @@ class Szene:
                 beschriftet.add(text)
                 self._beschrifte(text, ort + [0, 0, masse[2]])
 
+    def _treffpunkte(self, ort, richtungen, sonst_m: float) -> np.ndarray:
+        """Wo Strahlen den Raum treffen, knapp davor; nach sonst_m, wo sie nichts treffen."""
+        nr, weite = _erste_dreiecke(self._dreiecke, ort, richtungen)
+        trifft = np.isfinite(weite)
+        punkte = ort + np.where(trifft, weite, sonst_m)[:, None] * np.asarray(richtungen)
+        if trifft.any():
+            a, b, c = np.moveaxis(self._dreiecke[nr[trifft]], 1, 0)
+            normale = np.cross(b - a, c - a)
+            normale /= np.linalg.norm(normale, axis=1, keepdims=True)
+            punkte[trifft] += 2 * ANHEBEN_M * normale  # auch ueber der Karte
+        return punkte
+
+    def _zeichne_achsen(self, projekt: Projekt):
+        """Achsen des gewaehlten Lautsprechers bis zur ersten Raumflaeche und sein Zielpunkt."""
+        self._ziel = None
+        art, name = self.auswahl or ("", "")
+        objekt = {"quelle": projekt.quellen, "gruppe": projekt.gruppen}.get(art, {}).get(name)
+        if objekt is None:
+            return
+        self._nur_drehen = isinstance(objekt, Gruppe)
+        strecken = [
+            (ort, self._treffpunkte(ort, [richtung], self.groesse_m / 2)[0])
+            for ort, richtung in achsen(objekt)
+        ]
+        self._ziel = strecken[0][1]
+        self._ziele["ziel", name] = self._ziel
+        self._lege("projekt", _koerper(_netz(strecken[:1], 2), GEWAEHLT, 2))
+        if strecken[1:]:
+            self._lege("projekt", _koerper(_netz(strecken[1:], 2), GEWAEHLT, 1))
+        halb = max(0.12, 0.005 * self.groesse_m)
+        wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + self._ziel
+        self._lege("projekt", _koerper(_netz(wuerfel, 3), GEWAEHLT))
+        weite = zahlentext(f"{np.linalg.norm(self._ziel - strecken[0][0]):.1f}")
+        self._beschrifte(f"Ziel, {weite} m", self._ziel + [0, 0, 2 * halb])
+
+    def _zeichne_kegel(self, projekt: Projekt):
+        """Wo der Pegel 6 dB unter dem auf der Achse liegt, ohne Auswahl fuer die ganze Anlage."""
+        self.ohne_kegel = []
+        if self.kegel_hz is None:
+            return
+        alle = {("quelle", n): q for n, q in projekt.quellen.items()}
+        alle |= {("gruppe", n): g for n, g in projekt.gruppen.items()}
+        if self.auswahl in alle:
+            alle = {self.auswahl: alle[self.auswahl]}
+        else:
+            alle = {k: o for k, o in alle.items() if k[1] not in projekt.stumm}
+        for (_, name), objekt in alle.items():
+            raender = kegel(objekt, self.kegel_hz)
+            if not raender:
+                self.ohne_kegel.append(name)
+            for orte, richtungen in raender:
+                self._zeichne_mantel(orte, richtungen)
+
+    def _zeichne_mantel(self, orte: np.ndarray, richtungen: np.ndarray):
+        rand = np.empty_like(richtungen)
+        for ort in np.unique(orte, axis=0):  # Strahlen ab demselben Ort zusammen
+            hier = (orte == ort).all(axis=1)
+            rand[hier] = self._treffpunkte(ort, richtungen[hier], self.groesse_m / 2)
+        naechster = np.roll(rand, -1, axis=0)
+        flaeche = _koerper(_netz(np.stack([orte, rand, naechster], axis=1), 3), KEGEL)
+        flaeche.GetProperty().SetOpacity(0.12)
+        flaeche.GetProperty().LightingOff()
+        self._lege("projekt", flaeche)
+        self._lege("projekt", _koerper(_netz(np.stack([rand, naechster], axis=1), 2), KEGEL, 2))
+
     def _beschrifte(self, text: str, ort_m):
         schild = vtkBillboardTextActor3D()
         schild.SetInput(text)
@@ -328,25 +419,25 @@ class Szene:
         self._lege("projekt", schild)
 
 
-def _erstes_dreieck(dreiecke_m: np.ndarray, ort, richtung) -> tuple[int | None, float]:
-    """Nummer des ersten Dreiecks (D, 3, 3), dessen Vorderseite ein Strahl trifft, und Weite in m.
+def _erste_dreiecke(dreiecke_m: np.ndarray, ort, richtungen) -> tuple[np.ndarray, np.ndarray]:
+    """Je Strahl (R, 3) ab ort das erste Dreieck (D, 3, 3), dessen Vorderseite er trifft.
 
-    None und unendlich, wenn er keines trifft.
+    Nummer und Weite in m, Form (R,); die Weite ist unendlich, wenn er keines trifft.
     """
+    richtungen = np.asarray(richtungen, dtype=float)
     if not len(dreiecke_m):
-        return None, np.inf
-    a, b, c = np.moveaxis(dreiecke_m, 1, 0)
+        return np.zeros(len(richtungen), dtype=int), np.full(len(richtungen), np.inf)
+    a, b, c = np.moveaxis(dreiecke_m - ort, 1, 0)
     normale = np.cross(b - a, c - a)
-    steigung = normale @ richtung
+    steigung = richtungen @ normale.T
+    innen = steigung < 0
+    for p, q in ((a, b), (b, c), (c, a)):  # auf derselben Seite aller Ebenen durch ort und Kante
+        innen &= richtungen @ np.cross(p, q).T <= 0
     with np.errstate(divide="ignore", invalid="ignore"):
-        weite = np.einsum("ij,ij->i", a - ort, normale) / steigung
-        punkt = ort + weite[:, None] * richtung
-        innen = steigung < 0
-        for p, q in ((a, b), (b, c), (c, a)):
-            innen &= np.einsum("ij,ij->i", np.cross(q - p, punkt - p), normale) >= 0
+        weite = np.einsum("ij,ij->i", a, normale) / steigung
     weite = np.where(innen & (weite > 0), weite, np.inf)
-    nr = int(np.argmin(weite))
-    return (nr if np.isfinite(weite[nr]) else None), float(weite[nr])
+    nr = np.argmin(weite, axis=1)
+    return nr, weite[np.arange(len(nr)), nr]
 
 
 _SEITEN = [(achse, vorzeichen) for achse in range(3) for vorzeichen in (-1, 1)]

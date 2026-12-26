@@ -35,6 +35,34 @@ def richtpegel_db(
     return np.maximum(pegel, STILL_DB).reshape(*a.shape, len(f))
 
 
+def grenzwinkel_grad(
+    quelle: Quelle | Lautsprecher,
+    baender_hz: Sequence[float],
+    lage_grad,
+    abfall_db: float = 6.0,
+    schritt_grad: float = 0.5,
+) -> np.ndarray:
+    """Winkel zur Achse, bei dem der Pegel zum ersten Mal um abfall_db faellt, Form (L, F).
+
+    lage_grad (L,): Drehung um die Achse, 0 nach links, 90 nach oben. 180, wo er nie so weit
+    abfaellt.
+    """
+    if abfall_db <= 0:
+        raise ValueError("abfall_db muss groesser 0 sein")
+    lage = np.radians(np.asarray(lage_grad, dtype=float))[:, None]
+    winkel = np.linspace(0, 180, round(180 / schritt_grad) + 1)
+    w = np.radians(winkel)
+    y, z = np.sin(w) * np.cos(lage), np.sin(w) * np.sin(lage)
+    azimut = np.degrees(np.arctan2(y, np.broadcast_to(np.cos(w), y.shape)))
+    ueber = richtpegel_db(quelle, azimut, np.degrees(np.arcsin(z)), baender_hz) + abfall_db
+    ergebnis = np.full((len(lage), len(baender_hz)), 180.0)
+    for nr, f in np.argwhere((ueber < 0).any(axis=1)):
+        p = ueber[nr, :, f]
+        i = int(np.argmax(p < 0))
+        ergebnis[nr, f] = winkel[i - 1] + p[i - 1] / (p[i - 1] - p[i]) * winkel[1]
+    return ergebnis
+
+
 def oeffnungswinkel_grad(
     quelle: Quelle | Lautsprecher, baender_hz: Sequence[float], abfall_db: float = 6.0
 ) -> np.ndarray:
@@ -42,25 +70,8 @@ def oeffnungswinkel_grad(
 
     Spalten: waagrecht und senkrecht. 360, wo der Pegel ringsum nie so weit abfaellt.
     """
-    if abfall_db <= 0:
-        raise ValueError("abfall_db muss groesser 0 sein")
-    winkel = np.linspace(0, 180, 361)
-    ergebnis = np.zeros((len(baender_hz), 2))
-    for spalte in (0, 1):
-        for seite in (1, -1):
-            lage = (seite * winkel, 0) if spalte == 0 else (0, seite * winkel)
-            pegel = richtpegel_db(quelle, *lage, baender_hz) + abfall_db
-            for nr, p in enumerate(pegel.T):
-                unter = np.flatnonzero(p < 0)
-                if len(unter):
-                    i = unter[0]
-                    grenze = winkel[i - 1] + p[i - 1] / (p[i - 1] - p[i]) * (
-                        winkel[i] - winkel[i - 1]
-                    )
-                else:
-                    grenze = 180.0
-                ergebnis[nr, spalte] += grenze
-    return ergebnis
+    links, oben, rechts, unten = grenzwinkel_grad(quelle, baender_hz, [0, 90, 180, 270], abfall_db)
+    return np.column_stack([links + rechts, oben + unten])
 
 
 @dataclass(frozen=True, eq=False)

@@ -13,7 +13,15 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QIcon, QKeySequence, QPixmap
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QColor,
+    QDesktopServices,
+    QIcon,
+    QKeySequence,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -51,7 +59,7 @@ from raumakustik.import_ifc import ifc_raeume
 from raumakustik.import_xld import lies_xld
 from raumakustik.impulsantwort import Impulsantwort
 from raumakustik.lautsprecher import Lautsprecher
-from raumakustik.oberflaeche import ausgabe, bearbeiten, nachfuehrung
+from raumakustik.oberflaeche import ausgabe, ausrichtung, bearbeiten, nachfuehrung
 from raumakustik.oberflaeche.anlagendialog import Anlagenangaben
 from raumakustik.oberflaeche.beispiel import beispielprojekt
 from raumakustik.oberflaeche.bilder import Bilder
@@ -110,6 +118,7 @@ ANSICHTEN = {
     "vorne": "Von vorne",
     "seite": "Von der Seite",
 }
+KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahlkegel
 # Direktschall nachfuehren: so lange darf ein Schritt das Fenster hoechstens aufhalten, und so lange
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
@@ -153,6 +162,7 @@ class Fenster(QMainWindow):
         if ansicht is not None:
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
+            ansicht.gerichtet.connect(self._richte)
             ansicht.losgelassen.connect(self._losgelassen)
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
@@ -226,6 +236,17 @@ class Fenster(QMainWindow):
             aktion = QAction(text, self)
             aktion.triggered.connect(lambda _=False, n=name: self._blicke(n))
             self._ansichtsmenue.addAction(aktion)
+        self._ansichtsmenue.addSeparator()
+        menue, self.kegel = (
+            self._ansichtsmenue.addMenu("Abstrahl&kegel (−6 dB)"),
+            QActionGroup(self),
+        )
+        for f in (None, *KEGEL_HZ):
+            aktion = QAction("Aus" if f is None else f"{f} Hz", self, checkable=True)
+            aktion.setChecked(f is None)
+            aktion.triggered.connect(lambda _=False, f=f: self._zeige_kegel(f))
+            self.kegel.addAction(aktion)
+            menue.addAction(aktion)
         self._ansichtsmenue.addSeparator()
 
     def _menue(self, titel: str, *eintraege) -> list[QAction]:
@@ -456,8 +477,15 @@ class Fenster(QMainWindow):
     def _zeige_auswahl(self):
         self.eigenschaften.zeige(self.projekt, self.auswahl)
         if self._ansicht is not None:
-            self._ansicht.szene.auswahl = self.auswahl
-            self._ansicht.szene.zeige(self.projekt)
+            szene = self._ansicht.szene
+            szene.auswahl = self.auswahl
+            szene.zeige(self.projekt)
+            if szene.ohne_kegel:
+                self.statusBar().showMessage(
+                    f"Kein Kegel bei {szene.kegel_hz} Hz, nicht ringsum 6 dB leiser als vorne: "
+                    + ", ".join(szene.ohne_kegel),
+                    10_000,
+                )
         self._zeichne_karte()
 
     def _namen(self, art: str):
@@ -580,6 +608,12 @@ class Fenster(QMainWindow):
         if self._ansicht is not None:
             self._ansicht.szene.blicke(ansicht)
             self._ansicht.aktualisiere()
+
+    def _zeige_kegel(self, band_hz: float | None):
+        """Abstrahlkegel des gewaehlten Lautsprechers, ohne Auswahl aller; None schaltet aus."""
+        if self._ansicht is not None:
+            self._ansicht.szene.kegel_hz = band_hz
+            self._zeige_auswahl()
 
     # Varianten
 
@@ -778,10 +812,29 @@ class Fenster(QMainWindow):
         alt = self._namen(art)[name]
         if np.allclose(alt if art == "platz" else alt.position_m, ort_m):
             return  # noch im selben 10-cm-Schritt
-        self.verlauf.merke(self.projekt, ("ziehen", art, name))
-        bearbeiten.verschiebe(self.projekt, art, name, ort_m)
+        with self._zug(("ziehen", art, name), f"{name}: {bearbeiten.ortstext(ort_m)}", art):
+            bearbeiten.verschiebe(self.projekt, art, name, ort_m)
+
+    def _richte(self, art: str, name: str, ziel_m):
+        """Dreht und neigt einen Lautsprecher so, dass er auf ziel_m zeigt."""
+        objekt = self._namen(art)[name]
+        winkel = ausrichtung.winkel_zu(objekt, ziel_m)
+        if all(getattr(objekt, feld) == w for feld, w in winkel.items()):
+            return
+        texte = [
+            f"{wort} {zahlentext(f'{w:.1f}')}°"
+            for wort, w in zip(("Drehung", "Neigung"), winkel.values(), strict=False)
+        ]
+        with self._zug(("richten", art, name), f"{name}: {', '.join(texte)}", art):
+            getattr(self.projekt, bearbeiten.FELDER[art])[name] = replace(objekt, **winkel)
+
+    @contextmanager
+    def _zug(self, schluessel, text: str, art: str):
+        """Umgibt einen Schritt mit gedrueckter Maustaste."""
+        self.verlauf.merke(self.projekt, schluessel)
+        yield
         self.geaendert = True
-        self.statusBar().showMessage(f"{name}: {bearbeiten.ortstext(ort_m)}")
+        self.statusBar().showMessage(text)
         self._fuehre_nach()
         # Hoerplaetze aendern nur die Tabelle, die Karte bleibt stehen
         self._ansicht.szene.zeige(self.projekt, mit_karte=art == "platz")

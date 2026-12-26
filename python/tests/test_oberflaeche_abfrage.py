@@ -36,6 +36,7 @@ class Ansicht(QWidget):
 
     angeklickt, losgelassen = Signal(str, str), Signal()
     gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
+    gerichtet = Signal(str, str, object)
 
     def __init__(self):
         super().__init__()
@@ -113,6 +114,7 @@ def test_im_fenster(monkeypatch):
     app = QApplication.instance() or QApplication([])
     texte = []
     monkeypatch.setattr(QToolTip, "showText", lambda _ort, text, _teil: texte.append(text))
+    monkeypatch.setattr(fenster, "SCHRITT_S", 60)  # keine Vorschau, auch auf langsamen Rechnern
     monkeypatch.setattr(QToolTip, "hideText", lambda: texte.append("weg"))
     p = saal()
     p.berechne("K", "direktschall", "Rang")

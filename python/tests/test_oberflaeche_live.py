@@ -32,6 +32,7 @@ class Ansicht(QWidget):
 
     angeklickt, losgelassen = Signal(str, str), Signal()
     gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
+    gerichtet = Signal(str, str, object)
 
     def __init__(self):
         super().__init__()
@@ -55,6 +56,7 @@ def saal(raster_m=1.0):
 @pytest.fixture
 def f(monkeypatch):
     app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(fenster, "SCHRITT_S", 60)  # keine Vorschau, auch auf langsamen Rechnern
     f = fenster.Fenster(saal(), Ansicht())
     f.meldungen = []
     monkeypatch.setattr(QMessageBox, "warning", lambda _e, _t, text: f.meldungen.append(text))

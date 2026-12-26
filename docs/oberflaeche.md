@@ -28,6 +28,24 @@ unter *Karte* die Größe wechseln.
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
 
+## Lautsprecher ausrichten
+
+1. Lautsprecher oder Array anklicken. Seine Achse erscheint bis zur ersten Raumfläche, am Ende steht der Zielpunkt
+   mit der Entfernung.
+2. Den Zielpunkt ziehen: Er folgt der Raumfläche unter der Maus, Drehung und Neigung stellen sich in Schritten von
+   0,1° ein. Der Direktschall folgt mit, siehe unten. Ein Zug ist ein Schritt für *Rückgängig*.
+
+- **Line-Array:** Der Zielpunkt gehört zum obersten Element, die Winkel zwischen den Elementen bleiben. Dünne Linien
+  zeigen, wohin die übrigen Elemente zielen.
+- **Sub-Array:** Es lässt sich nur drehen, die Neigung der Boxen bleibt.
+- **Abstrahlkegel:** *Ansicht → Abstrahlkegel (−6 dB)* zeigt für eine Terz, wo der Pegel zum ersten Mal 6 dB unter
+  dem auf der Achse liegt, bis zu den Raumflächen. Ohne Auswahl erscheinen die Kegel aller Lautsprecher, die nicht
+  stumm sind. Strahlt eine Box nicht ringsum so weit gebündelt, etwa eine Kugel, steht das unten im Fenster.
+- **Kegel eines Line-Arrays:** Seitlich gilt die Grenze der einzelnen Elemente, oben und unten enden sie an den
+  Achsen des obersten und untersten. Bei tiefen Terzen strahlt das Array nach oben und unten weiter, das zeigt nur
+  die Karte.
+- Der Kegel enthält weder Entfernung noch das Zusammenspiel mehrerer Boxen, die Karte beides.
+
 ## Lautsprecher einrichten: Direktschall folgt laufend
 
 1. Einmal *Direktschall* für eine Publikumsfläche oder Schnittebene rechnen, sodass die Karte zu sehen ist.
@@ -184,6 +202,7 @@ Paket `raumakustik.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Cla
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `beispiel.py` | Beispielsaal |
