@@ -2,13 +2,14 @@
 """Werte eines Ergebnisses fuer die Anzeige: Karte im Raum und Tabelle der Hoerplaetze."""
 
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 
 import numpy as np
 
 from raumakustik.darstellung import MAX_FESTE_STUFEN
 from raumakustik.farbskala import differenzskala
-from raumakustik.groessen import GROESSEN, Frequenzwahl
+from raumakustik.groessen import GROESSEN, Frequenzwahl, beschrifte_sti
 from raumakustik.karte import (
     MAX_ISOLINIEN,
     MAX_STUFEN,
@@ -26,6 +27,7 @@ from raumakustik.oberflaeche.bearbeiten import ortstext
 from raumakustik.projekt import Projekt
 from raumakustik.publikum import flaechenstatistik, haeufigkeit
 from raumakustik.texte import zahlentext
+from raumakustik.vergleich import _STELLEN, _kennwerte, _namen
 
 OHNE_BAND = {"sti", "sprachpegel", "echo_sprache", "echo_musik"}
 #: Spalten der Tabelle: Groesse und Nachkommastellen
@@ -321,6 +323,44 @@ def tabelle(
             ]
         spalten.append(texte)
     return koepfe, [list(zeile) for zeile in zip(*spalten, strict=True)]
+
+
+def flaechenwerte(
+    projekt: Projekt, flaeche: str, gegen: Projekt | None = None
+) -> dict[str, list[tuple[str, str, str]] | None]:
+    """Je Ergebnis auf dieser Publikumsflaeche Groesse, Mittel und Bereich; None, wenn veraltet.
+
+    gegen: Variante; der Unterschied der Mittel zu ihr steht in Klammern, sofern sie dasselbe
+    Ergebnis hat.
+    """
+    alle = {}
+    for name, e in projekt.ergebnisse.items():
+        if e.flaeche != flaeche:
+            continue
+        if not projekt.ist_aktuell(name):
+            alle[name] = None
+            continue
+        werte, andere = _kennwerte(projekt, e), {}
+        if gegen is not None:
+            with suppress(ValueError):
+                pruefe_vergleich(projekt, gegen, name)
+                andere = _kennwerte(gegen, gegen.ergebnisse[name])
+        texte = {**_namen(e), "STI": beschrifte_sti(projekt.sprache)}
+        zeilen = []
+        for groesse, w in werte.items():
+            stellen, mittel, bereich = _STELLEN[groesse], "–", "nicht auswertbar"
+            if np.isfinite(w).any():
+                s = flaechenstatistik(w)
+                mittel = _dezimal(s.mittel, stellen)
+                bereich = f"{_dezimal(s.minimum, stellen)} bis {_dezimal(s.maximum, stellen)}"
+                if np.isfinite(andere.get(groesse, np.nan)).any():
+                    # Unterschied der gerundeten Zahlen wie in der Tabelle der Hoerplaetze
+                    anderes = flaechenstatistik(andere[groesse]).mittel
+                    unterschied = round(s.mittel, stellen) - round(anderes, stellen)
+                    mittel += f" ({_mit_vorzeichen(unterschied, stellen)})"
+            zeilen.append((texte[groesse], mittel, bereich))
+        alle[name] = zeilen
+    return alle
 
 
 def _platzwerte(projekt: Projekt, ergebnis: str, groesse: str) -> np.ndarray:

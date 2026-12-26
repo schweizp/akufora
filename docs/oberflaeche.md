@@ -75,6 +75,18 @@ gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und
 - *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* nur die gewählte.
 - Bei Verfahren mit Ray Tracing oder Wellenrechnung dauert es je Fläche entsprechend länger.
 
+## Kennwerte einer Publikumsfläche
+
+Eine Publikumsfläche im 3D-Bild anklicken. Unter *Eigenschaften* stehen dann:
+
+- **Boden:** die Schicht darunter mit ihrem Absorptionsgrad α bei 500 Hz und 1 kHz.
+- **Kennwerte** zu jedem Ergebnis auf dieser Fläche: Mittel und Bereich von Pegel, T30, EDT, C80, D50 und STI, ohne unter
+  *Karte* die Größe umzuschalten. Beim Direktschall, mit *Reflexionen* und im Bassbereich gibt es nur den Pegel.
+- **In Klammern** der Unterschied zur Variante unter *Differenz zu*.
+
+Ein zweiter Klick wählt die Schicht unter dem Publikum, um ihr Material zu ändern. Das Mittel zählt jede Rasterzelle
+gleich; Plätze ohne auswertbaren Wert fehlen darin.
+
 ## Werte in der Karte ablesen
 
 Die Maus ohne gedrückte Taste über die Karte im Saal führen: Neben ihr stehen Wert und Ort (x; y; z), in jeder

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -28,12 +29,14 @@ from raumakustik.oberflaeche import bearbeiten
 from raumakustik.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
     FELDER,
+    boden_unter,
     lies_zahl,
     mittelwert,
     schichten,
 )
 from raumakustik.oberflaeche.dialoge import OKTAVEN, zahlenfeld
 from raumakustik.oberflaeche.filterdialog import filtertext
+from raumakustik.oberflaeche.karte import flaechenwerte
 from raumakustik.projekt import Projekt
 from raumakustik.publikum import Publikumsflaeche
 from raumakustik.schnitt import Schnittebene
@@ -64,7 +67,14 @@ class Eigenschaften(QScrollArea):
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
         self.zeige(None, None)
 
-    def zeige(self, projekt: Projekt | None, auswahl: tuple[str, str] | None):
+    def zeige(
+        self,
+        projekt: Projekt | None,
+        auswahl: tuple[str, str] | None,
+        gegen: Projekt | None = None,
+    ):
+        """gegen: Variante, zu der die Kennwerte einer Publikumsflaeche den Unterschied nennen."""
+        self._projekt, self._gegen = projekt, gegen
         vorher = next((n for n, f in self.felder.items() if f.hasFocus()), None)
         gleich = getattr(self, "_auswahl", None) == auswahl
         blatt = self.verticalScrollBar().value()
@@ -351,7 +361,43 @@ class Eigenschaften(QScrollArea):
         self._zahl("raster", "Raster", f.raster_m, lambda x: neu(raster_m=x), 0.1, 20, einheit="m")
         groesse = f"{zahlentext(f'{f.flaeche_m2:.0f}')} m², {len(f.punkte_m)} Plätze"
         self._form.addRow("Größe", QLabel(groesse))
+        self._kennwerte()
         self._ecken(f.ecken_m, lambda ecken: neu(ecken_m=ecken))
+
+    def _kennwerte(self):
+        """Boden und Kennwerte einer Publikumsflaeche, nur zum Lesen."""
+        p = self._projekt
+        if boden := boden_unter(p.raum, self._wert):
+            schicht = schichten(p.raum)
+            alpha = {n: mittelwert(schicht[n].material.absorptionsgrad) for n in boden}
+            texte = [f"{n} (α = {zahlentext(f'{a:.2f}')})" for n, a in alpha.items()]
+            feld = QLabel(", ".join(texte), wordWrap=True)
+            feld.setToolTip("Schicht unter dem Publikum, Absorptionsgrad bei 500 Hz und 1 kHz")
+            self._form.addRow("Boden", feld)
+        alle = flaechenwerte(p, self._name, self._gegen)
+        if not alle:
+            text = f"Noch keine Kennwerte: rechts unter Orte „{self._name}“ wählen und rechnen."
+            self._form.addRow(QLabel(text, wordWrap=True))
+        for name, zeilen in alle.items():
+            tafel, titel = QWidget(), QLabel(name, wordWrap=True)
+            gitter = QGridLayout(tafel)
+            gitter.setContentsMargins(0, 0, 0, 6)
+            gitter.setVerticalSpacing(2)
+            gitter.setColumnStretch(0, 1)
+            schrift = titel.font()
+            schrift.setBold(True)
+            titel.setFont(schrift)
+            gitter.addWidget(titel, 0, 0, 1, 3)
+            if zeilen is None:
+                gitter.addWidget(QLabel("Veraltet, bitte neu rechnen."), 1, 0, 1, 3)
+            for i, zeile in enumerate([("", "Mittel", "Bereich"), *zeilen] if zeilen else []):
+                for j, text in enumerate(zeile):
+                    feld = QLabel(text, wordWrap=j == 0)
+                    feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    if j:
+                        feld.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
+                    gitter.addWidget(feld, i + 1, j)
+            self._form.addRow(tafel)
 
     def _ecken(self, ecken_m: np.ndarray, setze):
         def lies(i, j, text):

@@ -60,6 +60,8 @@ def im_bild(s, ort):
 
 def test_schichten_ausblenden(s):
     vom_boden = im_bild(s, (10, 3, 0))
+    assert s.treffer(*vom_boden) == ("flaeche", "Parkett")
+    s.auswahl = ("flaeche", "Parkett")  # der zweite Klick gilt dem Boden darunter
     assert s.treffer(*vom_boden) == ("schicht", "Boden")
     zellen = Publikumsflaeche(ECKEN).zellen_m - [0, 0, 3]  # Karte unter dem Boden
     s.zeige_karte(zellen, np.zeros((len(zellen), 3)))
@@ -71,7 +73,7 @@ def test_schichten_ausblenden(s):
     assert s.zelle(*darunter) == 40 and s.treffer(*vom_boden) == ("schicht", "Boden")
     s.sichtbarkeit["Boden"] = 0.0
     s.zeichne_waende()
-    assert s.zelle(*darunter) == 40 and s.treffer(*vom_boden) is None
+    assert s.zelle(*darunter) == 40 and s.treffer(*vom_boden) == ("flaeche", "Parkett")
     # Die Achse eines Lautsprechers endet trotzdem dort
     p = saal()
     p.quellen["PA"] = Quelle((5, 7, 4), elevation_grad=-90)

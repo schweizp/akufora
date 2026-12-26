@@ -20,10 +20,10 @@ from vtkmodules.vtkRenderingCore import (
 
 from raumakustik.ansicht import ANSICHTEN
 from raumakustik.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
-from raumakustik.geometrie import Raum
+from raumakustik.geometrie import Material, Polygon, Raum
 from raumakustik.gruppe import Gruppe
 from raumakustik.oberflaeche.ausrichtung import achsen, kegel
-from raumakustik.oberflaeche.bearbeiten import DURCHSICHTIG
+from raumakustik.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG
 from raumakustik.projekt import Projekt
 from raumakustik.texte import zahlentext
 
@@ -89,6 +89,7 @@ class Szene:
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
+        self._publikum: dict[str, Polygon] = {}  # Boden der Publikumsflaechen
         self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
         #: Deckkraft je Schicht von 0 bis 1, ohne Eintrag 1. Danach `zeichne_waende` aufrufen
         self.sichtbarkeit: dict[str, float] = {}
@@ -133,6 +134,8 @@ class Szene:
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
             self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
             self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
+        stoff = Material("Publikum", 0.0)
+        self._publikum = {n: Polygon(f.ecken_m, stoff) for n, f in projekt.publikum.items()}
         for name, flaeche in projekt.publikum.items():
             ecken = flaeche.ecken_m + [0, 0, ANHEBEN_M]
             strecken = np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
@@ -248,15 +251,33 @@ class Szene:
         return np.where(bild[:, 3:] > 0, bild[:, :2] / bild[:, 3:], np.nan)
 
     def treffer(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[str, str] | None:
-        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, sonst die Schicht.
+        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, Publikumsflaeche, Schicht.
 
+        Ist die Publikumsflaeche schon gewaehlt, gilt der Treffer der Schicht darunter.
         Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel".
         """
         if (nr := self._fang(list(self._ziele.values()), x, y, seitenverhaeltnis)) is not None:
             art, name = list(self._ziele)[nr]
             return art, name.split("\0")[0]
-        nr, _ = self._wand(x, y, seitenverhaeltnis)
+        nr, wand = self._wand(x, y, seitenverhaeltnis)
+        flaeche = self._publikum_an(x, y, seitenverhaeltnis, wand)
+        if flaeche is not None and (nr is None or self.auswahl != ("flaeche", flaeche)):
+            return "flaeche", flaeche
         return None if nr is None else ("schicht", self._schicht[nr])
+
+    def _publikum_an(self, x, y, seitenverhaeltnis: float, wand) -> str | None:
+        """Vorderste Publikumsflaeche an einem Bildpunkt; wand: Ort davor oder dahinter."""
+        ort, richtung = self.strahl(x, y, seitenverhaeltnis)
+        naechste = np.inf if wand is None else (wand - ort) @ richtung + BODEN_NAHE_M
+        name = None
+        for n, f in self._publikum.items():
+            steigung = f.normale @ richtung
+            if abs(steigung) < 1e-6:
+                continue
+            weite = (f.ecken_m[0] - ort) @ f.normale / steigung
+            if 0 < weite < naechste and f.enthaelt((ort + weite * richtung)[None])[0]:
+                name, naechste = n, weite
+        return name
 
     def _fang(self, punkte_m, x, y, seitenverhaeltnis: float, weite=FANG) -> int | None:
         """Nummer des Punkts, der im Bild am naechsten liegt, hoechstens weite entfernt."""

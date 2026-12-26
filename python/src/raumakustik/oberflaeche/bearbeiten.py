@@ -21,7 +21,7 @@ from raumakustik.lautsprecher import Lautsprecher
 from raumakustik.luft import Luft
 from raumakustik.materialien import Eintrag
 from raumakustik.projekt import Projekt
-from raumakustik.publikum import MAX_NEIGUNG_GRAD
+from raumakustik.publikum import MAX_NEIGUNG_GRAD, Publikumsflaeche
 from raumakustik.statistik import nachhallzeit_sabine
 from raumakustik.texte import zahlentext
 
@@ -32,6 +32,7 @@ PLATZHALTER = Eintrag(
 OHNE_NAMEN = "ohne Material"  # Flaechen, die im 3D-Programm kein Material haben
 MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
 DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
+BODEN_NAHE_M = 0.05  # so weit darf eine Publikumsflaeche von ihrem Boden abweichen
 MITTEN = slice(13, 19)  # Terzen der Oktaven 500 Hz und 1 kHz
 #: Art eines Objekts -> Feld in `Projekt`
 FELDER = {
@@ -133,6 +134,18 @@ def weise_zu(raum: Raum, schicht: str, eintrag: Eintrag) -> Raum:
 def mit_streugrad(raum: Raum, schicht: str, streugrad: float) -> Raum:
     material = schichten(raum)[schicht].material
     return mit_materialien(raum, {schicht: replace(material, streugrad=streugrad)})
+
+
+def boden_unter(raum: Raum | None, flaeche: Publikumsflaeche) -> list[str]:
+    """Schichten, auf denen eine Publikumsflaeche liegt, die haeufigste zuerst; Stichprobe."""
+    if raum is None:
+        return []
+    mitten = flaeche.zellen_m.mean(axis=1)
+    mitten = mitten[:: -(-len(mitten) // 25)]
+    abstaende = np.array([f.entfernung_m(mitten) for f in raum.flaechen])
+    nr = abstaende.argmin(axis=0)[abstaende.min(axis=0) < BODEN_NAHE_M]
+    namen = [raum.flaechen[i].material.name for i in nr]
+    return sorted(set(namen), key=lambda n: (-namen.count(n), n))
 
 
 def mittelwert(grad) -> float:

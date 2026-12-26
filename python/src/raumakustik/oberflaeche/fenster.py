@@ -509,7 +509,7 @@ class Fenster(QMainWindow):
         self._frische_bilder_auf()
 
     def _zeige_auswahl(self):
-        self.eigenschaften.zeige(self.projekt, self.auswahl)
+        self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
         if self._ansicht is not None:
             szene = self._ansicht.szene
             szene.auswahl = self.auswahl
@@ -521,6 +521,11 @@ class Fenster(QMainWindow):
                     10_000,
                 )
         self._zeichne_karte()
+
+    def _frische_kennwerte_auf(self):
+        """Nach neuen Werten ohne Aenderung am Projekt."""
+        if self.auswahl and self.auswahl[0] == "flaeche":
+            self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
 
     def _namen(self, art: str):
         if art == "schicht":
@@ -750,6 +755,7 @@ class Fenster(QMainWindow):
         self._fuehre_nach()
         self._zeichne_karte()
         self._fuelle_tabelle()
+        self._frische_kennwerte_auf()
 
     def _neue_variante(self):
         name = self._frage_name("Neue Variante", bearbeiten.neuer_name("Variante", self._belegt()))
@@ -1312,6 +1318,7 @@ class Fenster(QMainWindow):
         self._laeufe, self._vorschau = {}, None
         self._fuelle_baum()
         self._zeichne_karte()
+        self._frische_kennwerte_auf()
         self._frische_bilder_auf()
 
     def zeige_ergebnis(self, name: str):
@@ -1492,6 +1499,7 @@ class Fenster(QMainWindow):
         self._zeige_titel()
         self._zeichne_karte()
         self._fuelle_tabelle()
+        self._frische_kennwerte_auf()
         self._frische_bilder_auf()
 
     def _zeige_bilder(self):
@@ -1731,6 +1739,7 @@ class Fenster(QMainWindow):
         else:  # ein anderer Stand, vielleicht der, mit dem verglichen wird
             self._zeichne_karte()
             self._fuelle_tabelle()
+        self._frische_kennwerte_auf()
         self._frische_bilder_auf()
         dauer = zahlentext(f"{dauer:.1f}")
         self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
