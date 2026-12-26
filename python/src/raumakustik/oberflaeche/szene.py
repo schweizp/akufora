@@ -21,14 +21,18 @@ from raumakustik.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from raumakustik.geometrie import Raum
 from raumakustik.gruppe import Gruppe
 from raumakustik.oberflaeche.ausrichtung import achsen, kegel
+from raumakustik.oberflaeche.bearbeiten import DURCHSICHTIG
 from raumakustik.projekt import Projekt
 from raumakustik.texte import zahlentext
 
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
 GEWAEHLT = "#d1395a"
 GEWAEHLTE_WAND = "#f3b6c3"
+PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
+ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
 BOX_STUMM = "#a9afb6"
+MESSUNG = "#00695c"
 KEGEL = "#b35c00"
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
@@ -77,12 +81,18 @@ class Szene:
         self.bild = vtkRenderer()
         self.bild.SetBackground(*_rgb(HINTERGRUND))
         self._raum: Raum | None = None
-        self._teile: dict[str, list] = {"raum": [], "projekt": [], "karte": []}
+        self._teile: dict[str, list] = {"raum": [], "projekt": [], "karte": [], "messung": []}
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
+        #: Deckkraft je Schicht von 0 bis 1, ohne Eintrag 1. Danach `zeichne_waende` aufrufen
+        self.sichtbarkeit: dict[str, float] = {}
+        self._deckkraft = np.empty(0)  # je Dreieck
+        self.platzblick: str | None = None  # Hoerplatz, an dem die Kamera steht
+        # Hoechstens zwei Punkte: Schluessel in `_ziele` oder None, und Ort
+        self.messpunkte: list[tuple[tuple[str, str] | None, np.ndarray]] = []
         self.auswahl: tuple[str, str] | None = None
         self.kegel_hz: float | None = None  # Terz der Abstrahlkegel, None ohne
         self.ohne_kegel: list[str] = []  # Lautsprecher, die dort keinen haben
@@ -113,6 +123,8 @@ class Szene:
         self._zeichne_achsen(projekt)
         self._zeichne_kegel(projekt)
         for name, ort in projekt.punkte_m.items():
+            if name == self.platzblick:
+                continue  # sonst saehe die Kamera nur den Wuerfel von innen
             halb = max(0.1, 0.004 * self.groesse_m)
             wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
@@ -123,6 +135,7 @@ class Szene:
             strecken = np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
             farbe = self._farbe("flaeche", name, UMRISS)
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
+        self._zeichne_messung()
 
     def zeige_karte(self, zellen_m: np.ndarray | None, farben: np.ndarray | None = None):
         """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle."""
@@ -144,12 +157,35 @@ class Szene:
         richtung = np.array(
             [np.cos(hoehe) * np.cos(azimut), np.cos(hoehe) * np.sin(azimut), np.sin(hoehe)]
         )
+        self.platzblick = None
         mitte, kamera = (self._unten + self._oben) / 2, self.bild.GetActiveCamera()
+        kamera.SetViewAngle(30)
         kamera.SetFocalPoint(*mitte)
         kamera.SetPosition(*(mitte + 2 * self.groesse_m * richtung))
         kamera.SetViewUp(*((0, 1, 0) if ansicht == "oben" else (0, 0, 1)))
         grenzen = np.column_stack([self._unten, self._oben]).ravel()
         self.bild.ResetCamera(grenzen.tolist())
+
+    def blicke_vom_platz(self, projekt: Projekt, name: str):
+        """Kamera am Hoerplatz, zur Mitte der aktiven Lautsprecher, ohne sie zur Raummitte."""
+        orte = [q.position_m for q in projekt.aktive_quellen().values()]
+        ziel = np.mean(orte, axis=0) if orte else (self._unten + self._oben) / 2
+        auge, kamera = np.asarray(projekt.punkte_m[name], dtype=float), self.bild.GetActiveCamera()
+        richtung = ziel - auge
+        if np.hypot(*richtung[:2]) < 0.05 * abs(richtung[2]) + 1e-6:  # nicht senkrecht
+            richtung = np.array([1.0, 0.0, 0.0])
+        self.platzblick = name
+        kamera.SetPosition(*auge)
+        # Drehen geht um den Blickpunkt: Liegt er dicht vor dem Auge, bleibt das Auge am Platz
+        kamera.SetFocalPoint(*(auge + 0.01 * richtung / np.linalg.norm(richtung)))
+        kamera.SetViewUp(0, 0, 1)
+        kamera.SetViewAngle(PLATZWINKEL_GRAD)
+        self.bild.ResetCameraClippingRange()
+
+    def zoome(self, faktor: float):
+        """Aendert den Bildwinkel, die Kamera bleibt stehen."""
+        kamera = self.bild.GetActiveCamera()
+        kamera.SetViewAngle(float(np.clip(kamera.GetViewAngle() / faktor, 10, 100)))
 
     # Klicken und Ziehen: x und y im Bild von -1 bis 1, rechts und oben positiv
 
@@ -172,16 +208,62 @@ class Szene:
 
         Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel".
         """
-        if self._ziele:
-            lage = self.bildlage(np.array(list(self._ziele.values())), seitenverhaeltnis)
-            abstand = np.hypot((lage[:, 0] - x) * seitenverhaeltnis, lage[:, 1] - y)
-            abstand = np.nan_to_num(abstand, nan=np.inf)
-            if abstand.min() < FANG:
-                art, name = list(self._ziele)[int(np.argmin(abstand))]
-                return art, name.split("\0")[0]
+        if (nr := self._fang(list(self._ziele.values()), x, y, seitenverhaeltnis)) is not None:
+            art, name = list(self._ziele)[nr]
+            return art, name.split("\0")[0]
+        nr, _ = self._wand(x, y, seitenverhaeltnis)
+        return None if nr is None else ("schicht", self._schicht[nr])
+
+    def _fang(self, punkte_m, x, y, seitenverhaeltnis: float, weite=FANG) -> int | None:
+        """Nummer des Punkts, der im Bild am naechsten liegt, hoechstens weite entfernt."""
+        if not len(punkte_m):
+            return None
+        lage = self.bildlage(np.array(punkte_m), seitenverhaeltnis)
+        abstand = np.hypot((lage[:, 0] - x) * seitenverhaeltnis, lage[:, 1] - y)
+        abstand = np.nan_to_num(abstand, nan=np.inf)
+        return int(np.argmin(abstand)) if abstand.min() < weite else None
+
+    def _wand(
+        self, x: float, y: float, seitenverhaeltnis: float, durchsichtige: bool = True
+    ) -> tuple[int | None, np.ndarray | None]:
+        """Nummer des Dreiecks an einem Bildpunkt und der Ort darauf; ausgeblendete zaehlen nicht.
+
+        durchsichtige: ob solche Schichten zaehlen oder der Blick hindurchgeht.
+        """
+        nummern = np.flatnonzero(self._deckkraft > (0 if durchsichtige else DURCHSICHTIG))
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
-        (nr,), (weite,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
-        return ("schicht", self._schicht[nr]) if np.isfinite(weite) else None
+        (nr,), (weite,) = _erste_dreiecke(self._dreiecke[nummern], ort, [richtung])
+        return (int(nummern[nr]), ort + weite * richtung) if np.isfinite(weite) else (None, None)
+
+    def miss(self, x: float, y: float, seitenverhaeltnis: float) -> bool:
+        """Setzt am Bildpunkt den naechsten Messpunkt; der dritte beginnt eine neue Messung.
+
+        Er rastet an Lautsprechern, Plaetzen und Raumecken ein und folgt ihnen spaeter. False, wenn
+        dort nichts ist.
+        """
+        if (nr := self._fang(list(self._ziele.values()), x, y, seitenverhaeltnis)) is not None:
+            punkt = list(self._ziele.items())[nr]
+        else:
+            dreieck, ort = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
+            if dreieck is None:
+                return False
+            ecken = self._dreiecke[dreieck]
+            nr = self._fang(ecken, x, y, seitenverhaeltnis, ECKENFANG)
+            punkt = None, ort if nr is None else ecken[nr]
+        self.messpunkte = [*(self.messpunkte if len(self.messpunkte) < 2 else []), punkt]
+        self._zeichne_messung()
+        return True
+
+    def beende_messung(self):
+        self.messpunkte = []
+        self._zeichne_messung()
+
+    @property
+    def strecke_m(self) -> np.ndarray | None:
+        """Vektor vom ersten zum zweiten Messpunkt."""
+        if len(self.messpunkte) < 2:
+            return None
+        return self.messpunkte[1][1] - self.messpunkte[0][1]
 
     def zelle(self, x: float, y: float, seitenverhaeltnis: float) -> int | None:
         """Nummer der Rasterzelle der Karte an einem Bildpunkt; None daneben und hinter Waenden."""
@@ -195,8 +277,8 @@ class Szene:
         if abs(steigung) < 1e-6 * np.linalg.norm(normale):  # Blick genau laengs der Ebene
             return None
         weite = (ecke[0] - ort) @ normale / steigung
-        _, (wand,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
-        if not 0 < weite <= wand + 1e-6:
+        _, wand = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
+        if not 0 < weite <= (np.inf if wand is None else (wand - ort) @ richtung + 1e-6):
             return None
         lage = ort + weite * richtung - ecke
         a, b = lage @ u / (u @ u), lage @ v / (v @ v)
@@ -231,9 +313,7 @@ class Szene:
         """
         if self._nur_drehen or not len(self._dreiecke):
             return self.zieh_ort(self._ziel, x, y, seitenverhaeltnis, False)
-        ort, richtung = self.strahl(x, y, seitenverhaeltnis)
-        _, (weite,) = _erste_dreiecke(self._dreiecke, ort, [richtung])
-        return ort + weite * richtung if np.isfinite(weite) else None
+        return self._wand(x, y, seitenverhaeltnis, durchsichtige=False)[1]
 
     def griff(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[np.ndarray, np.ndarray]:
         """Ort des gewaehlten Objekts und der Punkt daran, der dem Bildpunkt am naechsten liegt.
@@ -264,6 +344,7 @@ class Szene:
             koerper.GetProperty().BackfaceCullingOn()
             koerper.GetProperty().SetAmbient(0.6)
             koerper.GetProperty().SetDiffuse(0.45)
+            koerper.GetProperty().SetOpacity(self.sichtbarkeit.get(name, 1.0))
             abbildung = koerper.GetMapper()  # vor der Wand, nicht in ihr
             abbildung.SetResolveCoincidentTopologyToPolygonOffset()
             abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(-2, -2)
@@ -283,6 +364,7 @@ class Szene:
     def _zeichne_raum(self, projekt: Projekt):
         self._ersetze("raum", [])
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
+        self._deckkraft = np.empty(0)
         if projekt.raum is None:
             orte = [q.position_m for q in projekt.alle_quellen().values()]
             orte += list(projekt.punkte_m.values())
@@ -298,12 +380,22 @@ class Szene:
             [f.material.name for f, n in zip(projekt.raum.flaechen, netze, strict=True) for _ in n],
             dtype=object,
         )
-        netz = _netz(self._dreiecke, 3)
-        waende = _koerper(netz, WAND)
-        waende.GetProperty().BackfaceCullingOn()
-        waende.GetProperty().SetAmbient(0.6)
-        waende.GetProperty().SetDiffuse(0.45)
-        self._lege("raum", waende)
+        self.zeichne_waende()
+
+    def zeichne_waende(self):
+        """Raumflaechen mit der Deckkraft aus `sichtbarkeit`; betrifft nur das Bild."""
+        self._ersetze("raum", [])
+        self._deckkraft = np.array([self.sichtbarkeit.get(s, 1.0) for s in self._schicht])
+        for deckkraft in np.unique(self._deckkraft[self._deckkraft > 0]):
+            waende = _koerper(_netz(self._dreiecke[self._deckkraft == deckkraft], 3), WAND)
+            waende.GetProperty().BackfaceCullingOn()
+            waende.GetProperty().SetAmbient(0.6)
+            waende.GetProperty().SetDiffuse(0.45)
+            waende.GetProperty().SetOpacity(deckkraft)
+            self._lege("raum", waende)
+        if not (self._deckkraft > 0).any():
+            return
+        netz = _netz(self._dreiecke[self._deckkraft > 0], 3)
         verbunden, kanten = vtkCleanPolyData(), vtkFeatureEdges()
         verbunden.SetInputData(netz)
         kanten.SetInputConnection(verbunden.GetOutputPort())
@@ -408,7 +500,21 @@ class Szene:
         self._lege("projekt", flaeche)
         self._lege("projekt", _koerper(_netz(np.stack([rand, naechster], axis=1), 2), KEGEL, 2))
 
-    def _beschrifte(self, text: str, ort_m):
+    def _zeichne_messung(self):
+        self._ersetze("messung", [])
+        # An Objekten festgemachte Punkte gehen mit; gibt es das Objekt nicht mehr, bleiben sie
+        self.messpunkte = [(z, self._ziele.get(z, ort)) for z, ort in self.messpunkte]
+        halb = max(0.08, 0.003 * self.groesse_m)
+        for _, ort in self.messpunkte:
+            wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
+            self._lege("messung", _koerper(_netz(wuerfel, 3), MESSUNG))
+        if (strecke := self.strecke_m) is not None:
+            orte = np.array([ort for _, ort in self.messpunkte])
+            self._lege("messung", _koerper(_netz(orte, 2), MESSUNG, 3))
+            text = zahlentext(f"{np.linalg.norm(strecke):.2f}")
+            self._beschrifte(f"{text} m", orte.mean(axis=0) + [0, 0, 2 * halb], "messung")
+
+    def _beschrifte(self, text: str, ort_m, gruppe: str = "projekt"):
         schild = vtkBillboardTextActor3D()
         schild.SetInput(text)
         schild.SetPosition(*np.asarray(ort_m, dtype=float))
@@ -416,7 +522,7 @@ class Szene:
         art.SetFontSize(14)
         art.SetColor(*_rgb(TEXT))
         art.SetJustificationToCentered()
-        self._lege("projekt", schild)
+        self._lege(gruppe, schild)
 
 
 def _erste_dreiecke(dreiecke_m: np.ndarray, ort, richtungen) -> tuple[np.ndarray, np.ndarray]:

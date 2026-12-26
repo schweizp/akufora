@@ -25,7 +25,13 @@ from PySide6.QtWidgets import (
 from raumakustik.direktschall import Quelle
 from raumakustik.gruppe import Gruppe, LineArray
 from raumakustik.oberflaeche import bearbeiten
-from raumakustik.oberflaeche.bearbeiten import FELDER, lies_zahl, mittelwert, schichten
+from raumakustik.oberflaeche.bearbeiten import (
+    DURCHSICHTIG,
+    FELDER,
+    lies_zahl,
+    mittelwert,
+    schichten,
+)
 from raumakustik.oberflaeche.dialoge import OKTAVEN, zahlenfeld
 from raumakustik.oberflaeche.filterdialog import filtertext
 from raumakustik.projekt import Projekt
@@ -34,6 +40,7 @@ from raumakustik.schnitt import Schnittebene
 from raumakustik.texte import zahlentext
 
 GRENZE_M = 1e5
+SICHTBARKEIT = {"sichtbar": 1.0, "durchsichtig": DURCHSICHTIG, "ausgeblendet": 0.0}
 ALLE = -1  # statt der Nummer eines Elements
 
 
@@ -45,6 +52,8 @@ class Eigenschaften(QScrollArea):
     streugrad = Signal(str, float)
     material_gewuenscht = Signal(str)
     box_import_gewuenscht = Signal(str)
+    sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
+    platzblick_gewuenscht = Signal(str)
     filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
     fehler = Signal(str)
 
@@ -52,6 +61,7 @@ class Eigenschaften(QScrollArea):
         super().__init__(eltern)
         self.setWidgetResizable(True)
         self.felder: dict[str, QWidget] = {}
+        self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
         self.zeige(None, None)
 
     def zeige(self, projekt: Projekt | None, auswahl: tuple[str, str] | None):
@@ -213,6 +223,8 @@ class Eigenschaften(QScrollArea):
 
     def _platz(self):
         self._ort(tuple(self._wert), lambda ort: ort)
+        name = self._name
+        self._knopf("platzblick", "Blick von hier", lambda: self.platzblick_gewuenscht.emit(name))
 
     def _gruppe(self):
         if isinstance(self._wert, LineArray):
@@ -392,6 +404,15 @@ class Eigenschaften(QScrollArea):
         s = schichten(projekt.raum)[name]
         self._form.addRow("Schicht", QLabel(name, wordWrap=True))
         self._form.addRow("Fläche", QLabel(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
+        anzeige = QComboBox()
+        for wort, deckkraft in SICHTBARKEIT.items():
+            anzeige.addItem(wort, deckkraft)
+        anzeige.setCurrentIndex(anzeige.findData(self.sichtbarkeit.get(name, 1.0)))
+        anzeige.setToolTip("Betrifft nur das Bild, gerechnet wird immer mit der Fläche")
+        anzeige.currentIndexChanged.connect(
+            lambda _: self._spaeter(self.sichtbarkeit_gewuenscht, name, anzeige.currentData())
+        )
+        self._zeile("anzeige", "Anzeige", anzeige)
         text = QLabel(s.materialtext, wordWrap=True)
         self._form.addRow("Material", text)
         knopf = QPushButton("Material zuweisen …")

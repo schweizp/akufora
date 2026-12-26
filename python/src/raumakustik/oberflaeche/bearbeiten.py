@@ -31,6 +31,7 @@ PLATZHALTER = Eintrag(
 )
 OHNE_NAMEN = "ohne Material"  # Flaechen, die im 3D-Programm kein Material haben
 MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
+DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
 MITTEN = slice(13, 19)  # Terzen der Oktaven 500 Hz und 1 kHz
 #: Art eines Objekts -> Feld in `Projekt`
 FELDER = {

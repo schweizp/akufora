@@ -75,6 +75,19 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
   Publikumsflächen ist z die Ohrhöhe, auf ansteigenden samt Boden. Für genauere Orte das Raster der Fläche verkleinern.
 - *nicht auswertbar* heißt, dass es an diesem Platz keinen Wert gibt, etwa für T30.
 
+## Hineinsehen und messen
+
+- **Schichten ausblenden:** Decke, Rang oder eine andere Schicht anklicken, unter *Eigenschaften* bei *Anzeige*
+  *durchsichtig* oder *ausgeblendet* wählen. Das betrifft nur das Bild, gerechnet wird immer mit allen Flächen. Durch
+  beides hindurch lassen sich Werte ablesen. *Ansicht → Alle Schichten zeigen* holt alle zurück; auch
+  links unter *Materialien* bleibt jede Schicht wählbar. Die Einstellung gilt bis zum Schließen des Projekts.
+- **Blick vom Hörplatz:** Hörplatz wählen, *Eigenschaften → Blick von hier*. Die Kamera schaut zur Mitte der aktiven
+  Lautsprecher. Ziehen dreht den Kopf, das Mausrad holt das Bild heran. Zurück geht es mit *Ansicht → Schräg*.
+- **Abstand messen:** *Ansicht → Abstand messen* (Strg+M), dann zwei Punkte anklicken. Sie rasten an Lautsprechern,
+  Hörplätzen und Raumecken ein. Der Abstand steht im Bild, unten dazu die waagrechte Strecke und der
+  Höhenunterschied. Wird ein eingerasteter Lautsprecher später verschoben, geht die Strecke mit. Ein dritter Klick
+  beginnt neu, Strg+M beendet das Messen.
+
 ## EQ, Line-Arrays und Sub-Arrays
 
 - **EQ und Weichen:** bei jedem Lautsprecher und Array unter *Eigenschaften → EQ und Weichen*. Hochpass und

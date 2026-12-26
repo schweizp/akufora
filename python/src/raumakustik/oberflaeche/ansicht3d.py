@@ -26,6 +26,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     gezogen = Signal(str, str, object)  # Art, Name, neuer Ort
     gerichtet = Signal(str, str, object)  # Art, Name, neuer Zielpunkt
     losgelassen = Signal()
+    gemessen = Signal(bool)  # ob an der angeklickten Stelle etwas zum Messen ist
     gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
     def __init__(self, eltern=None):
@@ -34,6 +35,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.GetRenderWindow().SetMultiSamples(4)
         self.GetRenderWindow().AddRenderer(self.szene.bild)
         self.SetInteractorStyle(vtkInteractorStyleTerrain())  # die z-Achse bleibt senkrecht
+        self.misst = False  # Klicks setzen Messpunkte, statt etwas zu waehlen
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
         self._zielt = False  # der Zielpunkt ist angefasst
@@ -52,6 +54,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def mousePressEvent(self, ereignis):
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._gedrueckt = ereignis.position()
+        if ereignis.button() == Qt.MouseButton.LeftButton and not self.misst:
             auswahl, treffer = self.szene.auswahl, self.szene.treffer(*self._bildort(ereignis))
             if treffer and treffer[0] == "ziel":
                 self._zielt = True
@@ -85,13 +88,24 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def mouseReleaseEvent(self, ereignis):
         if self._griff is None and not self._zielt:
             super().mouseReleaseEvent(ereignis)
-            if self._gedrueckt is not None and not self._weit_genug(ereignis):
+            if self._gedrueckt is None or self._weit_genug(ereignis):
+                pass
+            elif self.misst:
+                self.gemessen.emit(self.szene.miss(*self._bildort(ereignis)))
+            else:
                 treffer = self.szene.treffer(*self._bildort(ereignis))
                 self.angeklickt.emit(*(treffer or ("", "")))
         else:
             self._griff, self._zielt = None, False
             self.losgelassen.emit()
         self._gedrueckt = None
+
+    def wheelEvent(self, ereignis):
+        if self.szene.platzblick is None:
+            super().wheelEvent(ereignis)
+        else:  # vom Hoerplatz aus naeher heran, ohne den Platz zu verlassen
+            self.szene.zoome(1.1 ** (ereignis.angleDelta().y() / 120))
+            self.aktualisiere()
 
     def _weit_genug(self, ereignis) -> bool:
         """Ob es ein Zug mit der Maus ist und kein Klick mit unruhiger Hand."""

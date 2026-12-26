@@ -152,6 +152,7 @@ class Fenster(QMainWindow):
         self.auswahl: tuple[str, str] | None = None  # Art und Name, siehe `bearbeiten.FELDER`
         self.verlauf = bearbeiten.Verlauf()
         self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
+        self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, nur im Bild
         self._geprueft: list[tuple[Raum, list[str]]] = []
         self.setCentralWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
         self._baue_menue()
@@ -159,7 +160,10 @@ class Fenster(QMainWindow):
         self._baue_eigenschaften()
         self._baue_rechnen()
         self._baue_ergebnis()
+        self.eigenschaften.sichtbarkeit = self.sichtbarkeit
         if ansicht is not None:
+            ansicht.szene.sichtbarkeit = self.sichtbarkeit
+            ansicht.gemessen.connect(self._zeige_messung)
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
             ansicht.gerichtet.connect(self._richte)
@@ -247,6 +251,12 @@ class Fenster(QMainWindow):
             aktion.triggered.connect(lambda _=False, f=f: self._zeige_kegel(f))
             self.kegel.addAction(aktion)
             menue.addAction(aktion)
+        aktion = QAction("&Alle Schichten zeigen", self)
+        aktion.triggered.connect(lambda _=False: self._zeige_alle_schichten())
+        self._ansichtsmenue.addAction(aktion)
+        self.messen = QAction("Abstand &messen", self, checkable=True, shortcut="Ctrl+M")
+        self.messen.toggled.connect(self._messe)
+        self._ansichtsmenue.addAction(self.messen)
         self._ansichtsmenue.addSeparator()
 
     def _menue(self, titel: str, *eintraege) -> list[QAction]:
@@ -298,6 +308,8 @@ class Fenster(QMainWindow):
         self.eigenschaften.material_gewuenscht.connect(self._waehle_material)
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
         self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
+        self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
+        self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
         self.eigenschaften.fehler.connect(self._lehne_ab)
         self._dock("Eigenschaften", self.eigenschaften, Qt.DockWidgetArea.LeftDockWidgetArea)
 
@@ -369,6 +381,8 @@ class Fenster(QMainWindow):
         self.grund, self.gegen = projekt, None
         self.geaendert, self._ergebnis, self._tafelergebnis = False, None, None
         self.auswahl, self.verlauf = None, bearbeiten.Verlauf()
+        self.sichtbarkeit.clear()
+        self.messen.setChecked(False)
         self._verlaeufe = {id(projekt): self.verlauf}
         self._zeige_projekt()
         self._blicke("schraeg")
@@ -537,6 +551,8 @@ class Fenster(QMainWindow):
             if not schicht.zugewiesen:
                 eintrag.setText(0, f"{name} (nicht zugewiesen)")
                 eintrag.setForeground(0, QColor("#b3261e"))
+            if self.sichtbarkeit.get(name) == 0:
+                eintrag.setText(0, f"{eintrag.text(0)} (ausgeblendet)")
         zweig = self._zweig("Lautsprecher")
         for name in [*p.quellen, *p.gruppen]:
             eintrag = self._eintrag(zweig, name, "quelle" if name in p.quellen else "gruppe")
@@ -607,7 +623,52 @@ class Fenster(QMainWindow):
     def _blicke(self, ansicht: str):
         if self._ansicht is not None:
             self._ansicht.szene.blicke(ansicht)
+            self._zeige_auswahl()
+
+    def _blicke_vom_platz(self, name: str):
+        if self._ansicht is not None:
+            self._ansicht.szene.blicke_vom_platz(self.projekt, name)
+            self._zeige_auswahl()
+            self.statusBar().showMessage(
+                f"Blick von „{name}“. Zurück über Ansicht, etwa Schräg", 10_000
+            )
+
+    def _setze_sichtbarkeit(self, schicht: str, deckkraft: float):
+        self.sichtbarkeit[schicht] = deckkraft
+        self._zeige_sichtbarkeit()
+
+    def _zeige_alle_schichten(self):
+        self.sichtbarkeit.clear()
+        self._zeige_sichtbarkeit()
+
+    def _zeige_sichtbarkeit(self):
+        if self._ansicht is not None:
+            self._ansicht.szene.zeichne_waende()
+        self._fuelle_baum()
+        self._zeige_auswahl()
+
+    def _messe(self, an: bool):
+        """Schaltet das Messen ein oder aus."""
+        if self._ansicht is not None:
+            self._ansicht.misst = an
+            self._ansicht.szene.beende_messung()
             self._ansicht.aktualisiere()
+        if an:
+            self.statusBar().showMessage("Messen: zwei Punkte im Saal anklicken")
+        else:
+            self.statusBar().clearMessage()
+
+    def _zeige_messung(self, getroffen: bool):
+        if (strecke := self._ansicht.szene.strecke_m) is None:
+            text = "zweiten Punkt anklicken" if getroffen else "dort ist nichts zum Messen"
+        elif getroffen:
+            weiten = (np.linalg.norm(strecke), np.hypot(*strecke[:2]), abs(strecke[2]))
+            weit, waagrecht, hoch = (f"{zahlentext(f'{w:.2f}')} m" for w in weiten)
+            text = f"Abstand {weit}, waagrecht {waagrecht}, Höhenunterschied {hoch}"
+        else:
+            return
+        self.statusBar().showMessage(f"Messen: {text}")
+        self._ansicht.aktualisiere()
 
     def _zeige_kegel(self, band_hz: float | None):
         """Abstrahlkegel des gewaehlten Lautsprechers, ohne Auswahl aller; None schaltet aus."""
