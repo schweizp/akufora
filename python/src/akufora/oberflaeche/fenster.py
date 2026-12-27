@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QScrollArea,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QToolTip,
@@ -49,7 +50,7 @@ from PySide6.QtWidgets import (
 
 from akufora import kern
 from akufora.baender import TERZ_MITTENFREQUENZEN
-from akufora.benutzerdatenbank import Benutzerdatenbank, benutzerordner
+from akufora.benutzerdatenbank import Benutzerdatenbank
 from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
 from akufora.export_daten import _dateinamen
@@ -61,7 +62,7 @@ from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
 from akufora.lautsprecher import Lautsprecher
-from akufora.oberflaeche import ausgabe, ausrichtung, bearbeiten, nachfuehrung
+from akufora.oberflaeche import ausgabe, ausrichtung, bearbeiten, hilfe, nachfuehrung
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
 from akufora.oberflaeche.beispiel import beispielprojekt
 from akufora.oberflaeche.bilder import Bilder
@@ -91,6 +92,7 @@ from akufora.oberflaeche.karte import (
 )
 from akufora.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
 from akufora.oberflaeche.sprachdialog import Sprachangaben
+from akufora.oberflaeche.startseite import Startseite
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from akufora.schnitt import Schnittebene
@@ -131,6 +133,7 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
+WARNFARBE = "#b3261e"
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
@@ -164,9 +167,16 @@ class Fenster(QMainWindow):
         self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, nur im Bild
         self._geprueft: list[tuple[Raum, list[str]]] = []
+        # Art und Name -> Raum, Punkte und wie viele davon ausserhalb liegen
+        self._lage: dict[tuple[str, str], tuple[Raum, np.ndarray, int]] = {}
         # Vor dem Menue: macOS legt damit schon das Fenster an und behielte sonst dessen Groesse
         self.resize(1360, 860)
-        self.setCentralWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
+        self.startseite = Startseite()
+        self.startseite.gewaehlt.connect(self._beginne_mit)
+        self._mitte = QStackedWidget()
+        self._mitte.addWidget(self.startseite)
+        self._mitte.addWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
+        self.setCentralWidget(self._mitte)
         self._baue_menue()
         self._baue_projektbaum()
         self._baue_eigenschaften()
@@ -272,6 +282,16 @@ class Fenster(QMainWindow):
         self.messen.toggled.connect(self._messe)
         self._ansichtsmenue.addAction(self.messen)
         self._ansichtsmenue.addSeparator()
+        self._menue(
+            "&Hilfe",
+            ("&Anleitung (im Browser)", QKeySequence.StandardKey.HelpContents,
+             lambda: _oeffne_adresse(hilfe.ANLEITUNG)),
+            ("&Praxistest und Rückmeldebogen (im Browser)", None,
+             lambda: _oeffne_adresse(hilfe.PRAXISTEST)),
+            None,
+            ("&Fehlerbericht zeigen", None, self._zeige_fehlerbericht),
+            ("&Über Akufora", None, self._zeige_ueber),
+        )  # fmt: skip
 
     def _menue(self, titel: str, *eintraege) -> list[QAction]:
         """Menue aus (Text, Tastenkuerzel, Ziel); None ergibt einen Trennstrich."""
@@ -494,7 +514,19 @@ class Fenster(QMainWindow):
         stand = "" if self.projekt is self.grund else f" – {self.projekt.name}"
         self.setWindowTitle(f"{self.grund.name}{stern}{stand} – {PROGRAMM}")
 
+    def _beginne_mit(self, schritt: str):
+        {
+            "beispiel": self._lade_beispiel, "modell": self._importiere_modell,
+            "saal": self._lege_saal_an, "projekt": self._oeffne,
+        }[schritt]()  # fmt: skip
+
+    def _ist_leer(self) -> bool:
+        p = self.projekt
+        inhalt = (p.quellen, p.gruppen, p.punkte_m, p.publikum, p.schnitte, p.ergebnisse)
+        return p.raum is None and not any(inhalt) and len(self.staende()) == 1
+
     def _zeige_projekt(self):
+        self._mitte.setCurrentIndex(0 if self._ist_leer() else 1)
         if self.auswahl and self.auswahl[1] not in self._namen(self.auswahl[0]):
             self.auswahl = None
         self.zurueck.setEnabled(self.verlauf.kann_zurueck)
@@ -544,6 +576,43 @@ class Fenster(QMainWindow):
         self._geprueft = [*self._geprueft[-7:], (raum, fehler)]
         return fehler
 
+    def _ausserhalb(self, p: Projekt) -> dict[tuple[str, str], str]:
+        """Art und Name von allem, was nicht ganz im Raum liegt, mit einer Beschreibung.
+
+        Leer ohne geschlossene Huelle: Dann steht nicht fest, was innen ist.
+        """
+        if p.raum is None or self._raumfehler(p.raum):
+            return {}
+        punkte = {("quelle", n): [q.position_m] for n, q in p.quellen.items()}
+        for n in p.gruppen:
+            punkte["gruppe", n] = [q.position_m for q in p._elemente(n).values()]
+        punkte |= {("platz", n): [ort] for n, ort in p.punkte_m.items()}
+        punkte |= {("flaeche", n): f.punkte_m for n, f in p.publikum.items()}
+        aussen = {}
+        for (art, name), orte in punkte.items():
+            orte = np.asarray(orte, dtype=float)
+            raum, geprueft, zahl = self._lage.get((art, name), (None, None, 0))
+            if raum is not p.raum or not np.array_equal(geprueft, orte):
+                zahl = bearbeiten.zahl_ausserhalb(p.raum, orte)
+                self._lage[art, name] = p.raum, orte, zahl
+            if zahl:
+                was = {"flaeche": "Plätzen", "gruppe": "Boxen"}.get(art)
+                aussen[art, name] = f"{name} ({zahl} von {len(orte)} {was})" if was else name
+        return aussen
+
+    def _fehlt(self) -> list[str]:
+        """Was dem Projekt zum Rechnen mit dem gewaehlten Verfahren fehlt."""
+        p, fehlt = self.projekt, []
+        if p.raum is None and self.verfahren.currentData() != "direktschall":
+            fehlt.append("ein Raum (Menü Datei)")
+        if not p.quellen and not p.gruppen:
+            fehlt.append("ein Lautsprecher (Menü Einfügen)")
+        elif not p.aktive_quellen():
+            fehlt.append("ein Lautsprecher, der nicht stumm ist (Häkchen links)")
+        if self.ort.count() == 0:
+            fehlt.append("ein Hörplatz oder eine Publikumsfläche (Menü Einfügen)")
+        return fehlt
+
     def _fuelle_orte(self):
         p, vorher = self.projekt, self.ort.currentText()
         self.ort.clear()
@@ -555,7 +624,6 @@ class Fenster(QMainWindow):
             for name in namen:
                 self.ort.addItem(name, {art: name})
         self.ort.setCurrentIndex(max(self.ort.findText(vorher), 0))
-        self.knopf.setEnabled(self.ort.count() > 0 or self.rechnung is not None)
 
     def _fuelle_baum(self):
         p = self.projekt
@@ -578,7 +646,7 @@ class Fenster(QMainWindow):
             eintrag = self._eintrag(zweig, name, "schicht")
             if not schicht.zugewiesen:
                 eintrag.setText(0, f"{name} (nicht zugewiesen)")
-                eintrag.setForeground(0, QColor("#b3261e"))
+                eintrag.setForeground(0, QColor(WARNFARBE))
             if self.sichtbarkeit.get(name) == 0:
                 eintrag.setText(0, f"{eintrag.text(0)} (ausgeblendet)")
         zweig = self._zweig("Lautsprecher")
@@ -594,6 +662,10 @@ class Fenster(QMainWindow):
             zweig = self._zweig(titel)
             for name in namen:
                 self._eintrag(zweig, name, art)
+        for art, name in self._ausserhalb(p):
+            eintrag = self._suche_eintrag(art, name)
+            eintrag.setText(0, f"{name} (außerhalb des Raums)")
+            eintrag.setForeground(0, QColor(WARNFARBE))
         zweig = self._zweig("Ergebnisse")
         for name in p.ergebnisse:
             eintrag = self._eintrag(zweig, name, "ergebnis")
@@ -603,6 +675,11 @@ class Fenster(QMainWindow):
                 self.baum.setCurrentItem(eintrag)
         self.baum.expandAll()
         self.baum.blockSignals(False)
+
+    def _suche_eintrag(self, art: str, name: str) -> QTreeWidgetItem:
+        zweige = (self.baum.topLevelItem(i) for i in range(self.baum.topLevelItemCount()))
+        eintraege = (z.child(i) for z in zweige for i in range(z.childCount()))
+        return next(e for e in eintraege if (e.data(0, GRUPPE), e.data(0, NAME)) == (art, name))
 
     def _zweig(self, titel: str) -> QTreeWidgetItem:
         zweig = QTreeWidgetItem(self.baum, [titel])
@@ -949,9 +1026,13 @@ class Fenster(QMainWindow):
             self.auswahl = (art, name)
 
     def _neue_quelle(self):
-        self._fuege_ein(
-            "quelle", "Lautsprecher", Quelle(bearbeiten.freier_ort(self.projekt.raum, 3.0))
-        )
+        self._fuege_ein("quelle", "Lautsprecher", Quelle(self._freier_ort(3.0)))
+
+    def _freier_ort(self, hoehe_m: float) -> tuple[float, float, float]:
+        """Ort neben allen Lautsprechern und Hoerplaetzen."""
+        p = self.projekt
+        orte = [*(q.position_m for q in p.alle_quellen().values()), *p.punkte_m.values()]
+        return bearbeiten.freier_ort(p.raum, hoehe_m, orte)
 
     def _neues_array(self):
         dialog = Arrayangaben(bearbeiten.boxtypen(), self)
@@ -963,17 +1044,17 @@ class Fenster(QMainWindow):
 
     def _haengeort(self) -> tuple[float, float, float]:
         if self.projekt.raum is None:
-            return 0.0, 0.0, 6.0
+            return self._freier_ort(6.0)
         z = [f.ecken_m[:, 2] for f in self.projekt.raum.flaechen]
         hoehe_m = max(w.max() for w in z) - min(w.min() for w in z)
-        return bearbeiten.freier_ort(self.projekt.raum, round(0.8 * hoehe_m, 1))
+        return self._freier_ort(round(0.8 * hoehe_m, 1))
 
     def _neues_subarray(self):
         dialog = Subangaben(bearbeiten.boxtypen(), self)
         if not dialog.exec():
             return
         box = bearbeiten.mit_typ(Quelle((0, 0, 0)), dialog.typ.currentData())
-        ort, abstand = bearbeiten.freier_ort(self.projekt.raum, 0.5), dialog.abstand.value()
+        ort, abstand = self._freier_ort(0.5), dialog.abstand.value()
         if dialog.anordnung.currentData() == "reihe":
             gruppe = bearbeiten.sub_reihe(box, dialog.anzahl.value(), abstand, ort)
         else:
@@ -998,7 +1079,7 @@ class Fenster(QMainWindow):
         self._setze_objekt(art, name, neu, "filter")
 
     def _neuer_platz(self):
-        ort = bearbeiten.freier_ort(self.projekt.raum, HOEHE_SITZEND_M)
+        ort = self._freier_ort(HOEHE_SITZEND_M)
         self._fuege_ein("platz", "Platz", ort)
 
     def _neue_flaeche(self):
@@ -1624,12 +1705,37 @@ class Fenster(QMainWindow):
         offen = sum(not s.zugewiesen for s in bearbeiten.schichten(self.projekt.raum).values())
         if offen and self.verfahren.currentData() != "direktschall":
             text += f"\n\nAchtung: {offen} Materialien nicht zugewiesen, es gelten Platzhalter."
+        if aussen := self._ausserhalb(self.projekt):
+            text += f"\n\nAchtung, außerhalb des Raums: {_reihe(list(aussen.values()))}."
+        fehlt = self._fehlt()
+        if fehlt:
+            text += "\n\nZum Rechnen fehlt noch:\n" + "\n".join(f"• {was}" for was in fehlt)
         self._erklaerung.setText(text)
         frei = self.rechnung is None
+        self.knopf.setEnabled(not fehlt or not frei)
         self.genauigkeit.setEnabled(frei and self.verfahren.currentData() in MIT_STRAHLEN)
 
     def _rechne_oder_brich_ab(self):
-        self.brich_ab() if self.rechnung is not None else self.rechne()
+        if self.rechnung is not None:
+            self.brich_ab()
+        elif self._auch_ausserhalb():
+            self.rechne()
+
+    def _auch_ausserhalb(self) -> bool:
+        """Fragt nach, wenn etwas ausserhalb des Raums liegt; die Werte dort sind wertlos."""
+        alle = self.alle.isChecked() and len(self.staende()) > 1
+        texte = []
+        for p in self.staende() if alle else [self.projekt]:
+            if aussen := list(self._ausserhalb(p).values()):
+                texte.append((f"In „{p.name}“: " if alle else "") + _reihe(aussen))
+        if not texte:
+            return True
+        frage = (
+            "Das liegt außerhalb des Raums:\n\n" + "\n".join(texte) + "\n\n"
+            "Werte an diesen Plätzen und von diesen Lautsprechern sind nicht brauchbar. "
+            "Trotzdem rechnen?"
+        )
+        return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
 
     def rechne(self):
         """Startet die Rechnung mit den Einstellungen im Fenster."""
@@ -1704,7 +1810,7 @@ class Fenster(QMainWindow):
 
     def _zeige_lauf(self, laeuft: bool):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
-        self.knopf.setEnabled(laeuft or self.ort.count() > 0)
+        self.knopf.setEnabled(True)  # nach dem Lauf entscheidet `_zeige_erklaerung`
         self._balken.setVisible(laeuft)
         for auswahl in (self.verfahren, self.ort, self.genauigkeit, self.alle):
             auswahl.setEnabled(not laeuft)
@@ -1758,6 +1864,21 @@ class Fenster(QMainWindow):
         self.rechnung = None
         self._zeige_lauf(False)
 
+    def _zeige_fehlerbericht(self):
+        pfad = hilfe.fehlerbericht()
+        if pfad.is_file():
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(pfad)))
+            self.statusBar().showMessage(f"Fehlerbericht: {pfad}")
+        else:
+            self.statusBar().showMessage("Bisher gibt es keinen Fehlerbericht", 10_000)
+
+    def _zeige_ueber(self):
+        meldung = QMessageBox(self)
+        meldung.setWindowTitle(f"Über {PROGRAMM}")
+        meldung.setText(hilfe.ueber_text())
+        meldung.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        meldung.exec()
+
     def _melde(self, text: str):
         QMessageBox.warning(self, PROGRAMM, text)
 
@@ -1768,6 +1889,15 @@ def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
     fest["schnitt"] = ergebnis.schnitt
     gerechnet = {**ergebnis.angaben, **fest}
     return all(gerechnet.get(k) == wert for k, wert in angaben.items())
+
+
+def _reihe(texte: list[str], hoechstens: int = 5) -> str:
+    mehr = f" und {len(texte) - hoechstens} weitere" if len(texte) > hoechstens else ""
+    return ", ".join(texte[:hoechstens]) + mehr
+
+
+def _oeffne_adresse(adresse: str):
+    QDesktopServices.openUrl(QUrl(adresse))
 
 
 def _kurz(texte: list[str], hoechstens: int = 8) -> str:
@@ -1813,7 +1943,7 @@ def uebersetze_qt(app: QApplication) -> bool:
 
 def _melde_fehler(art, fehler, verlauf):
     """Unerwartete Fehler: Das installierte Programm hat keine Konsole, also Datei und Meldung."""
-    pfad = benutzerordner() / "fehlerbericht.txt"
+    pfad = hilfe.fehlerbericht()
     text = "".join(traceback.format_exception(art, fehler, verlauf))
     hinweis = f"Einzelheiten stehen in\n{pfad}"
     try:

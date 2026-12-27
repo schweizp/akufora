@@ -30,6 +30,8 @@ from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
     FELDER,
+    PEGELHINWEIS,
+    SUMME_DB,
     boden_unter,
     lies_zahl,
     mittelwert,
@@ -188,11 +190,15 @@ class Eigenschaften(QScrollArea):
         self._form.addRow(importieren)
         pegel = {float(b.pegel_1m_db) if np.ndim(b.pegel_1m_db) == 0 else None for b in alle}
         if len(pegel) == 1 and None not in pegel:
+            je_terz = pegel.pop()
             self._zahl(
-                "pegel", "Pegel in 1 m" if len(alle) == 1 else "Pegel je Box", pegel.pop(),
-                lambda x: bearbeiten.mit_boxen(objekt, lambda b: replace(b, pegel_1m_db=x)),
-                0, 200, stellen=1, schritt=1, einheit="dB",
+                "pegel", "Pegel in 1 m" if len(alle) == 1 else "Pegel je Box", je_terz + SUMME_DB,
+                lambda x: bearbeiten.mit_boxen(
+                    objekt, lambda b: replace(b, pegel_1m_db=x - SUMME_DB)
+                ),
+                0, 200, stellen=1, schritt=1, einheit="dB(A)",
             )  # fmt: skip
+            self.felder["pegel"].setToolTip(PEGELHINWEIS)
 
     def _winkel(self, feld: str, text: str):
         objekt = self._wert

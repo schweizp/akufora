@@ -29,6 +29,7 @@ from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
 from akufora.oberflaeche.eigenschaften import ALLE  # noqa: E402
 from akufora.oberflaeche.filterdialog import FLANKEN, Filterdialog  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
+from akufora.report import _achspegel_dba  # noqa: E402
 
 BOX = Quelle((0, 0, 0), 100.0)
 
@@ -160,7 +161,8 @@ def test_subs_im_fenster(app, f, meldungen, monkeypatch):
     assert not f.projekt.gruppen["Subs 1"].quellen["hinten"].invertiert
     f.eigenschaften.felder["pegel"].setValue(110)
     app.processEvents()
-    assert {q.pegel_1m_db for q in f.projekt.gruppen["Subs 1"].quellen.values()} == {110}
+    pegel = [_achspegel_dba(q) for q in f.projekt.gruppen["Subs 1"].quellen.values()]
+    assert pegel == pytest.approx([110, 110])
     # Ein Name, den schon ein Element traegt, laesst das Projekt unveraendert
     f._fuege_ein("quelle", "Lautsprecher", BOX)
     f._benenne_um("quelle", "Lautsprecher 1", "Subs 1 vorne")

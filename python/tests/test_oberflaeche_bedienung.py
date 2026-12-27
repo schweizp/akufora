@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Hinweise und Hilfen im Fenster: Startseite, was fehlt, was ausserhalb liegt, Pegel, Hilfe."""
+
+import os
+
+import numpy as np
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
+    pytest.importorskip(paket, exc_type=ImportError)
+
+from PySide6.QtGui import QDesktopServices  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
+
+from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
+from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
+from akufora.oberflaeche import bearbeiten, hilfe  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora.oberflaeche.karte import tabelle  # noqa: E402
+
+
+@pytest.fixture
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def f(app):
+    f = Fenster()
+    yield f
+    if f.rechnung:
+        f.brich_ab()
+    f.geaendert = False
+    f.close()
+
+
+def rote(f):
+    zweige = [f.baum.topLevelItem(i) for i in range(f.baum.topLevelItemCount())]
+    texte = [z.child(i).text(0) for z in zweige for i in range(z.childCount())]
+    return [t for t in texte if "außerhalb" in t]
+
+
+def test_startseite_nur_bei_leerem_projekt(f, monkeypatch):
+    assert f._mitte.currentWidget() is f.startseite
+    monkeypatch.setattr(QDialog, "exec", lambda _: 1)
+    f.startseite.knoepfe["saal"].click()
+    assert f.projekt.raum is not None and f._mitte.currentWidget() is not f.startseite
+    f._zurueck()
+    assert f._mitte.currentWidget() is f.startseite
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Discard)
+    f.startseite.knoepfe["beispiel"].click()
+    assert f.projekt.name == "Beispielsaal" and f._mitte.currentWidget() is not f.startseite
+
+
+def test_was_zum_rechnen_fehlt(app, f):
+    def fehlt(*worte):
+        text = f._erklaerung.text()
+        return [w in text for w in ("ein Raum", "ein Lautsprecher", "ein Hörplatz", "stumm")] == [
+            w in worte for w in ("raum", "box", "platz", "stumm")
+        ]
+
+    assert not f.knopf.isEnabled() and fehlt("raum", "box", "platz")
+    f.verfahren.setCurrentIndex(f.verfahren.findData("direktschall"))
+    assert not f.knopf.isEnabled() and fehlt("box", "platz")
+    f._neuer_platz()
+    f._neue_quelle()
+    assert f.knopf.isEnabled() and fehlt()
+    f.projekt.stumm = set(f.projekt.quellen)
+    f._zeige_projekt()
+    assert not f.knopf.isEnabled() and fehlt("box", "stumm")
+    f.projekt.stumm = set()
+    f.verfahren.setCurrentIndex(f.verfahren.findData("energie_zeit_kurve"))
+    assert not f.knopf.isEnabled() and fehlt("raum")
+
+
+def test_neue_objekte_liegen_nebeneinander(f):
+    f._setze_raum(bearbeiten.rechtecksaal(20, 12, 6))
+    for _ in range(4):
+        f._neue_quelle()
+        f._neuer_platz()
+    p = f.projekt
+    orte = np.array([*(q.position_m for q in p.quellen.values()), *p.punkte_m.values()])
+    assert len(orte) == 8 and tuple(orte[0]) == (10, 6, 3) and p.raum.enthaelt(orte).all()
+    weg = np.linalg.norm(orte[:, None, :2] - orte[None, :, :2], axis=2)
+    assert weg[~np.eye(8, dtype=bool)].min() >= 1 - 1e-6
+    # Ohne Raum in einer Reihe; ist alles belegt, bleibt der Ort im Raum
+    assert bearbeiten.freier_ort(None, 2.0, [(0, 0, 1), (0, 1, 1)]) == (0, 2, 2)
+    voll = [(x, y, 0) for x in range(3) for y in range(3)]
+    assert bearbeiten.freier_ort(bearbeiten.rechtecksaal(2, 2, 2), 1.0, voll) == (1, 1, 1)
+
+
+def test_zahl_ausserhalb():
+    raum = bearbeiten.rechtecksaal(20, 12, 6)
+    drin = [(1, 1, 1), (20, 6, 3), (0, 6, 3), (10, 12, 3), (10, 6, 6), (10, 6, 0)]  # auch Wand
+    assert bearbeiten.zahl_ausserhalb(raum, drin) == 0
+    assert bearbeiten.zahl_ausserhalb(raum, [*drin, (20.5, 6, 3), (10, 6, 7), (-1, 6, 3)]) == 3
+
+
+def test_ausserhalb_des_raums(f, monkeypatch):
+    f.setze_projekt(beispielprojekt())
+    assert not rote(f) and "außerhalb" not in f._erklaerung.text()
+    f._setze_raum(bearbeiten.rechtecksaal(20, 12, 6))
+    # Parkett: 14 x 12 Plaetze ab (7,5; 2,5), davon liegen 13 x 10 im Raum
+    assert "Parkett (38 von 168 Plätzen)" in f._erklaerung.text()
+    assert {t.split(" (")[0] for t in rote(f)} == {"Rechts", "Parkett", "Rang"}
+    fragen, gerechnet = [], []
+    antwort = QMessageBox.StandardButton.No
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: fragen.append(a[2]) or antwort)
+    monkeypatch.setattr(f, "rechne", lambda: gerechnet.append(1))
+    f.knopf.click()
+    assert "Rechts" in fragen[0] and "Parkett (38 von 168 Plätzen)" in fragen[0] and not gerechnet
+    antwort = QMessageBox.StandardButton.Yes
+    f.knopf.click()
+    assert gerechnet
+    # Zurueck im Raum gibt es weder Frage noch Markierung
+    f._zurueck()
+    f.knopf.click()
+    assert len(fragen) == 2 and not rote(f)
+
+
+def test_offene_huelle_und_gruppen(f):
+    p = Projekt("x", raum=bearbeiten.rechtecksaal(20, 12, 6))
+    p.gruppen["Subs"] = bearbeiten.sub_reihe(Quelle((0, 0, 0)), 4, 2.0, (2, 1, 0.5))
+    p.publikum["Boden"] = Publikumsflaeche([(5, 1, 0), (15, 1, 0), (15, 11, 0), (5, 11, 0)])
+    f.setze_projekt(p)
+    assert "Subs (1 von 4 Boxen)" in f._erklaerung.text()  # y = 4, 2, 0 (Wand), -2
+    p.raum = type(p.raum)(p.raum.flaechen[1:])
+    f._zeige_projekt()
+    assert not rote(f)
+
+
+def test_pegel_ist_der_summenpegel(app, f):
+    f._neue_quelle()
+    feld = f.eigenschaften.felder["pegel"]
+    assert feld.text() == "105,7 dB(A)"  # 94 dB je Terz
+    feld.setValue(130)
+    app.processEvents()
+    name, q = next(iter(f.projekt.quellen.items()))
+    assert f.eigenschaften.felder["pegel"].value() == 130
+    f.projekt.punkte_m["1 m"] = tuple(np.add(q.position_m, (1, 0, 0)))
+    f.projekt.berechne("d", "direktschall")
+    assert tabelle(f.projekt, "d")[1][0][1] == "130,0" and name in f.projekt.quellen
+
+
+def test_hilfe(f, monkeypatch):
+    adressen = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda u: adressen.append(u.toString()))
+    menue = next(a.menu() for a in f.menuBar().actions() if a.text() == "&Hilfe")
+    eintraege = {a.text().replace("&", ""): a for a in menue.actions() if a.text()}
+    eintraege["Anleitung (im Browser)"].trigger()
+    eintraege["Praxistest und Rückmeldebogen (im Browser)"].trigger()
+    assert adressen == [hilfe.ANLEITUNG, hilfe.PRAXISTEST]
+    eintraege["Fehlerbericht zeigen"].trigger()
+    assert len(adressen) == 2 and "keinen Fehlerbericht" in f.statusBar().currentMessage()
+    benutzerordner().mkdir(parents=True, exist_ok=True)
+    hilfe.fehlerbericht().write_text("x", encoding="utf-8")
+    eintraege["Fehlerbericht zeigen"].trigger()
+    assert adressen[2].endswith("fehlerbericht.txt")
+    texte = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda m: texte.append(m.text()))
+    eintraege["Über Akufora"].trigger()
+    assert __version__ in texte[0] and "Rechenkern" in texte[0]

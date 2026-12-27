@@ -177,7 +177,7 @@ def test_publikum_auf_bodenflaeche(app, f, meldungen, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getItem", lambda *a: (a[3][0], True))
     f._neue_flaeche()
     assert f.auswahl == ("flaeche", "Boden") and len(f.projekt.publikum["Boden"].punkte_m) == 80
-    assert f.ort.currentText() == "Boden" and f.knopf.isEnabled()
+    assert f.ort.currentText() == "Boden" and "ein Lautsprecher" in f._erklaerung.text()
     f.eigenschaften.felder["raster"].setValue(2.0)
     app.processEvents()
     assert len(f.projekt.publikum["Boden"].punkte_m) == 20

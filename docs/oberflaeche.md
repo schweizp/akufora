@@ -9,7 +9,7 @@ akufora                          # oder: akufora saal.akufora
 `.venv/bin/akufora`. Für Windows, macOS und Linux gibt es
 [Installationspakete](installation.md), die kein Python brauchen.
 
-**Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Alle Publikumsflächen* wählen, *Rechnen* drücken und danach
+**Zum Ausprobieren:** auf der Startseite oder unter *Datei* den *Beispielsaal laden*, rechts *Orte: Alle Publikumsflächen* wählen, *Rechnen* drücken und danach
 unter *Karte* die Größe wechseln.
 
 ## Einen eigenen Saal anlegen
@@ -24,6 +24,15 @@ unter *Karte* die Größe wechseln.
    Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren. Zu Arrays siehe unten.
 4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
    Umschalttaste nur nach oben und unten, in Schritten von 10 cm. Der Direktschall folgt dabei laufend, siehe unten.
+
+**Pegel in 1 m** ist bei einfachen Mustern der Summenpegel in dB(A) auf der Achse, 20 Hz bis 10 kHz, ohne Verstärkung und
+EQ. Er verteilt sich gleichmäßig auf alle Terzen: Bei 105,7 dB(A) sind es 94 dB je Terz. Nennt das Datenblatt einen
+unbewerteten Summenpegel, sind bei dieser Verteilung 2,8 dB abzuziehen. Aus Python bleibt `pegel_1m_db` der Pegel je Terz.
+
+**Außerhalb des Raums:** Lautsprecher, Hörplätze und Flächen, die nicht ganz in der geschlossenen Hülle liegen, sind links
+rot markiert, etwa nach dem Wechsel des Raums. *Rechnen* fragt dann nach. Bei offener Hülle entfällt die Prüfung.
+
+**Rechnen ist grau?** Darüber steht, was noch fehlt.
 
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
@@ -133,7 +142,7 @@ rückgängig machen.
    ist er schon gewählt. Sonst über *Datei …* eine SOFA- oder CSV-Datei angeben, ein einfaches Muster nehmen oder
    das Modell mit *nicht importieren* auslassen.
 2. **Maximalpegel:** Gain und EQ in der Datei gelten relativ zum Maximalpegel der Box. Bei einfachen Mustern gehört
-   er in das Feld *Maximalpegel in 1 m*, die Vorgabe von 94 dB ist nur ein Platzhalter. Messdaten bringen ihren
+   er in das Feld *Maximalpegel in 1 m*, in dB(A), die Vorgabe von 105,7 dB(A) ist nur ein Platzhalter. Messdaten bringen ihren
    Pegel mit; er ist nicht immer der Maximalpegel.
 3. **Line-Arrays:** Die Datei nennt nur einen Eintrag je Array. Zahl und Höhe der Elemente im Dialog eintragen, die
    Winkel danach in den Eigenschaften. Steht ein passendes Array schon im Projekt, übernimmt *wie „…“* seinen Aufbau
@@ -274,6 +283,11 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines.
 
+## Hilfe
+
+*Hilfe* öffnet diese Anleitung (F1) und den Praxistest im Browser. *Fehlerbericht zeigen* öffnet die Datei mit
+unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für Rückmeldungen.
+
 ## Was geht
 
 | Bereich | Inhalt |
@@ -312,4 +326,5 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
+| `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
 | `beispiel.py` | Beispielsaal |

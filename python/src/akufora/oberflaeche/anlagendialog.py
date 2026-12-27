@@ -29,6 +29,7 @@ from akufora.texte import zahlentext
 
 AUSLASSEN = "nicht importieren"
 AUS_MESSDATEN = 0.0  # Wert des Pegelfelds, wenn die Messdaten den Pegel bestimmen
+VORGABE_DBA = 94 + bearbeiten.SUMME_DB  # nur ein Platzhalter
 KOEPFE = ["Modell in der Datei", "Anzahl", "Messdaten", "", "Maximalpegel in 1 m", "Elemente",
           "Höhe je Element"]  # fmt: skip
 
@@ -65,7 +66,9 @@ class Anlagenangaben(_Dialog):
             knopf = QPushButton("Datei …")
             knopf.setToolTip("Messdaten aus SOFA oder CSV importieren")
             knopf.clicked.connect(lambda _=False, z=zeile: self._hole_box(z))
-            pegel = zahlenfeld(94, AUS_MESSDATEN, 180, stellen=1, schritt=1, einheit="dB")
+            pegel = zahlenfeld(VORGABE_DBA, AUS_MESSDATEN, 200, stellen=1, schritt=1,
+                               einheit="dB(A)")  # fmt: skip
+            pegel.setToolTip(bearbeiten.PEGELHINWEIS)
             pegel.setSpecialValueText("aus Messdaten")
             felder = (
                 QComboBox(), knopf, pegel, QSpinBox(minimum=1, maximum=64),
@@ -151,7 +154,7 @@ class Anlagenangaben(_Dialog):
         return {
             modell: bearbeiten.xld_vorlage(
                 self._typen[self.typ[z].currentText()],
-                self.pegel[z].value(),
+                self.pegel[z].value() - bearbeiten.SUMME_DB,
                 self.elemente[z].value(),
                 self.hoehe[z].value(),
             )
@@ -166,7 +169,7 @@ class Anlagenangaben(_Dialog):
             typ, einfach = self._typen[text], text in bearbeiten.EINFACH
             fertig = typ is None or isinstance(typ, LineArray)
             if einfach != self.pegel[z].isEnabled() or not einfach:
-                self.pegel[z].setValue(94.0 if einfach else AUS_MESSDATEN)
+                self.pegel[z].setValue(VORGABE_DBA if einfach else AUS_MESSDATEN)
             self.pegel[z].setEnabled(einfach)
             self.elemente[z].setEnabled(not fertig)
             array = not fertig and self.elemente[z].value() > 1

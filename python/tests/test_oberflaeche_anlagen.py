@@ -28,6 +28,7 @@ from akufora import (  # noqa: E402
 )
 from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
 from akufora.oberflaeche.anlagendialog import AUSLASSEN, Anlagenangaben  # noqa: E402
+from akufora.report import _achspegel_dba  # noqa: E402
 
 KOPF = '"FileType","Loudspeakers"\n"Format",4.1\n"LengthUnit","m"\n'
 
@@ -98,11 +99,14 @@ def test_anlage_ins_projekt(f, datei, monkeypatch, tmp_path):
     f.importiere_anlage(datei())
     assert not f.meldungen
     links, rechts = f.projekt.gruppen["Main L"], f.projekt.gruppen["Main R"]
-    assert links.anzahl == 4 and links.hoehe_m == 0.25 and links.element.pegel_1m_db == 130
+    assert links.anzahl == 4 and links.hoehe_m == 0.25
+    # Im Dialog steht der Summenpegel, wie ihn auch der Report nennt
+    assert _achspegel_dba(links.element) == pytest.approx(130)
     assert (links.position_m, rechts.position_m) == ((2, 3, 7), (2, 11, 7))
     assert (links.azimut_grad, links.neigung_grad, links.verstaerkung_db) == (0, -10, -6)
     fill = f.projekt.quellen["Fill"]
-    assert fill.richtcharakteristik is niere and fill.pegel_1m_db == 94
+    assert fill.richtcharakteristik is niere
+    assert fill.pegel_1m_db == pytest.approx(94, abs=0.05)
     assert fill.verzoegerung_s == pytest.approx(0.005)
     assert f.speichere(tmp_path / "a.akufora")
     geladen = lade_projekt(tmp_path / "a.akufora")

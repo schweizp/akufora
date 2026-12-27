@@ -7,8 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.benutzerdatenbank import Benutzerdatenbank
-from akufora.direktschall import Quelle, kugel, niere
+from akufora.direktschall import Quelle, kugel, niere, summenpegel
 from akufora.geometrie import Material, Polygon, Raum, quader
 from akufora.gruppe import Gruppe, LineArray
 from akufora.import_dxf import lade_dxf
@@ -32,6 +33,7 @@ PLATZHALTER = Eintrag(
 OHNE_NAMEN = "ohne Material"  # Flaechen, die im 3D-Programm kein Material haben
 MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
 DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
+ABSTAND_NEU_M = 1.0  # so weit liegen neue Objekte neben den vorhandenen
 BODEN_NAHE_M = 0.05  # so weit darf eine Publikumsflaeche von ihrem Boden abweichen
 MITTEN = slice(13, 19)  # Terzen der Oktaven 500 Hz und 1 kHz
 #: Art eines Objekts -> Feld in `Projekt`
@@ -42,6 +44,14 @@ FELDER = {
 
 
 #: Lautsprecher ohne Messdaten
+#: Summenpegel in dB(A) minus Pegel je Terz, wenn der in allen Terzen gleich ist, rund 11,7 dB.
+#: `Quelle.pegel_1m_db` gilt je Terz, im Fenster steht die Summe wie in Karten und Tabellen.
+SUMME_DB = float(summenpegel(np.zeros(len(TERZ_MITTENFREQUENZEN)), "A"))
+PEGELHINWEIS = (
+    "Summenpegel auf der Achse, 20 Hz bis 10 kHz A-bewertet, ohne Verstärkung und EQ.\n"
+    "Er verteilt sich gleichmäßig auf alle Terzen, je Terz sind es "
+    f"{zahlentext(f'{SUMME_DB:.1f}')} dB weniger."
+)
 EINFACH = {"Kugel (ungerichtet)": kugel, "Niere (einfach)": niere}
 
 
@@ -171,10 +181,20 @@ def neuer_name(stamm: str, vorhanden: Iterable[str]) -> str:
     return f"{stamm} {nr}"
 
 
-def freier_ort(raum: Raum | None, hoehe_m: float) -> tuple[float, float, float]:
-    """Ort nahe der Raummitte, hoehe_m ueber dem tiefsten Punkt, auf 0,1 m gerundet."""
+def freier_ort(raum: Raum | None, hoehe_m: float, belegt=()) -> tuple[float, float, float]:
+    """Ort nahe der Raummitte, hoehe_m ueber dem tiefsten Punkt, auf 0,1 m gerundet.
+
+    belegt: Orte, zu denen er im Grundriss mindestens `ABSTAND_NEU_M` haelt, wenn Platz ist.
+    """
+    belegt = np.reshape(np.array(list(belegt), dtype=float), (-1, 3))[:, :2]
+
+    def frei(orte):
+        weg = np.linalg.norm(orte[:, None, :2] - belegt[None], axis=2)
+        return (weg > ABSTAND_NEU_M - 1e-6).all(axis=1)
+
     if raum is None:
-        return 0.0, 0.0, hoehe_m
+        orte = np.column_stack([np.zeros(200), np.arange(200.0), np.full(200, hoehe_m)])
+        return tuple(orte[np.argmax(frei(orte))].tolist())
     ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
     unten, oben = ecken.min(axis=0), ecken.max(axis=0)
     anteil = np.linspace(0.05, 0.95, 19)
@@ -183,7 +203,22 @@ def freier_ort(raum: Raum | None, hoehe_m: float) -> tuple[float, float, float]:
     abstand = np.linalg.norm(orte[:, :2] - (unten + oben)[:2] / 2, axis=1)
     orte = orte[np.argsort(abstand, kind="stable")]
     innen = raum.enthaelt(orte)
-    return tuple(orte[np.argmax(innen)].tolist())  # ohne Treffer der mittlere
+    # Ohne freien Ort der mittlere im Raum, ohne Ort im Raum der mittlere
+    return tuple(orte[np.argmax(2 * innen + (innen & frei(orte)))].tolist())
+
+
+def zahl_ausserhalb(raum: Raum, punkte_m) -> int:
+    """Wie viele Punkte ausserhalb einer geschlossenen Huelle liegen.
+
+    Was hoechstens 1 cm von einer Flaeche entfernt ist, etwa eine Box in der Wand, zaehlt nicht.
+    """
+    punkte_m = np.asarray(punkte_m, dtype=float)
+    aussen = punkte_m[~raum.enthaelt(punkte_m)]
+    for f in raum.flaechen:
+        if not len(aussen):
+            break
+        aussen = aussen[f.entfernung_m(aussen) > 0.01]
+    return len(aussen)
 
 
 def bodenflaechen(raum: Raum | None) -> list[Polygon]:
@@ -371,7 +406,7 @@ def xld_vorlage(typ, pegel_db: float, anzahl: int, hoehe_m: float) -> Quelle | L
 
     typ: wie bei `mit_typ`, None oder ein Line-Array des Projekts. Von diesem gilt nur der Aufbau:
         Gain, Delay und EQ des ganzen Arrays kommen aus der Datei.
-    pegel_db: Pegel in 1 m, nur fuer Boxen ohne Messdaten.
+    pegel_db: Pegel in 1 m je Terz, nur fuer Boxen ohne Messdaten.
     anzahl: mehr als 1 ergibt ein Line-Array ohne Winkel zwischen den Elementen.
     """
     if typ is None:
