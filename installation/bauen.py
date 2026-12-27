@@ -106,12 +106,15 @@ def pruefe(programm: Path, ordner: Path):
     if sys.platform == "win32":
         umgebung["PATH"] = rf"{os.environ['SystemRoot']}\System32"
     bericht = ordner / "selbsttest.txt"
-    lauf = subprocess.run(
-        [programm, "--selbsttest", bericht], check=False, env=umgebung, timeout=180
-    )
+    try:  # ohne Grafikkarte (CI) dauert er einige Minuten
+        code = subprocess.run(
+            [programm, "--selbsttest", bericht], check=False, env=umgebung, timeout=600
+        ).returncode
+    except subprocess.TimeoutExpired:
+        code = "Zeit abgelaufen"
     print(bericht.read_text(encoding="utf-8") if bericht.exists() else "kein Bericht")
-    if lauf.returncode:
-        raise SystemExit(f"Der Selbsttest ist fehlgeschlagen (Code {lauf.returncode})")
+    if code:
+        raise SystemExit(f"Der Selbsttest ist fehlgeschlagen (Code {code})")
 
 
 def baue_msi(wix: Path, programm: Path, fassung: str, ziel: Path):

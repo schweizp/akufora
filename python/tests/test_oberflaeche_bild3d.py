@@ -2,6 +2,7 @@
 """3D-Ansicht, die in ein Bild zeichnet (Weg fuer macOS)."""
 
 import os
+import sys
 
 import pytest
 
@@ -17,6 +18,10 @@ from akufora.oberflaeche.ansicht3d import Ansicht3D  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 
 
+# Ohne brauchbares OpenGL zeichnet VTK nichts oder stuerzt ab. Auf den Mac-Rechnern der CI geht es.
+OHNE_GRAFIK = {"win32": "CI" in os.environ, "linux": "DISPLAY" not in os.environ}
+
+
 def _dunkle_mitte(bild) -> tuple[float, float]:
     """Schwerpunkt aller Punkte, die nicht Hintergrund sind, als Anteil von Breite und Hoehe."""
     grund, punkte = bild.pixel(0, 0), []
@@ -27,6 +32,7 @@ def _dunkle_mitte(bild) -> tuple[float, float]:
                  enumerate((bild.width(), bild.height())))  # fmt: skip
 
 
+@pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")
 def test_ansicht_ueber_ein_bild_zeigt_dreht_und_folgt_der_groesse():
     app = QApplication.instance() or QApplication([])
     ansicht = Ansicht3D(ueber_bild=True)
