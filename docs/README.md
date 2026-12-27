@@ -3,6 +3,7 @@
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Programm installieren, Paket bauen](installation.md)
 - [Desktop-Oberfläche](oberflaeche.md)
+- [Praxistest für das Technikerteam](praxistest.md)
 - [Rechenkern in C++ bauen](rechenkern.md)
 - [Validierung mit gemessenen Räumen](validierung.md)
 - [Einen Saal für den Vergleich messen](messung.md)
