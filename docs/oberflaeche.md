@@ -6,7 +6,7 @@ akufora                          # oder: akufora saal.akufora
 ```
 
 [Warum `--only-final`?](../README.md#pakete-installieren) Unter Windows und Linux liegt `akufora` in der Umgebung, also `.venv\Scripts\akufora` bzw.
-`.venv/bin/akufora`. Für Windows und Linux gibt es
+`.venv/bin/akufora`. Für Windows, macOS und Linux gibt es
 [Installationspakete](installation.md), die kein Python brauchen.
 
 **Zum Ausprobieren:** *Datei → Beispielsaal laden*, rechts *Orte: Alle Publikumsflächen* wählen, *Rechnen* drücken und danach

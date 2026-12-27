@@ -42,7 +42,21 @@ wieder aus.
 
 ## macOS
 
-Ein Paket gibt es noch nicht, die Installation geht mit [Python](oberflaeche.md).
+Ab macOS 15, je ein Paket für Apple Silicon (M1 und neuer) und Intel. Welcher Prozessor eingebaut ist, steht unter
+*Apfelmenü → Über diesen Mac*.
+
+1. `Akufora-<Fassung>-macOS-….dmg` öffnen und *Akufora* in den Ordner *Applications* (Programme) ziehen.
+2. Akufora dort öffnen. macOS meldet, dass es das Programm nicht überprüfen konnte. Mit *Fertig* schließen.
+3. *Systemeinstellungen → Datenschutz & Sicherheit* öffnen, nach unten blättern und bei Akufora *Dennoch öffnen*
+   wählen. Das ist nur einmal je Fassung nötig.
+
+**Warum die Meldung kommt:** Das Paket ist nicht bei Apple registriert. Nur bei Paketen bestätigen, die direkt aus
+dem Projekt kommen.
+
+- **Importierte Daten** und `fehlerbericht.txt` liegen in `~/Library/Application Support/akufora`.
+- **Entfernen:** Akufora aus dem Ordner Programme in den Papierkorb ziehen.
+- **Selbsttest:** `/Applications/Akufora.app/Contents/MacOS/Akufora --selbsttest bericht.txt`
+- **Älteres macOS:** Die Installation geht mit [Python](oberflaeche.md).
 
 ## Paket bauen
 
@@ -80,6 +94,13 @@ python installation/bauen.py paket/bau
 Das Ergebnis sind `.deb` und `.tar.gz`. Bibliotheken für Grafiktreiber, Schriften und Systemdienste kommen vom
 Zielrechner (`VOM_SYSTEM` in `linux_paket.py`), damit sie zu seinen Treibern passen.
 
+### macOS
+
+Das baut die CI, ein eigener Mac ist nicht nötig: auf GitHub unter *Actions → Paket macOS → Run workflow*. Die
+fertigen Pakete hängen danach am Lauf (*Artifacts*, 90 Tage). Die CI installiert jedes Paket auf einem zweiten
+Rechner, führt den Selbsttest aus und öffnet eine Projektdatei. Von Hand geht es mit denselben Befehlen wie unter
+Linux, vorher `export MACOSX_DEPLOYMENT_TARGET=15.0`.
+
 ### Dateien
 
 | Datei in `installation/` | Aufgabe |
@@ -87,6 +108,7 @@ Zielrechner (`VOM_SYSTEM` in `linux_paket.py`), damit sie zu seinen Treibern pas
 | `bauen.py`, `akufora.spec`, `start.py` | Bauskript, Inhalt und Einstieg des Programms |
 | `windows/akufora.wxs` | Beschreibung des MSI |
 | `anforderungen.txt` | feste Versionen aller Bibliotheken |
+| `mac_paket.py`, `macos/` | `.dmg`, Mindestfassung von macOS, Signatur, Hinweis zum ersten Start |
 | `linux_paket.py`, `linux/` | `.deb` und `.tar.gz`, Startmenü, Dateityp |
 | `lizenzen/`, `lizenzhinweis.txt` | Lizenztexte, die in den Python-Paketen fehlen |
 
