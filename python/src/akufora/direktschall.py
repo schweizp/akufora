@@ -120,7 +120,7 @@ def _anteil(
 
 def _pruefe(quellen: Sequence[Quelle], punkte_m) -> np.ndarray:
     if not quellen:
-        raise ValueError("Mindestens eine Quelle noetig")
+        raise ValueError("Mindestens eine Quelle nötig")
     punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
     if punkte.ndim != 2 or punkte.shape[1] != 3:
         raise ValueError("Empfangspunkte brauchen die Form (P, 3)")
@@ -135,7 +135,7 @@ def schalldruck(
     luft = luft or Luft()
     f = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
     if np.any(f <= 0):
-        raise ValueError("Frequenzen muessen groesser 0 sein")
+        raise ValueError("Frequenzen müssen größer 0 sein")
     summe = np.zeros((len(punkte), len(f)), dtype=complex)
     for quelle in quellen:
         amplitude, zeit = _anteil(quelle, punkte, f, luft)

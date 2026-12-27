@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora import fortschritt
 from akufora.projekt import Ergebnis, Projekt
 from akufora.texte import zahlentext
 
@@ -54,6 +55,7 @@ def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
 
 
 def _fuehre_aus(rohr, aufgabe, werte):
+    fortschritt.empfange(lambda schritt, anteil: rohr.send(("stand", (schritt, anteil))))
     try:
         rohr.send(("fertig", aufgabe(*werte)))
     except MemoryError:
@@ -67,6 +69,7 @@ class _Auftrag:
 
     def __init__(self, name: str, aufgabe, *werte):
         self.name = name
+        self.stand: tuple[str, float | None] = ("", None)  # Schritt und Anteil, laut `abfrage`
         umgebung = multiprocessing.get_context("spawn")  # auf allen Systemen gleich
         self._rohr, anderes = umgebung.Pipe(duplex=False)
         self._prozess = umgebung.Process(
@@ -82,12 +85,15 @@ class _Auftrag:
         """
         lebt = self._prozess.is_alive()  # vor dem Blick ins Rohr, sonst ginge ein Ergebnis verloren
         try:
-            if self._rohr.poll():
-                art, inhalt = self._rohr.recv()
-            elif lebt:
-                return None
-            else:
-                raise EOFError
+            art, inhalt = "stand", self.stand
+            while art == "stand":
+                self.stand = inhalt
+                if self._rohr.poll():
+                    art, inhalt = self._rohr.recv()
+                elif lebt:
+                    return None
+                else:
+                    raise EOFError
         except (EOFError, OSError):
             self._prozess.join(ENDE_S)
             code = self._prozess.exitcode

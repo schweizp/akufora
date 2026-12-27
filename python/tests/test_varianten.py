@@ -135,7 +135,7 @@ def test_differenz_zwischen_varianten(tmp_path, monkeypatch):
 
     feiner = leer.variante("Fein", publikum={"Parkett": Publikumsflaeche(PARKETT, raster_m=0.5)})
     feiner.berechne("Direkt", "direktschall", "Parkett")
-    with pytest.raises(ValueError, match="verschiedene Plaetze"):
+    with pytest.raises(ValueError, match="verschiedene Plätze"):
         feiner.zeichne_differenz("Direkt", leer, tmp_path / "x.png")
     leer.schalte_stumm("M")
     with pytest.raises(ValueError, match="'Leer' ist veraltet"):

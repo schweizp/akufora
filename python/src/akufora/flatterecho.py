@@ -75,7 +75,7 @@ def flatterechos(
     und Umlaeufe ueber mehr als zwei Flaechen. Dauert je verdaechtigem Paar einige Sekunden.
     """
     if fehler := raum.pruefe():
-        raise ValueError("Flatterechos brauchen eine geschlossene Huelle: " + "; ".join(fehler))
+        raise ValueError("Flatterechos brauchen eine geschlossene Hülle: " + "; ".join(fehler))
     luft = luft or Luft()
     c = luft.schallgeschwindigkeit_m_s
     verlust_je_s = luft.daempfung_db_m(np.array(TERZ_MITTENFREQUENZEN)) * c  # dB/s

@@ -114,7 +114,7 @@ def pegel_im_bereich(
 
 def groesse(name: str) -> Groesse:
     if name not in GROESSEN:
-        raise ValueError(f"Groesse '{name}' gibt es nicht: {', '.join(GROESSEN)}")
+        raise ValueError(f"Größe '{name}' gibt es nicht: {', '.join(GROESSEN)}")
     return GROESSEN[name]
 
 
@@ -173,14 +173,14 @@ def kurvenwerte(
     g = groesse(name)
     if name in {"sti", "sprachpegel"}:
         if band_hz is not None:
-            raise ValueError(f"'{name}' gilt fuer alle Oktaven zusammen, ohne band_hz")
+            raise ValueError(f"'{name}' gilt für alle Oktaven zusammen, ohne band_hz")
         if name == "sti":
             return sti_am_platz(kurve, situation, quellen)
         return sprachpegel_dba(kurve, situation or Sprachsituation(), quellen)
     if name == "g":
         if len(quellen) != 1:
             raise ValueError(
-                "Das Staerkemass G gilt fuer eine einzelne Quelle: mit solo() eine waehlen und "
+                "Das Stärkemaß G gilt für eine einzelne Quelle: mit solo() eine wählen und "
                 "neu berechnen"
             )
         return _staerke(kurve, quellen[0], band_hz)

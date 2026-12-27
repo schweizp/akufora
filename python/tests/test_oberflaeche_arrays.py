@@ -119,7 +119,7 @@ def test_array_im_fenster(app, f, meldungen, monkeypatch, tmp_path):
     feld.setModified(True)
     feld.editingFinished.emit()
     app.processEvents()
-    assert "laesst das Flugwerk" in meldungen[0]
+    assert "lässt das Flugwerk" in meldungen[0]
     assert f.projekt.gruppen["Line-Array 1"].erlaubte_splay_grad is None
     typ = f.eigenschaften.felder["typ"]
     typ.setCurrentIndex(typ.findText("Kugel (ungerichtet)"))

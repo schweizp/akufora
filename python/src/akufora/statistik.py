@@ -25,7 +25,7 @@ def nachhallzeit_sabine(volumen_m3: float, flaechen_m2, alpha) -> float:
     """Nachhallzeit nach Sabine in s (ohne Luftdaempfung)."""
     a = absorptionsflaeche(flaechen_m2, alpha)
     if a <= 0:
-        raise ValueError("Absorptionsflaeche muss groesser 0 sein")
+        raise ValueError("Absorptionsfläche muss größer 0 sein")
     return SABINE_KONSTANTE * volumen_m3 / a
 
 

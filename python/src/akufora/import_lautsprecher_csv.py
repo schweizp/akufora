@@ -78,7 +78,7 @@ def lade_lautsprecher_csv(pfad: str | Path) -> Lautsprecher:
     if np.max(np.ptp(pegel[auf_achse], axis=0)) > ABWEICHUNG_DB:
         warnings.warn(
             f"Messungen auf Achse weichen um mehr als {ABWEICHUNG_DB:g} dB voneinander ab: Wurde "
-            "zwischen den Runden der Pegel oder der Aufbau veraendert?",
+            "zwischen den Runden der Pegel oder der Aufbau verändert?",
             stacklevel=2,
         )
     achse = pegel[auf_achse].mean(axis=0)
@@ -161,7 +161,7 @@ def _lies(pfad):
             winkel.append([zahlen[0], zahlen[1]])
             werte.append(pegel + [zahlen[s] for s in phasen.values()])
     if not werte:
-        raise ValueError("Tabelle fehlt: Kopfzeile mit azimut;elevation und Messwerte noetig")
+        raise ValueError("Tabelle fehlt: Kopfzeile mit azimut;elevation und Messwerte nötig")
     werte, anzahl = np.array(werte), len(spalten)
     phase = np.exp(1j * np.radians(werte[:, anzahl:])) if phasen else np.ones((len(werte), anzahl))
     return angaben, np.array(winkel), werte[:, :anzahl], phase, pegel_1m, list(spalten)
@@ -180,9 +180,9 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
                 float(z.replace(",", ".")) for z in zeile
             )
         except ValueError:
-            raise ValueError(f"Zeile {nr}: fuenf Zahlen erwartet") from None
+            raise ValueError(f"Zeile {nr}: fünf Zahlen erwartet") from None
         if not np.all(np.isfinite([meridian, parallele, frequenz, pegel, phase])):
-            raise ValueError(f"Zeile {nr}: fuenf Zahlen erwartet")
+            raise ValueError(f"Zeile {nr}: fünf Zahlen erwartet")
         if not (0 <= meridian < 360 and 0 <= parallele <= 180):
             raise ValueError(f"Zeile {nr}: Meridian 0 bis unter 360, Parallele 0 bis 180 Grad")
         baender = messungen.setdefault((meridian, parallele), {})
@@ -194,9 +194,9 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
             baender[band] = (pegel, phase)
     baender = sorted(set().union(*messungen.values()))
     if not baender:
-        raise ValueError("Tabelle fehlt: keine Werte fuer Terzen von 20 Hz bis 10 kHz")
+        raise ValueError("Tabelle fehlt: keine Werte für Terzen von 20 Hz bis 10 kHz")
     if any(len(m) != len(baender) for m in messungen.values()):
-        raise ValueError("Export unvollstaendig: Nicht jede Richtung hat alle Frequenzen")
+        raise ValueError("Export unvollständig: Nicht jede Richtung hat alle Frequenzen")
 
     # Luecken wuerden sonst unbemerkt interpoliert, etwa nach einem abgebrochenen Export
     meridiane = np.unique([m for m, _ in messungen])
@@ -207,7 +207,7 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
     ringe = [p for p in parallelen if 0 < p < 180]
     if schritt > SCHRITT_GRAD or any((m, p) not in messungen for m in meridiane for p in ringe):
         raise ValueError(
-            "Export unvollstaendig: Noetig ist die volle Kugel in Schritten bis "
+            "Export unvollständig: Nötig ist die volle Kugel in Schritten bis "
             f"{SCHRITT_GRAD:g} Grad"
         )
 
@@ -222,7 +222,7 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
 def _spalten(kopf: list[str]) -> tuple[dict[int, int], dict[int, int]]:
     """Bandnummer -> Spalte, aufsteigend, fuer Pegel und Phase."""
     if len(kopf) < 2 or kopf[1] != "elevation":
-        raise ValueError("Die zweite Spalte muss elevation heissen")
+        raise ValueError("Die zweite Spalte muss elevation heißen")
     pegel, phase = {}, {}
     for s, name in enumerate(kopf[2:], start=2):
         if not name:
@@ -238,7 +238,7 @@ def _spalten(kopf: list[str]) -> tuple[dict[int, int], dict[int, int]]:
     if not pegel:
         raise ValueError("Keine Spalte mit Pegeln")
     if phase and phase.keys() != pegel.keys():
-        raise ValueError("Phase muss fuer alle Frequenzen angegeben sein oder fuer keine")
+        raise ValueError("Phase muss für alle Frequenzen angegeben sein oder für keine")
     return dict(sorted(pegel.items())), dict(sorted(phase.items()))
 
 
@@ -268,11 +268,11 @@ def _aus_schnitten(richtung: np.ndarray, pegel: np.ndarray, phase: np.ndarray) -
         ]
         if haelften[0] is None and haelften[1] is None:
             raise ValueError(
-                f"Die {name} Runde fehlt oder reicht nicht von 0 bis 180 Grad. Noetig ist die "
+                f"Die {name} Runde fehlt oder reicht nicht von 0 bis 180 Grad. Nötig ist die "
                 "volle Kugel oder je eine Runde horizontal und vertikal"
             )
         if haelften[0] is None or haelften[1] is None:
-            warnings.warn(f"Nur eine Haelfte der {name}n Runde gemessen, gespiegelt", stacklevel=3)
+            warnings.warn(f"Nur eine Hälfte der {name}n Runde gemessen, gespiegelt", stacklevel=3)
             haelften = [h or haelften[0] or haelften[1] for h in haelften]
         for vorne, (winkel, werte, faktoren) in zip((seite >= 0, seite < 0), haelften, strict=True):
             lage = np.interp(ziel, winkel, np.arange(len(winkel)))

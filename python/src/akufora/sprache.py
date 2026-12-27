@@ -59,7 +59,7 @@ class Sprachsituation:
         if self.stoerpegel_db is not None:
             werte = tuple(float(w) for w in self.stoerpegel_db)
             if len(werte) != len(OKTAVEN_HZ) or not np.all(np.isfinite(werte)):
-                raise ValueError("Stoerpegel braucht 7 Oktavwerte von 125 Hz bis 8 kHz")
+                raise ValueError("Störpegel braucht 7 Oktavwerte von 125 Hz bis 8 kHz")
             object.__setattr__(self, "stoerpegel_db", werte)
         if self.sprachpegel_1m_dba is not None and not np.isfinite(self.sprachpegel_1m_dba):
             raise ValueError("Sprachpegel muss eine Zahl sein")
@@ -142,7 +142,7 @@ def sti(
         sprache = 10 * np.log10(_oktavenergie(kurve).sum(axis=1) / P_BEZUG_PA**2)
     stoer = np.full(7, -np.inf) if stoerpegel_db is None else np.asarray(stoerpegel_db, float)
     if stoer.shape not in ((7,), sprache.shape):
-        raise ValueError("Stoerpegel braucht 7 Oktavwerte, optional je Punkt")
+        raise ValueError("Störpegel braucht 7 Oktavwerte, optional je Punkt")
     return sti_aus_modulation(modulationsuebertragung(kurve), sprache, stoer, gehoer)
 
 

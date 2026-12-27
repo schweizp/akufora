@@ -133,12 +133,12 @@ def _lies(pfad: Path) -> tuple[np.ndarray, list[list[int]], list[str], list[str]
             elif befehl in ("g", "o"):
                 name = rest
         except ValueError:
-            raise ValueError(f"{pfad.name}, Zeile {nummer} ist ungueltig: {zeile[:60]}") from None
+            raise ValueError(f"{pfad.name}, Zeile {nummer} ist ungültig: {zeile[:60]}") from None
     if not flaechen:
-        raise ValueError(f"{pfad.name} enthaelt keine Flaechen")
+        raise ValueError(f"{pfad.name} enthält keine Flächen")
     feld = np.array(punkte)
     if not np.all(np.isfinite(feld)):
-        raise ValueError(f"{pfad.name} enthaelt ungueltige Koordinaten")
+        raise ValueError(f"{pfad.name} enthält ungültige Koordinaten")
     return feld, flaechen, stoffe, namen
 
 
@@ -160,7 +160,7 @@ def _ebene_teile(folge: list[int], punkte: np.ndarray) -> list[list[int]]:
     if len(folge) == 4:
         a, b, c, d = folge
         return [[a, b, c], [a, c, d]]
-    raise ValueError("Unebene Flaeche mit mehr als 4 Ecken, bitte trianguliert exportieren")
+    raise ValueError("Unebene Fläche mit mehr als 4 Ecken, bitte trianguliert exportieren")
 
 
 def _teile_kanten(
@@ -397,4 +397,4 @@ def _naht(umriss, ringe, eben, von, bis) -> tuple[int, int, int]:
         )
         if not kreuzt.any():
             return ziele[k][0], int(i), ziele[k][1]
-    raise ValueError("Flaeche mit Loch laesst sich nicht zusammenfassen")
+    raise ValueError("Fläche mit Loch lässt sich nicht zusammenfassen")

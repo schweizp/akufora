@@ -122,7 +122,7 @@ def _oeffne(pfad: Path):
         import ifcopenshell.geom  # noqa: F401
     except ImportError as fehler:
         raise ImportError(
-            "Fuer IFC-Dateien fehlt IfcOpenShell: pip install akufora[ifc]"
+            "Für IFC-Dateien fehlt IfcOpenShell: pip install akufora[ifc]"
         ) from fehler
     if not pfad.is_file():
         raise FileNotFoundError(pfad)
@@ -173,8 +173,8 @@ def _raeume(datei) -> list[tuple[IfcRaum, _Bauteil]]:
 def _waehle(alle, name: str | None, pfad: Path) -> tuple[IfcRaum, _Bauteil]:
     if not alle:
         raise ValueError(
-            f"{pfad.name} enthaelt keine Raeume (IfcSpace). Im Architekturprogramm Raeume anlegen "
-            "und beim Export einschliessen"
+            f"{pfad.name} enthält keine Räume (IfcSpace). Im Architekturprogramm Räume anlegen "
+            "und beim Export einschließen"
         )
     treffer = alle
     if name is not None:
@@ -185,7 +185,7 @@ def _waehle(alle, name: str | None, pfad: Path) -> tuple[IfcRaum, _Bauteil]:
     if len(treffer) == 1:
         return treffer[0]
     if treffer:
-        grund = "Bitte einen Raum waehlen (bei gleichen Namen mit der Kennung)"
+        grund = "Bitte einen Raum wählen (bei gleichen Namen mit der Kennung)"
     else:
         grund, treffer = f"Raum '{name}' gibt es nicht", alle
     liste = ", ".join(f"'{r.name}' ({r.kennung}, {r.volumen_m3:.0f} m3)" for r, _ in treffer[:10])
@@ -198,7 +198,7 @@ def _lies(pfad: Path, name, tiefe_m: float, einbauten):
     from ifcopenshell.util.unit import calculate_unit_scale
 
     if not tiefe_m > 0:
-        raise ValueError("tiefe_m muss groesser 0 sein")
+        raise ValueError("tiefe_m muss größer 0 sein")
     datei = _oeffne(pfad)
     alle = _raeume(datei)
     auswahl = [name] if name is None or isinstance(name, str) else list(name)
@@ -246,7 +246,7 @@ def _koerper(ecken_m: np.ndarray, dreiecke: np.ndarray):
         from manifold3d import Manifold, ManifoldError, Mesh64
     except ImportError as fehler:
         raise ImportError(
-            "Um Raeume zu verbinden oder Bauteile im Raum zu uebernehmen, fehlt manifold3d: "
+            "Um Räume zu verbinden oder Bauteile im Raum zu übernehmen, fehlt manifold3d: "
             "pip install akufora[ifc]. Ohne Bauteile im Raum: einbauten=False"
         ) from fehler
     nummern = gleiche_punkte(ecken_m, 1e-5)[dreiecke]
@@ -279,7 +279,7 @@ def _verbinde(datei, raeume: list[tuple[IfcRaum, _Bauteil]]) -> _Bauteil:
         k = _koerper(form.ecken_m - null, form.dreiecke)
         if k is None:
             raise ValueError(
-                f"Raum '{r.name}' ist nicht geschlossen und laesst sich nicht verbinden"
+                f"Raum '{r.name}' ist nicht geschlossen und lässt sich nicht verbinden"
             )
         koerper.append(k)
     offen = [o for o in datei.by_type("IfcOpeningElement") if not o.HasFillings]
@@ -308,7 +308,7 @@ def _verbinde(datei, raeume: list[tuple[IfcRaum, _Bauteil]]) -> _Bauteil:
             for insel in inseln
         ]  # fmt: skip
         raise ValueError(
-            "Zwischen diesen Raeumen gibt es keine offene Verbindung: " + "; ".join(gruppen)
+            "Zwischen diesen Räumen gibt es keine offene Verbindung: " + "; ".join(gruppen)
         )
     return _netz(ganz, null, raeume[0][1].element)
 
@@ -334,7 +334,7 @@ def _baue_ein(raum: _Bauteil, teile: list[_Bauteil], einbauten):
         return raum, rest, []
     luft = _koerper(raum.ecken_m - null, raum.dreiecke)
     if luft is None:
-        return raum, rest, ["Raumkoerper nicht geschlossen, Bauteile im Raum nicht uebernommen"]
+        return raum, rest, ["Raumkörper nicht geschlossen, Bauteile im Raum nicht übernommen"]
     abzug, offen = None, Counter()
     for t in innen + ragt:
         k = _koerper(t.ecken_m - null, t.dreiecke)
@@ -353,19 +353,19 @@ def _baue_ein(raum: _Bauteil, teile: list[_Bauteil], einbauten):
     hinweise = []
     if offen:
         hinweise.append(
-            "Bauteile im Raum nicht uebernommen, weil ihr Koerper nicht geschlossen ist: "
+            "Bauteile im Raum nicht übernommen, weil ihr Körper nicht geschlossen ist: "
             + ", ".join(f"{n} x {k}" for k, n in sorted(offen.items()))
         )
     if abzug is None:
         return raum, rest, hinweise
     inseln = sorted((luft - abzug).decompose(), key=lambda k: -k.volume())
     if not inseln:
-        raise ValueError("Die Bauteile fuellen den Raum ganz aus")
+        raise ValueError("Die Bauteile füllen den Raum ganz aus")
     verloren = sum(k.volume() for k in inseln[1:])
     if verloren > 0.01 * inseln[0].volume():
         hinweise.append(
-            f"Bauteile trennen {verloren:.1f} m3 vom Raum ab, etwa ueber einer Zwischendecke; "
-            "gerechnet wird nur mit dem groessten Teil"
+            f"Bauteile trennen {verloren:.1f} m3 vom Raum ab, etwa über einer Zwischendecke; "
+            "gerechnet wird nur mit dem größten Teil"
         )
     return _netz(inseln[0], null, raum.element), rest, hinweise
 

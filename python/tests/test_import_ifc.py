@@ -250,7 +250,7 @@ def test_raumwahl_und_fehler(tmp_path):
     datei = b.speichere(tmp_path / "s.ifc")
     raeume = ifc_raeume(datei)
     assert [r.name for r in raeume] == ["1 Saal", "2 Foyer"]
-    with pytest.raises(ValueError, match="Bitte einen Raum waehlen.*'1 Saal'.*'2 Foyer'"):
+    with pytest.raises(ValueError, match="Bitte einen Raum wählen.*'1 Saal'.*'2 Foyer'"):
         lade_ifc(datei, STOFFE)
     for name in ("2", "Foyer", "2 Foyer", raeume[1].kennung):
         assert lade_ifc(datei, STOFFE, name).volumen_m3 == pytest.approx(60)
@@ -258,7 +258,7 @@ def test_raumwahl_und_fehler(tmp_path):
         lade_ifc(datei, STOFFE, "Buehne")
     with pytest.raises(ValueError, match="ohne Zuordnung: '', 'Parkett', 'Putz'"):
         lade_ifc(datei, {}, "Saal")
-    with pytest.raises(ValueError, match="keine Raeume"):
+    with pytest.raises(ValueError, match="keine Räume"):
         ifc_materialien(Bau().speichere(tmp_path / "leer.ifc"))
     with pytest.raises(FileNotFoundError):
         ifc_raeume(tmp_path / "fehlt.ifc")

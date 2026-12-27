@@ -194,7 +194,7 @@ def test_projektdatei(tmp_path):
             return np.ones(np.shape(f))
 
     projekt.quellen["Q"] = replace(projekt.quellen["Q"], filter=Eigener())
-    with pytest.raises(ValueError, match="laesst sich nicht speichern"):
+    with pytest.raises(ValueError, match="lässt sich nicht speichern"):
         projekt.speichere(tmp_path / "p.akufora")
 
 

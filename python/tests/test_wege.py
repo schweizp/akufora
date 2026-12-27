@@ -70,7 +70,7 @@ def test_auswahl(projekt):
 
 
 def test_fehler(projekt):
-    with pytest.raises(ValueError, match="Hoerplatz 'X'"):
+    with pytest.raises(ValueError, match="Hörplatz 'X'"):
         projekt.reflexionswege("X")
     with pytest.raises(ValueError, match="Quellen gibt es nicht"):
         projekt.reflexionswege("Mitte", quellen="X")

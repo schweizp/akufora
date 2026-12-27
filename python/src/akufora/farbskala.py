@@ -87,7 +87,7 @@ class Farbskala:
 
     def __post_init__(self):
         if not self.name.strip() or self.name.casefold() in VORDEFINIERT:
-            raise ValueError(f"Name '{self.name}' fehlt oder gehoert zu einer vordefinierten Skala")
+            raise ValueError(f"Name '{self.name}' fehlt oder gehört zu einer vordefinierten Skala")
         farben = tuple(_farbe(f) for f in self.farben)
         if len(farben) < (1 if self.stufig else 2):
             raise ValueError(f"Farbskala '{self.name}' hat zu wenige Farben")
@@ -102,7 +102,7 @@ class Farbskala:
                     f"{len(farben) + self.stufig} Werte"
                 )
             if not np.all(np.isfinite(werte)) or np.any(np.diff(werte) <= 0):
-                raise ValueError(f"Farbskala '{self.name}': Werte muessen aufsteigen")
+                raise ValueError(f"Farbskala '{self.name}': Werte müssen aufsteigen")
             object.__setattr__(self, "werte", werte)
         object.__setattr__(self, "farben", farben)
 
@@ -114,7 +114,7 @@ def differenzskala(differenz, stufe: float = 1.0) -> Farbskala:
     dieselbe Farbe.
     """
     if not 0 < stufe < np.inf:
-        raise ValueError("Stufe muss groesser 0 sein")
+        raise ValueError("Stufe muss größer 0 sein")
     differenz = np.abs(np.asarray(differenz, dtype=float))
     groesste = np.max(differenz, where=np.isfinite(differenz), initial=0.0)
     n = int(np.clip(np.ceil(groesste / stufe - 0.5 - 1e-9), 1, len(_MEHR)))
@@ -140,7 +140,7 @@ def speichere_farbskalen(skalen: Mapping[str, Farbskala], pfad: str | Path):
 def lade_farbskalen(pfad: str | Path) -> dict[str, Farbskala]:
     daten = json.loads(Path(pfad).read_text(encoding="utf-8"))
     if not isinstance(daten, dict) or daten.get("format") not in _FORMATE:
-        raise ValueError(f"{pfad} enthaelt keine Farbskalen")
+        raise ValueError(f"{pfad} enthält keine Farbskalen")
     if daten["version"] > VERSION:
         raise ValueError(f"Format {daten['version']} ist neuer als dieses Programm ({VERSION})")
     return {s["name"]: Farbskala(**s) for s in daten["farbskalen"]}

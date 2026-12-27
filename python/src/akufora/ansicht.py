@@ -186,7 +186,7 @@ def zeichne_ansicht(
     quellen, plaetze_m = quellen or {}, plaetze_m or {}
     bekannt = {n for f in raum.flaechen for n in (f.name, f.material.name)}
     if fehlt := [n for n in ohne if n not in bekannt]:
-        raise ValueError(f"Weder Flaeche noch Material im Raum: {', '.join(fehlt)}")
+        raise ValueError(f"Weder Fläche noch Material im Raum: {', '.join(fehlt)}")
     sichtbare = [f for f in raum.flaechen if not {f.name, f.material.name} & set(ohne)]
     ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
     groesse_m = np.ptp(ecken, axis=0).max()
@@ -299,12 +299,12 @@ def _faerbe(flaechen, farben: dict) -> tuple[Einfaerbung | None, list[np.ndarray
 
 def _kamera(ansicht, auge_m, blickziel_m) -> _Kamera:
     if (auge_m is None) != (blickziel_m is None):
-        raise ValueError("auge_m und blickziel_m gehoeren zusammen")
+        raise ValueError("auge_m und blickziel_m gehören zusammen")
     if auge_m is not None:
         auge = np.asarray(auge_m, dtype=float)
         blick = np.asarray(blickziel_m, dtype=float) - auge
         if np.linalg.norm(blick) < 1e-6:
-            raise ValueError("auge_m und blickziel_m muessen verschieden sein")
+            raise ValueError("auge_m und blickziel_m müssen verschieden sein")
         rechts = np.cross(blick, [0.0, 0.0, 1.0])
         if np.linalg.norm(rechts) < 1e-6 * np.linalg.norm(blick):
             rechts = np.array([1.0, 0.0, 0.0])
@@ -315,7 +315,7 @@ def _kamera(ansicht, auge_m, blickziel_m) -> _Kamera:
         ansicht = ANSICHTEN[ansicht]
     azimut, hoehe = np.radians(ansicht)
     if abs(hoehe) > np.pi / 2 + 1e-9:
-        raise ValueError("Hoehenwinkel muss zwischen -90 und 90 Grad liegen")
+        raise ValueError("Höhenwinkel muss zwischen -90 und 90 Grad liegen")
     zur_kamera = [np.cos(hoehe) * np.cos(azimut), np.cos(hoehe) * np.sin(azimut), np.sin(hoehe)]
     return _Kamera(-np.array(zur_kamera), np.array([-np.sin(azimut), np.cos(azimut), 0.0]))
 

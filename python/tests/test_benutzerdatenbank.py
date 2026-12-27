@@ -120,7 +120,7 @@ def test_lautsprecherdatei(tmp_path):
 
     with h5py.File(pfad, "a") as datei:
         datei["betrag"][3, 4, 5] = np.nan
-    with pytest.raises(ValueError, match="ungueltige Zahlen"):
+    with pytest.raises(ValueError, match="ungültige Zahlen"):
         lade_lautsprecher(pfad)
     with h5py.File(pfad, "a") as datei:
         del datei["betrag"]

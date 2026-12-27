@@ -46,11 +46,11 @@ def exportiere_sofa(
         raise ValueError("SOFA-Dateien brauchen die Endung .sofa")
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
     if not isinstance(e.daten, Impulsantwort):
-        raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+        raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
     try:
         import sofar
     except ImportError as fehler:
-        raise ImportError("Fuer SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
+        raise ImportError("Für SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
 
     sofa = sofar.Sofa("SingleRoomSRIR")
     sofa.GLOBAL_Title = f"{projekt.name}: {ergebnis}"

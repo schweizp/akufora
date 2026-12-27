@@ -167,7 +167,7 @@ def test_ungueltige_zeilen(tmp_path, zeile):
 
 def test_datei_ohne_flaechen(tmp_path):
     (tmp_path / "leer.obj").write_text("v 0 0 0\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="keine Flaechen"):
+    with pytest.raises(ValueError, match="keine Flächen"):
         lade_obj(tmp_path / "leer.obj", {})
 
 

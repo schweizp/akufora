@@ -148,7 +148,7 @@ def lade_lautsprecher(pfad: str | Path | BinaryIO) -> Lautsprecher:
                 raise ValueError(f"{pfad}: Datensatz {name} fehlt oder hat die falsche Form")
         pegel, betrag, phase = (datei[n][()] for n in ("pegel_1m_db", "betrag", "phase_rad"))
     if not all(np.all(np.isfinite(feld)) for feld in (pegel, betrag, phase)):
-        raise ValueError(f"{pfad}: Messdaten enthalten ungueltige Zahlen")
+        raise ValueError(f"{pfad}: Messdaten enthalten ungültige Zahlen")
     ballon = Ballon(betrag * np.exp(1j * phase))
     return Lautsprecher(pegel_1m_db=pegel, richtcharakteristik=ballon, **angaben)
 
@@ -179,7 +179,7 @@ def raster(richtung: np.ndarray, werte: np.ndarray) -> np.ndarray:
     np.add.at(phase, gruppe, einheitlich(werte))
     betrag, phase = betrag.real / anzahl, einheitlich(phase)
 
-    fehlt = "Messrichtungen umschliessen den Lautsprecher nicht, eine volle Kugel ist noetig"
+    fehlt = "Messrichtungen umschließen den Lautsprecher nicht, eine volle Kugel ist nötig"
     try:
         huelle = ConvexHull(richtung)
     except QhullError as fehler:
@@ -189,7 +189,7 @@ def raster(richtung: np.ndarray, werte: np.ndarray) -> np.ndarray:
         raise ValueError(fehlt)
     luecke = 2 * np.degrees(np.arccos(np.clip(tiefe.min(), 0, 1)))
     if luecke > LUECKE_GRAD:
-        warnings.warn(f"Messrichtungen haben Luecken bis {luecke:.0f} Grad", stacklevel=3)
+        warnings.warn(f"Messrichtungen haben Lücken bis {luecke:.0f} Grad", stacklevel=3)
 
     ziel = rasterrichtungen()
     # Richtung als Mischung der drei Ecken: nur im getroffenen Dreieck sind alle Anteile positiv.

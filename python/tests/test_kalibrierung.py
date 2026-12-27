@@ -97,7 +97,7 @@ def test_simulation_findet_den_absorptionsgrad(baender, streu):
 
 def test_falsche_angaben():
     raum, soll = saal(0.1), np.ones(28)
-    with pytest.raises(ValueError, match="heisst: Teppich"):
+    with pytest.raises(ValueError, match="heißt: Teppich"):
         kalibriere([(raum, soll)], QUELLEN, PUNKTE, anpassen=["Teppich"], rechne=eyring)
     with pytest.raises(ValueError, match="28"):
         kalibriere([(raum, [1.0, 2.0])], QUELLEN, PUNKTE, rechne=eyring)

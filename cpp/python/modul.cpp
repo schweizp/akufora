@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Python-Anbindung des Kerns als Modul akufora._kern. Punkte sind Felder der Form (N, 3).
 #include <pybind11/complex.h>
+#include <pybind11/functional.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <functional>
 #include <optional>
+#include <utility>
 
 #include "akufora/beugung.hpp"
 #include "akufora/beugungsformel.hpp"
@@ -414,7 +417,8 @@ PYBIND11_MODULE(_kern, m) {
                const Nummern& baender, const Punkte& punkte_m, Ziel kurve,
                std::optional<Ziel> seitlich, const std::optional<Punkte>& querachse,
                const Arten& pendel, double radius, double c, double start, double aufloesung,
-               int spiegelordnung, int pendel_ab_ordnung, std::uint64_t startwert, int threads) {
+               int spiegelordnung, int pendel_ab_ordnung, std::uint64_t startwert, int threads,
+               std::function<void(std::int64_t)> fortschritt) {
                 if (kurve.ndim() != 3 || kurve.shape(0) != punkte_m.shape(0)) {
                     throw py::value_error("kurve braucht die Form (Punkte, Schritte, Baender)");
                 }
@@ -442,6 +446,7 @@ PYBIND11_MODULE(_kern, m) {
                 a.pendel_ab_ordnung = pendel_ab_ordnung;
                 a.startwert = startwert;
                 a.threads = threads;
+                a.fortschritt = std::move(fortschritt);
                 akufora::Kurven k;
                 k.energie = ziel(kurve);
                 if (seitlich) {
@@ -459,5 +464,6 @@ PYBIND11_MODULE(_kern, m) {
             py::arg("kurve").noconvert(), py::arg("seitlich").noconvert(), py::arg("querachse"),
             py::arg("pendel"), py::arg("radius_m"), py::arg("schallgeschwindigkeit_m_s"),
             py::arg("start_s"), py::arg("aufloesung_s"), py::arg("spiegelordnung"),
-            py::arg("pendel_ab_ordnung"), py::arg("startwert"), py::arg("threads"));
+            py::arg("pendel_ab_ordnung"), py::arg("startwert"), py::arg("threads"),
+            py::arg("fortschritt") = py::none());
 }

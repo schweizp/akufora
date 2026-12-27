@@ -44,20 +44,20 @@ class Darstellung:
     def __post_init__(self):
         for stufe in (self.stufe, self.differenzstufe):
             if stufe is not None and not 0 < stufe < np.inf:
-                raise ValueError("Stufe muss groesser 0 sein")
+                raise ValueError("Stufe muss größer 0 sein")
         if self.stufenzahl is not None and not 2 <= self.stufenzahl <= MAX_FESTE_STUFEN:
             raise ValueError(f"Es gehen 2 bis {MAX_FESTE_STUFEN} Farbstufen")
         if (self.von is None) != (self.bis is None):
             raise ValueError("Feste Grenzen brauchen ein unteres und ein oberes Ende")
         if self.von is not None and not -np.inf < self.von < self.bis < np.inf:
-            raise ValueError("Das obere Ende der Skala muss ueber dem unteren liegen")
+            raise ValueError("Das obere Ende der Skala muss über dem unteren liegen")
         if not isinstance(self.isolinien, bool):
             linien = tuple(sorted({float(w) for w in self.isolinien}))
             if not linien or not np.all(np.isfinite(linien)):
                 raise ValueError("Isolinien brauchen mindestens einen Wert")
             object.__setattr__(self, "isolinien", linien)
         if self.ziel is not None and not self.ziel[0] < self.ziel[1]:
-            raise ValueError("Das obere Ende des Zielbereichs muss ueber dem unteren liegen")
+            raise ValueError("Das obere Ende des Zielbereichs muss über dem unteren liegen")
 
     @property
     def ziel(self) -> tuple[float, float] | None:
@@ -108,8 +108,8 @@ class Darstellung:
         anzahl = int(np.ceil((self.bis - self.von) / stufe - 1e-9))
         if anzahl > MAX_FESTE_STUFEN:
             raise ValueError(
-                f"Von {self.von:g} bis {self.bis:g} sind es {anzahl} Farbstufen, hoechstens "
-                f"{MAX_FESTE_STUFEN} gehen: breitere Stufen waehlen"
+                f"Von {self.von:g} bis {self.bis:g} sind es {anzahl} Farbstufen, höchstens "
+                f"{MAX_FESTE_STUFEN} gehen: breitere Stufen wählen"
             )
         return np.append(np.round(self.von + stufe * np.arange(anzahl), 9), self.bis)
 

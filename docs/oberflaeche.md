@@ -37,6 +37,22 @@ rot markiert, etwa nach dem Wechsel des Raums. *Rechnen* fragt dann nach. Bei of
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
 
+## Speichern und automatische Sicherung
+
+*Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. *Datei → Zuletzt geöffnet* nennt die
+letzten acht Projekte.
+
+Solange es ungespeicherte Änderungen gibt, sichert Akufora sie im Hintergrund: alle zwei Minuten und nach jeder fertigen
+Rechnung. Stürzt das Programm ab oder fällt der Strom aus, bietet der nächste Start die Sicherung an:
+
+- **Wiederherstellen** öffnet den gesicherten Stand. Er ist noch nicht gespeichert, die Projektdatei bleibt bis dahin
+  unverändert. Wurde sie seither anderswo geändert, fragt das Speichern nach einem neuen Ort.
+- **Später** fragt beim nächsten Start wieder, **Sicherung löschen** verwirft sie endgültig.
+
+Verloren gehen kann also, was seit der letzten Sicherung dazukam. Speichern, Verwerfen und normales Beenden löschen die
+Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `sicherung`, unter Windows
+`%LOCALAPPDATA%\akufora\sicherung`, und lässt sich notfalls wie jede Projektdatei öffnen.
+
 ## Lautsprecher ausrichten
 
 1. Lautsprecher oder Array anklicken. Seine Achse erscheint bis zur ersten Raumfläche, am Ende steht der Zielpunkt
@@ -294,8 +310,8 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | --- | --- |
 | Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
-| Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein |
-| Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen |
+| Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
+| Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
@@ -304,6 +320,9 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
   denselben Einstellungen ersetzt es.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
+- **Fortschritt:** Die Statuszeile nennt den Schritt: *Strahlen* und *Wellen* mit Prozent, *Raumgitter* und
+  *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
+  die Strahlen mit doppelter Dauer noch einmal.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.
 
 ## Was noch fehlt
@@ -327,4 +346,5 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
+| `sicherung.py`, `merkliste.py` | automatische Sicherung; zuletzt geöffnete Projekte und Fensteraufteilung |
 | `beispiel.py` | Beispielsaal |

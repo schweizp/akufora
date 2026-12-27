@@ -33,14 +33,14 @@ class Schnittebene:
         if (self.hoehe_m is None) != senkrecht or (self.von_m is None) != (self.bis_m is None):
             raise ValueError("Schnittebene braucht entweder hoehe_m oder von_m und bis_m")
         if not self.raster_m > 0:
-            raise ValueError("Rasterweite muss groesser 0 sein")
+            raise ValueError("Rasterweite muss größer 0 sein")
         if senkrecht:
             for name in ("von_m", "bis_m"):
                 if np.shape(getattr(self, name)) != (2,):
                     raise ValueError("von_m und bis_m sind Punkte (x, y) im Grundriss")
                 object.__setattr__(self, name, tuple(float(w) for w in getattr(self, name)))
             if np.hypot(*np.subtract(self.bis_m, self.von_m)) < 1e-3:
-                raise ValueError("von_m und bis_m muessen verschieden sein")
+                raise ValueError("von_m und bis_m müssen verschieden sein")
 
     def raster(self, raum: Raum) -> "Schnittraster":
         """Rasterpunkte im Raum; die zuletzt gebrauchten Raster bleiben im Speicher."""

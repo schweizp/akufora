@@ -150,7 +150,7 @@ def test_unbrauchbare_dateien(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="auf der Achse"):
         lade_sofa(schreibe(tmp_path / "v.sofa", winkel[hinten], eins[hinten], TERZEN))
     nur_real = np.cos(3 * n[:, 1:2]) * eins
-    with pytest.warns(UserWarning, match="Imaginaerteil"):
+    with pytest.warns(UserWarning, match="Imaginärteil"):
         lade_sofa(schreibe(tmp_path / "r.sofa", winkel, nur_real, TERZEN))
     monkeypatch.setitem(sys.modules, "sofar", None)
     with pytest.raises(ImportError, match="sofar"):

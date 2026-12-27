@@ -155,7 +155,7 @@ class Einfaerbung:
         self.einheit, self.toleranzband = einheit, toleranzband
         if grenzen is None:
             if stufe <= 0:
-                raise ValueError("Stufe muss groesser 0 sein")
+                raise ValueError("Stufe muss größer 0 sein")
             endlich = werte[np.isfinite(werte)]
             hoechster = np.percentile(endlich, oben_prozent)
             if automatisch:
@@ -329,7 +329,7 @@ def _male_karte(
     from matplotlib.ticker import MaxNLocator, MultipleLocator
 
     if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
-        raise ValueError("Zielbereich braucht eine untere und eine groessere obere Grenze")
+        raise ValueError("Zielbereich braucht eine untere und eine größere obere Grenze")
     zahlen = flaechenstatistik(werte, ziel)
     e = f" {farben.einheit}" if farben.einheit else ""
     grenzen, einfarbig = farben.grenzen, farben.einfarbig

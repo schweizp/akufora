@@ -151,10 +151,10 @@ def test_externe_datei_und_fehler(tmp_path):
     assert lade_gltf(tmp_path / "s.gltf", STOFFE).volumen_m3 == pytest.approx(320)
     assert lade_gltf(tmp_path / "s.gltf", STOFFE, einheit_m=0.5).volumen_m3 == pytest.approx(40)
     (tmp_path / "daten teil.bin").write_bytes(puffer[:100])
-    with pytest.raises(ValueError, match="unvollstaendig"):
+    with pytest.raises(ValueError, match="unvollständig"):
         lade_gltf(tmp_path / "s.gltf", STOFFE)
     saal(tmp_path / "a.gltf", uri="../geheim.bin")
-    with pytest.raises(ValueError, match="ausserhalb des Ordners"):
+    with pytest.raises(ValueError, match="außerhalb des Ordners"):
         lade_gltf(tmp_path / "a.gltf", STOFFE)
     saal(tmp_path / "b.gltf", extensionsRequired=["KHR_draco_mesh_compression"])
     with pytest.raises(ValueError, match="ohne KHR_draco_mesh_compression exportieren"):

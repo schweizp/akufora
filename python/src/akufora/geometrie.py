@@ -49,7 +49,7 @@ class Schwinger:
 
     def __post_init__(self):
         if self.masse_kg_m2 <= 0 or self.resonanz_hz < 0 or self.reibung_pa_s_m < 0:
-            raise ValueError("Masse muss groesser 0 sein, Resonanz und Reibung nicht negativ")
+            raise ValueError("Masse muss größer 0 sein, Resonanz und Reibung nicht negativ")
 
     def impedanz_pa_s_m(self, frequenz_hz) -> np.ndarray:
         """Wandimpedanz (Druck durch Schnelle in die Wand, Zeitfaktor exp(+j*omega*t))."""
@@ -78,7 +78,7 @@ class Material:
             if feld.shape not in ((), (len(TERZ_MITTENFREQUENZEN),)):
                 raise ValueError("Grad muss eine Zahl oder ein Wert je Terzband sein")
             if not np.all((feld >= 0) & (feld <= 1)):
-                raise ValueError("Absorptions- und Streugrad muessen zwischen 0 und 1 liegen")
+                raise ValueError("Absorptions- und Streugrad müssen zwischen 0 und 1 liegen")
 
 
 @dataclass(frozen=True, eq=False)
@@ -101,7 +101,7 @@ class Polygon:
         vektor = np.cross(lokal, np.roll(lokal, -1, axis=0)).sum(axis=0)
         betrag = np.linalg.norm(vektor)
         if betrag < 1e-9:
-            raise ValueError(f"Polygon '{self.name}' hat keine Flaeche")
+            raise ValueError(f"Polygon '{self.name}' hat keine Fläche")
         normale = vektor / betrag
         if np.max(np.abs(lokal @ normale)) > EBENHEIT_M:
             raise ValueError(f"Polygon '{self.name}' ist nicht eben")
@@ -340,7 +340,7 @@ class Raum:
     def __init__(self, flaechen: Sequence[Polygon]):
         self.flaechen = tuple(flaechen)
         if not self.flaechen:
-            raise ValueError("Raum braucht mindestens eine Flaeche")
+            raise ValueError("Raum braucht mindestens eine Fläche")
         self._normalen = np.array([f.normale for f in self.flaechen])
         self._versatz = np.array([f.normale @ f.ecken_m[0] for f in self.flaechen])
         # Achsparallele Huellquader je Flaeche, mit Zugabe fuer Ebenheit und Rundung
@@ -402,16 +402,16 @@ class Raum:
             kanten.update(zip(folge, folge[1:] + folge[:1], strict=True))
             erste = gesehen.setdefault(frozenset(folge), nr)
             if erste != nr:
-                fehler.append(f"Flaechen {erste} und {nr} sind doppelt")
+                fehler.append(f"Flächen {erste} und {nr} sind doppelt")
 
         offen = sum(1 for a, b in kanten if (b, a) not in kanten)
         mehrfach = sum(1 for (a, b), n in kanten.items() if n > 1 and n != kanten.get((b, a), n))
         if offen:
-            fehler.append(f"{offen} Kanten ohne passende Nachbarflaeche (Luecke oder Normale)")
+            fehler.append(f"{offen} Kanten ohne passende Nachbarfläche (Lücke oder Normale)")
         if mehrfach:
             fehler.append(f"{mehrfach} Kanten mehrfach in gleicher Richtung (Normale oder doppelt)")
         if not fehler and self.volumen_m3 <= 0:
-            fehler.append("Normalen zeigen nach aussen")
+            fehler.append("Normalen zeigen nach außen")
         return fehler
 
     def enthaelt(self, punkte_m: np.ndarray) -> np.ndarray:
@@ -479,7 +479,7 @@ def extrusion(grundriss_m, hoehe_m: float, materialien: Material | Sequence[Mate
     namen = [f"Wand {i + 1}" for i in range(anzahl)] + ["Boden", "Decke"]
     raum = Raum([Polygon(e, m, n) for e, m, n in zip(ecken, materialien, namen, strict=True)])
     if raum.volumen_m3 <= 0:
-        raise ValueError("Grundriss muss gegen den Uhrzeigersinn laufen, Hoehe groesser 0 sein")
+        raise ValueError("Grundriss muss gegen den Uhrzeigersinn laufen, Höhe größer 0 sein")
     return raum
 
 

@@ -169,7 +169,7 @@ def test_auswahl_der_terzbaender():
     teil = energie_zeit_kurve([QUELLE], PUNKTE, raum, 500, dauer_s=0.3, baender=[17, 5])
     np.testing.assert_allclose(teil.energie_pa2[:, :, [5, 17]], alle[:, :, [5, 17]])
     assert np.count_nonzero(teil.energie_pa2.sum(axis=(0, 1))) == 2
-    with pytest.raises(ValueError, match="Terzbaender"):
+    with pytest.raises(ValueError, match="Terzbänder"):
         energie_zeit_kurve([QUELLE], PUNKTE, raum, 500, baender=[28])
 
 

@@ -33,7 +33,7 @@ def test_pruefung_findet_fehler():
     assert "4 Kanten" in Raum(flaechen[:-1]).pruefe()[0]
     assert Raum([*flaechen[:-1], umgedreht[-1]]).pruefe()
     assert "doppelt" in Raum([*flaechen, flaechen[0]]).pruefe()[0]
-    assert Raum(umgedreht).pruefe() == ["Normalen zeigen nach aussen"]
+    assert Raum(umgedreht).pruefe() == ["Normalen zeigen nach außen"]
 
 
 def test_freie_sicht():
@@ -48,7 +48,7 @@ def test_freie_sicht():
 def test_ungueltige_eingaben():
     with pytest.raises(ValueError, match="nicht eben"):
         Polygon([(0, 0, 0), (1, 0, 0), (1, 1, 0.5), (0, 1, 0)], M)
-    with pytest.raises(ValueError, match="keine Flaeche"):
+    with pytest.raises(ValueError, match="keine Fläche"):
         Polygon([(0, 0, 0), (1, 0, 0), (2, 0, 0)], M)
     with pytest.raises(ValueError):
         Material("falsch", 1.2)

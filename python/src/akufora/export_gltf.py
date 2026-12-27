@@ -69,7 +69,7 @@ def speichere_gltf(
         raise ValueError("Der 3D-Export schreibt nur .glb (glTF in einer Datei)")
     bekannt = {n for f in raum.flaechen for n in (f.name, f.material.name)}
     if fehlt := [n for n in ohne if n not in bekannt]:
-        raise ValueError(f"Weder Flaeche noch Material im Raum: {', '.join(fehlt)}")
+        raise ValueError(f"Weder Fläche noch Material im Raum: {', '.join(fehlt)}")
     sichtbare = [f for f in raum.flaechen if not {f.name, f.material.name} & set(ohne)]
     ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
     unten, oben = ecken.min(axis=0), ecken.max(axis=0)

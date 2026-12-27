@@ -247,17 +247,17 @@ def test_fehler(tmp_path):
     for inhalt, meldung in (
         ({**gut, "version": VERSION + 1}, "neuer"),
         ({**gut, "format": "anderes"}, "keine Projektdatei"),
-        ({k: w for k, w in gut.items() if k != "luft"}, "beschaedigt"),
-        ({**gut, "flaechen": [{"name": "", "material": 0, "ecken_m": []}]}, "beschaedigt"),
+        ({k: w for k, w in gut.items() if k != "luft"}, "beschädigt"),
+        ({**gut, "flaechen": [{"name": "", "material": 0, "ecken_m": []}]}, "beschädigt"),
     ):
         schreibe(projekt=inhalt)
         with pytest.raises(ValueError, match=meldung):
             lade_projekt(pfad)
     schreibe(anderes=1)
-    with pytest.raises(ValueError, match="beschaedigt"):
+    with pytest.raises(ValueError, match="beschädigt"):
         lade_projekt(pfad)
     pfad.write_bytes(b"kein Archiv")
-    with pytest.raises(ValueError, match="beschaedigt"):
+    with pytest.raises(ValueError, match="beschädigt"):
         lade_projekt(pfad)
     with pytest.raises(FileNotFoundError):
         lade_projekt(tmp_path / "fehlt.akufora")

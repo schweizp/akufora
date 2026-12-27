@@ -64,7 +64,7 @@ def exportiere_csv(
         zeilen: list[list]
         if art == "frequenzgang":
             if not isinstance(daten, Impulsantwort):
-                raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+                raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
             f, pegel = daten.pegel_db()
             namen = [_t("{platz}, Pegel in dB", platz=n) for n in nummern]
             zeilen = [[_t("Frequenz in Hz"), *namen]]
@@ -124,7 +124,7 @@ def exportiere_wav(
     """
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
     if not isinstance(e.daten, Impulsantwort):
-        raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+        raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
     druck, rate = e.daten.druck_pa[list(nummern.values())], e.daten.abtastrate_hz
     bezug_pa = float(np.abs(druck).max())
     if bezug_pa == 0:

@@ -113,7 +113,7 @@ def test_grundrisse_fuer_den_baukasten(tmp_path, neu):
     soll = 80 + np.pi * 16 / 2 - np.pi * 0.09
     assert raum.volumen_m3 == pytest.approx(5 * soll, rel=0.002)
     assert len(dxf_grundrisse(pfad, abweichung_m=0.2)["Waende"][0]) < len(plan)
-    with pytest.raises(ValueError, match="2D-Plaene: dxf_grundrisse"):
+    with pytest.raises(ValueError, match="2D-Pläne: dxf_grundrisse"):
         lade_dxf(pfad, STOFFE)
 
 

@@ -153,7 +153,7 @@ def test_projekt(saal, tmp_path):
 
     with pytest.raises(ValueError, match="Energie|energie"):
         p.stelle_sprachpegel_ein("Direkt", 60)
-    with pytest.raises(ValueError, match="gilt fuer alle Oktaven"):
+    with pytest.raises(ValueError, match="gilt für alle Oktaven"):
         p.kartenwerte("Hall", "sprachpegel", 1000)
 
 

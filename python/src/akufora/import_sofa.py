@@ -49,25 +49,25 @@ def lade_sofa(
     try:
         import sofar
     except ImportError as fehler:
-        raise ImportError("Fuer SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
+        raise ImportError("Für SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
 
     # Ohne Pruefung lesen: Viele veroeffentlichte Dateien verletzen die Norm in Nebensachen
     sofa = sofar.read_sofa(str(pfad), verify=False, verbose=False)
     art = sofa.GLOBAL_DataType
     if not art.startswith(("TF", "FIR")):
-        raise ValueError(f"SOFA-Datentyp {art} wird nicht unterstuetzt, nur TF und FIR")
+        raise ValueError(f"SOFA-Datentyp {art} wird nicht unterstützt, nur TF und FIR")
     daten = sofa.Data_Real if art.startswith("TF") else sofa.Data_IR
     anzahl = daten.shape[0]
     if messung is None:
         if anzahl > 1:
-            raise ValueError(f"Datei enthaelt {anzahl} Messungen, messung (ab 0) angeben")
+            raise ValueError(f"Datei enthält {anzahl} Messungen, messung (ab 0) angeben")
         messung = 0
     if not 0 <= messung < anzahl:
         raise ValueError(f"messung muss zwischen 0 und {anzahl - 1} liegen")
 
     richtung, abstand = _richtungen(sofa, messung, positionen)
     if len(richtung) != daten.shape[1] or len(richtung) < 4:
-        raise ValueError("Datei braucht einen Empfaenger je Richtung")
+        raise ValueError("Datei braucht einen Empfänger je Richtung")
     auf_achse = int(np.argmax(richtung[:, 0]))
     if richtung[auf_achse, 0] < np.cos(np.radians(ACHSE_GRAD)):
         raise ValueError("Keine Messung auf der Achse des Lautsprechers (SourceView)")
@@ -77,7 +77,7 @@ def lade_sofa(
         spektren = _auswahl(sofa.Data_Real, messung) + 1j * _auswahl(sofa.Data_Imag, messung)
         if not np.any(spektren.imag) and np.any(spektren.real < 0):
             warnings.warn(
-                "Imaginaerteil ist ueberall 0, Vorzeichen wechseln: Vermutlich fehlt er in der "
+                "Imaginärteil ist überall 0, Vorzeichen wechseln: Vermutlich fehlt er in der "
                 "Datei, Pegel und Phase sind dann falsch",
                 stacklevel=2,
             )
@@ -92,7 +92,7 @@ def lade_sofa(
     energie = energie * abstand[:, None] ** 2
     achse = energie[auf_achse]
     if not np.all(np.isfinite(energie)) or np.any(achse <= 0):
-        raise ValueError("Messung auf Achse ist in einzelnen Terzen leer oder ungueltig")
+        raise ValueError("Messung auf Achse ist in einzelnen Terzen leer oder ungültig")
 
     faktor = np.sqrt(energie / achse) * einheitlich(kreuz)
     return Lautsprecher(
@@ -122,7 +122,7 @@ def _auswahl(feld: np.ndarray, messung: int) -> np.ndarray:
     feld = np.asarray(feld)
     if feld.ndim == 4:
         if feld.shape[2] != 1:
-            raise ValueError("Dateien mit mehreren Emittern je Messung werden nicht unterstuetzt")
+            raise ValueError("Dateien mit mehreren Emittern je Messung werden nicht unterstützt")
         feld = feld[:, :, 0]
     return feld[messung]
 

@@ -24,7 +24,7 @@ class Luft:
         if not 0 <= self.feuchte_prozent <= 100:
             raise ValueError("Relative Feuchte muss zwischen 0 und 100 % liegen")
         if self.druck_kpa <= 0:
-            raise ValueError("Luftdruck muss groesser 0 sein")
+            raise ValueError("Luftdruck muss größer 0 sein")
 
     @property
     def schallgeschwindigkeit_m_s(self) -> float:

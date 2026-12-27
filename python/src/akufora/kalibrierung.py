@@ -154,14 +154,14 @@ def kalibriere(
     if not raeume or gemessen.shape != (len(raeume), ANZAHL_BAENDER):
         raise ValueError("Je Zustand braucht es einen Raum und 28 Nachhallzeiten")
     if np.any(gemessen <= 0) or spielraum <= 1 or runden < 1:
-        raise ValueError("Nachhallzeiten muessen groesser 0 sein, spielraum > 1, runden >= 1")
+        raise ValueError("Nachhallzeiten müssen größer 0 sein, spielraum > 1, runden >= 1")
     baender = np.flatnonzero(np.isfinite(gemessen).any(axis=0))
     if len(baender) == 0:
         raise ValueError("Es fehlt eine gemessene Nachhallzeit")
     stoffe = _stoffe(raeume)
     namen = list(stoffe) if anpassen is None else list(dict.fromkeys(anpassen))
     if fremd := [n for n in namen if n not in stoffe]:
-        raise ValueError(f"Kein Material im Raum heisst: {', '.join(fremd)}")
+        raise ValueError(f"Kein Material im Raum heißt: {', '.join(fremd)}")
     luft = luft or Luft()
     if rechne is None:
         rechne = partial(_rechne, quellen, punkte_m, {"luft": luft, **angaben})

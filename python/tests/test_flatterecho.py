@@ -161,7 +161,7 @@ def test_projekt_und_fehler():
     assert not projekt.flatterechos(ab_db=40)
     with pytest.raises(ValueError, match="brauchen einen Raum"):
         Projekt("Freifeld").flatterechos()
-    with pytest.raises(ValueError, match="geschlossene Huelle"):
+    with pytest.raises(ValueError, match="geschlossene Hülle"):
         flatterechos(Raum(saal().flaechen[:-1]))
 
 

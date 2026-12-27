@@ -103,7 +103,7 @@ def zeichne_polar(
     """
     baender = _baender(baender_hz)
     if bereich_db <= 0:
-        raise ValueError("bereich_db muss groesser 0 sein")
+        raise ValueError("bereich_db muss größer 0 sein")
     winkel = np.linspace(0, 360, 361)
     schnitte = (
         (uebersetze("Horizontal, von oben gesehen"), "N", (winkel, 0)),
@@ -175,7 +175,7 @@ def _ueberschrift(achse, titel: str, unterzeile: str, abstand_pt: float):
 def _baender(baender_hz) -> list[float]:
     baender = [float(b) for b in np.atleast_1d(baender_hz)]
     if not 1 <= len(baender) <= len(FARBEN):
-        raise ValueError(f"Moeglich sind 1 bis {len(FARBEN)} Terzen")
+        raise ValueError(f"Möglich sind 1 bis {len(FARBEN)} Terzen")
     return baender
 
 

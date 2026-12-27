@@ -40,7 +40,7 @@ ARTEN = {
 
 def echoart(name: str) -> Echoart:
     if name not in ARTEN:
-        raise ValueError(f"Echo-Kriterium gibt es fuer {' und '.join(ARTEN)}, nicht fuer '{name}'")
+        raise ValueError(f"Echo-Kriterium gibt es für {' und '.join(ARTEN)}, nicht für '{name}'")
     return ARTEN[name]
 
 
@@ -56,7 +56,7 @@ def echo_kriterium(
     if isinstance(daten, Impulsantwort):
         fs = daten.abtastrate_hz
         if fs < 2.2 * a.band_hz[1]:
-            raise ValueError("Abtastrate ist zu niedrig fuer das Echo-Kriterium")
+            raise ValueError("Abtastrate ist zu niedrig für das Echo-Kriterium")
         gewicht = np.abs(_bandpass(daten.druck_pa.astype(float), a, fs)) ** a.exponent
         schritt, beginn = 1 / fs, ankunft_s(daten.druck_pa, fs)
     else:
@@ -64,7 +64,7 @@ def echo_kriterium(
         # einem einzigen Zeitschritt; im Band waere sie so lang wie die Antwort des Filters.
         schritt, beginn = daten.aufloesung_s, daten.beginn_s
         if schritt > 2e-3:
-            raise ValueError("Das Echo-Kriterium braucht Zeitschritte von hoechstens 2 ms")
+            raise ValueError("Das Echo-Kriterium braucht Zeitschritte von höchstens 2 ms")
         energie = daten.energie_pa2[:, :, a.terzen].sum(axis=2)
         kern = _filterenergie(art, schritt)
         verlauf = np.array([np.convolve(e, kern)[len(kern) // 2 :][: len(e)] for e in energie])

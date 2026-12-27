@@ -168,7 +168,7 @@ def test_widerspruch_haelt_den_dialog_offen(f, monkeypatch):
 
     bedient(monkeypatch, bediene)
     f._stelle_farben_ein()
-    assert "ueber dem unteren" in f.meldungen[0] and not f.projekt.darstellung
+    assert "über dem unteren" in f.meldungen[0] and not f.projekt.darstellung
 
 
 def test_automatik_abschalten(f, monkeypatch):

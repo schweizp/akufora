@@ -94,7 +94,7 @@ class Eintrag:
                     raise ValueError(f"Material '{self.kennung}': {frequenz} Hz ist keine Terz")
                 if not 0 <= wert <= grenze:
                     raise ValueError(
-                        f"Material '{self.kennung}': Wert {wert} bei {frequenz} Hz ausserhalb "
+                        f"Material '{self.kennung}': Wert {wert} bei {frequenz} Hz außerhalb "
                         f"von 0 bis {grenze}"
                     )
 
@@ -294,7 +294,7 @@ def lade_materialien_csv(pfad: str | Path) -> Materialdatenbank:
                     frequenz = float(spalte.removeprefix("s").replace(",", "."))
                     ziel[frequenz] = float(wert.replace(",", "."))
                 except ValueError:
-                    raise ValueError(f"Zeile {nr}, Spalte '{spalte}': '{wert}' ungueltig") from None
+                    raise ValueError(f"Zeile {nr}, Spalte '{spalte}': '{wert}' ungültig") from None
         if not any(angaben.values()) and not absorption:
             continue
         angaben = {"kennung": "", "name": "", "kategorie": "", "herkunft": "", **angaben}

@@ -66,9 +66,9 @@ def _lies(pfad: Path, ohne: set[str]):
     if fehlt := ohne - ergebnis[4]:
         raise ValueError(f"Weder Objekt noch Material der Datei: {', '.join(sorted(fehlt))}")
     if not ergebnis[1]:
-        raise ValueError(f"{pfad.name} enthaelt keine Flaechen")
+        raise ValueError(f"{pfad.name} enthält keine Flächen")
     if not np.all(np.isfinite(ergebnis[0])):
-        raise ValueError(f"{pfad.name} enthaelt ungueltige Koordinaten")
+        raise ValueError(f"{pfad.name} enthält ungültige Koordinaten")
     return ergebnis[:4]
 
 
@@ -149,7 +149,7 @@ class _Leser:
         else:
             folge = np.arange(len(punkte))
         if len(folge) and folge.max() >= len(punkte):
-            raise ValueError("Eckennummer ausserhalb der Punkte")
+            raise ValueError("Eckennummer außerhalb der Punkte")
         if art == 4:
             dreiecke = folge[: len(folge) // 3 * 3].reshape(-1, 3)
         elif art == 5:  # Streifen: jedes zweite Dreieck laeuft andersherum
@@ -188,7 +188,7 @@ class _Leser:
         schritt = ablage.get("byteStride") or zahl.itemsize * breite
         ende = von + (anzahl - 1) * schritt + zahl.itemsize * breite
         if anzahl < 0 or von < 0 or schritt < 1 or ende > len(daten):
-            raise ValueError("Binaerdaten sind unvollstaendig")
+            raise ValueError("Binärdaten sind unvollständig")
         return np.ndarray((anzahl, breite), zahl, daten, von, (schritt, zahl.itemsize))
 
     def _hole_puffer(self, nr: int) -> bytes:
@@ -202,8 +202,8 @@ class _Leser:
                 ordner = self._pfad.resolve().parent
                 datei = (ordner / unquote(uri)).resolve()
                 if not datei.is_relative_to(ordner):
-                    raise ValueError(f"'{uri}' liegt ausserhalb des Ordners der Datei")
+                    raise ValueError(f"'{uri}' liegt außerhalb des Ordners der Datei")
                 if not datei.is_file():
-                    raise ValueError(f"die zugehoerige Datei '{uri}' fehlt")
+                    raise ValueError(f"die zugehörige Datei '{uri}' fehlt")
                 self._puffer[nr] = datei.read_bytes()
         return self._puffer[nr]

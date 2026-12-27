@@ -88,17 +88,17 @@ def test_gruppe_dreht_und_verschiebt():
 
 def test_ungueltige_angaben():
     for angaben, text in (
-        ({"hoehe_m": 0}, "Elementhoehe"),
+        ({"hoehe_m": 0}, "Elementhöhe"),
         ({"position_m": (1, 2)}, "3 Koordinaten"),
         ({"gain_je_element_db": [1]}, "braucht 3"),
-        ({"erlaubte_splay_grad": [0, 2, 4]}, "3 Grad laesst"),
+        ({"erlaubte_splay_grad": [0, 2, 4]}, "3 Grad lässt"),
     ):
         with pytest.raises(ValueError, match=text):
             LineArray(**{"element": KUGEL, "position_m": (0, 0, 5), "hoehe_m": 0.3,
                          "splay_grad": [2, 3], **angaben})  # fmt: skip
     with pytest.raises(ValueError, match="mindestens eine"):
         Gruppe({})
-    with pytest.raises(ValueError, match="hoechstens zu einem"):
+    with pytest.raises(ValueError, match="höchstens zu einem"):
         energie_zeit_kurve([KUGEL] * 2, [(1, 1, 1)], quader(3, 3, 3, Material("x", 1.0)),
                            radius_m=0.5, verbuende=[[0, 1], [1]])  # fmt: skip
 

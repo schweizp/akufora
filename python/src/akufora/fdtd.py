@@ -34,7 +34,7 @@ from scipy.fft import irfft, next_fast_len, rfft, rfftfreq
 from scipy.optimize import brentq, least_squares
 from scipy.sparse import csr_array
 
-from akufora import kern
+from akufora import fortschritt, kern
 from akufora.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
 from akufora.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from akufora.filter import frequenzgang
@@ -253,7 +253,7 @@ class Gitter:
     ):
         fehler = raum.pruefe()
         if fehler:
-            raise ValueError("FDTD braucht eine geschlossene Huelle: " + "; ".join(fehler))
+            raise ValueError("FDTD braucht eine geschlossene Hülle: " + "; ".join(fehler))
         ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
         self.ursprung_m = ecken.min(axis=0)
         masse = ecken.max(axis=0) - self.ursprung_m
@@ -520,7 +520,7 @@ class Gitter:
             mitten = exakte_mittenfrequenzen()
             mitten = mitten[(mitten >= bereich_hz[0] / 1.01) & (mitten <= bereich_hz[1] * 1.01)]
             if not len(mitten):
-                raise ValueError("mittelung_hz enthaelt keine Terzmittenfrequenz")
+                raise ValueError("mittelung_hz enthält keine Terzmittenfrequenz")
             rest = {
                 i: Wandadmittanz(restadmittanz(m, mitten, luft), np.zeros(1), mitten[:1])
                 for i, m in stoffe.items()
@@ -638,7 +638,7 @@ class Gitter:
             if np.max(np.abs(matrix @ gewicht - ziel)) < 1e-6 * np.max(np.abs(ziel)):
                 return tuple(zellen.T), gewicht
         raise ValueError(
-            f"Um die gerichtete Quelle bei {punkt.tolist()} ist zu wenig Platz fuer das Gitter"
+            f"Um die gerichtete Quelle bei {punkt.tolist()} ist zu wenig Platz für das Gitter"
         )
 
     def _erreichbar(self, punkt_m, zellen: np.ndarray) -> np.ndarray:
@@ -755,9 +755,7 @@ class _Wellenrechnung:
     ):  # fmt: skip
         self.doppelt = doppelt
         if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
-            raise ValueError(
-                "f_max_hz muss ueber 20 Hz liegen, mindestens 4 Punkte je Wellenlaenge"
-            )
+            raise ValueError("f_max_hz muss über 20 Hz liegen, mindestens 4 Punkte je Wellenlänge")
         punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
         self.luft = luft or Luft()
         self.f_max_hz = f_max_hz
@@ -807,17 +805,25 @@ class _Wellenrechnung:
         a = (np.pi * f_mitte * zeit_s) ** 2
         return (1 - 2 * a) * np.exp(-a)
 
-    def antwort(self, position_m, multipol=None, kerne: int | None = None) -> WellenAntwort:
+    def antwort(
+        self, position_m, multipol=None, kerne: int | None = None, lauf: tuple[int, int] = (0, 1)
+    ) -> WellenAntwort:
         puls = self.puls(self.schritte)
-        return self.antwort_gemeinsam([(position_m, multipol)], puls[None], puls, kerne)
+        return self.antwort_gemeinsam([(position_m, multipol)], puls[None], puls, kerne, lauf)
 
     def antwort_gemeinsam(
-        self, strahler, signale: np.ndarray, anregung: np.ndarray, kerne: int | None = None
+        self,
+        strahler,
+        signale: np.ndarray,
+        anregung: np.ndarray,
+        kerne: int | None = None,
+        lauf: tuple[int, int] = (0, 1),
     ) -> WellenAntwort:
         """Mehrere Strahler (Position, Multipol oder None) in einem Lauf.
 
         signale: Zeitsignal je Strahler, (Strahler, Zeitschritte); anregung: Bezug, durch dessen
-        Spektrum `WellenAntwort.uebertragung` teilt, (Zeitschritte,).
+        Spektrum `WellenAntwort.uebertragung` teilt, (Zeitschritte,). lauf: Nummer ab 0 und Zahl der
+        Laeufe, nur fuer den gemeldeten Fortschritt.
         """
         gitter, dt, luft = self.gitter, self.dt, self.luft
         schritte = len(anregung)
@@ -868,6 +874,7 @@ class _Wellenrechnung:
         # Abschnitte: Der Druck aller Empfangszellen braeuchte sonst viel Speicher
         abschnitt = self.jeder * -(-SCHRITTE_JE_AUFRUF // self.jeder)
         for von in range(0, schritte, abschnitt):
+            fortschritt.melde("Wellen", (lauf[0] + von / schritte) / lauf[1])
             werte = rechne((einspeisung @ je_schritt[von : von + abschnitt].T).T)
             zeile = von // self.jeder
             druck[zeile : zeile + len(werte)] = (self.empfang @ werte.T).T
@@ -890,11 +897,12 @@ def schalldruck_wellen(
     f = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
     f_max = optionen.setdefault("f_max_hz", 250.0)
     if np.any(f <= 0) or np.any(f > 1.13 * f_max):  # obere Grenze des hoechsten Terzbands
-        raise ValueError("Frequenzen muessen zwischen 0 und f_max_hz liegen")
+        raise ValueError("Frequenzen müssen zwischen 0 und f_max_hz liegen")
     orte = _anteile_je_ort(quellen, f, warnen=True)
     kerne = optionen.pop("kerne", None)
     # Oberhalb von 2,5 * f_max_hz enthaelt der Puls praktisch nichts mehr (unter 1e-9), Spiegelungen
     # der Abtastung landen deshalb erst ausserhalb des ausgewerteten Bereichs
+    fortschritt.melde("Raumgitter")
     rechnung = _Wellenrechnung(raum, punkte, abtastrate_hz=4 * f_max, **optionen)
     c = rechnung.luft.schallgeschwindigkeit_m_s
     strahler = []  # Ort, Grad, Multipol
@@ -916,9 +924,9 @@ def schalldruck_wellen(
         signale, anregung, bezug = gemeinsam
         antwort = rechnung.antwort_gemeinsam(laeufe, signale, anregung, kerne)
         return antwort.uebertragung(f) * bezug
-    for (ort, grad, multipol), lauf in zip(strahler, laeufe, strict=True):
+    for nr, ((ort, grad, multipol), lauf) in enumerate(zip(strahler, laeufe, strict=True)):
         faktor = _fernfeld(grad, f, c) * (multipol @ orte[ort][grad])
-        ergebnis += rechnung.antwort(*lauf, kerne).uebertragung(f) * faktor
+        ergebnis += rechnung.antwort(*lauf, kerne, (nr, len(laeufe))).uebertragung(f) * faktor
     return ergebnis
 
 
@@ -949,8 +957,8 @@ def _anteile_je_ort(
         rest = np.max(rest * np.abs(signal)) / max(np.abs(signal).max(), 1e-300)
         if warnen and rest > 0.1:
             warnings.warn(
-                f"Richtcharakteristik ist zu fein fuer die FDTD, Rest bis {100 * rest:.0f} % "
-                "entfaellt",
+                f"Richtcharakteristik ist zu fein für die FDTD, Rest bis {100 * rest:.0f} % "
+                "entfällt",
                 stacklevel=3,
             )
         zeit_s = q.verzoegerung_s - frueher_s
@@ -1265,9 +1273,9 @@ def _schwingergruppen(
         # Leichter als die Luft einer Zelle: das explizite Schema waere instabil
         luft_kg_m2 = gitter.h_m[achse] * dichte
         if s.masse_kg_m2 < 2 * luft_kg_m2:
-            raise ValueError("Schwinger ist zu leicht fuer die Maschenweite")
+            raise ValueError("Schwinger ist zu leicht für die Maschenweite")
         if 2 * np.pi * s.resonanz_hz * dt > 0.5:
-            raise ValueError("Resonanz des Schwingers liegt zu hoch fuer den Zeitschritt")
+            raise ValueError("Resonanz des Schwingers liegt zu hoch für den Zeitschritt")
         wand = s.masse_kg_m2 / luft.kennimpedanz_pa_s_m / dt
         masse = wand + anteil * luft_kg_m2 / 2 / luft.kennimpedanz_pa_s_m / dt
         index = tuple(zellen.T)

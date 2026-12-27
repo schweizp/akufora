@@ -37,7 +37,7 @@ class _Pass:
 
     def __post_init__(self):
         if not 0 < self.frequenz_hz < np.inf:
-            raise ValueError("Grenzfrequenz muss groesser 0 sein")
+            raise ValueError("Grenzfrequenz muss größer 0 sein")
         if self.ordnung not in range(1, MAX_ORDNUNG + 1):
             raise ValueError(f"Ordnung muss zwischen 1 und {MAX_ORDNUNG} liegen")
         if self.bauart not in ("linkwitz-riley", "butterworth"):
@@ -84,9 +84,9 @@ class Glocke:
 
     def __post_init__(self):
         if not 0 < self.frequenz_hz < np.inf or not 0 < self.guete < np.inf:
-            raise ValueError("Mittenfrequenz und Guete muessen groesser 0 sein")
+            raise ValueError("Mittenfrequenz und Güte müssen größer 0 sein")
         if not np.isfinite(self.verstaerkung_db):
-            raise ValueError("Verstaerkung muss eine endliche Zahl sein")
+            raise ValueError("Verstärkung muss eine endliche Zahl sein")
 
     def frequenzgang(self, frequenz_hz) -> np.ndarray:
         s = 1j * np.asarray(frequenz_hz, dtype=float) / self.frequenz_hz
@@ -137,7 +137,7 @@ def filter_als_json(f: Filter) -> dict:
         if type(f) is klasse:
             form = {"ordnung": int, "bauart": str, "pegel_db": list}
             return {"art": art, **{k: form.get(k, float)(w) for k, w in asdict(f).items()}}
-    raise ValueError(f"Filter {type(f).__name__} laesst sich nicht speichern")
+    raise ValueError(f"Filter {type(f).__name__} lässt sich nicht speichern")
 
 
 def filter_aus_json(daten: dict) -> Filter:

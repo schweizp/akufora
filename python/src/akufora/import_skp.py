@@ -34,7 +34,7 @@ def _lies(pfad: Path):
         from openskp.scene import world_positions
     except ImportError as fehler:
         raise ImportError(
-            "Fuer SketchUp-Dateien fehlt openskp: pip install akufora[skp]. "
+            "Für SketchUp-Dateien fehlt openskp: pip install akufora[skp]. "
             "Alternativ in SketchUp als OBJ exportieren und lade_obj verwenden."
         ) from fehler
 
@@ -69,7 +69,7 @@ def _lies(pfad: Path):
             else:
                 vorn.append((ecken, stoff, name))
     if not vorn:
-        raise ValueError(f"{pfad.name} enthaelt keine sichtbaren Flaechen")
+        raise ValueError(f"{pfad.name} enthält keine sichtbaren Flächen")
 
     stoffe = []
     for ecken, stoff, _ in vorn:

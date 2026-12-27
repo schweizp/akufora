@@ -126,7 +126,7 @@ def test_gleiche_und_leere_namen(datei):
 
 def test_fehlende_boxen(datei):
     pfad = datei(eintrag("A", modell="x"), eintrag("B", modell="y"))
-    with pytest.raises(ValueError, match="angegeben fuer: x, y"):
+    with pytest.raises(ValueError, match="angegeben für: x, y"):
         lade_xld(pfad, {})
     assert list(lade_xld(pfad, {"x": None, "y": Quelle((0, 0, 0))})) == ["B"]
 
@@ -137,7 +137,7 @@ def test_fehlende_boxen(datei):
         (eintrag(), "", "keine XLD-Datei"),
         ("", "", "keine XLD-Datei"),
         ("", KOPF, "keine Lautsprecher"),
-        (eintrag(), KOPF.replace('"m"', '"ft"'), "Laengeneinheit 'ft'"),
+        (eintrag(), KOPF.replace('"m"', '"ft"'), "Längeneinheit 'ft'"),
         (eintrag(ort="1,2"), KOPF, "'Position' braucht 3 "),
         (eintrag(ort="1,2,x"), KOPF, "Dezimalpunkt"),
         (eintrag(ort="1,2,nan"), KOPF, "endliche"),
@@ -157,7 +157,7 @@ def test_fehlerhafte_dateien(datei, inhalt, kopf, meldung):
     [
         (eintrag(winkel="0,90,15"), KOPF, "Drehsinn"),
         (eintrag(mehr='"Neu",1\n'), KOPF, "unbekannt"),
-        (eintrag(), KOPF.replace("4.1", "5"), "nicht geprueft"),
+        (eintrag(), KOPF.replace("4.1", "5"), "nicht geprüft"),
         (eintrag().replace('"Phase",0', '"Phase",90'), KOPF, "Phasenwerte"),
     ],
 )

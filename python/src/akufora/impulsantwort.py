@@ -60,7 +60,7 @@ class Impulsantwort:
         deutlicher erscheinen Kammfilter und Raummoden.
         """
         if breite_oktaven <= 0:
-            raise ValueError("breite_oktaven muss groesser 0 sein")
+            raise ValueError("breite_oktaven muss größer 0 sein")
         rand = 2 ** (breite_oktaven / 2)
         bis = min(10_000.0, self.abtastrate_hz / 2 / rand)
         f = np.geomspace(20, bis, int(np.ceil(np.log2(bis / 20) * 4 / breite_oktaven)) + 1)

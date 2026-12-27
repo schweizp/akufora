@@ -61,7 +61,7 @@ def kegel(
 def _grenze(quelle: Quelle, band_hz: float, lagen_grad) -> np.ndarray:
     grenze = grenzwinkel_grad(quelle, [band_hz], lagen_grad, schritt_grad=SCHRITT_GRAD)[:, 0]
     if np.any(grenze >= 180):
-        raise ValueError("Pegel faellt nicht ringsum um 6 dB ab")
+        raise ValueError("Pegel fällt nicht ringsum um 6 dB ab")
     return grenze
 
 

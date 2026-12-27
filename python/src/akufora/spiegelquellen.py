@@ -265,7 +265,7 @@ def schalldruck_mit_reflexionen(
     punkte = _pruefe(quellen, punkte_m)
     f = np.atleast_1d(np.asarray(frequenz_hz, dtype=float))
     if np.any(f <= 0):
-        raise ValueError("Frequenzen muessen groesser 0 sein")
+        raise ValueError("Frequenzen müssen größer 0 sein")
     summe = np.zeros((len(punkte), len(f)), dtype=complex)
     for quelle in quellen:
         gang = frequenzgang(quelle.filter, f)
@@ -305,7 +305,7 @@ def reflektogramm(
     """
     punkte = _pruefe([quelle], punkt_m)
     if len(punkte) != 1:
-        raise ValueError("Reflektogramm gilt fuer genau einen Punkt")
+        raise ValueError("Reflektogramm gilt für genau einen Punkt")
     mitten = exakte_mittenfrequenzen()
     anteile = _anteile(quelle, punkte, raum, ordnung, mitten, luft or Luft(), "schatten")
     gang = np.sqrt(bandenergie(quelle.filter))

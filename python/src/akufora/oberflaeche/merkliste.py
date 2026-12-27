@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Was sich das Fenster ueber den Neustart merkt: zuletzt geoeffnete Projekte, Aufteilung.
+
+Nichts davon ist wichtig genug fuer eine Fehlermeldung: Geht das Lesen oder Schreiben nicht, faengt
+die Liste leer an.
+"""
+
+import contextlib
+import json
+import os
+from pathlib import Path
+
+from akufora.benutzerdatenbank import _ersetze, benutzerordner
+
+HOECHSTENS = 8
+
+
+def _lies() -> dict:
+    with contextlib.suppress(OSError, ValueError):
+        werte = json.loads((benutzerordner() / "fenster.json").read_text(encoding="utf-8"))
+        if isinstance(werte, dict):
+            return werte
+    return {}
+
+
+def _schreibe(**neu):
+    text = json.dumps(_lies() | neu, ensure_ascii=False, indent=1) + "\n"
+    with contextlib.suppress(OSError):
+        _ersetze(
+            benutzerordner() / "fenster.json", lambda ziel: ziel.write_text(text, encoding="utf-8")
+        )
+
+
+def zuletzt() -> list[Path]:
+    """Zuletzt geoeffnete oder gespeicherte Projektdateien, die neueste zuerst."""
+    liste = _lies().get("zuletzt", [])
+    return [Path(p) for p in liste if isinstance(p, str)] if isinstance(liste, list) else []
+
+
+def _ohne(pfad: Path) -> list[Path]:
+    # normcase: Unter Windows unterscheiden sich Pfade nicht durch Gross- und Kleinschreibung
+    return [p for p in zuletzt() if os.path.normcase(p) != os.path.normcase(pfad)]
+
+
+def merke(pfad: str | Path):
+    pfad = Path(pfad).absolute()
+    _schreibe(zuletzt=[str(p) for p in [pfad, *_ohne(pfad)][:HOECHSTENS]])
+
+
+def vergiss(pfad: str | Path | None = None):
+    """Nimmt eine Datei aus der Liste, ohne Angabe alle."""
+    _schreibe(zuletzt=[str(p) for p in _ohne(Path(pfad).absolute())] if pfad else [])
+
+
+def aufteilung() -> tuple[bytes, bytes] | None:
+    """Lage des Fensters und Aufteilung seiner Bereiche."""
+    with contextlib.suppress(KeyError, TypeError, ValueError):
+        werte = _lies()
+        return bytes.fromhex(werte["lage"]), bytes.fromhex(werte["bereiche"])
+    return None
+
+
+def merke_aufteilung(lage: bytes, bereiche: bytes):
+    _schreibe(lage=lage.hex(), bereiche=bereiche.hex())

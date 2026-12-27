@@ -155,7 +155,7 @@ def test_projekt(bilder, tmp_path):
         (dict(ansicht="hinten"), "hinten"),
         (dict(ansicht=(0, 100)), "zwischen -90 und 90"),
         (dict(ohne=["Vorhang"]), "Vorhang"),
-        (dict(auge_m=(1, 1, 1)), "gehoeren zusammen"),
+        (dict(auge_m=(1, 1, 1)), "gehören zusammen"),
         (dict(von_platz="Mitte", oeffnung_grad=170), "oeffnung_grad"),
     ):
         with pytest.raises(ValueError, match=meldung):

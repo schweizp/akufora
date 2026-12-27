@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -62,7 +63,15 @@ from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
 from akufora.lautsprecher import Lautsprecher
-from akufora.oberflaeche import ausgabe, ausrichtung, bearbeiten, hilfe, nachfuehrung
+from akufora.oberflaeche import (
+    ausgabe,
+    ausrichtung,
+    bearbeiten,
+    hilfe,
+    merkliste,
+    nachfuehrung,
+    sicherung,
+)
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
 from akufora.oberflaeche.beispiel import beispielprojekt
 from akufora.oberflaeche.bilder import Bilder
@@ -134,6 +143,7 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
 WARNFARBE = "#b3261e"
+AUFTEILUNG = 1  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
@@ -147,7 +157,14 @@ class Fenster(QMainWindow):
         self.grund = self.projekt  # das Projekt der Datei, zu dem die Varianten gehoeren
         self.gegen: Projekt | None = None  # Stand, mit dem verglichen wird
         self.pfad: Path | None = None
+        self._stand = 0  # zaehlt die Aenderungen
+        self._gesichert = 0  # Stand der letzten Sicherung
+        self.sicherung = sicherung.Sicherung(self)
+        self.sicherung.fehlgeschlagen.connect(self._sicherung_scheitert)
+        self._sicherungstakt = QTimer(self, interval=sicherung.ABSTAND_MS)
+        self._sicherungstakt.timeout.connect(self.sichere)
         self.geaendert = False
+        self._merkt_aufteilung = False
         self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
         self.bilder: Bilder | None = None
@@ -193,17 +210,34 @@ class Fenster(QMainWindow):
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self._teile_auf()
+        self._grundaufteilung = self.saveState(AUFTEILUNG)
+        self.statusBar()  # erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
+        self._takt = QTimer(self, interval=200)
+        self._takt.timeout.connect(self._frage_ab)
+        self._sicherungstakt.start()
+        self.setze_projekt(self.projekt)
+
+    # Aufbau
+
+    def _teile_auf(self):
         docks = {d.windowTitle(): d for d in self.findChildren(QDockWidget)}
         senkrecht = Qt.Orientation.Vertical
         self.resizeDocks([docks["Projekt"], docks["Eigenschaften"]], [400, 400], senkrecht)
         self.resizeDocks([docks["Rechnen"], docks["Karte"]], [240, 620], senkrecht)
         self.resizeDocks([docks["Hörplätze"]], [150], senkrecht)
-        self.statusBar()  # erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
-        self._takt = QTimer(self, interval=200)
-        self._takt.timeout.connect(self._frage_ab)
-        self.setze_projekt(self.projekt)
 
-    # Aufbau
+    def stelle_aufteilung_her(self):
+        """Wie beim letzten Schliessen; ab jetzt merkt sich das Fenster seine Aufteilung."""
+        self._merkt_aufteilung = True
+        if gemerkt := merkliste.aufteilung():
+            lage, bereiche = gemerkt
+            self.restoreGeometry(lage)
+            self.restoreState(bereiche, AUFTEILUNG)
+
+    def _setze_aufteilung_zurueck(self):
+        self.restoreState(self._grundaufteilung, AUFTEILUNG)
+        self._teile_auf()
 
     def _baue_menue(self):
         taste = QKeySequence.StandardKey
@@ -221,6 +255,10 @@ class Fenster(QMainWindow):
             None,
             ("B&eenden", taste.Quit, self.close),
         )
+        datei = self.menuBar().actions()[0].menu()
+        self.zuletzt = QMenu("&Zuletzt geöffnet", self)
+        self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
+        datei.insertMenu(datei.actions()[2], self.zuletzt)
         self.zurueck, self.vor, *_ = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
@@ -282,6 +320,9 @@ class Fenster(QMainWindow):
         self.messen.toggled.connect(self._messe)
         self._ansichtsmenue.addAction(self.messen)
         self._ansichtsmenue.addSeparator()
+        aktion = QAction("Fensteraufteilung &zurücksetzen", self)
+        aktion.triggered.connect(lambda _=False: self._setze_aufteilung_zurueck())
+        self._ansichtsmenue.addAction(aktion)
         self._menue(
             "&Hilfe",
             ("&Anleitung (im Browser)", QKeySequence.StandardKey.HelpContents,
@@ -437,6 +478,7 @@ class Fenster(QMainWindow):
             self._melde(f"Die Datei lässt sich nicht öffnen:\n{pfad}\n\n{fehler}")
             return False
         self.setze_projekt(projekt, pfad)
+        merkliste.merke(pfad)
         return True
 
     def speichere(self, pfad: str | Path) -> bool:
@@ -448,8 +490,10 @@ class Fenster(QMainWindow):
             self._melde(f"Die Datei lässt sich nicht speichern:\n{pfad}\n\n{fehler}")
             return False
         self.pfad, self.geaendert = Path(pfad), False
+        merkliste.merke(pfad)
         self._zeige_titel()
         self._fuelle_varianten()
+        self.statusBar().showMessage(f"Gespeichert: {pfad}", 10_000)
         return True
 
     def _neu(self):
@@ -462,6 +506,32 @@ class Fenster(QMainWindow):
             pfad, _ = QFileDialog.getOpenFileName(self, "Projekt öffnen", ordner, ALLE_DATEIEN)
             if pfad:
                 self.lade(pfad)
+
+    def _fuelle_zuletzt(self):
+        self.zuletzt.clear()
+        pfade = merkliste.zuletzt()
+        for pfad in pfade:
+            text = f"{pfad.stem}  –  {pfad.parent}".replace("&", "&&")
+            self.zuletzt.addAction(text).triggered.connect(
+                lambda _=False, p=pfad: self._oeffne_zuletzt(p)
+            )
+        if not pfade:
+            self.zuletzt.addAction("Noch keine Projekte").setEnabled(False)
+            return
+        self.zuletzt.addSeparator()
+        self.zuletzt.addAction("&Liste leeren").triggered.connect(
+            lambda _=False: merkliste.vergiss()
+        )
+
+    def _oeffne_zuletzt(self, pfad: Path):
+        if not pfad.is_file():
+            merkliste.vergiss(pfad)
+            self._melde(
+                f"Die Datei gibt es nicht mehr, oder das Laufwerk fehlt:\n{pfad}\n\n"
+                "Der Eintrag wurde aus der Liste entfernt."
+            )
+        elif self._darf_verwerfen():
+            self.lade(pfad)
 
     def _lade_beispiel(self):
         if self._darf_verwerfen():
@@ -479,6 +549,73 @@ class Fenster(QMainWindow):
         if not pfad:
             return False
         return self.speichere(pfad if Path(pfad).suffix else f"{pfad}.akufora")
+
+    # Automatische Sicherung
+
+    @property
+    def geaendert(self) -> bool:
+        """Ob es ungespeicherte Aenderungen gibt; False loescht auch deren Sicherung."""
+        return self._geaendert
+
+    @geaendert.setter
+    def geaendert(self, wert: bool):
+        self._geaendert = wert
+        self._stand += 1
+        if not wert:
+            self.sicherung.loesche()
+
+    def sichere(self):
+        """Sichert, was seit der letzten Sicherung geaendert wurde."""
+        if (
+            self.geaendert
+            and self._gesichert != self._stand
+            and self.sicherung.sichere(self.grund, self.pfad)
+        ):
+            self._gesichert = self._stand
+
+    def _sicherung_scheitert(self, grund: str):
+        self._gesichert = 0  # beim naechsten Takt noch einmal
+        self.statusBar().showMessage(
+            f"Automatische Sicherung nicht möglich, bitte selbst speichern: {grund}"
+        )
+
+    def biete_sicherungen_an(self):
+        """Beim Start: Sicherungen nach einem Absturz, bis eine wiederhergestellt ist."""
+        funde = sicherung.finde()
+        while funde:
+            fund = funde.pop(0)
+            frage = QMessageBox(
+                QMessageBox.Icon.Question, PROGRAMM, _sicherungstext(fund), parent=self
+            )
+            rolle = QMessageBox.ButtonRole
+            ja = frage.addButton("Wiederherstellen", rolle.AcceptRole)
+            nein = frage.addButton("Sicherung löschen", rolle.DestructiveRole)
+            spaeter = frage.addButton("Später", rolle.RejectRole)
+            frage.setDefaultButton(ja)
+            frage.setEscapeButton(spaeter)
+            frage.exec()
+            if frage.clickedButton() is ja and self.stelle_her(fund):
+                break
+            if frage.clickedButton() is nein:
+                fund.verwirf()
+            else:
+                fund.gib_frei()
+        for fund in funde:  # bietet der naechste Start an
+            fund.gib_frei()
+
+    def stelle_her(self, fund: sicherung.Fund) -> bool:
+        try:
+            projekt = lade_projekt(fund.datei)
+        except Exception as fehler:
+            self._melde(f"Die Sicherung lässt sich nicht lesen:\n{fund.datei}\n\n{fehler}")
+            return False
+        self.setze_projekt(projekt, None if fund.original_neuer else fund.pfad)
+        self.sicherung.uebernimm(fund)
+        self.geaendert = True
+        self._gesichert = self._stand
+        self._zeige_titel()
+        self.statusBar().showMessage("Wiederhergestellt, aber noch nicht gespeichert")
+        return True
 
     def _darf_verwerfen(self) -> bool:
         """Fragt nach laufender Rechnung und ungespeicherten Aenderungen."""
@@ -501,6 +638,12 @@ class Fenster(QMainWindow):
             ereignis.ignore()
             return
         self._lauftakt.stop()
+        self._sicherungstakt.stop()
+        self.sicherung.loesche()
+        if self._merkt_aufteilung:
+            merkliste.merke_aufteilung(
+                self.saveGeometry().data(), self.saveState(AUFTEILUNG).data()
+            )
         if self.bilder is not None:
             self.bilder.close()
         if self._ansicht is not None:
@@ -1812,10 +1955,16 @@ class Fenster(QMainWindow):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
         self.knopf.setEnabled(True)  # nach dem Lauf entscheidet `_zeige_erklaerung`
         self._balken.setVisible(laeuft)
+        self._zeige_anteil(None)
         for auswahl in (self.verfahren, self.ort, self.genauigkeit, self.alle):
             auswahl.setEnabled(not laeuft)
         if not laeuft:
             self._zeige_erklaerung()
+
+    def _zeige_anteil(self, anteil: float | None):
+        """Balken in Prozent; None laesst ihn nur laufen."""
+        self._balken.setMaximum(0 if anteil is None else 100)
+        self._balken.setValue(0 if anteil is None else round(100 * anteil))
 
     def _frage_ab(self):
         dauer = time.monotonic() - self._start
@@ -1831,7 +1980,12 @@ class Fenster(QMainWindow):
             return
         if ergebnis is None:
             rest = f", danach noch {len(self._warteschlange)}" if self._warteschlange else ""
-            self.statusBar().showMessage(f"{was}: läuft seit {dauer:.0f} s{rest}")
+            schritt, anteil = rechnung.stand
+            if anteil is not None:
+                schritt += f" {100 * anteil:.0f} %"
+            self._zeige_anteil(anteil)
+            schritt = f"{schritt}, läuft" if schritt else "läuft"
+            self.statusBar().showMessage(f"{was}: {schritt} seit {dauer:.0f} s{rest}")
             return
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
@@ -1848,6 +2002,7 @@ class Fenster(QMainWindow):
             self._fuelle_tabelle()
         self._frische_kennwerte_auf()
         self._frische_bilder_auf()
+        self.sichere()  # Eine lange Rechnung ist mehr wert als zwei Minuten Arbeit
         dauer = zahlentext(f"{dauer:.1f}")
         self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
         if self._warteschlange:
@@ -1894,6 +2049,21 @@ def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
 def _reihe(texte: list[str], hoechstens: int = 5) -> str:
     mehr = f" und {len(texte) - hoechstens} weitere" if len(texte) > hoechstens else ""
     return ", ".join(texte[:hoechstens]) + mehr
+
+
+def _sicherungstext(fund: sicherung.Fund) -> str:
+    text = (
+        "Akufora wurde nicht richtig beendet. Ungespeicherte Änderungen an "
+        f"„{fund.name or 'Projekt'}“ sind gesichert, Stand {fund.zeit:%d.%m.%Y, %H:%M} Uhr."
+    )
+    if fund.pfad is not None:
+        text += f"\n\nProjektdatei: {fund.pfad}"
+    if fund.original_neuer:
+        text += (
+            "\nSie wurde seither geändert. Akufora überschreibt sie deshalb nicht, sondern fragt "
+            "beim Speichern nach einem neuen Ort."
+        )
+    return text
 
 
 def _oeffne_adresse(adresse: str):
@@ -1970,6 +2140,9 @@ class Dateiwunsch:
         if self.fenster is None or not self.pfad:
             return
         pfad, self.pfad = self.pfad, ""
+        offen = self.fenster.pfad  # nach einem Absturz womoeglich gerade wiederhergestellt
+        if self.fenster.geaendert and offen and offen == Path(pfad).absolute():
+            return
         if self.fenster._darf_verwerfen():
             self.fenster.lade(pfad)
 
@@ -1999,10 +2172,11 @@ def fuehre_aus(argumente: list[str]) -> int:
     from akufora.oberflaeche.ansicht3d import Ansicht3D
 
     fenster = Fenster(ansicht=Ansicht3D())
+    fenster.stelle_aufteilung_her()
     fenster.show()
-    pfade = app.arguments()[1:]
-    if pfade:
-        fenster.lade(pfade[0])
+    fenster.biete_sicherungen_an()
+    if not app.wunsch.pfad and app.arguments()[1:]:
+        app.wunsch.pfad = app.arguments()[1]
     app.wunsch.fenster = fenster
     app.wunsch.oeffne()
     return app.exec()

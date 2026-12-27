@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from akufora import fortschritt
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe
 from akufora.filter import bandenergie
@@ -119,8 +120,9 @@ class _Ablage:
     Reihe ist, sammelt er; wird das zu viel, wartet er.
     """
 
-    def __init__(self, nummer: int, reihe: threading.Condition, fertig: list[int]):
-        """fertig: ein Eintrag, Zahl der fertigen Bloecke; geschuetzt durch reihe."""
+    def __init__(self, nummer: int, reihe: threading.Condition, fertig: list[int], anzahl: int):
+        """fertig: ein Eintrag, Zahl der fertigen von anzahl Bloecken; geschuetzt durch reihe."""
+        self.anzahl = anzahl
         self.nummer, self.reihe, self.fertig = nummer, reihe, fertig
         self.puffer, self.werte = [], 0
 
@@ -133,6 +135,7 @@ class _Ablage:
         finally:  # sonst warteten die uebrigen Bloecke ewig
             with self.reihe:
                 self.fertig[0] += 1
+                fortschritt.melde("Strahlen", self.fertig[0] / self.anzahl)
                 self.reihe.notify_all()
 
     def addiere(self, ziel, punkt, schritt, baender, energie):
@@ -242,7 +245,7 @@ def _verfolge(
 def _dauer(raum: Raum, alpha: np.ndarray, daempfung: np.ndarray) -> float:
     """Simulationsdauer in s: 1,5-fache Nachhallzeit nach Sabine, begrenzt auf 0,5 bis 12 s."""
     if raum.pruefe():
-        raise ValueError("Huelle nicht geschlossen (siehe Raum.pruefe), dauer_s angeben")
+        raise ValueError("Hülle nicht geschlossen (siehe Raum.pruefe), dauer_s angeben")
     flaechen = np.array([f.flaeche_m2 for f in raum.flaechen])
     volumen = raum.volumen_m3
     luft_np_m = daempfung / (10 * np.log10(np.e))
@@ -322,7 +325,7 @@ def _verbuende(quellen: Sequence[Quelle], nummern) -> list[list[Quelle]]:
     nummern = [sorted(n) for n in nummern or () if len(n)]
     alle = [i for n in nummern for i in n]
     if len(set(alle)) != len(alle) or not set(alle) <= set(range(len(quellen))):
-        raise ValueError("Jede Quelle darf hoechstens zu einem Verbund gehoeren")
+        raise ValueError("Jede Quelle darf höchstens zu einem Verbund gehören")
     nummern += [[i] for i in set(range(len(quellen))) - set(alle)]
     return [[quellen[i] for i in n] for n in sorted(nummern)]
 
@@ -384,7 +387,7 @@ def _querachsen(punkte: np.ndarray, blick_m: Sequence[float]) -> np.ndarray:
     x, y, _ = (blick - punkte).T
     weite = np.hypot(x, y)
     if weite.min() < 0.01:
-        raise ValueError("blick_m liegt genau ueber oder unter einem Hoerplatz")
+        raise ValueError("blick_m liegt genau über oder unter einem Hörplatz")
     return np.stack([-y / weite, x / weite, np.zeros(len(punkte))], axis=1)
 
 
@@ -432,9 +435,9 @@ def energie_zeit_kurve(
     angaben = dict(locals())  # muss die erste Zeile bleiben
     punkte = _pruefe(quellen, punkte_m)
     if strahlen < 1 or radius_m <= 0 or aufloesung_s <= 0:
-        raise ValueError("Strahlenzahl, Radius und Aufloesung muessen groesser 0 sein")
+        raise ValueError("Strahlenzahl, Radius und Auflösung müssen größer 0 sein")
     if min(f.entfernung_m(punkte).min() for f in raum.flaechen) < radius_m:
-        raise ValueError("Empfangskugel schneidet eine Flaeche, radius_m verkleinern")
+        raise ValueError("Empfangskugel schneidet eine Fläche, radius_m verkleinern")
     luft = luft or Luft()
     c = luft.schallgeschwindigkeit_m_s
     mitten = exakte_mittenfrequenzen()
@@ -450,9 +453,9 @@ def energie_zeit_kurve(
     alpha, streu = je_band("absorptionsgrad"), je_band("streugrad")
     auswahl = np.arange(anzahl_baender) if baender is None else np.unique(baender)
     if len(auswahl) == 0 or auswahl[0] < 0 or auswahl[-1] >= anzahl_baender:
-        raise ValueError("Terzbaender muessen zwischen 0 und 27 liegen")
+        raise ValueError("Terzbänder müssen zwischen 0 und 27 liegen")
     if min(q.verzoegerung_s for q in quellen) < 0:
-        raise ValueError("Negative Verzoegerungen sind hier nicht moeglich")
+        raise ValueError("Negative Verzögerungen sind hier nicht möglich")
     if dauer_s is None:
         dauer_s = _dauer(raum, alpha[:, auswahl], daempfung[auswahl])
         dauer_s += max(q.verzoegerung_s for q in quellen)
@@ -480,7 +483,7 @@ def energie_zeit_kurve(
     art = pendel.art if pendel else np.empty((0, len(raum.flaechen)), dtype=np.int16)
 
     def block(nummer, auftrag):
-        with _Ablage(nummer, reihe, fertig) as ablage:
+        with _Ablage(nummer, reihe, fertig, len(einzeln)) as ablage:
             return strahlen_block(ablage, *auftrag)
 
     def anfang(verbund, orte, verzoegerung, richtung, gruppe, zufall):
@@ -501,7 +504,7 @@ def energie_zeit_kurve(
             seitlich, querachse, ablage, art,
         )  # fmt: skip
 
-    def im_kern(pool, bloecke):
+    def im_kern(pool, nummer, bloecke):
         _, _, verzoegerung, _, (teil, q, gewichte), zufall = bloecke[0]
         ort, richtung, energie, _ = zip(*pool.map(lambda a: anfang(*a), bloecke), strict=True)
         teil = auswahl[teil]
@@ -514,6 +517,9 @@ def energie_zeit_kurve(
             spiegelordnung=spiegelordnung,
             pendel_ab_ordnung=max(spiegelordnung + 1, MINDESTORDNUNG),
             startwert=int(zufall.generate_state(1, np.uint64)[0]), threads=kerne or 0,
+            fortschritt=lambda fertig: fortschritt.melde(
+                "Strahlen", (nummer + fertig / strahlen) / len(auftraege)
+            ),
         )  # fmt: skip
 
     auftraege = []  # je Verbund und Gruppe eine Folge von Bloecken
@@ -529,13 +535,14 @@ def energie_zeit_kurve(
                 auftraege[-1].append((verbund, orte, verzoegerung, richtung, gruppe, zufall))
     # Vorab, sonst legen mehrere Threads sie zugleich an
     raum._kern, raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
+    einzeln = [auftrag for bloecke in auftraege for auftrag in bloecke]
     with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
         if raum._kern:
-            verloren = sum(im_kern(pool, bloecke) for bloecke in auftraege)
+            verloren = sum(im_kern(pool, nr, bloecke) for nr, bloecke in enumerate(auftraege))
         else:
-            einzeln = [auftrag for bloecke in auftraege for auftrag in bloecke]
             verloren = sum(pool.map(block, range(len(einzeln)), einzeln))
 
+    fortschritt.melde("Reflexionen")
     for verbund in verbuende if pendel else ():
         verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))
         for q in verbund:

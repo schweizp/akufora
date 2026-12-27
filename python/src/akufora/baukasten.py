@@ -36,7 +36,7 @@ class Dach:
 
     def __post_init__(self):
         if not 0 <= self.traufe_m < self.first_m:
-            raise ValueError("Der First muss hoeher liegen als die Traufe")
+            raise ValueError("Der First muss höher liegen als die Traufe")
 
 
 def rechteck(
@@ -44,7 +44,7 @@ def rechteck(
 ) -> np.ndarray:
     """Grundriss eines Rechtecks, laenge_m laengs x; gedreht wird um die Ecke (x_m, y_m)."""
     if not (laenge_m > 0 and breite_m > 0):
-        raise ValueError("Laenge und Breite muessen groesser 0 sein")
+        raise ValueError("Länge und Breite müssen größer 0 sein")
     c, s = np.cos(np.radians(drehung_grad)), np.sin(np.radians(drehung_grad))
     ecken = np.array([(0, 0), (laenge_m, 0), (laenge_m, breite_m), (0, breite_m)], dtype=float)
     return ecken @ np.array([[c, s], [-s, c]]) + [x_m, y_m]
@@ -106,11 +106,11 @@ class Saal:
                 raise ValueError(f"'{name}' braucht eigene Wandmaterialien")
         liste = [waende] * len(ecken) if isinstance(waende, Material) else list(waende)
         if len(liste) != len(ecken):
-            raise ValueError(f"'{name}' hat {len(ecken)} Waende, aber {len(liste)} Materialien")
+            raise ValueError(f"'{name}' hat {len(ecken)} Wände, aber {len(liste)} Materialien")
         dach = hoehe_m if isinstance(hoehe_m, Dach) else None
         hoehe = dach.first_m if dach else hoehe_m
         if not hoehe > 0:
-            raise ValueError("Die Hoehe muss groesser 0 sein")
+            raise ValueError("Die Höhe muss größer 0 sein")
         self._neu(name, ecken, unten_m)
         seiten = [self._flaeche(name, f"Wand {i + 1}", m) for i, m in enumerate(liste)]
         unten = self._flaeche(name, "Boden", boden)
@@ -145,7 +145,7 @@ class Saal:
         lage = (lage - lage.min()) / np.ptp(lage)
         tief, hoch = (_hoehe(w, lage) for w in (unten_m, oben_m))
         if np.any(tief > hoch) or np.all(tief == hoch):
-            raise ValueError(f"Die Oberseite von '{name}' muss ueber der Unterseite liegen")
+            raise ValueError(f"Die Oberseite von '{name}' muss über der Unterseite liegen")
         self._neu(name, ecken, float(tief.min()))
         seiten = [self._flaeche(name, f"Seite {i + 1}", material) for i in range(len(ecken))]
         unterseite = self._flaeche(name, "Unterseite", material)
@@ -173,7 +173,7 @@ class Saal:
             richtung_grad zeigen, also zur Buehne hin.
         """
         if not dicke_m > 0:
-            raise ValueError("Die Dicke muss groesser 0 sein")
+            raise ValueError("Die Dicke muss größer 0 sein")
         paar = np.broadcast_to(np.asarray(unterkante_m, dtype=float), (2,))
         ecken = _grundriss(grundriss_m)
         unten, oben = tuple(paar), tuple(paar + dicke_m)
@@ -208,7 +208,7 @@ class Saal:
         rund: als Zwoelfeck mit gleicher Querschnittsflaeche.
         """
         if not staerke_m > 0:
-            raise ValueError("Die Staerke muss groesser 0 sein")
+            raise ValueError("Die Stärke muss größer 0 sein")
         if rund:
             winkel = np.radians(15 + 30 * np.arange(12))
             radius = staerke_m / 2 * np.sqrt(np.pi / (6 * np.sin(np.radians(30))))
@@ -237,7 +237,7 @@ class Saal:
         """
         ecken = self._ecken(teil)
         if not 1 <= wand <= len(ecken):
-            raise ValueError(f"'{teil}' hat die Waende 1 bis {len(ecken)}")
+            raise ValueError(f"'{teil}' hat die Wände 1 bis {len(ecken)}")
         a, b = ecken[wand - 1], ecken[wand % len(ecken)]
         laenge = float(np.linalg.norm(b - a))
         if not (0 <= von_m < bis_m <= laenge + FANG_M and unten_m < oben_m):
@@ -284,17 +284,17 @@ class Saal:
         for teil in self._luft[1:]:
             luft += teil
         if len(luft.decompose()) > 1:
-            raise ValueError("Ein Anbau beruehrt keinen anderen Raumteil")
+            raise ValueError("Ein Anbau berührt keinen anderen Raumteil")
         for koerper in self._koerper:
             luft -= koerper
         inseln = sorted(luft.decompose(), key=lambda k: -k.volume())
         if not inseln or luft.is_empty():
-            raise ValueError("Die Koerper fuellen den Raum ganz aus")
+            raise ValueError("Die Körper füllen den Raum ganz aus")
         verloren = sum(k.volume() for k in inseln[1:])
         if verloren > 1e-6:
             warnings.warn(
-                f"Koerper trennen {verloren:.1f} m3 vom Raum ab; gerechnet wird nur mit dem "
-                "groessten Teil",
+                f"Körper trennen {verloren:.1f} m3 vom Raum ab; gerechnet wird nur mit dem "
+                "größten Teil",
                 stacklevel=2,
             )
         netz = inseln[0].to_mesh64()
@@ -324,7 +324,7 @@ class Saal:
         )
         if fehler := ergebnis.pruefe():
             raise ValueError(
-                "Die Huelle ist nicht geschlossen, vermutlich durch Teile mit wenigen Millimetern "
+                "Die Hülle ist nicht geschlossen, vermutlich durch Teile mit wenigen Millimetern "
                 "Abstand: " + "; ".join(fehler)
             )
         return ergebnis
@@ -350,7 +350,7 @@ def _manifold():
         import manifold3d
     except ImportError as fehler:
         raise ImportError(
-            "Fuer den Baukasten fehlt manifold3d: pip install akufora[baukasten]"
+            "Für den Baukasten fehlt manifold3d: pip install akufora[baukasten]"
         ) from fehler
     return manifold3d
 
@@ -376,7 +376,7 @@ def _grundriss(ecken_m, drehen: bool = True) -> np.ndarray:
     lokal = ecken - ecken[0]
     folge = np.roll(lokal, -1, axis=0)
     if np.min(np.linalg.norm(folge - lokal, axis=1)) < FANG_M:
-        raise ValueError("Der Grundriss enthaelt dieselbe Ecke zweimal hintereinander")
+        raise ValueError("Der Grundriss enthält dieselbe Ecke zweimal hintereinander")
     inhalt = float(lokal[:, 0] @ folge[:, 1] - lokal[:, 1] @ folge[:, 0]) / 2
     if inhalt < 0:
         if not drehen:
@@ -386,7 +386,7 @@ def _grundriss(ecken_m, drehen: bool = True) -> np.ndarray:
     a, b = d[:, 1] - d[:, 0], d[:, 2] - d[:, 0]
     summe = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]).sum() / 2
     if inhalt < 1e-6 or abs(summe - inhalt) > 1e-6 * summe:
-        raise ValueError("Der Grundriss ueberschneidet sich selbst oder hat keine Flaeche")
+        raise ValueError("Der Grundriss überschneidet sich selbst oder hat keine Fläche")
     return ecken
 
 

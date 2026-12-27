@@ -110,7 +110,7 @@ def test_buehnenhaus_hinter_portal_und_graben():
     assert inhalt(raum, "Graben Decke") == 0
     assert inhalt(raum, "Saal Boden") == pytest.approx(240 - 24)
     bau.anbau("Foyer", rechteck(30, 0, 5, 5), 3)
-    with pytest.raises(ValueError, match="beruehrt keinen anderen"):
+    with pytest.raises(ValueError, match="berührt keinen anderen"):
         bau.raum()
 
 
@@ -144,22 +144,22 @@ def test_fehler(monkeypatch):
     plan = rechteck(1, 1, 2, 2)
     with pytest.raises(ValueError, match="gegen den Uhrzeigersinn"):
         Saal(plan[::-1], 3, B, W, D)
-    with pytest.raises(ValueError, match="ueberschneidet sich"):
+    with pytest.raises(ValueError, match="überschneidet sich"):
         bau.buehne([(0, 0), (4, 0), (1, 3), (3, 3)], 1, H)
     with pytest.raises(ValueError, match="mindestens 3 Ecken"):
         bau.buehne([(0, 0), (4, 0)], 1, H)
-    with pytest.raises(ValueError, match="4 Waende, aber 2"):
+    with pytest.raises(ValueError, match="4 Wände, aber 2"):
         Saal(plan, 3, B, [W, W], D)
-    with pytest.raises(ValueError, match="Hoehe muss"):
+    with pytest.raises(ValueError, match="Höhe muss"):
         Saal(plan, 0, B, W, D)
-    with pytest.raises(ValueError, match="hoeher liegen"):
+    with pytest.raises(ValueError, match="höher liegen"):
         Dach(5, 5)
-    with pytest.raises(ValueError, match="ueber der Unterseite"):
+    with pytest.raises(ValueError, match="über der Unterseite"):
         bau.koerper("K", plan, 2, 1, H)
     bau.buehne(plan, 1, H)
     with pytest.raises(ValueError, match="gibt es schon"):
         bau.buehne(plan, 1, H)
-    with pytest.raises(ValueError, match="Waende 1 bis 4"):
+    with pytest.raises(ValueError, match="Wände 1 bis 4"):
         bau.wandfeld("F", 5, 0, 1, 0, 1, S)
     with pytest.raises(ValueError, match="20.00 m lange Wand"):
         bau.wandfeld("F", 1, 0, 21, 0, 1, S)

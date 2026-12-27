@@ -2,6 +2,7 @@
 """Hinweise und Hilfen im Fenster: Startseite, was fehlt, was ausserhalb liegt, Pegel, Hilfe."""
 
 import os
+import time
 
 import numpy as np
 import pytest
@@ -11,12 +12,13 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtGui import QDesktopServices  # noqa: E402
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QDockWidget, QMessageBox  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
-from akufora.oberflaeche import bearbeiten, hilfe  # noqa: E402
+from akufora.oberflaeche import bearbeiten, hilfe, merkliste  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.dialoge import Materialwahl  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 from akufora.oberflaeche.karte import tabelle  # noqa: E402
 
@@ -163,3 +165,92 @@ def test_hilfe(f, monkeypatch):
     monkeypatch.setattr(QMessageBox, "exec", lambda m: texte.append(m.text()))
     eintraege["Über Akufora"].trigger()
     assert __version__ in texte[0] and "Rechenkern" in texte[0]
+
+
+def test_speichern_wird_bestaetigt(f, tmp_path):
+    pfad = tmp_path / "saal.akufora"
+    f._neuer_platz()
+    assert f.speichere(pfad)
+    assert f.statusBar().currentMessage() == f"Gespeichert: {pfad}"
+
+
+def test_zuletzt_geoeffnet(f, monkeypatch, tmp_path):
+    def eintraege():
+        f._fuelle_zuletzt()
+        return [a for a in f.zuletzt.actions() if a.text() and a.isEnabled()][:-1]
+
+    assert eintraege() == []
+    for nr in range(merkliste.HOECHSTENS + 2):
+        assert f.speichere(tmp_path / f"Saal & {nr}.akufora")
+    assert f.lade(tmp_path / "Saal & 5.akufora")
+    assert len(eintraege()) == merkliste.HOECHSTENS
+    erster, zweiter = eintraege()[:2]
+    assert erster.text().startswith("Saal && 5") and zweiter.text().startswith("Saal && 9")
+    zweiter.trigger()
+    assert f.pfad.name == "Saal & 9.akufora"
+    (tmp_path / "Saal & 5.akufora").unlink()
+    meldungen = []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    eintraege()[1].trigger()
+    assert "gibt es nicht mehr" in meldungen[0] and f.pfad.name == "Saal & 9.akufora"
+    assert not any("5" in a.text().split("  ")[0] for a in eintraege())
+    f._fuelle_zuletzt()
+    f.zuletzt.actions()[-1].trigger()
+    assert eintraege() == []
+
+
+def test_merkliste_vertraegt_kaputte_datei():
+    datei = benutzerordner() / "fenster.json"
+    datei.parent.mkdir(parents=True)
+    for inhalt in ("{", "[]", '{"zuletzt": 3, "lage": 4}', '{"lage": "xy", "bereiche": ""}'):
+        datei.write_text(inhalt, encoding="utf-8")
+        assert merkliste.zuletzt() == [] and merkliste.aufteilung() is None
+
+
+def test_fensteraufteilung_bleibt(app):
+    def baum(f):
+        return next(d for d in f.findChildren(QDockWidget) if d.objectName() == "Projekt")
+
+    erstes = Fenster()
+    erstes.close()
+    assert merkliste.aufteilung() is None  # nur im gestarteten Programm
+    erstes = Fenster()
+    erstes.stelle_aufteilung_her()
+    erstes.resize(1111, 777)
+    baum(erstes).hide()
+    erstes.close()
+    zweites = Fenster()
+    zweites.stelle_aufteilung_her()
+    breite = zweites.screen().availableGeometry().width()  # Qt begrenzt auf den Bildschirm
+    assert baum(zweites).isHidden() and zweites.width() == min(1111, breite)
+    zweites._setze_aufteilung_zurueck()
+    assert not baum(zweites).isHidden()
+    zweites.close()
+
+
+def test_leere_materialsuche_gibt_hinweis(app):
+    wahl = Materialwahl("Wand")
+    wahl.liste.selectRow(0)
+    assert wahl.eintrag is not None
+    wahl.suche.setText("gibtesnicht")
+    assert "Kein Material gefunden zu „gibtesnicht“" in wahl.herkunft.text()
+    assert wahl.eintrag is None  # die ausgeblendete Zeile gilt nicht mehr
+    wahl.suche.setText("vorhang")
+    assert "Kein Material" not in wahl.herkunft.text()
+
+
+def test_fortschritt_im_fenster(app, f):
+    f.setze_projekt(beispielprojekt())
+    f.genauigkeit.setCurrentIndex(1)
+    f.rechne()
+    f._takt.stop()
+    gesehen, ende = [], time.monotonic() + 120
+    while f.rechnung and time.monotonic() < ende:
+        f._frage_ab()
+        gesehen.append((f._balken.maximum(), f._balken.value(), f.statusBar().currentMessage()))
+        time.sleep(0.005)
+    f.sicherung.warte()
+    assert f.rechnung is None and f.projekt.ergebnisse
+    assert f.sicherung.datei.is_file()  # gleich nach der Rechnung gesichert
+    prozent = [(w, t) for m, w, t in gesehen if m == 100]
+    assert prozent and all(f"Strahlen {w} %, läuft seit" in t for w, t in prozent)

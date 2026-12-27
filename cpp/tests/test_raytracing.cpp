@@ -201,6 +201,15 @@ void threads() {
     pruefung::wahr(eine != fall.kurve, "Startwert aendert den Zufall");
 }
 
+void fortschritt() {
+    Fall fall(5000, {0.2}, 0.3);
+    std::vector<std::int64_t> meldungen;
+    fall.auftrag.fortschritt = [&](std::int64_t fertig) { meldungen.push_back(fertig); };
+    fall.rechne(0.1);
+    pruefung::wahr(!meldungen.empty() && meldungen.back() == 5000, "Am Ende sind alle fertig");
+    pruefung::wahr(std::is_sorted(meldungen.begin(), meldungen.end()), "Fortschritt steigt");
+}
+
 void viele_punkte() {
     // Ab neun Hoerplaetzen sucht Embree die Kugeln, darunter werden alle geprueft
     Fall fall(3000, {0.2}, 0.3);
@@ -237,6 +246,7 @@ int main() {
     gewichte();
     pendelwege();
     threads();
+    fortschritt();
     viele_punkte();
     offen_und_ungueltig();
     return pruefung::fehler == 0 ? 0 : 1;

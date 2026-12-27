@@ -241,12 +241,17 @@ class Materialwahl(_Dialog):
         self._filtere()
 
     def _filtere(self):
-        suchtext, kategorie = self.suche.text(), self.kategorie.currentData()
+        suchtext, kategorie = self.suche.text().strip(), self.kategorie.currentData()
+        self._treffer = 0
         for i in range(self.liste.rowCount()):
             e = self._datenbank[self.liste.item(i, 0).data(Qt.ItemDataRole.UserRole)]
             text = f"{e.name} {e.kategorie} {e.hersteller} {e.bemerkung} {e.kennung}"
             passt = kategorie in (None, e.kategorie) and enthaelt(text, suchtext)
             self.liste.setRowHidden(i, not passt)
+            self._treffer += passt
+            if not passt and i == self.liste.currentRow():
+                self.liste.setCurrentItem(None)  # sonst gaelte ein unsichtbares Material
+        self._zeige_herkunft()
 
     def _zeige_herkunft(self):
         e = self.eintrag
@@ -257,7 +262,20 @@ class Materialwahl(_Dialog):
             text = f"Gemessen von {von} bis {bis} Hz. Quelle: {e.herkunft}"
             text += ", aus Oktaven übertragen" if e.aus_oktaven else ""
             text += f"\n{e.bemerkung}" if e.bemerkung else ""
+        elif not self._treffer:
+            text = self._keine_treffer()
         self.herkunft.setText(text)
+
+    def _keine_treffer(self) -> str:
+        suchtext, text = self.suche.text().strip(), "Kein Material gefunden"
+        if suchtext:
+            text += f" zu „{suchtext}“"
+        if self.kategorie.currentData() is not None:
+            text += f" in der Kategorie „{self.kategorie.currentText()}“"
+        return (
+            f"{text}. Einen kürzeren oder anderen Suchbegriff versuchen, „Alle Kategorien“ wählen "
+            "oder eigene Materialien importieren."
+        )
 
     def _importiere(self):
         pfad, _ = QFileDialog.getOpenFileName(

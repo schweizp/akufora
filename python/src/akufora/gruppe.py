@@ -73,7 +73,7 @@ class LineArray:
         if np.shape(self.position_m) != (3,):
             raise ValueError("Position braucht genau 3 Koordinaten")
         if not self.hoehe_m > 0:
-            raise ValueError("Die Elementhoehe muss groesser 0 sein")
+            raise ValueError("Die Elementhöhe muss größer 0 sein")
         setze = object.__setattr__
         setze(self, "position_m", tuple(float(x) for x in self.position_m))
         setze(self, "splay_grad", tuple(float(w) for w in self.splay_grad))
@@ -82,15 +82,15 @@ class LineArray:
         setze(self, "filter_je_element", tuple(_filterfolge(f) for f in self.filter_je_element))
         for name in ("gain_je_element_db", "filter_je_element"):
             if len(getattr(self, name)) not in {0, self.anzahl}:
-                raise ValueError(f"{name} braucht {self.anzahl} Eintraege, einen je Element")
+                raise ValueError(f"{name} braucht {self.anzahl} Einträge, einen je Element")
         if self.erlaubte_splay_grad is not None:
             erlaubt = tuple(float(w) for w in self.erlaubte_splay_grad)
             setze(self, "erlaubte_splay_grad", erlaubt)
             falsch = [w for w in self.splay_grad if not np.isclose(w, erlaubt, atol=1e-6).any()]
             if falsch:
                 raise ValueError(
-                    f"Splay-Winkel {', '.join(f'{w:g}' for w in falsch)} Grad laesst das Flugwerk "
-                    f"nicht zu, moeglich: {', '.join(f'{w:g}' for w in erlaubt)}"
+                    f"Splay-Winkel {', '.join(f'{w:g}' for w in falsch)} Grad lässt das Flugwerk "
+                    f"nicht zu, möglich: {', '.join(f'{w:g}' for w in erlaubt)}"
                 )
 
     @property

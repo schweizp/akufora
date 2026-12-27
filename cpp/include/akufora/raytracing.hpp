@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <span>
 
 #include "akufora/geometrie.hpp"
@@ -35,6 +36,8 @@ struct Strahlauftrag {
     int pendel_ab_ordnung = 0;  // Ab dieser Ordnung zaehlen Pendelwege nicht
     std::uint64_t startwert = 0;
     int threads = 0;  // 0: alle Prozessorkerne
+    // Bekommt die Zahl der fertigen Strahlen, nie zweimal gleichzeitig, aber aus beliebigen Threads
+    std::function<void(std::int64_t)> fortschritt;
 };
 
 /// Ziel der Rechnung, Form (P, schritte, baender_gesamt).

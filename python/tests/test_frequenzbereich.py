@@ -85,7 +85,7 @@ def test_projekt(saal):
 
 
 def test_unpassende_angaben(saal, tmp_path):
-    with pytest.raises(ValueError, match="nur fuer den Pegel"):
+    with pytest.raises(ValueError, match="nur für den Pegel"):
         saal.kartenwerte("Hall", "c80", bewertung="A")
     with pytest.raises(ValueError, match="festes Frequenzband"):
         saal.kartenwerte("Hall", "echo_sprache", (500, 1000))

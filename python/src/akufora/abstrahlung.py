@@ -48,7 +48,7 @@ def grenzwinkel_grad(
     abfaellt.
     """
     if abfall_db <= 0:
-        raise ValueError("abfall_db muss groesser 0 sein")
+        raise ValueError("abfall_db muss größer 0 sein")
     lage = np.radians(np.asarray(lage_grad, dtype=float))[:, None]
     winkel = np.linspace(0, 180, round(180 / schritt_grad) + 1)
     w = np.radians(winkel)
@@ -95,7 +95,7 @@ def ballonkoerper(
 ) -> Ballonkoerper:
     """Koerper im System des Lautsprechers: x vorne, y links, z oben."""
     if bereich_db <= 0:
-        raise ValueError("bereich_db muss groesser 0 sein")
+        raise ValueError("bereich_db muss größer 0 sein")
     elevation = np.linspace(-90, 90, round(180 / schritt_grad) + 1)
     azimut = np.linspace(0, 360, round(360 / schritt_grad) + 1)
     e, a = np.meshgrid(elevation, azimut, indexing="ij")

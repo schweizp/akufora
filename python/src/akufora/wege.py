@@ -72,7 +72,7 @@ def waehle_wege(
     if anzahl < 0:
         raise ValueError("anzahl darf nicht negativ sein")
     if bis_ms is not None and bis_ms <= 0:
-        raise ValueError("bis_ms muss groesser 0 sein")
+        raise ValueError("bis_ms muss größer 0 sein")
     alle = []
     for quelle, liste in ankuenfte.items():
         for a in liste:

@@ -61,10 +61,10 @@ def test_grenzen():
 @pytest.mark.parametrize(
     ("angaben", "meldung"),
     [
-        ({"stufe": 0}, "groesser 0"),
-        ({"differenzstufe": -1}, "groesser 0"),
+        ({"stufe": 0}, "größer 0"),
+        ({"differenzstufe": -1}, "größer 0"),
         ({"von": 80}, "unteres und ein oberes"),
-        ({"von": 80, "bis": 80}, "ueber dem unteren"),
+        ({"von": 80, "bis": 80}, "über dem unteren"),
     ],
 )
 def test_ungueltig(angaben, meldung):

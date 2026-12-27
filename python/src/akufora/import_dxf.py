@@ -53,18 +53,18 @@ def lade_dxf(
             anzahl += len(ecken)
     if fremd:
         warnings.warn(
-            "Volumenkoerper sind in DXF verschluesselt und fehlen im Raum: "
+            "Volumenkörper sind in DXF verschlüsselt und fehlen im Raum: "
             + ", ".join(f"{n} x {art}" for art, n in sorted(fremd.items()))
             + ". Im CAD-Programm vorher in Netze umwandeln",
             stacklevel=2,
         )
     if not flaechen:
         raise ValueError(
-            f"{Path(pfad).name} enthaelt keine 3D-Flaechen. Fuer 2D-Plaene: dxf_grundrisse"
+            f"{Path(pfad).name} enthält keine 3D-Flächen. Für 2D-Pläne: dxf_grundrisse"
         )
     orte = np.concatenate(punkte) * einheit_m
     if not np.all(np.isfinite(orte)):
-        raise ValueError(f"{Path(pfad).name} enthaelt ungueltige Koordinaten")
+        raise ValueError(f"{Path(pfad).name} enthält ungültige Koordinaten")
     return baue_raum(orte, *vereine_seiten(orte, flaechen, layer, layer), materialien)
 
 
@@ -77,7 +77,7 @@ def dxf_grundrisse(
     werden zu geraden Stuecken, die hoechstens abweichung_m neben dem Bogen liegen.
     """
     if not abweichung_m > 0:
-        raise ValueError("abweichung_m muss groesser 0 sein")
+        raise ValueError("abweichung_m muss größer 0 sein")
     zeichnung, einheit_m = _oeffne(Path(pfad), einheit_m)
     ergebnis: dict[str, list[tuple[float, np.ndarray]]] = {}
     for objekt, name in _objekte(zeichnung, ()):
@@ -139,7 +139,7 @@ def _oeffne(pfad: Path, einheit_m: float | None):
         import ezdxf
         from ezdxf import recover, units
     except ImportError as fehler:
-        raise ImportError("Fuer DXF-Dateien fehlt ezdxf: pip install akufora[dxf]") from fehler
+        raise ImportError("Für DXF-Dateien fehlt ezdxf: pip install akufora[dxf]") from fehler
     if not pfad.is_file():
         raise FileNotFoundError(pfad)
     try:
@@ -153,7 +153,7 @@ def _oeffne(pfad: Path, einheit_m: float | None):
             )
         einheit_m = units.conversion_factor(zeichnung.units, units.M)
     if not einheit_m > 0:
-        raise ValueError("einheit_m muss groesser 0 sein")
+        raise ValueError("einheit_m muss größer 0 sein")
     return zeichnung, einheit_m
 
 
@@ -180,7 +180,7 @@ def _objekte(zeichnung, ohne: Sequence[str]):
                 continue
             if objekt.dxftype() == "INSERT":
                 if tiefe > 20:
-                    raise ValueError("Bloecke sind zu tief verschachtelt")
+                    raise ValueError("Blöcke sind zu tief verschachtelt")
                 teile = objekt.multi_insert() if objekt.mcount > 1 else [objekt]
                 for teil in teile:
                     yield from durchlaufe(teil.virtual_entities(), name, tiefe + 1)

@@ -203,7 +203,7 @@ class Projekt:
         neue = lade_xld(pfad, boxen, **lage)
         doppelt = [n for n in neue if n in self.quellen or n in self.gruppen]
         if doppelt and not ersetzen:
-            raise ValueError(f"Schon im Projekt: {', '.join(doppelt)}; ersetzen=True ueberschreibt")
+            raise ValueError(f"Schon im Projekt: {', '.join(doppelt)}; ersetzen=True überschreibt")
         quellen = {n: q for n, q in self.quellen.items() if n not in neue}
         gruppen = {n: g for n, g in self.gruppen.items() if n not in neue}
         for name, q in neue.items():
@@ -274,7 +274,7 @@ class Projekt:
             raise ValueError("Zum Kalibrieren braucht das Projekt einen Raum")
         quellen = list(self.aktive_quellen().values())
         if not quellen or not self.punkte_m:
-            raise ValueError("Zum Kalibrieren braucht das Projekt aktive Quellen und Hoerplaetze")
+            raise ValueError("Zum Kalibrieren braucht das Projekt aktive Quellen und Hörplätze")
         if fremd := set(nachhallzeit_s) - set(TERZ_MITTENFREQUENZEN):
             raise ValueError(f"Keine Terzmittenfrequenzen: {', '.join(map(str, sorted(fremd)))}")
         soll = [nachhallzeit_s.get(f, np.nan) for f in TERZ_MITTENFREQUENZEN]
@@ -321,7 +321,7 @@ class Projekt:
             if self.raum is None:
                 raise ValueError(f"Verfahren '{verfahren}' braucht einen Raum")
         if not eingaben["quellen"] or not len(punkte):
-            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hoerplaetze")
+            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hörplätze")
         aufruf = signatur.bind(**eingaben, **angaben)
         aufruf.apply_defaults()
         parameter = {
@@ -348,7 +348,7 @@ class Projekt:
 
     def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
         if flaeche and schnitt:
-            raise ValueError("Entweder Publikumsflaeche oder Schnittebene angeben, nicht beides")
+            raise ValueError("Entweder Publikumsfläche oder Schnittebene angeben, nicht beides")
         if schnitt:
             if schnitt not in self.schnitte:
                 raise ValueError(f"Schnittebene '{schnitt}' gibt es nicht")
@@ -356,7 +356,7 @@ class Projekt:
                 raise ValueError("Schnittebenen brauchen einen Raum")
             return self.schnitte[schnitt].raster(self.raum)
         if flaeche not in self.publikum:
-            raise ValueError(f"Publikumsflaeche '{flaeche}' gibt es nicht")
+            raise ValueError(f"Publikumsfläche '{flaeche}' gibt es nicht")
         return self.publikum[flaeche]
 
     def ist_aktuell(self, ergebnis: str) -> bool:
@@ -485,7 +485,7 @@ class Projekt:
         flaeche = self._ort(e.flaeche, e.schnitt)
         andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
         if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
-            raise ValueError("Die Varianten haben verschiedene Plaetze")
+            raise ValueError("Die Varianten haben verschiedene Plätze")
         werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
         gegen = vergleich._werte(anderes, groesse, band_hz, bewertung)[0]
         if groesse in (None, "pegel") and band_hz is None and bewertung is None:
@@ -558,12 +558,12 @@ class Projekt:
         """Werte je Platz, ihre Beschriftung und Vorgaben fuer Einheit und Stufe."""
         if callable(groesse):
             if band_hz is not None or bewertung is not None:
-                raise ValueError("band_hz und bewertung gelten nicht fuer eine eigene Funktion")
+                raise ValueError("band_hz und bewertung gelten nicht für eine eigene Funktion")
             return groesse(e.daten), "", {}
         groesse = groesse or "pegel"
         art = finde_groesse(groesse)
         if bewertung is not None and groesse != "pegel":
-            raise ValueError("bewertung gilt nur fuer den Pegel")
+            raise ValueError("bewertung gilt nur für den Pegel")
         if groesse == "pegel" and band_hz is None and bewertung is None:
             return *_summenpegel(e), {}
         if groesse == "pegel":
@@ -602,7 +602,7 @@ class Projekt:
         quellen = list(self.aktive_quellen().values())
         ist = sprachpegel_dba(_energiekurve(e.daten, nummern), probe, quellen)
         if not np.isfinite(ist).any():
-            raise ValueError("An diesen Plaetzen kommt keine Sprache an")
+            raise ValueError("An diesen Plätzen kommt keine Sprache an")
         return float(10 * np.log10(np.nanmean(10 ** (ist / 10))))
 
     def echos(self, ergebnis: str, art: str = "sprache") -> dict[str, Echo]:
@@ -642,8 +642,8 @@ class Projekt:
         noetig = noetige_strahlen(self.raum.volumen_m3, e.angaben["radius_m"])
         if e.angaben["strahlen"] < noetig:
             warnings.warn(
-                "Zu wenige Strahlen: Luecken im Nachhall koennen Echos vortaeuschen. Mit "
-                f"mindestens {noetig} Strahlen oder groesserem radius_m neu berechnen",
+                "Zu wenige Strahlen: Lücken im Nachhall können Echos vortäuschen. Mit "
+                f"mindestens {noetig} Strahlen oder größerem radius_m neu berechnen",
                 stacklevel=3,
             )
         return echo_kriterium(e.daten, art)
@@ -750,7 +750,7 @@ class Projekt:
         )
         if von_platz is not None:
             if von_platz not in self.punkte_m:
-                raise ValueError(f"Hoerplatz '{von_platz}' gibt es nicht")
+                raise ValueError(f"Hörplatz '{von_platz}' gibt es nicht")
             angaben["auge_m"] = self.punkte_m[von_platz]
             if "blickziel_m" not in angaben:
                 if not quellen:
@@ -852,7 +852,7 @@ class Projekt:
             e = self._kartenergebnis(name)
             ort = (e.flaeche, e.schnitt)
             if ort in orte:
-                raise ValueError(f"Mehrere Ergebnisse fuer '{e.flaeche or e.schnitt}'")
+                raise ValueError(f"Mehrere Ergebnisse für '{e.flaeche or e.schnitt}'")
             werte, text, vorgaben = self._werte(e, groesse, band_hz, bewertung)
             was |= {text} if text else set()
             orte[ort] = (self._ort(*ort), werte)
@@ -867,7 +867,7 @@ class Projekt:
         e = self.ergebnisse[name]
         if not (e.flaeche or e.schnitt):
             raise ValueError(
-                f"Ergebnis '{name}' gilt nicht fuer eine Publikumsflaeche oder Schnittebene"
+                f"Ergebnis '{name}' gilt nicht für eine Publikumsfläche oder Schnittebene"
             )
         self._pruefe_aktuell(name)
         return e
@@ -913,7 +913,7 @@ class Projekt:
                 raise ValueError(f"Diagramm '{art}' hat keine aufloesung")
             if art == "impulsantwort":
                 if not isinstance(daten, Impulsantwort):
-                    raise ValueError(f"Ergebnis '{ergebnis}' enthaelt keine Impulsantwort")
+                    raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
                 zeichne_impulsantwort(daten, pfad, titel, nummern[einer], **angaben)
             else:
                 kurve = _energiekurve(daten, list(nummern.values()))
@@ -922,7 +922,7 @@ class Projekt:
         fein = art == "frequenzgang" and isinstance(daten, Impulsantwort)
         aufloesung = aufloesung or ("fein" if fein else "terz")
         if aufloesung not in {"terz", "oktave", *(["fein"] if fein else [])}:
-            raise ValueError(f"Aufloesung '{aufloesung}' gibt es hier nicht")
+            raise ValueError(f"Auflösung '{aufloesung}' gibt es hier nicht")
         if art == "frequenzgang":
             daten = _auswahl(daten, list(nummern.values()))
             if aufloesung == "fein":
@@ -967,7 +967,7 @@ class Projekt:
             else:
                 raise ValueError(f"Platz '{platz}' gibt es in diesem Ergebnis nicht")
         if not nummern:
-            raise ValueError("Mindestens ein Platz noetig")
+            raise ValueError("Mindestens ein Platz nötig")
         return nummern
 
     def _plaetze(self, wahl: bool | Sequence[str]) -> dict[str, Sequence[float]]:
@@ -975,7 +975,7 @@ class Projekt:
             return dict(self.punkte_m) if wahl else {}
         namen = [wahl] if isinstance(wahl, str) else wahl
         if fehlt := [n for n in namen if n not in self.punkte_m]:
-            raise ValueError(f"Hoerplatz gibt es nicht: {', '.join(fehlt)}")
+            raise ValueError(f"Hörplatz gibt es nicht: {', '.join(fehlt)}")
         return {n: self.punkte_m[n] for n in namen}
 
     def reflexionswege(
@@ -1000,7 +1000,7 @@ class Projekt:
         if self.raum is None:
             raise ValueError("Reflexionen brauchen einen Raum")
         if platz not in self.punkte_m:
-            raise ValueError(f"Hoerplatz '{platz}' gibt es nicht")
+            raise ValueError(f"Hörplatz '{platz}' gibt es nicht")
         return {
             name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
             for name, q in self._gewaehlte(quellen).items()
@@ -1140,7 +1140,7 @@ class Projekt:
         self.speichere(pfad)
         if daten := self.importierte_daten():
             warnings.warn(
-                "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte pruefen: "
+                "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte prüfen: "
                 + "; ".join(daten),
                 stacklevel=2,
             )
@@ -1151,7 +1151,7 @@ class Projekt:
         if len(set(namen)) < len(namen):
             raise ValueError("Die Varianten brauchen verschiedene Namen")
         if any(v.varianten for v in self.varianten):
-            raise ValueError("Varianten duerfen keine eigenen Varianten haben")
+            raise ValueError("Varianten dürfen keine eigenen Varianten haben")
         _ersetze(Path(pfad), self._schreibe)
 
     def _schreibe(self, ziel):
@@ -1271,7 +1271,7 @@ def _quelle_als_json(name: str, q: Quelle, boxen: list[bytes]) -> dict:
         daten["lautsprecher"] = boxen.index(inhalt)
     elif "richtcharakteristik" not in daten:
         raise ValueError(
-            f"Quelle '{name}': eigene Richtcharakteristik laesst sich nicht speichern, "
+            f"Quelle '{name}': eigene Richtcharakteristik lässt sich nicht speichern, "
             "Quelle mit Lautsprecher.quelle anlegen"
         )
     return daten
@@ -1323,7 +1323,7 @@ def lade_projekt(pfad: str | Path) -> Projekt:
         with zipfile.ZipFile(pfad) as archiv:
             return _lies_projekt(archiv)
     except (zipfile.BadZipFile, KeyError, IndexError) as fehler:
-        raise ValueError(f"{pfad} ist keine oder eine beschaedigte Projektdatei") from fehler
+        raise ValueError(f"{pfad} ist keine oder eine beschädigte Projektdatei") from fehler
 
 
 def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projekt:
@@ -1412,7 +1412,7 @@ def _auswahl(daten, nummern: list[int] | slice):
 def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:
     if not isinstance(daten, EnergieZeitKurve | Impulsantwort):
         raise ValueError(
-            'Dafuer braucht es ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
+            'Dafür braucht es ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
         )
     daten = _auswahl(daten, nummern)
     return daten.energie_zeit_kurve() if isinstance(daten, Impulsantwort) else daten

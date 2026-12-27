@@ -80,11 +80,11 @@ def lies_xld(
         if rollen:
             warnings.warn(
                 f"'{name}' ist um {rollen:g} Grad um die Hauptachse gedreht. Der Drehsinn ist im "
-                "Format nicht beschrieben, bitte die Ausrichtung pruefen",
+                "Format nicht beschrieben, bitte die Ausrichtung prüfen",
                 stacklevel=2,
             )
         if any(daten.get("Phase", ())):
-            warnings.warn(f"'{name}': Phasenwerte werden nicht uebernommen", stacklevel=2)
+            warnings.warn(f"'{name}': Phasenwerte werden nicht übernommen", stacklevel=2)
         verzoegerung = daten.get("Delay/Align", [0.0])
         pegel = daten.get("dB 1m", [0.0])
         ort = drehung @ (np.array(daten["Position"]) - np.asarray(ursprung_m, dtype=float))
@@ -117,7 +117,7 @@ def lade_xld(
     """
     eintraege = lies_xld(pfad, ursprung_m, drehung_grad)
     if fehlt := sorted({e.modell for e in eintraege} - set(boxen)):
-        raise ValueError(f"Keine Lautsprecherdaten angegeben fuer: {', '.join(fehlt)}")
+        raise ValueError(f"Keine Lautsprecherdaten angegeben für: {', '.join(fehlt)}")
     ergebnis: dict[str, Quelle | LineArray] = {}
     for e in eintraege:
         box = boxen[e.modell]
@@ -137,7 +137,7 @@ def lade_xld(
         }
         if isinstance(vorlage, LineArray):
             if e.rollen_grad:
-                raise ValueError(f"'{e.name}': Ein Line-Array laesst sich nicht seitlich kippen")
+                raise ValueError(f"'{e.name}': Ein Line-Array lässt sich nicht seitlich kippen")
             ergebnis[e.name] = replace(vorlage, neigung_grad=e.elevation_grad, **ansteuerung)
         else:
             ergebnis[e.name] = replace(
@@ -182,14 +182,14 @@ def _bloecke(pfad) -> list[tuple[int, dict]]:
     if kopf.get("FileType") != "Loudspeakers":
         raise ValueError(f"{pfad} ist keine XLD-Datei: Der Kopf fehlt")
     if kopf.get("LengthUnit", "m") != "m":
-        raise ValueError(f"Laengeneinheit '{kopf['LengthUnit']}' ist nicht vorgesehen, nur m")
+        raise ValueError(f"Längeneinheit '{kopf['LengthUnit']}' ist nicht vorgesehen, nur m")
     if kopf.get("Format") != FORMAT:
         warnings.warn(
-            f"XLD-Version '{kopf.get('Format', '')}' ist nicht geprueft, nur {FORMAT}",
+            f"XLD-Version '{kopf.get('Format', '')}' ist nicht geprüft, nur {FORMAT}",
             stacklevel=4,
         )
     if not bloecke:
-        raise ValueError(f"{pfad} enthaelt keine Lautsprecher")
+        raise ValueError(f"{pfad} enthält keine Lautsprecher")
     return bloecke
 
 

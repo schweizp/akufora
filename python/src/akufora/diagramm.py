@@ -319,7 +319,7 @@ def _zeit_ms(zeit_s: np.ndarray, beginn_s: float, bis_ms: float | None) -> np.nd
     if not np.isfinite(beginn_s):
         raise ValueError("Am Platz kommt kein Schall an")
     if bis_ms is not None and bis_ms <= 0:
-        raise ValueError("bis_ms muss groesser 0 sein")
+        raise ValueError("bis_ms muss größer 0 sein")
     return (zeit_s - beginn_s) * 1e3
 
 

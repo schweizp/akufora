@@ -53,7 +53,7 @@ def test_gewuenschte_datei_wartet_auf_das_fenster():
 
     class Fensterersatz:
         def __init__(self):
-            self.geladen, self.frei = [], True
+            self.geladen, self.frei, self.geaendert, self.pfad = [], True, False, None
 
         def _darf_verwerfen(self):
             return self.frei

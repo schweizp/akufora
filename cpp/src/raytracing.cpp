@@ -359,6 +359,7 @@ std::int64_t verfolge(const Raum& raum, const Strahlauftrag& auftrag, const Kurv
         auftrag.threads > 0 ? auftrag.threads : oneapi::tbb::info::default_concurrency();
     std::int64_t verloren = 0;
     std::size_t naechster = 0;
+    std::size_t fertig = 0;
     const std::size_t anzahl = auftrag.ort_m.size();
     using oneapi::tbb::filter_mode;
     using oneapi::tbb::make_filter;
@@ -387,6 +388,10 @@ std::int64_t verfolge(const Raum& raum, const Strahlauftrag& auftrag, const Kurv
                     filter_mode::serial_in_order, [&](const std::shared_ptr<Block>& block) {
                         verfolger.trage_ein(*block);
                         verloren += block->verloren;
+                        fertig = std::min(fertig + kStrahlenJeBlock, anzahl);
+                        if (auftrag.fortschritt) {
+                            auftrag.fortschritt(static_cast<std::int64_t>(fertig));
+                        }
                     }));
     });
     return verloren;

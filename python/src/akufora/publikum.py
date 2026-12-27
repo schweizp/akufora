@@ -34,10 +34,10 @@ class Publikumsflaeche:
 
     def __post_init__(self):
         if not (self.raster_m > 0 and self.hoehe_m >= 0):
-            raise ValueError("Rasterweite muss groesser 0 sein, Ohrhoehe nicht negativ")
+            raise ValueError("Rasterweite muss größer 0 sein, Ohrhöhe nicht negativ")
         boden = Polygon(self.ecken_m, Material("Publikum", 0.0))
         if abs(boden.normale[2]) < np.cos(np.radians(MAX_NEIGUNG_GRAD)):
-            raise ValueError(f"Publikumsflaeche ist steiler als {MAX_NEIGUNG_GRAD:g} Grad")
+            raise ValueError(f"Publikumsfläche ist steiler als {MAX_NEIGUNG_GRAD:g} Grad")
         ecken = boden.ecken_m
         kanten = np.roll(ecken, -1, axis=0) - ecken
         laengen = np.linalg.norm(kanten, axis=1)
@@ -55,7 +55,7 @@ class Publikumsflaeche:
         mitten = ecken[0] + (unten + (gitter + 0.5) * schritt) @ achsen
         innen = boden.enthaelt(mitten)
         if not innen.any():
-            raise ValueError("Raster ist zu grob, keine Zellmitte liegt in der Flaeche")
+            raise ValueError("Raster ist zu grob, keine Zellmitte liegt in der Fläche")
         umlauf = np.array([(0, 0), (1, 0), (1, 1), (0, 1)])
         zellen = ecken[0] + (unten + (gitter[innen, None] + umlauf) * schritt) @ achsen
         for name, wert in (

@@ -78,7 +78,7 @@ def _importe():
         1.0, 2.0, 3.0,
     )  # fmt: skip
     if not len(ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(), quader).verts):
-        raise RuntimeError("IFC: kein Koerper")
+        raise RuntimeError("IFC: kein Körper")
 
 
 def _fenster():
@@ -128,7 +128,7 @@ def _bild_3d():
     hintergrund = punkte[0]
     anteil = float(np.any(punkte != hintergrund, axis=1).mean())
     if not 0.1 < anteil < 0.95:
-        raise RuntimeError(f"Der Saal fuellt {anteil:.0%} des Bildes")
+        raise RuntimeError(f"Der Saal füllt {anteil:.0%} des Bildes")
     return f"Saal auf {anteil:.0%} des Bildes, {grafik.GetClassName()}"
 
 

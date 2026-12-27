@@ -105,7 +105,7 @@ class Benutzerdatenbank:
         if vorhanden and not ersetzen:
             raise ValueError(
                 f"{len(vorhanden)} Kennungen gibt es schon ({', '.join(vorhanden[:5])}), zum "
-                "Ueberschreiben ersetzen=True"
+                "Überschreiben ersetzen=True"
             )
         self._schreibe_materialien({**eigene, **neu})
         return list(neu)
@@ -226,7 +226,7 @@ def _kennung(text: str) -> str:
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")[:80].strip("-")
     if not text:
-        raise ValueError("Aus dem Namen laesst sich keine Kennung bilden, kennung angeben")
+        raise ValueError("Aus dem Namen lässt sich keine Kennung bilden, kennung angeben")
     return text
 
 

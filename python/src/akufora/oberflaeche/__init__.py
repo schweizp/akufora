@@ -16,7 +16,7 @@ def starte() -> int:
         from akufora.oberflaeche.fenster import fuehre_aus
     except ImportError as fehler:
         print(
-            f"Der Oberflaeche fehlt ein Paket ({fehler}): pip install akufora[desktop]",
+            f"Der Oberfläche fehlt ein Paket ({fehler}): pip install akufora[desktop]",
             file=sys.stderr,
         )
         return 1

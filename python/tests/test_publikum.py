@@ -199,7 +199,7 @@ def test_projekt(tmp_path):
     c80 = kennwerte(zurueck.ergebnisse["Hall"].daten).c80_db[:, 17]
     zurueck.zeichne_karte("Hall", tmp_path / "c.png", c80, "C80, 1 kHz", stufe=1)
     assert (tmp_path / "d.png").exists() and (tmp_path / "c.png").exists()
-    with pytest.raises(ValueError, match="nicht fuer eine Publikumsflaeche"):
+    with pytest.raises(ValueError, match="nicht für eine Publikumsfläche"):
         zurueck.zeichne_karte("Pult", tmp_path / "x.png")
     with pytest.raises(ValueError, match="veraltet"):
         feiner.zeichne_karte("Direkt", tmp_path / "x.png")

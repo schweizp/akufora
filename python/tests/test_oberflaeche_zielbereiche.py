@@ -187,7 +187,7 @@ def test_dialog_und_projektdatei(f, monkeypatch, tmp_path):
                 d.zielbereich.setChecked(True), d.hoechstens.setChecked(True),
                 d.ziel_von.setValue(90), d.ziel_bis.setValue(80),
             ),
-            "ueber dem unteren",
+            "über dem unteren",
         ),
     ],
 )  # fmt: skip
