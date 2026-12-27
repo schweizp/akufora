@@ -17,7 +17,6 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 from akufora.oberflaeche.ansicht3d import Ansicht3D  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 
-
 # Ohne brauchbares OpenGL zeichnet VTK nichts oder stuerzt ab. Auf den Mac-Rechnern der CI geht es.
 OHNE_GRAFIK = {"win32": "CI" in os.environ, "linux": "DISPLAY" not in os.environ}
 
