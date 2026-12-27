@@ -190,3 +190,13 @@ def test_szene():
     assert netz.GetNumberOfCells() == 168 and netz.GetCellData().GetScalars().GetTuple(0)[0] == 255
     szene.zeige(Projekt("Freifeld", quellen={"Box": Quelle((3, 0, 2))}))
     assert szene.groesse_m == pytest.approx(2)
+
+
+def test_erklaerung_des_verfahrens_ist_in_einem_vollen_feld_ganz_zu_lesen(app, fenster):
+    fenster.resize(700, 420)  # fuer alle Felder rechts zu niedrig
+    fenster.show()
+    text = fenster._erklaerung
+    for nr in range(fenster.verfahren.count()):
+        fenster.verfahren.setCurrentIndex(nr)
+        app.processEvents()
+        assert text.height() >= text.heightForWidth(text.width()), text.text()

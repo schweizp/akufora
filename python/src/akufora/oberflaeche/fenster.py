@@ -335,7 +335,7 @@ class Fenster(QMainWindow):
             self.genauigkeit.addItem(f"{name} ({strahlen // 1000}.000 Strahlen)", strahlen)
         self.genauigkeit.setCurrentIndex(1)
         self.verfahren.currentIndexChanged.connect(self._zeige_erklaerung)
-        self._erklaerung = QLabel(wordWrap=True)
+        self._erklaerung = Textfeld()
         self.alle = QCheckBox("Alle Varianten rechnen")
         self.alle.setToolTip("Nacheinander; was schon gerechnet und aktuell ist, bleibt")
         self.knopf = QPushButton("Rechnen")
