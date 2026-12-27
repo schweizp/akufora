@@ -26,9 +26,9 @@ Teil 3. Entpacken und wie beschrieben importieren, einmal je Rechner:
 | Datei | Inhalt | Import |
 | --- | --- | --- |
 | `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 | Schicht unter *Materialien* anklicken, *Material zuweisen → Eigene Materialien importieren*, dann `herstellermaterialien.json` wählen |
-| `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors (Genelec 8030B), keine PA-Boxen | Lautsprecher anklicken, unter *Eigenschaften* *Lautsprecherdaten importieren*, dann `Genelec-8030B.h5` wählen |
+| `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors und mehrerer PA-Lautsprecher, siehe `Zuerst lesen.txt` | Lautsprecher anklicken, unter *Eigenschaften* *Lautsprecherdaten importieren*, dann die gewünschte Datei wählen (`.h5` oder `.csv`) |
 
-Die Herstellermaterialien sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
+Die Herstellermaterialien und die Daten der PA-Lautsprecher sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
 
 ## 2. Beispielsaal
 
