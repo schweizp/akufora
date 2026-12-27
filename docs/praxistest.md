@@ -20,6 +20,16 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
+**Zusätzliche Daten:** Zum Paket bekommt ihr zwei ZIP-Dateien. Für den Beispielsaal braucht ihr sie nicht, erst für
+Teil 3. Entpacken und wie beschrieben importieren, einmal je Rechner:
+
+| Datei | Inhalt | Import |
+| --- | --- | --- |
+| `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 | Schicht unter *Materialien* anklicken, *Material zuweisen → Eigene Materialien importieren*, dann `herstellermaterialien.json` wählen |
+| `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors (Genelec 8030B), keine PA-Boxen | Lautsprecher anklicken, unter *Eigenschaften* *Lautsprecherdaten importieren*, dann `Genelec-8030B.h5` wählen |
+
+Die Herstellermaterialien sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
+
 ## 2. Beispielsaal
 
 Auf dem Mac gilt Cmd statt Strg.
@@ -63,7 +73,7 @@ zählt eure Erfahrung.
    verständlich? Sonst passt man die Erinnerung leicht ans Ergebnis an.
 2. **Raum:** 3D-Modell importieren oder *Datei → Rechtecksaal anlegen*. Links muss *Hülle geschlossen* stehen.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
-   raten musstet.
+   raten musstet. Nach dem Import der Herstellermaterialien findet die Suche auch Hersteller und Produktnamen.
 4. **Lautsprecher:** Eigene Daten gehen als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL-Dateien kann Akufora
    nicht lesen, CLF noch nicht. Ohne Messdaten ein einfaches Muster nehmen und das in der Rückmeldung angeben.
 5. **Rechnen** und mit Erwartung oder Messung vergleichen.
