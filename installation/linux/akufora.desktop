@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Akufora
+GenericName=Room Acoustics Simulation
+GenericName[de]=Raumakustik-Simulation
+Comment=Simulate loudspeakers and room acoustics in venues
+Comment[de]=Lautsprecher und Raumakustik in Veranstaltungssälen simulieren
+Exec=akufora %f
+Icon=akufora
+Terminal=false
+Categories=Science;Engineering;AudioVideo;Audio;
+MimeType=application/x-akufora;
+StartupWMClass=Akufora

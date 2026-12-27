@@ -91,8 +91,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
   XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report und Export gehen
-  ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspaket für Windows (MSI, [`docs/installation.md`](docs/installation.md));
-  für macOS und Linux noch keines.
+  ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspakete für Windows (MSI) und Linux (deb, tar.gz),
+  [`docs/installation.md`](docs/installation.md); für macOS noch keines.
 - Web-Plattform, GPU.
 
 ## Aufbau des Repositories

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Baut das fertige Programm und unter Windows das MSI, siehe docs/installation.md.
+"""Baut das fertige Programm, MSI (Windows) oder deb und tar.gz (Linux), siehe docs/installation.md.
 
     python installation/bauen.py ZIELORDNER [--wix PFAD]
 
@@ -18,9 +18,11 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from importlib import metadata
 from pathlib import Path
 
+import linux_paket
+
 HIER = Path(__file__).resolve().parent
 WURZEL = HIER.parent
-NUR_BAU = {"altgraph", "pefile", "pip", "pyinstaller", "pyinstaller-hooks-contrib",
+NUR_BAU = {"altgraph", "cmake", "ninja", "pefile", "pip", "pyinstaller", "pyinstaller-hooks-contrib",
            "pywin32-ctypes", "akufora", "setuptools"}  # fmt: skip
 LIZENZNAMEN = ("licen", "copying", "notice", "copyright", "authors")
 
@@ -30,7 +32,7 @@ def fuehre_aus(*befehl, **angaben):
     subprocess.run([str(b) for b in befehl], check=True, **angaben)
 
 
-def lege_lizenzen_an(ziel: Path):
+def lege_lizenzen_an(ziel: Path, systembibliotheken: list[str]):
     """Lizenztexte aller mitgelieferten Bibliotheken und eine Uebersicht mit ihren Quellen."""
     ziel.mkdir()
     zeilen, ohne = [], []
@@ -67,9 +69,20 @@ def lege_lizenzen_an(ziel: Path):
     fehlen = [n for n in ohne if not (ziel / n).exists()]
     if fehlen:
         raise SystemExit(f"Ohne Lizenztext: {', '.join(fehlen)}; nach installation/lizenzen legen")
-    shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", ziel / "Python.txt")
-    kopf = (HIER / "lizenzhinweis.txt").read_text(encoding="utf-8")
-    (ziel / "Uebersicht.txt").write_text(kopf + "\n".join(zeilen) + "\n", encoding="utf-8")
+    # Windows: neben python.exe, sonst in der Standardbibliothek
+    orte = (Path(sys.base_prefix), Path(os.__file__).parent)
+    python = next((o / "LICENSE.txt" for o in orte if (o / "LICENSE.txt").is_file()), None)
+    if python is None:
+        raise SystemExit("Der Lizenztext von Python fehlt")
+    shutil.copyfile(python, ziel / "Python.txt")
+    text = (HIER / "lizenzhinweis.txt").read_text(encoding="utf-8") + "\n".join(zeilen) + "\n"
+    if systembibliotheken:
+        text += (
+            "\nAus Debian GNU/Linux (Lizenztexte im Ordner Betriebssystem, Quelltext unter\n"
+            "https://sources.debian.org):\n\n"
+        )
+        text += linux_paket.lege_systemlizenzen_an(systembibliotheken, ziel) + "\n"
+    (ziel / "Uebersicht.txt").write_text(text, encoding="utf-8")
 
 
 def laufzeit() -> list[Path]:
@@ -85,7 +98,8 @@ def laufzeit() -> list[Path]:
 
 def pruefe(programm: Path, ordner: Path):
     """Selbsttest des fertigen Programms, ohne Zugriff auf Python und Benutzerdaten hier."""
-    umgebung = {k: v for k, v in os.environ.items() if not k.upper().startswith(("PYTHON", "VIRT"))}
+    fremd = ("PYTHON", "VIRT", "LD_LIBRARY")
+    umgebung = {k: v for k, v in os.environ.items() if not k.upper().startswith(fremd)}
     umgebung |= {"AKUFORA_BENUTZERDATEN": str(ordner / "benutzer")}
     if sys.platform == "win32":
         umgebung["PATH"] = rf"{os.environ['SystemRoot']}\System32"
@@ -118,7 +132,11 @@ def main():
     fassung = metadata.version("akufora")
     ziel = wahl.ziel.resolve()
     ziel.mkdir(parents=True, exist_ok=True)
+    linux = sys.platform.startswith("linux")
     umgebung = dict(os.environ)
+    systemliste = ziel / "systembibliotheken.txt"
+    if linux:
+        umgebung["AKUFORA_SYSTEMLISTE"] = str(systemliste)
     if sys.platform == "win32":
         umgebung["AKUFORA_LAUFZEIT"] = os.pathsep.join(map(str, laufzeit()))
     fuehre_aus(
@@ -127,7 +145,12 @@ def main():
         env=umgebung,
     )  # fmt: skip
     ordner = ziel / "Akufora"
-    lege_lizenzen_an(ordner / "Lizenzen")
+    if linux:
+        lege_lizenzen_an(ordner / "Lizenzen", systemliste.read_text(encoding="utf-8").splitlines())
+        systemliste.unlink()
+        linux_paket.lege_menue_an(ordner)
+    else:
+        lege_lizenzen_an(ordner / "Lizenzen", [])
     shutil.copyfile(WURZEL / "LICENSE", ordner / "LICENSE.txt")
     stand = subprocess.run(
         ["git", "status", "--porcelain"], cwd=WURZEL, capture_output=True, check=True
@@ -140,10 +163,15 @@ def main():
     programm = ordner / ("Akufora.exe" if sys.platform == "win32" else "Akufora")
     beginn = time.monotonic()
     with tempfile.TemporaryDirectory() as test, ThreadPoolExecutor() as nebenher:
-        arbeiten = [
-            nebenher.submit(pruefe, programm, Path(test)),
-            nebenher.submit(shutil.make_archive, ziel / name, "zip", ziel, "Akufora"),
-        ]
+        arbeiten = [nebenher.submit(pruefe, programm, Path(test))]
+        if linux:  # ZIP behaelt weder Ausfuehrungsrechte noch Verweise
+            tar, deb = ziel / f"{name}.tar.gz", ziel / f"{name}.deb"
+            arbeiten.append(nebenher.submit(linux_paket.baue_tar, ordner, tar))
+            arbeiten.append(nebenher.submit(linux_paket.baue_deb, ordner, fassung, deb))
+        else:
+            arbeiten.append(
+                nebenher.submit(shutil.make_archive, ziel / name, "zip", ziel, "Akufora")
+            )
         if wahl.wix:
             msi = ziel / f"{name}.msi"
             arbeiten.append(nebenher.submit(baue_msi, wahl.wix.resolve(), ordner, fassung, msi))

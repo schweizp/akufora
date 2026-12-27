@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Hauptfenster: Projekt oeffnen, Saal in 3D ansehen, rechnen, Ergebnisse als Karte und Tabelle."""
 
-import os
 import sys
 import time
 import traceback
@@ -1830,8 +1829,6 @@ def _melde_fehler(art, fehler, verlauf):
 
 
 def fuehre_aus(argumente: list[str]) -> int:
-    if sys.platform.startswith("linux"):
-        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # VTK zeichnet nicht direkt auf Wayland
     app = QApplication(argumente)
     app.setApplicationName(PROGRAMM)
     uebersetze_qt(app)

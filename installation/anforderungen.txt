@@ -23,14 +23,14 @@ netCDF4==1.7.6
 numpy==2.5.5
 openskp==1.11.0
 packaging==26.4
-pefile==2024.8.26
+pefile==2024.8.26; sys_platform == "win32"
 pillow==13.0.0
 pyinstaller==6.22.3
 pyinstaller-hooks-contrib==2026.11
 pyparsing==3.3.4
 PySide6_Essentials==6.12.1
 python-dateutil==4.0.0
-pywin32-ctypes==0.2.3
+pywin32-ctypes==0.2.3; sys_platform == "win32"
 requests==2.34.2
 scipy==1.18.1
 shapely==2.2.0

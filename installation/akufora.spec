@@ -4,17 +4,21 @@
 # Ein Ordner statt einer einzigen Datei: Das Programm startet schneller, und Qt (LGPL) bleibt
 # austauschbar.
 import os
+import sys
 from pathlib import Path
 
 from PyInstaller.utils.hooks import (
-    collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata,
+    PY_DYLIB_PATTERNS, collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata,
 )
 
 hier = Path(SPECPATH)
 paket = hier.parent / "python/src/akufora"
 # Schemas und Geometriekern laedt IfcOpenShell erst beim Benutzen aus seinem eigenen Ordner
-ifc = collect_dynamic_libs("ifcopenshell")
-kern = [(str(d), "akufora") for m in ("_kern*", "*.dll", "*.so*", "*.dylib") for d in paket.glob(m)]
+# (unter Linux ohne "lib" am Anfang des Namens, das faende PyInstaller von sich aus nicht)
+muster = [*PY_DYLIB_PATTERNS, "ifcopenshell_*.so"]
+ifc = collect_dynamic_libs("ifcopenshell", search_patterns=muster)
+gebaut = {d for m in ("_kern*", "*.dll", "*.so*", "*.dylib") for d in paket.glob(m)}
+kern = [(str(d), "akufora") for d in sorted(gebaut)]
 
 a = Analysis(
     [str(hier / "start.py")],
@@ -55,6 +59,17 @@ def bleibt(ziel: str) -> bool:
 
 a.binaries = [b for b in a.binaries if bleibt(b[0])]
 a.binaries += [(d.name, str(d), "BINARY") for d in laufzeit]
+# Unter Linux und macOS sind es Verweise. IfcOpenShell suchte seine Teile sonst neben dem Verweis
+a.datas = [d for d in a.datas if d[2] != "SYMLINK" or bleibt(d[0])]
+if sys.platform.startswith("linux"):
+    sys.path.insert(0, str(hier))
+    from linux_paket import ohne_ueberfluessige
+
+    eigen = (sys.prefix, sys.base_prefix, str(hier.parent))
+    a.binaries = ohne_ueberfluessige(a.binaries, eigen)
+    # Fuer bauen.py, das ihre Lizenztexte beilegt
+    system = {q for _, q, _ in a.binaries if not q.startswith(eigen)}
+    Path(os.environ["AKUFORA_SYSTEMLISTE"]).write_text("\n".join(sorted(system)), encoding="utf-8")
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, exclude_binaries=True, name="Akufora", console=False,

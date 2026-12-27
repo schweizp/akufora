@@ -4,11 +4,14 @@
 Start: `akufora` oder `python -m akufora.oberflaeche`.
 """
 
+import os
 import sys
 
 
 def starte() -> int:
     """Oeffnet das Hauptfenster, auf Wunsch mit der Projektdatei aus der Befehlszeile."""
+    if sys.platform.startswith("linux"):
+        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # VTK zeichnet nicht direkt auf Wayland
     try:
         from akufora.oberflaeche.fenster import fuehre_aus
     except ImportError as fehler:
