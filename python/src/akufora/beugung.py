@@ -352,16 +352,11 @@ def beugungswege(
 
         if raum._kern:
             wege = _im_kern(raum, kanten, s, punkte_m, ebenen, zeilen, ordnung, nur_schatten)
-            threads, block = min(8, os.cpu_count() or 1), WEGE_JE_BLOCK // 8
-            kandidaten = [wege.teil(i, block) for i in range(0, len(wege.a), block)]
-
-            def rechne(wege):
-                return _faktoren(kanten, wege, k)
+            teile = [_faktoren_im_kern(kanten, wege, k)] if len(wege.a) else []
         else:
-            threads = min(4, os.cpu_count() or 1)
             kandidaten = list(_kandidaten(raum, kanten, s, punkte_m, ordnung))
-        with ThreadPoolExecutor(threads) as pool:
-            teile = list(pool.map(rechne, kandidaten))
+            with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+                teile = list(pool.map(rechne, kandidaten))
     if not teile:
         leer = np.empty(0, int)
         return Beugungswege(
@@ -393,9 +388,6 @@ class _FreieWege:
     aus2: np.ndarray
     ein_hinten: np.ndarray
     aus_vorn: np.ndarray
-
-    def teil(self, von: int, anzahl: int) -> "_FreieWege":
-        return _FreieWege(**{n: w[von : von + anzahl] for n, w in vars(self).items()})
 
 
 def _im_kern(
@@ -791,6 +783,18 @@ def _faktoren(kanten: Kanten, w: _FreieWege, k: np.ndarray) -> tuple[np.ndarray,
     faktor[neben] *= _blende(np.outer(umweg[neben], k) / np.pi, AUSBLENDEN)
     faktor[hell] *= _blende(umweg[hell], AUSBLENDEN_M)[:, None]
     return w.punkt, w.vor, w.nach, w.orte_m, zweifach, faktor, s2 + s3
+
+
+def _faktoren_im_kern(kanten: Kanten, w: _FreieWege, k: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Wie `_faktoren`, im C++-Kern."""
+    zweifach = w.a != w.b
+    werte = np.column_stack(
+        [w.quer_m, w.laengs_m, w.umweg_m, w.ein1, w.aus1, w.ein2, w.aus2, w.ein_hinten, w.aus_vorn,
+         kanten.oeffnung[w.a], kanten.oeffnung[w.b]]
+    )  # fmt: skip
+    faktor = kern.modul.beugungsfaktoren(werte, zweifach, w.hell, k)
+    rest = w.quer_m[:, 1:].sum(axis=1) * np.hypot(1, w.laengs_m / w.quer_m.sum(axis=1))
+    return w.punkt, w.vor, w.nach, w.orte_m, zweifach, faktor, rest
 
 
 def _strecke_frei(raum: "Raum", nr: np.ndarray, von: np.ndarray, nach: np.ndarray) -> np.ndarray:

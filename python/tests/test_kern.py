@@ -8,7 +8,7 @@ import pytest
 
 from akufora import kern
 from akufora.baender import exakte_mittenfrequenzen
-from akufora.beugung import beugungswege
+from akufora.beugung import _faktoren, _faktoren_im_kern, _FreieWege, beugungswege
 from akufora.direktschall import Quelle, _bandpegel
 from akufora.fdtd import Gitter, wellenantwort
 from akufora.filter import Hochpass, Tiefpass
@@ -140,6 +140,29 @@ def test_beugung_wie_in_python(ordnung, nur_schatten, monkeypatch):
     assert len(next(iter(ergebnis.values()))) > 25
     for name, werte in ergebnis.items():
         np.testing.assert_allclose(werte, erwartet[name], rtol=1e-9, atol=1e-9, err_msg=name)
+
+
+def test_beugungsformel_wie_in_python():
+    # Beliebige Lagen, auch streifende, senkrechte und genau auf der Schattengrenze
+    n, rng = 4000, np.random.default_rng(8)
+    kanten = Raum([*quader(6, 5, 3, M).flaechen, *bloecke()])._beugungskanten
+    a, b = rng.integers(len(kanten.laenge_m), size=(2, n))
+    b = np.where(rng.random(n) < 0.4, a, b)
+    winkel = rng.uniform(0, 1, (6, n)) * kanten.oeffnung[[a, a, b, b, b, a]]
+    winkel[:, rng.random(n) < 0.1] = 0
+    winkel[1:4:2, :200] = winkel[0, :200] + np.pi
+    leer = np.zeros(n, dtype=int)
+    wege = _FreieWege(
+        a, b, leer, leer, leer, rng.random(n) < 0.5, np.zeros((n, 2, 3)),
+        10 ** rng.uniform(-2, 1.5, (n, 3)), rng.uniform(-20, 20, n), 10 ** rng.uniform(-4, 1, n),
+        *winkel,
+    )  # fmt: skip
+    k = 2 * np.pi * exakte_mittenfrequenzen() / 343
+    ist, soll = (f(kanten, wege, k) for f in (_faktoren_im_kern, _faktoren))
+    assert np.isfinite(soll[5]).all()
+    groesse = np.abs(soll[5]).max(axis=1, keepdims=True)
+    assert np.all(np.abs(ist[5] - soll[5]) <= 1e-9 * groesse + 1e-12)
+    np.testing.assert_allclose(ist[6], soll[6], rtol=1e-12)
 
 
 @pytest.mark.parametrize("spiegelordnung", [-1, 2])

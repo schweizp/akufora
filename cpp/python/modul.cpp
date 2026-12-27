@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "akufora/beugung.hpp"
+#include "akufora/beugungsformel.hpp"
 #include "akufora/fdtd.hpp"
 #include "akufora/geometrie.hpp"
 #include "akufora/gitter.hpp"
@@ -108,6 +109,31 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
         },
         py::arg("druck"), py::arg("zeit_s"), py::arg("filter"), py::arg("gang"),
         py::arg("teilmitte_hz"), py::arg("teilbreite_hz"));
+    m.def(
+        "beugungsfaktoren",
+        [](const Felder& werte, const Wahrheit& zweifach, const Wahrheit& hell, const Felder& k) {
+            if (werte.ndim() != 2 || werte.shape(1) != 13 || zweifach.size() != werte.shape(0) ||
+                hell.size() != werte.shape(0)) {
+                throw py::value_error("werte braucht die Form (N, 13), zweifach und hell (N,)");
+            }
+            std::vector<akufora::Beugungslage> wege(static_cast<std::size_t>(werte.shape(0)));
+            for (std::size_t i = 0; i < wege.size(); ++i) {
+                const double* w = werte.data() + 13 * i;
+                wege[i] = {w[0], w[1], w[2], w[3],  w[4],  w[5],  w[6],
+                           w[7], w[8], w[9], w[10], w[11], w[12], zweifach.data()[i],
+                           hell.data()[i]};
+            }
+            Komplexe faktor({werte.shape(0), k.size()});
+            const std::span aus(faktor.mutable_data(), static_cast<std::size_t>(faktor.size()));
+            {
+                const auto wellenzahlen = feld(k);
+                py::gil_scoped_release frei;
+                akufora::beugungsfaktoren(wege, wellenzahlen, aus);
+            }
+            return faktor;
+        },
+        "Spalten von werte wie die Felder von Beugungslage; Ergebnis (N, F)", py::arg("werte"),
+        py::arg("zweifach"), py::arg("hell"), py::arg("k"));
     raum.def(
         "spiegelbilder",
         [](const Raum& r, const Punkte& quelle, const Punkte& punkte_m, int ordnung) {

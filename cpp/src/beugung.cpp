@@ -24,6 +24,7 @@ constexpr double kKnickMin = kPi / 180;  // flachere Kanten zaehlen als eben
 constexpr double kAbstandM = 1e-4;  // so weit vor der Kante wird die Sicht geprueft
 constexpr double kStuetzenM = 0.25;     // Raster auf den Kanten fuer die Vorauswahl
 constexpr double kAusblendenM = 1.0;    // groesster Umweg bei freier Sicht
+constexpr std::size_t kJeBlock = 16;  // so viele Enden bzw. Bloecke werden gemeinsam ausgeschlossen
 
 void verlange(bool ok, const char* was) {
     if (!ok) {
@@ -133,12 +134,11 @@ public:
                 return;
             }
             const std::vector<Ende> ziele = enden(static_cast<Index>(b));
-            const auto ohne_flaeche = static_cast<std::ptrdiff_t>(punkte_.size());
+            const Endenbloecke bloecke = gruppiere(ziele);
             for (const Anfang& anfang : je_kante[b]) {
                 // Bei Ordnung 1 liegt die Flaeche entweder davor oder danach
-                const std::span<const Ende> bereich(
-                    ziele.data(), ordnung_ == 1 && anfang.vor >= 0 ? zu(ohne_flaeche) : ziele.size());
-                verbinde(anfang.a, static_cast<Index>(b), anfang.vor, bereich,
+                const bool nur_ohne = ordnung_ == 1 && anfang.vor >= 0;
+                verbinde(anfang.a, static_cast<Index>(b), anfang.vor, ziele, bloecke, nur_ohne,
                          [&](const Beugungsweg& weg) { teile[b].push_back({anfang.nr, weg}); });
             }
         });
@@ -166,6 +166,23 @@ private:
         Index nach, punkt;
         Vektor bild;
         double laengs, quer;
+    };
+    /// Aufeinander folgende Enden (oder Bloecke davon) und die Grenzen ihrer Lage.
+    struct Endenblock {
+        std::size_t von, bis;
+        double laengs_min, laengs_max, quer_min, quer_max;
+
+        void nimm(const Endenblock& b) {
+            bis = b.bis;
+            laengs_min = std::min(laengs_min, b.laengs_min);
+            laengs_max = std::max(laengs_max, b.laengs_max);
+            quer_min = std::min(quer_min, b.quer_min);
+            quer_max = std::max(quer_max, b.quer_max);
+        }
+    };
+    /// grob zaehlt Bloecke in fein, fein zaehlt Enden.
+    struct Endenbloecke {
+        std::vector<Endenblock> fein, grob;
     };
 
     void pruefe(std::span<const Index> paare, std::span<const Index> zellgroesse) const {
@@ -344,6 +361,31 @@ private:
         return ergebnis;
     }
 
+    static Endenbloecke gruppiere(const std::vector<Ende>& ziele) {
+        Endenbloecke b;
+        for (std::size_t i = 0; i < ziele.size(); ++i) {
+            const Ende& e = ziele[i];
+            const Endenblock eins{i, i + 1, e.laengs, e.laengs, e.quer, e.quer};
+            // Eine andere Flaeche spiegelt die Plaetze an einen anderen Ort
+            if (i == 0 || ziele[i - 1].nach != e.nach || i - b.fein.back().von == kJeBlock) {
+                b.fein.push_back(eins);
+            } else {
+                b.fein.back().nimm(eins);
+            }
+        }
+        for (std::size_t i = 0; i < b.fein.size(); ++i) {
+            Endenblock eins = b.fein[i];
+            eins.von = i;
+            eins.bis = i + 1;
+            if (i % kJeBlock == 0) {
+                b.grob.push_back(eins);
+            } else {
+                b.grob.back().nimm(eins);
+            }
+        }
+        return b;
+    }
+
     bool hell(Index vor, Index nach, Index punkt) const {
         std::array<Index, 2> ebenen{-1, -1};
         std::size_t zahl = 0;
@@ -358,9 +400,10 @@ private:
     }
 
     /// Prueft alle Wege von der Quelle ueber die Kanten a und b zu den Enden. In die Ebene
-    /// abgewickelt ist der kuerzeste Weg gerade.
+    /// abgewickelt ist der kuerzeste Weg gerade. nur_ohne: nur Enden ohne Flaeche danach.
     template <class Aufnahme>
-    void verbinde(Index a, Index b, Index vor, std::span<const Ende> ziele,
+    void verbinde(Index a, Index b, Index vor, const std::vector<Ende>& ziele,
+                  const Endenbloecke& bloecke, bool nur_ohne,
                   const Aufnahme& nimm) const {
         const Vektor& t = k_.richtung[zu(a)];
         const Vektor bild = spiegle(vor, quelle_);
@@ -374,21 +417,38 @@ private:
         if (!(r1 > kLageM)) {
             return;
         }
+        // Beide Beugungspunkte haengen nur von der Steigung ab, laengs durch quer. Zwischen diesen
+        // Grenzen liegen sie auf ihren Kanten, mit etwas Spielraum
+        const double bis_b = r1 + r2, versatz = z_s - z_2;
+        const double b_von = sinn > 0 ? 0 : -laenge_b, b_bis = sinn > 0 ? laenge_b : 0;
+        const double flach =
+            std::max((-z_s - kLageM) / r1, (b_von - versatz - kLageM) / bis_b);
+        const double steil =
+            std::min((laenge_a - z_s + kLageM) / r1, (b_bis - versatz + kLageM) / bis_b);
+        if (flach > steil) {
+            return;
+        }
+        const auto daneben = [&](const Endenblock& b) {
+            const double klein = std::min(sinn * b.laengs_min, sinn * b.laengs_max) - versatz;
+            const double gross = std::max(sinn * b.laengs_min, sinn * b.laengs_max) - versatz;
+            return gross < flach * (bis_b + (flach < 0 ? b.quer_max : b.quer_min)) ||
+                   klein > steil * (bis_b + (steil < 0 ? b.quer_min : b.quer_max));
+        };
         std::optional<Winkel> fest;
-        for (const Ende& ende : ziele) {
+        const auto pruefe = [&](const Ende& ende) {
             if (!(ende.quer > kLageM)) {
-                continue;
+                return;
             }
             const double weite = z_2 + sinn * ende.laengs - z_s;
             const double je_m = weite / (r1 + r2 + ende.quer);
             const double auf_1 = z_s + r1 * je_m;
             const double auf_2 = (z_s + (r1 + r2) * je_m - z_2) * sinn;
             if (!(auf_1 >= 0 && auf_1 < laenge_a && auf_2 >= 0 && auf_2 < laenge_b)) {
-                continue;
+                return;
             }
             const bool ist_hell = hell(vor, ende.nach, ende.punkt);
             if (ist_hell && nur_schatten_) {
-                continue;
+                return;
             }
             if (!fest) {  // Winkel, die nicht vom Ende abhaengen
                 fest = Winkel{winkel(a, quer_s), winkel(b, -1.0 * quer_2), winkel(a, quer_2),
@@ -405,6 +465,23 @@ private:
             weg.quer_2_m = r2;
             if (rechne(weg, ende, *fest, bild, t, quer_2, z_s, z_2)) {
                 nimm(weg);
+            }
+        };
+        for (const Endenblock& grob : bloecke.grob) {
+            if (daneben(grob)) {
+                continue;
+            }
+            for (std::size_t n = grob.von; n < grob.bis; ++n) {
+                const Endenblock& fein = bloecke.fein[n];
+                if (nur_ohne && ziele[fein.von].nach >= 0) {
+                    return;  // Enden ohne Flaeche stehen vorn
+                }
+                if (daneben(fein)) {
+                    continue;
+                }
+                for (std::size_t i = fein.von; i < fein.bis; ++i) {
+                    pruefe(ziele[i]);
+                }
             }
         }
     }

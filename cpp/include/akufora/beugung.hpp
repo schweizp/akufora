@@ -2,7 +2,7 @@
 // Beugung an Kanten: Suche der Kanten und der freien Wege ueber eine oder zwei Kanten.
 //
 // Verfahren und Toleranzen wie python/src/akufora/beugung.py (dort beschrieben), auch die
-// Reihenfolge der Ergebnisse. Den Beugungskoeffizienten rechnet Python.
+// Reihenfolge der Ergebnisse. Den Schalldruck rechnet beugungsformel.hpp.
 #pragma once
 
 #include <array>
