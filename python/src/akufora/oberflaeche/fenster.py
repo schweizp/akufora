@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QLibraryInfo, Qt, QTimer, QTranslator, QUrl
+from PySide6.QtCore import QEvent, QLibraryInfo, Qt, QTimer, QTranslator, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -1828,8 +1828,38 @@ def _melde_fehler(art, fehler, verlauf):
     )
 
 
+class Dateiwunsch:
+    """Von aussen gewuenschte Projektdatei; wartet, falls es das Fenster noch nicht gibt."""
+
+    def __init__(self):
+        self.fenster: Fenster | None = None
+        self.pfad = ""
+
+    def oeffne(self):
+        if self.fenster is None or not self.pfad:
+            return
+        pfad, self.pfad = self.pfad, ""
+        if self.fenster._darf_verwerfen():
+            self.fenster.lade(pfad)
+
+
+class Programm(QApplication):
+    """Oeffnet Projektdateien, die macOS bei einem Doppelklick als Ereignis meldet."""
+
+    def __init__(self, argumente: list[str]):
+        self.wunsch = Dateiwunsch()
+        super().__init__(argumente)
+
+    def event(self, ereignis: QEvent) -> bool:
+        if ereignis.type() != QEvent.Type.FileOpen:
+            return super().event(ereignis)
+        self.wunsch.pfad = ereignis.file()
+        QTimer.singleShot(0, self.wunsch.oeffne)
+        return True
+
+
 def fuehre_aus(argumente: list[str]) -> int:
-    app = QApplication(argumente)
+    app = Programm(argumente)
     app.setApplicationName(PROGRAMM)
     uebersetze_qt(app)
     sys.excepthook = _melde_fehler
@@ -1842,4 +1872,6 @@ def fuehre_aus(argumente: list[str]) -> int:
     pfade = app.arguments()[1:]
     if pfade:
         fenster.lade(pfade[0])
+    app.wunsch.fenster = fenster
+    app.wunsch.oeffne()
     return app.exec()

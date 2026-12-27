@@ -75,4 +75,29 @@ exe = EXE(
     pyz, a.scripts, exclude_binaries=True, name="Akufora", console=False,
     icon=str(hier / "akufora.ico"),
 )
-COLLECT(exe, a.binaries, a.datas, name="Akufora")
+sammlung = COLLECT(exe, a.binaries, a.datas, name="Akufora")
+if sys.platform == "darwin":
+    from importlib.metadata import version
+
+    KENNUNG = "io.github.schweizp.akufora"
+    BUNDLE(
+        sammlung, name="Akufora.app", icon=str(hier / "akufora.ico"), bundle_identifier=KENNUNG,
+        version=version("akufora"),
+        info_plist={
+            "NSHighResolutionCapable": True,
+            "LSApplicationCategoryType": "public.app-category.music",
+            "CFBundleDevelopmentRegion": "de",
+            # Doppelklick auf eine Projektdatei; raumakustik hiess die Endung vor der Umbenennung
+            "CFBundleDocumentTypes": [{
+                "CFBundleTypeName": "Akufora-Projekt", "CFBundleTypeRole": "Editor",
+                "LSHandlerRank": "Owner", "LSItemContentTypes": [f"{KENNUNG}.projekt"],
+            }],
+            "UTExportedTypeDeclarations": [{
+                "UTTypeIdentifier": f"{KENNUNG}.projekt",
+                "UTTypeDescription": "Akufora-Projekt", "UTTypeConformsTo": ["public.data"],
+                "UTTypeTagSpecification": {
+                    "public.filename-extension": ["akufora", "raumakustik"],
+                },
+            }],
+        },
+    )

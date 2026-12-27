@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Baut das fertige Programm, MSI (Windows) oder deb und tar.gz (Linux), siehe docs/installation.md.
+"""Baut das Programm und MSI (Windows), DMG (macOS) oder deb und tar.gz (Linux).
 
-    python installation/bauen.py ZIELORDNER [--wix PFAD]
+    python installation/bauen.py ZIELORDNER [--wix PFAD]      (siehe docs/installation.md)
 
 Aufrufen mit dem Python einer eigenen Umgebung aus `anforderungen.txt`. Der Rechenkern muss gebaut
 sein (Preset python-msvc bzw. python).
@@ -9,6 +9,7 @@ sein (Preset python-msvc bzw. python).
 
 import argparse
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -19,11 +20,12 @@ from importlib import metadata
 from pathlib import Path
 
 import linux_paket
+import mac_paket
 
 HIER = Path(__file__).resolve().parent
 WURZEL = HIER.parent
-NUR_BAU = {"altgraph", "cmake", "ninja", "pefile", "pip", "pyinstaller", "pyinstaller-hooks-contrib",
-           "pywin32-ctypes", "akufora", "setuptools"}  # fmt: skip
+NUR_BAU = {"altgraph", "cmake", "macholib", "ninja", "pefile", "pip", "pyinstaller",
+           "pyinstaller-hooks-contrib", "pywin32-ctypes", "akufora", "setuptools"}  # fmt: skip
 LIZENZNAMEN = ("licen", "copying", "notice", "copyright", "authors")
 
 
@@ -144,7 +146,9 @@ def main():
         "--distpath", ziel, "--workpath", ziel / "zwischenstand", HIER / "akufora.spec",
         env=umgebung,
     )  # fmt: skip
-    ordner = ziel / "Akufora"
+    mac = sys.platform == "darwin"
+    app = ziel / "Akufora.app"
+    ordner = app / "Contents/Resources" if mac else ziel / "Akufora"
     if linux:
         lege_lizenzen_an(ordner / "Lizenzen", systemliste.read_text(encoding="utf-8").splitlines())
         systemliste.unlink()
@@ -158,9 +162,13 @@ def main():
     if stand.stdout:
         print("Achtung: nicht committete Aenderungen, der beigelegte Quelltext weicht ab")
     fuehre_aus("git", "archive", "--format=zip", "-o", ordner / "Quelltext.zip", "HEAD", cwd=WURZEL)
-    system = {"win32": "Windows", "darwin": "macOS"}.get(sys.platform, "Linux")
-    name = f"Akufora-{fassung}-{system}"
+    system = {"win32": "Windows"}.get(sys.platform, "Linux")
     programm = ordner / ("Akufora.exe" if sys.platform == "win32" else "Akufora")
+    if mac:
+        system = "macOS-" + ("Apple-Silicon" if platform.machine() == "arm64" else "Intel")
+        programm = app / "Contents/MacOS/Akufora"
+        mac_paket.signiere(app)
+    name = f"Akufora-{fassung}-{system}"
     beginn = time.monotonic()
     with tempfile.TemporaryDirectory() as test, ThreadPoolExecutor() as nebenher:
         arbeiten = [nebenher.submit(pruefe, programm, Path(test))]
@@ -168,6 +176,8 @@ def main():
             tar, deb = ziel / f"{name}.tar.gz", ziel / f"{name}.deb"
             arbeiten.append(nebenher.submit(linux_paket.baue_tar, ordner, tar))
             arbeiten.append(nebenher.submit(linux_paket.baue_deb, ordner, fassung, deb))
+        elif mac:
+            arbeiten.append(nebenher.submit(mac_paket.baue_dmg, app, ziel / f"{name}.dmg"))
         else:
             arbeiten.append(
                 nebenher.submit(shutil.make_archive, ziel / name, "zip", ziel, "Akufora")

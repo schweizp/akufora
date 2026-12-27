@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Baut das DMG fuer macOS und probiert es auf einem zweiten, frischen Rechner aus.
+name: Paket macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [paket-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {art: Apple-Silicon, os: macos-15}
+          - {art: Intel, os: macos-15-intel}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Umgebung
+        run: |
+          uv venv --python 3.13 --managed-python paket/umgebung
+          uv pip install --python paket/umgebung/bin/python -r installation/anforderungen.txt cmake ninja
+          uv pip install --python paket/umgebung/bin/python --no-deps -e python
+          echo "$PWD/paket/umgebung/bin" >> "$GITHUB_PATH"
+      - name: Rechenkern
+        run: |
+          cmake --preset python -DPython_EXECUTABLE="$PWD/paket/umgebung/bin/python"
+          cmake --build --preset python
+          ctest --preset python
+      - name: Paket
+        run: python installation/bauen.py paket/bau
+      - name: Projektdatei fuer die Probe
+        run: python -c "from akufora.oberflaeche.beispiel import beispielprojekt; beispielprojekt().speichere('paket/bau/probe.akufora')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Akufora-macOS-${{ matrix.art }}
+          path: |
+            paket/bau/*.dmg
+            paket/bau/probe.akufora
+          if-no-files-found: error
+
+  probe:
+    needs: bauen
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {art: Apple-Silicon, os: macos-14}
+          - {art: Intel, os: macos-15-intel}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Akufora-macOS-${{ matrix.art }}
+      - name: Installieren und Selbsttest
+        run: |
+          sw_vers
+          hdiutil attach -nobrowse -mountpoint /tmp/abbild *.dmg
+          ls -la /tmp/abbild
+          ditto /tmp/abbild/Akufora.app /Applications/Akufora.app
+          hdiutil detach /tmp/abbild
+          codesign --verify --deep --strict --verbose=1 /Applications/Akufora.app
+          /Applications/Akufora.app/Contents/MacOS/Akufora --selbsttest bericht.txt || { cat bericht.txt; exit 1; }
+          cat bericht.txt
+      - name: Projektdatei wie per Doppelklick oeffnen
+        run: |
+          open probe.akufora
+          sleep 25
+          pgrep -lf Akufora.app
+          screencapture -x fenster.png
+          test ! -e "$HOME/Library/Application Support/akufora/fehlerbericht.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Probe-${{ matrix.art }}
+          path: |
+            bericht.txt
+            fenster.png
+          if-no-files-found: ignore

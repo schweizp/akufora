@@ -1,0 +1,19 @@
+Akufora installieren
+
+1. Akufora in den Ordner "Applications" (Programme) ziehen.
+2. Akufora dort öffnen. macOS meldet beim ersten Mal, dass es das Programm nicht überprüfen
+   konnte: Es ist nicht bei Apple registriert. Den Hinweis mit "Fertig" schließen.
+3. Systemeinstellungen > Datenschutz & Sicherheit öffnen, nach unten blättern und bei Akufora
+   "Dennoch öffnen" wählen. Das ist nur einmal nötig.
+
+Nur bei Paketen bestätigen, die direkt aus dem Projekt kommen:
+https://github.com/schweizp/akufora
+
+
+Installing Akufora
+
+1. Drag Akufora to the Applications folder.
+2. Open it there. macOS says it could not verify the app, because it is not registered with Apple.
+   Close the message with "Done".
+3. Open System Settings > Privacy & Security, scroll down and choose "Open Anyway" for Akufora.
+   This is needed only once.
