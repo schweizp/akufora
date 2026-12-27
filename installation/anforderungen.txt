@@ -20,8 +20,7 @@ macholib==1.16.4; sys_platform == "darwin"
 manifold3d==4.0.0
 mapbox_earcut==2.1.0
 matplotlib==3.11.2
-netCDF4==1.7.4; sys_platform == "darwin"  # neuere Fassungen verlangen macOS 15
-netCDF4==1.7.6; sys_platform != "darwin"
+netCDF4==1.7.6
 numpy==2.5.5
 openskp==1.11.0
 packaging==26.4

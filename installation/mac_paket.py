@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
-MACOS_MAX = (14, 0)  # hoechste Fassung, die das Programm verlangen darf; Qt braucht sie selbst
+MACOS_MAX = (15, 0)  # hoechste Fassung, die das Programm verlangen darf; netCDF4 braucht sie
 # Anfaenge erlaubter Bibliothekspfade; alles andere fehlt auf fremden Rechnern
 VORHANDEN = ("@", "/System/", "/usr/lib/")
 MAGIE = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}  # Mach-O mit 64 Bit, mehrere Architekturen
