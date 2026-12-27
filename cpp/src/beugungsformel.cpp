@@ -49,7 +49,8 @@ public:
           summe_re_(n_), summe_im_(n_), teil_(n_), teil2_(n_) {
         for (const double wert : k) {
             wurzel_.push_back(std::sqrt(wert));
-            vorfaktor_.push_back(std::polar(-1 / (2 * std::sqrt(2 * kPi * wert)), -kPi / 4));
+            // Minus davor: Einen negativen Betrag erlaubt std::polar nicht, unter macOS gibt es nan
+            vorfaktor_.push_back(-std::polar(1 / (2 * std::sqrt(2 * kPi * wert)), -kPi / 4));
         }
     }
 
