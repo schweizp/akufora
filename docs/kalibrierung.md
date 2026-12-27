@@ -23,6 +23,13 @@ neu.speichere("stadthalle-kalibriert.akufora")
   weiter dürfen sich die Werte entfernen.
 - Die Quellenangabe eines Materials aus der Datenbank bleibt und bekommt den Zusatz „an Messung angepasst“.
 
+## Absorptionsgrade, die schon aus einer Messung stammen
+
+Mit Sabine oder Eyring zurückgerechnete Absorptionsgrade nicht unverändert für den Bass übernehmen: Die
+Wellenrechnung hallt damit zu lang nach, im Seminarraum CR2 im Mittel um 20 %. Besser die gemessene
+Nachhallzeit selbst eingeben und hier anpassen lassen
+([Validierung](validierung.md#lassen-sich-absorptionsgrade-aus-der-nachhallzeit-für-den-bass-umrechnen)).
+
 ## Mehrere Zustände
 
 Eine Messung legt nur die Absorption des ganzen Saals fest, nicht, welche Fläche wie viel schluckt. Bei

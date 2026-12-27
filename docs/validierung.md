@@ -331,6 +331,31 @@ Tabellenwerte. Median des Fehlers je Zustand und Terz:
   für glatte Flächen). Bei 50 Hz ist die Messung mit allen Elementen offen (1,57 s) länger als geschlossen
   (0,88 s); solche Werte bildet kein Absorptionsgrad ab.
 
+### Lassen sich Absorptionsgrade aus der Nachhallzeit für den Bass umrechnen?
+
+Wer Absorptionsgrade nach Eyring aus einer Messung zurückrechnet, erhält für die Wellenrechnung zu
+niedrige Werte. `validierung/bass_absorption.py` ersetzt Eyring durch eine Schätzung aus den gedämpften
+Moden eines Quaders mit den Außenmaßen des Raums. Sie braucht je Raum rund 0,1 s statt einer FDTD-Rechnung.
+Fehler von T20, 50 bis 200 Hz; in CR2 ist T20 zugleich die Größe, an die angepasst wurde:
+
+| Absorptionsgrade angepasst mit | CR2, FDTD danach: mittlerer Betrag | Arni, FDTD für 40 andere Zustände: Median |
+| --- | --- | --- |
+| nicht angepasst (Tabellenwerte) | 117 % | 49 % |
+| Eyring | 20 % | 26 % |
+| Moden eines Quaders | **7 %** | 58 % |
+| FDTD im echten Raummodell (`kalibriere`) | nicht gerechnet | **16 %** |
+
+- **In CR2 trifft die Schätzung,** einem fast quaderförmigen Raum mit schwacher Absorption: 4 % zu kurz
+  statt 20 % zu lang.
+- **In Arni versagt sie** und ist schlechter als Eyring. Vermutlich streuen die 40 cm tiefen Elemente den
+  Schall, und das Feld ist gleichmäßiger als in einem leeren Quader. Die Schätzung erwartet dann zu langen
+  Nachhall und setzt die Absorption zu niedrig an. Starke Absorption allein ist nicht der Grund: Im Quader mit
+  Boden 0,5 weicht sie von 40 bis 200 Hz nur in einer Terz um mehr als 15 % von der exakten Lösung ab
+  (24 % bei 40 Hz).
+- **Das Programm rechnet deshalb nicht um.** Einen Faktor, der ohne Kenntnis des Raums gilt, gibt es nicht. Der
+  verlässliche Weg ist `kalibriere`: Es passt im Bass mit der FDTD im echten Raummodell an.
+- **Grenzen:** nur zwei Räume, beide klein (146 und 170 m³).
+
 ### Vergleich mit ODEON und TREBLE: Nikolauskapelle Aachen
 
 Die [Nikolauskapelle](https://zenodo.org/records/23312556) am Aachener Dom (3.050 m³, 4,5 s Nachhall,
@@ -864,6 +889,8 @@ python validierung/bras_breitband.py fitted 1000
 python validierung/bras_uebergang.py fitted
 python validierung/gitterstreuung.py
 python validierung/quadermoden.py
+python validierung/bass_absorption.py CR2
+python validierung/bass_absorption.py arni
 python validierung/reflektor.py
 python validierung/cardioid.py
 ```
