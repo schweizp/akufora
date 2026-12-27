@@ -75,10 +75,20 @@ jobs:
           cat bericht.txt
       - name: Projektdatei wie per Doppelklick oeffnen
         run: |
+          cat > fenster.swift <<'EOF'
+          import CoreGraphics
+          let liste = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for f in liste where (f["kCGWindowOwnerName"] as? String) == "Akufora" {
+            print(f["kCGWindowName"] as? String ?? "-", f["kCGWindowBounds"] ?? "")
+          }
+          EOF
+          swiftc -o fenster fenster.swift
           open probe.akufora
           sleep 25
           pgrep -lf Akufora.app
           screencapture -x fenster.png
+          ./fenster | tee fenster.txt
+          grep "^Beispielsaal.*Akufora" fenster.txt  # das Fenster ist sichtbar und zeigt die Projektdatei
           test ! -e "$HOME/Library/Application Support/akufora/fehlerbericht.txt"
       - uses: actions/upload-artifact@v4
         if: always()

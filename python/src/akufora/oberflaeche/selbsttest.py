@@ -2,9 +2,10 @@
 """Prueft ein fertiges Programm auf Vollstaendigkeit: `akufora --selbsttest bericht.txt`.
 
 Ein Installationspaket kann Teile vermissen, die erst beim Benutzen auffallen. Der Selbsttest
-benutzt deshalb jeden davon einmal, ohne Fenster zu zeigen.
+benutzt deshalb jeden davon einmal; ein Fenster zeigt er nur unter macOS.
 """
 
+import sys
 import tempfile
 import time
 import traceback
@@ -90,7 +91,16 @@ def _fenster():
     app = QApplication.instance() or QApplication([])
     if not uebersetze_qt(app):
         raise RuntimeError("Die deutschen Texte von Qt fehlen")
-    fenster = Fenster(beispielprojekt(), Ansicht3D())
+    ansicht = Ansicht3D()
+    fenster = Fenster(beispielprojekt(), ansicht)
+    if sys.platform == "darwin":  # hier blieb das Fenster schon einmal unsichtbar
+        fenster.show()
+        ende = time.monotonic() + 30
+        while not (fenster.windowHandle().isExposed() and ansicht.angezeigt):
+            if time.monotonic() > ende:
+                raise RuntimeError("Das Fenster erscheint nicht")
+            app.processEvents()
+            time.sleep(0.01)
     fenster.geaendert = False
     fenster.close()
 

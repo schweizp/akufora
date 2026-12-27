@@ -164,6 +164,8 @@ class Fenster(QMainWindow):
         self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, nur im Bild
         self._geprueft: list[tuple[Raum, list[str]]] = []
+        # Vor dem Menue: macOS legt damit schon das Fenster an und behielte sonst dessen Groesse
+        self.resize(1360, 860)
         self.setCentralWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
         self._baue_menue()
         self._baue_projektbaum()
@@ -189,7 +191,6 @@ class Fenster(QMainWindow):
         self.statusBar()  # erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
         self._takt = QTimer(self, interval=200)
         self._takt.timeout.connect(self._frage_ab)
-        self.resize(1360, 860)
         self.setze_projekt(self.projekt)
 
     # Aufbau

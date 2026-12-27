@@ -1,13 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """3D-Ansicht als Fensterteil."""
 
+import sys
+
 import numpy as np
 import vtkmodules.qt
 
 vtkmodules.qt.PyQtImpl = "PySide6"
 
 from PySide6.QtCore import Qt, Signal  # noqa: E402
+from PySide6.QtGui import QImage, QPainter  # noqa: E402
+from PySide6.QtWidgets import QWidget  # noqa: E402
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor  # noqa: E402
+from vtkmodules.util.numpy_support import vtk_to_numpy  # noqa: E402
+from vtkmodules.vtkCommonCore import vtkUnsignedCharArray  # noqa: E402
 from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTerrain  # noqa: E402
 
 from akufora.oberflaeche.szene import Szene  # noqa: E402
@@ -20,6 +26,10 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     gleicher Hoehe, mit der Umschalttaste nur nach oben und unten. Am Zielpunkt des gewaehlten
     Lautsprechers dreht Ziehen ihn dorthin. Ohne gedrueckte Taste meldet
     `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
+
+    Unter Windows und Linux zeichnet VTK direkt in das Fenster. Unter macOS loest das endlos neues
+    Zeichnen aus, und das Fenster erscheint nie; dort zeichnet VTK in ein Bild, das Qt anzeigt
+    (`ueber_bild`).
     """
 
     angeklickt = Signal(str, str)  # Art und Name, beide leer neben allen Objekten
@@ -29,8 +39,15 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     gemessen = Signal(bool)  # ob an der angeklickten Stelle etwas zum Messen ist
     gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
-    def __init__(self, eltern=None):
+    def __init__(self, eltern=None, ueber_bild: bool = sys.platform == "darwin"):
+        self._ueber_bild = ueber_bild
+        self._bild = None  # zuletzt gezeichnetes Bild, None: veraltet
+        self.angezeigt = False  # ob Qt schon ein Bild gezeigt hat, nur mit `ueber_bild`
         super().__init__(eltern)
+        if ueber_bild:
+            self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen, False)
+            self.GetRenderWindow().SetOffScreenRendering(1)
+            self.GetRenderWindow().AddObserver("EndEvent", self._neu_gezeichnet)
         self.szene = Szene()
         self.GetRenderWindow().SetMultiSamples(4)
         self.GetRenderWindow().AddRenderer(self.szene.bild)
@@ -46,6 +63,41 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         if not self._bereit:
             self._bereit = True
             self.Initialize()
+
+    def winId(self):
+        # VTK fragt danach beim Anlegen; ohne Nummer nimmt es ein eigenes, unsichtbares Fenster
+        return 0 if self._ueber_bild else super().winId()
+
+    def paintEngine(self):
+        return QWidget.paintEngine(self) if self._ueber_bild else None
+
+    def paintEvent(self, ereignis):
+        if not self._ueber_bild:
+            super().paintEvent(ereignis)
+        elif self._bereit:
+            if self._bild is None:
+                self._bild = self._lies_bild()
+            maler = QPainter(self)
+            maler.drawImage(self.rect(), self._bild)
+            maler.end()
+            self.angezeigt = True
+
+    def resizeEvent(self, ereignis):
+        super().resizeEvent(ereignis)
+        if self._ueber_bild and self._bereit:
+            self.GetRenderWindow().Render()
+
+    def _neu_gezeichnet(self, *_):
+        self._bild = None
+        self.update()
+
+    def _lies_bild(self) -> QImage:
+        fenster, werte = self.GetRenderWindow(), vtkUnsignedCharArray()
+        breite, hoehe = fenster.GetSize()
+        fenster.GetPixelData(0, 0, breite - 1, hoehe - 1, 0, werte, 0)
+        zeilen = np.ascontiguousarray(vtk_to_numpy(werte).reshape(hoehe, breite, 3)[::-1])
+        bild = QImage(zeilen.data, breite, hoehe, 3 * breite, QImage.Format.Format_RGB888)
+        return bild.copy()  # eigener Speicher, `zeilen` lebt nur hier
 
     def _bildort(self, ereignis) -> tuple[float, float, float]:
         ort, b, h = ereignis.position(), max(self.width(), 1), max(self.height(), 1)
