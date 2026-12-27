@@ -134,7 +134,8 @@ def test_offene_huelle_und_gruppen(f):
 def test_pegel_ist_der_summenpegel(app, f):
     f._neue_quelle()
     feld = f.eigenschaften.felder["pegel"]
-    assert feld.text() == "105,7 dB(A)"  # 94 dB je Terz
+    # 94 dB je Terz; Komma oder Punkt haengt von der Systemsprache ab
+    assert feld.value() == 105.7 and feld.suffix() == " dB(A)"
     feld.setValue(130)
     app.processEvents()
     name, q = next(iter(f.projekt.quellen.items()))
