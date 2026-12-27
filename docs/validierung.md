@@ -91,8 +91,8 @@ vergleicht den Terzpegel je Position, bezogen auf das Mittel aller zehn Position
   Randzellen bleibt es bei 0,75 bis 1,25 %. Ein Gitterfehler ist also unwahrscheinlich.
 - Ungeklärt sind die Ursache dieser Verschiebung und die Abweichungen bei 80, 100 und 200 Hz.
   Mitschwingende Wände erklären sie nach heutigem Stand nicht (nächster Abschnitt). Zu
-  Maßen und Positionen siehe „Maße und Positionen in CR2“. Noch nicht geprüft: der Übergang vom
-  Subwoofer zum Mitteltöner bei 177 Hz.
+  Maßen und Positionen siehe „Maße und Positionen in CR2“. Auch der Übergang vom Subwoofer zum
+  Mitteltöner bei 177 Hz erklärt sie nicht („Pegelfehler bei 80, 100 und 200 Hz“).
 
 ### Warum der Nachhall im Bass länger ist als nach Sabine
 
@@ -218,6 +218,43 @@ mit der Messung nach / ohne Ausgleich des Versatzes.
 
 Modell und Positionen bleiben unverändert wie von BRAS angegeben, sonst wäre der Vergleich nicht
 mehr unabhängig.
+
+### Pegelfehler bei 80, 100 und 200 Hz
+
+**Übergang vom Subwoofer zum Mitteltöner** (`validierung/bras_weiche.py`, „fitted“, 14 Punkte je
+Wellenlänge). Pegelfehler und Korrelation wie in der Tabelle „Bassbereich“. BRAS nennt nur die
+Übergangsfrequenz, die Weiche (Linkwitz-Riley, 4. Ordnung) ist eine Annahme:
+
+| Rechnung | 125 Hz | 160 Hz | 200 Hz | 250 Hz |
+| --- | --- | --- | --- | --- |
+| harter Wechsel bei 177 Hz | 1,4 dB, 0,70 | 1,4 dB, 0,58 | 2,7 dB, 0,04 | 1,1 dB, 0,52 |
+| Weiche, gleiche Phase | 1,5 dB, 0,62 | 1,5 dB, 0,55 | 2,8 dB, −0,19 | 1,2 dB, 0,45 |
+| Weiche, verpolt | 1,3 dB, 0,73 | 1,3 dB, 0,62 | 2,3 dB, 0,40 | 1,3 dB, 0,45 |
+
+- **Der Übergang erklärt den Fehler bei 200 Hz nicht.** Die verpolte Summe ist nur scheinbar besser: Passt man
+  Phase und Pegelverhältnis der Einheiten an einer Quelle an, bleibt der Fehler an der anderen gleich oder
+  steigt (2,7 statt 2,7 dB und 2,3 statt 2,1 dB). `bras_bass.py` behält deshalb den harten Wechsel.
+
+**Ungenaue Positionen** (`validierung/bras_positionen.py`, 12 Punkte je Wellenlänge): Quelle und Mikrofone
+zufällig versetzt, verglichen mit der Rechnung an den angegebenen Positionen. „Erreichbar“ ist der Fehler,
+den 95 % der Fälle bei 10 cm Standardabweichung je Achse nicht überschreiten:
+
+| | 50 Hz | 63 Hz | 80 Hz | 100 Hz | 125 Hz | 160 Hz | 200 Hz | 250 Hz |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Fehler gegen die Messung | 2,0 dB | 0,8 dB | **3,7 dB** | **3,0 dB** | 1,4 dB | 1,4 dB | **2,5 dB** | 1,2 dB |
+| erreichbar durch 10 cm Versatz | 2,4 dB | 2,7 dB | 2,0 dB | 1,5 dB | 1,2 dB | 2,3 dB | 1,8 dB | 1,5 dB |
+
+- **Bei 50, 63, 160 und 250 Hz genügen Positionsfehler dieser Größe als Erklärung,** bei 125 Hz knapp nicht.
+  Der gemessene Direktschall lässt sie zu (Tabelle oben). Ein Beweis ist das nicht.
+- **Bei 80, 100 und 200 Hz reicht das nicht.** Dort weicht das Modell selbst vom Raum ab:
+  - 80 Hz: Quelle 1 ist im Mittel 2,8 dB zu laut, Quelle 2 ebenso viel zu leise. Quelle 2 hat ihre
+    stärkste Resonanz in der Messung bei rund 85 Hz, in der Rechnung bei rund 82 Hz. Das ist mehr als der
+    allgemeine Versatz von 1 %.
+  - 100 Hz: Gemessen unterscheiden sich die Plätze viel stärker (3,3 dB Standardabweichung) als gerechnet
+    (0,6 dB). Resonanzen zwischen 102 und 110 Hz sind in der Rechnung deutlich stärker.
+  - Der Materialsatz „initial“ zeigt dasselbe Muster. Am Betrag der Absorption liegt es also nicht.
+- Vermutlich fehlt dem Modell etwas, das einzelne Resonanzen verstimmt, etwa Einbauten oder schwingende
+  Bauteile. Aus den veröffentlichten Angaben lässt sich das nicht entscheiden.
 
 ### Welche Eingangsdaten im Bass zählen
 
@@ -819,6 +856,8 @@ rund 15, die Quadermoden rund 1:
 ```
 python validierung/bras_bass.py fitted 14
 python validierung/bras_bass.py fitted 14 gemeinsam
+python validierung/bras_weiche.py
+python validierung/bras_positionen.py
 python validierung/bras_wand.py
 python validierung/bras_masse.py
 python validierung/bras_breitband.py fitted 1000
