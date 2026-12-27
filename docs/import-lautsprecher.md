@@ -118,10 +118,8 @@ meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg
 ```
 
 - **Richtungen:** volle Kugel in gleichmäßigen Schritten, am besten 5° (höchstens 15°). `parallel_deg` ist der Winkel
-  zur Achse, `meridian_deg` der Winkel um die Achse mit 90° = oben. Fehlt eine Richtung oder Frequenz, bricht der
+  zur Achse, `meridian_deg` der Winkel um die Achse mit 0° = links und 90° = oben. Fehlt eine Richtung oder Frequenz, bricht der
   Import ab.
-- **Links und rechts:** Meridian 0° gilt als links. Das ist eine Annahme. Unterscheiden sich die Seiten der Box im
-  Mittel um mehr als 1 dB, erscheint eine Warnung; dann im Viewer nachsehen.
 - **Pegel:** bei 2,83 V auf 1 m umgerechnet. Den Betriebspegel über die Verstärkung der Quelle einstellen.
 - **Frequenzen:** Terzen bis 10 kHz, alles andere wird übergangen.
 - **Angaben:** Der Name kommt vom Dateinamen. Zeilen wie `name,Testbox` und `hersteller,Beispiel` vor der Tabelle

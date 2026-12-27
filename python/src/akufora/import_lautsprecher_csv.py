@@ -41,9 +41,8 @@ from akufora.tabelle import lies_csv
 ANGABEN = ("name", "herkunft", "lizenz", "hersteller", "version", "abstand_m", "azimut_positiv")
 SCHRITT_GRAD = 15.0  # groessere Schritte einer Runde geben eine Warnung
 ABWEICHUNG_DB = 2.0  # so weit duerfen Messungen derselben Richtung auseinander liegen
-# Parallele: Winkel zur Achse. Meridian: Winkel um die Achse, 90 Grad = oben, 0 Grad = Seite
+# Parallele: Winkel zur Achse. Meridian: Winkel um die Achse, 0 Grad = links, 90 Grad = oben
 VIEWER_KOPF = ["meridian_deg", "parallel_deg", "freq_hz", "level_db_1m_2v83", "phase_deg"]
-SEITEN_DB = 1.0  # ab diesem mittleren Unterschied der Seiten ist wichtig, welche links ist
 
 
 def lade_lautsprecher_csv(pfad: str | Path) -> Lautsprecher:
@@ -58,7 +57,7 @@ def lade_lautsprecher_csv(pfad: str | Path) -> Lautsprecher:
         zaehlen dann nur relativ zur Achse, etwa bei normierten Polardiagrammen.
 
     Tabellen aus dem GLL Viewer (VIEWER_KOPF) brauchen keine Angaben: Der Name kommt vom Dateinamen,
-        die Pegel gelten fuer 2,83 V in 1 m. Meridian 0 gilt als links; das ist eine Annahme.
+        die Pegel gelten fuer 2,83 V in 1 m.
     """
     angaben, winkel, pegel, phase, pegel_1m, baender = _lies(pfad)
     for pflicht in ("name", "herkunft"):
@@ -217,18 +216,6 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
     hoehe = np.sin(p) * np.sin(m)
     winkel = np.degrees([np.arctan2(seite, np.cos(p)), np.arcsin(np.clip(hoehe, -1, 1))]).T
     werte = np.array([[messung[b] for b in baender] for messung in messungen.values()])
-    pegel = {r: w for r, w in zip(messungen, werte[:, :, 0], strict=True)}
-    unterschied = [
-        np.abs(w - pegel[gegen])
-        for (mer, par), w in pegel.items()
-        if 0 < par <= 90 and (gegen := ((180 - mer) % 360, par)) in pegel
-    ]
-    if unterschied and np.mean(unterschied) > SEITEN_DB:
-        warnings.warn(
-            f"Die Seiten der Box unterscheiden sich im Mittel um {np.mean(unterschied):.1f} dB. "
-            "Meridian 0 gilt als links: bitte im GLL Viewer pruefen",
-            stacklevel=4,
-        )
     return winkel, werte[:, :, 0], np.exp(1j * np.radians(werte[:, :, 1])), None, baender
 
 

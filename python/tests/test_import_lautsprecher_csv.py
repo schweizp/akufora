@@ -205,8 +205,7 @@ def test_gll_viewer(tmp_path):
 
 def test_gll_viewer_seiten_verschieden(tmp_path):
     pfad = schreibe_viewer(tmp_path / "s.csv", lambda n: 90 + 5 * n[1])
-    with pytest.warns(UserWarning, match="Meridian 0 gilt als links"):
-        box = lade_lautsprecher_csv(pfad)
+    box = lade_lautsprecher_csv(pfad)
     ist = np.abs(box.richtcharakteristik(np.array([[0, 1.0, 0], [0, -1.0, 0]]), TERZEN[[8]]))
     assert 20 * np.log10(ist[0, 0] / ist[1, 0]) == pytest.approx(10, abs=0.01)
 
