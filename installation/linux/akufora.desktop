@@ -8,6 +8,6 @@ Comment[de]=Lautsprecher und Raumakustik in Veranstaltungssälen simulieren
 Exec=akufora %f
 Icon=akufora
 Terminal=false
-Categories=Science;Engineering;AudioVideo;Audio;
+Categories=Science;Engineering;
 MimeType=application/x-akufora;
 StartupWMClass=Akufora

@@ -19,7 +19,7 @@ VOM_SYSTEM = (
 )  # fmt: skip
 OHNE = ("libqgtk3.so",)  # Aussehen wie GTK; braechte rund 30 Bibliotheken aus dem System mit
 # Ohne sie startet das Programm nicht; geladen erst zur Laufzeit, deshalb findet ldd sie nicht
-ZUR_LAUFZEIT = ("libegl1", "libgl1")
+ZUR_LAUFZEIT = ("libegl1", "libgl1", "libxcursor1")
 GLIBCXX_MAX = (3, 4, 30)  # libstdc++ aus GCC 12, so alt darf das Zielsystem sein
 
 
@@ -154,22 +154,22 @@ def baue_tar(ordner: Path, ziel: Path):
 
 
 def baue_deb(ordner: Path, fassung: str, ziel: Path):
-    """Programm nach /opt/akufora, Eintraege fuer das Startmenue nach /usr/share."""
+    """Programm nach /usr/lib/akufora, Eintraege fuer das Startmenue nach /usr/share."""
     abhaengig = ", ".join(voraussetzungen(ordner))
     wurzel = ziel.parent / "zwischenstand" / "deb"
     shutil.rmtree(wurzel, ignore_errors=True)
-    programm = wurzel / "opt/akufora"
+    programm = wurzel / "usr/lib/akufora"
     shutil.copytree(ordner, programm, symlinks=True)
     (programm / "menueeintrag.sh").unlink()  # uebernimmt hier das Paket
     (wurzel / "usr/bin").mkdir(parents=True)
     shutil.move(programm / "share", wurzel / "usr/share")
-    (wurzel / "usr/bin/akufora").symlink_to("/opt/akufora/Akufora")
+    (wurzel / "usr/bin/akufora").symlink_to("/usr/lib/akufora/Akufora")
     doku = wurzel / "usr/share/doc/akufora"
     doku.mkdir(parents=True)
     (doku / "copyright").write_text(
         "Akufora ist freie Software unter der GNU General Public License, Version 3 oder neuer.\n"
-        "Text: /opt/akufora/LICENSE.txt, Bibliotheken: /opt/akufora/Lizenzen,\n"
-        "Quelltext: /opt/akufora/Quelltext.zip\n",
+        "Text: /usr/lib/akufora/LICENSE.txt, Bibliotheken: /usr/lib/akufora/Lizenzen,\n"
+        "Quelltext: /usr/lib/akufora/Quelltext.zip\n",
         encoding="utf-8",
     )
     groesse = sum(d.lstat().st_size for d in wurzel.rglob("*") if d.is_file()) // 1024
