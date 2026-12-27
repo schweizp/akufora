@@ -32,12 +32,14 @@ Stand der Prüfung:
 | --- | --- | --- |
 | Windows (MSVC) | bestanden | bestanden |
 | Linux (Debian 12, GCC 12, Python 3.11) | bestanden | bestanden |
-| macOS (Apple Silicon und Intel) | nur übersetzt, nicht ausgeführt | nur übersetzt, nicht ausgeführt |
+| macOS (Apple Silicon, CI, Python 3.12) | bestanden | bestanden |
+| macOS (Intel) | nur übersetzt, nicht ausgeführt | nur übersetzt, nicht ausgeführt |
 
 - **Apple Silicon:** Das oneTBB-Paket für macOS enthält nur Programme für Intel. CMake baut oneTBB dort aus dem
   Quelltext. Auf anderen Systemen geht das mit `-DAKUFORA_TBB_QUELLTEXT=ON`.
-- **CI:** `.github/workflows` baut und testet auf allen drei Systemen. Erster Lauf am 26.12.2026:
-  Kern und C++-Tests unter Windows und Linux bestanden; für macOS war kein Rechner frei.
+- **CI:** `.github/workflows` baut und testet auf allen drei Systemen, unter macOS nur auf Apple Silicon.
+  Die Python-Tests laufen dort ohne und mit Kern. Seit dem 26.12.2026 bestehen alle Jobs. Tests, die
+  Referenzdaten brauchen, überspringen sich in der CI.
 
 Das Modul `_kern` landet mit seinen Bibliotheken in `python/src/akufora/` und wird nicht eingecheckt.
 Nach einem Wechsel der Python-Version muss es neu gebaut werden.
