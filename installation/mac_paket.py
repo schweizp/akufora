@@ -51,12 +51,28 @@ def noetige_fassung(app: Path) -> str:
     return ".".join(map(str, hoechste))
 
 
+def ergaenze_suchpfad(ordner: Path):
+    """Laesst Bibliotheken eines Ordners einander dort finden.
+
+    PyInstaller verweist auf den Ordner darueber. IfcOpenShell sucht seine Teile aber neben der
+    Datei, aus der es geladen wurde, und muss deshalb aus seinem eigenen Ordner kommen.
+    """
+    dateien = _programmdateien(ordner)
+    if not dateien:
+        raise SystemExit(f"Keine Bibliotheken in {ordner}")
+    for datei in dateien:
+        if not re.search(r"\bpath @loader_path(/\.)?/? \(", _aus("otool", "-l", datei)):
+            _aus("install_name_tool", "-add_rpath", "@loader_path", datei)
+            _aus("codesign", "--force", "--sign", "-", datei)
+
+
 def signiere(app: Path):
     """Traegt die Mindestfassung ein und signiert ohne Zertifikat (ad hoc).
 
     Die beigelegten Lizenzen haben die Signatur von PyInstaller ungueltig gemacht; macOS nennt das
     Programm sonst "beschaedigt". Fuer Apple Silicon ist eine Signatur in jedem Fall Pflicht.
     """
+    ergaenze_suchpfad(app / "Contents/Frameworks/ifcopenshell")
     info = app / "Contents/Info.plist"
     angaben = plistlib.loads(info.read_bytes())
     angaben["LSMinimumSystemVersion"] = noetige_fassung(app)
