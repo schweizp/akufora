@@ -13,6 +13,9 @@ Gemessen ist entweder die volle Kugel oder, wie mit einem Drehteller ueblich, je
 horizontal und vertikal. Zwischen den beiden Runden wird der Pegel in dB interpoliert, gewichtet mit
 cos^2 und sin^2 des Winkels um die Achse. Das ist genau, wenn der Pegel nur von x, y^2 und z^2 der
 Richtung abhaengt und in y^2 und z^2 linear ist; sonst ist es zwischen den Runden eine Naeherung.
+
+Gelesen wird auch die Tabelle, die ein Skript aus der Exportfunktion des EASE GLL Viewers erzeugt:
+eine Zeile je Richtung und Frequenz mit den Spalten VIEWER_KOPF. GLL-Dateien liest Akufora nicht.
 """
 
 import csv
@@ -38,6 +41,9 @@ from akufora.tabelle import lies_csv
 ANGABEN = ("name", "herkunft", "lizenz", "hersteller", "version", "abstand_m", "azimut_positiv")
 SCHRITT_GRAD = 15.0  # groessere Schritte einer Runde geben eine Warnung
 ABWEICHUNG_DB = 2.0  # so weit duerfen Messungen derselben Richtung auseinander liegen
+# Parallele: Winkel zur Achse. Meridian: Winkel um die Achse, 90 Grad = oben, 0 Grad = Seite
+VIEWER_KOPF = ["meridian_deg", "parallel_deg", "freq_hz", "level_db_1m_2v83", "phase_deg"]
+SEITEN_DB = 1.0  # ab diesem mittleren Unterschied der Seiten ist wichtig, welche links ist
 
 
 def lade_lautsprecher_csv(pfad: str | Path) -> Lautsprecher:
@@ -50,6 +56,9 @@ def lade_lautsprecher_csv(pfad: str | Path) -> Lautsprecher:
         Fuer die vertikale Runde bleibt azimut 0, elevation laeuft von 0 bis 360.
     Eine Zeile mit pegel_1m statt des Azimuts nennt den Pegel auf Achse in 1 m. Die uebrigen Pegel
         zaehlen dann nur relativ zur Achse, etwa bei normierten Polardiagrammen.
+
+    Tabellen aus dem GLL Viewer (VIEWER_KOPF) brauchen keine Angaben: Der Name kommt vom Dateinamen,
+        die Pegel gelten fuer 2,83 V in 1 m. Meridian 0 gilt als links; das ist eine Annahme.
     """
     angaben, winkel, pegel, phase, pegel_1m, baender = _lies(pfad)
     for pflicht in ("name", "herkunft"):
@@ -117,6 +126,14 @@ def _lies(pfad):
             continue
         if kopf is None:
             name = zellen[0].lower()
+            if name == VIEWER_KOPF[0]:
+                vorgaben = {
+                    "name": Path(pfad).stem,
+                    "herkunft": "Export aus dem EASE GLL Viewer (2,83 V, 1 m)",
+                    "abstand_m": "1",
+                }
+                rest = csv.reader(text.splitlines()[nr:], delimiter=trenner)
+                return {**vorgaben, **angaben}, *_lies_viewer(zellen, rest, nr + 1)
             if name == "azimut":
                 kopf = [z.lower() for z in zellen]
                 spalten, phasen = _spalten(kopf)
@@ -149,6 +166,70 @@ def _lies(pfad):
     werte, anzahl = np.array(werte), len(spalten)
     phase = np.exp(1j * np.radians(werte[:, anzahl:])) if phasen else np.ones((len(werte), anzahl))
     return angaben, np.array(winkel), werte[:, :anzahl], phase, pegel_1m, list(spalten)
+
+
+def _lies_viewer(kopf, zeilen, erste_zeile):
+    """Tabelle aus dem GLL Viewer; Rueckgabe wie `_lies` ohne die Angaben."""
+    if [z.lower() for z in kopf] != VIEWER_KOPF:
+        raise ValueError(f"Tabelle aus dem GLL Viewer braucht die Spalten {', '.join(VIEWER_KOPF)}")
+    messungen = {}  # (Meridian, Parallele) -> {Bandnummer: (Pegel, Phase)}
+    for nr, zeile in enumerate(zeilen, start=erste_zeile):
+        if not any(z.strip() for z in zeile):
+            continue
+        try:
+            meridian, parallele, frequenz, pegel, phase = (
+                float(z.replace(",", ".")) for z in zeile
+            )
+        except ValueError:
+            raise ValueError(f"Zeile {nr}: fuenf Zahlen erwartet") from None
+        if not np.all(np.isfinite([meridian, parallele, frequenz, pegel, phase])):
+            raise ValueError(f"Zeile {nr}: fuenf Zahlen erwartet")
+        if not (0 <= meridian < 360 and 0 <= parallele <= 180):
+            raise ValueError(f"Zeile {nr}: Meridian 0 bis unter 360, Parallele 0 bis 180 Grad")
+        baender = messungen.setdefault((meridian, parallele), {})
+        # Zwischenfrequenzen und Terzen oberhalb von 10 kHz rechnet Akufora nicht
+        if frequenz in TERZ_MITTENFREQUENZEN:
+            band = TERZ_MITTENFREQUENZEN.index(frequenz)
+            if band in baender:
+                raise ValueError(f"Zeile {nr}: Richtung und Frequenz kommen mehrfach vor")
+            baender[band] = (pegel, phase)
+    baender = sorted(set().union(*messungen.values()))
+    if not baender:
+        raise ValueError("Tabelle fehlt: keine Werte fuer Terzen von 20 Hz bis 10 kHz")
+    if any(len(m) != len(baender) for m in messungen.values()):
+        raise ValueError("Export unvollstaendig: Nicht jede Richtung hat alle Frequenzen")
+
+    # Luecken wuerden sonst unbemerkt interpoliert, etwa nach einem abgebrochenen Export
+    meridiane = np.unique([m for m, _ in messungen])
+    parallelen = np.unique([p for _, p in messungen])
+    schritt = max(
+        np.diff([*meridiane, meridiane[0] + 360]).max(), np.diff([0, *parallelen, 180]).max()
+    )
+    ringe = [p for p in parallelen if 0 < p < 180]
+    if schritt > SCHRITT_GRAD or any((m, p) not in messungen for m in meridiane for p in ringe):
+        raise ValueError(
+            "Export unvollstaendig: Noetig ist die volle Kugel in Schritten bis "
+            f"{SCHRITT_GRAD:g} Grad"
+        )
+
+    m, p = np.radians(list(messungen)).T
+    seite = np.sin(p) * np.cos(m)
+    hoehe = np.sin(p) * np.sin(m)
+    winkel = np.degrees([np.arctan2(seite, np.cos(p)), np.arcsin(np.clip(hoehe, -1, 1))]).T
+    werte = np.array([[messung[b] for b in baender] for messung in messungen.values()])
+    pegel = {r: w for r, w in zip(messungen, werte[:, :, 0], strict=True)}
+    unterschied = [
+        np.abs(w - pegel[gegen])
+        for (mer, par), w in pegel.items()
+        if 0 < par <= 90 and (gegen := ((180 - mer) % 360, par)) in pegel
+    ]
+    if unterschied and np.mean(unterschied) > SEITEN_DB:
+        warnings.warn(
+            f"Die Seiten der Box unterscheiden sich im Mittel um {np.mean(unterschied):.1f} dB. "
+            "Meridian 0 gilt als links: bitte im GLL Viewer pruefen",
+            stacklevel=4,
+        )
+    return winkel, werte[:, :, 0], np.exp(1j * np.radians(werte[:, :, 1])), None, baender
 
 
 def _spalten(kopf: list[str]) -> tuple[dict[int, int], dict[int, int]]:

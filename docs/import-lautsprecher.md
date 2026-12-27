@@ -106,6 +106,29 @@ die volle Kugel sicherer.
 
 Tabellen mit Herstellerdaten gehören nach `daten/hersteller/` und nicht ins Repository.
 
+### Tabellen aus dem EASE GLL Viewer
+
+GLL-Dateien liest Akufora nicht. Der GLL Viewer kann aber Pegel und Phase je Richtung als Tabelle ausgeben. Fasst ein
+Skript diese Tabellen in einer CSV-Datei mit den folgenden Spalten zusammen, lässt sie sich direkt importieren, in der
+Oberfläche und mit `lade_lautsprecher_csv`:
+
+```
+meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg
+0,0,125,95.2,-138.5
+```
+
+- **Richtungen:** volle Kugel in gleichmäßigen Schritten, am besten 5° (höchstens 15°). `parallel_deg` ist der Winkel
+  zur Achse, `meridian_deg` der Winkel um die Achse mit 90° = oben. Fehlt eine Richtung oder Frequenz, bricht der
+  Import ab.
+- **Links und rechts:** Meridian 0° gilt als links. Das ist eine Annahme. Unterscheiden sich die Seiten der Box im
+  Mittel um mehr als 1 dB, erscheint eine Warnung; dann im Viewer nachsehen.
+- **Pegel:** bei 2,83 V auf 1 m umgerechnet. Den Betriebspegel über die Verstärkung der Quelle einstellen.
+- **Frequenzen:** Terzen bis 10 kHz, alles andere wird übergangen.
+- **Angaben:** Der Name kommt vom Dateinamen. Zeilen wie `name,Testbox` und `hersteller,Beispiel` vor der Tabelle
+  gehen vor.
+
+Ob Hersteller und AFMG diese Nutzung erlauben, vorher klären. Die Daten nicht weitergeben.
+
 ## XLD: Anlagen aus EASE Focus
 
 XLD überträgt die ganze Anlage: Ort, Ausrichtung, Delay, Gain und EQ jeder Box. Messdaten sind nicht

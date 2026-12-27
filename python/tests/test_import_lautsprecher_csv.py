@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import os
+import warnings
 from datetime import date
 from pathlib import Path
 
@@ -159,6 +160,85 @@ def test_fehlerhafte_tabellen(tmp_path):
     grob = np.arange(len(SCHNITTE)) % 3 == 0
     with pytest.warns(UserWarning, match="grob"):
         lade_lautsprecher_csv(schreibe(pfad, SCHNITTE[grob], eben[grob]))
+
+
+def schreibe_viewer(pfad, pegel_db, schritt=10, frequenzen=(125, 500, 510, 2000, 16000), weg=()):
+    """Kugel wie aus dem GLL Viewer, die Pole zuerst; pegel_db und Phase sind Funktionen von n."""
+    meridiane = range(0, 360, schritt)
+    punkte = [(m, p) for p in (0, 180) for m in meridiane]
+    punkte += [(m, p) for m in meridiane for p in range(schritt, 180, schritt)]
+    text = ["meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg"]
+    for m, p in punkte:
+        a, b = np.radians([m, p])
+        # Meridian 90 = oben (+z), 0 = links (+y)
+        n = np.array([np.cos(b), np.sin(b) * np.cos(a), np.sin(b) * np.sin(a)])
+        for f in frequenzen:
+            if (m, p, f) not in weg:
+                text.append(f"{m},{p},{f},{pegel_db(n):.4f},{30 * n[2] - 100:.4f}")
+    pfad.write_text("\n".join(text), encoding="utf-8")
+    return pfad
+
+
+def test_gll_viewer(tmp_path):
+    # Oben 6 dB lauter als unten, links und rechts gleich
+    pfad = schreibe_viewer(tmp_path / "M1_90x60.csv", lambda n: 90 + 5 * n[0] + 3 * n[2])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        box = lade_lautsprecher_csv(pfad)
+    np.testing.assert_allclose(box.pegel_1m_db, 95, atol=1e-6)
+    assert (box.name, box.bereich_hz) == ("M1_90x60", (125, 2000))
+    assert "GLL Viewer" in box.herkunft and box.originaldatei == "M1_90x60.csv"
+    ist = box.richtcharakteristik(ZUFALL, TERZEN[BAENDER])
+    soll = (5 * (ZUFALL[:, 0] - 1) + 3 * ZUFALL[:, 2])[:, None] * np.ones(3)
+    np.testing.assert_allclose(20 * np.log10(np.abs(ist)), soll, atol=0.1)
+    np.testing.assert_allclose(np.degrees(np.angle(ist)), 30 * ZUFALL[:, 2:] * np.ones(3), atol=0.5)
+    # Im Raum: 4 m ueber der Box 6 dB mehr als darunter
+    ist = terzpegel([box.quelle((0, 0, 0))], [[0, 0, 4], [0, 0, -4]])[:, 8]
+    assert ist[0] - ist[1] == pytest.approx(6, abs=0.05)
+
+    # Angaben vor der Tabelle ersetzen die Vorgaben
+    tabelle = pfad.read_text(encoding="utf-8")
+    pfad.write_text("name,Monitor\nhersteller,Beispiel\n" + tabelle, encoding="utf-8")
+    box = lade_lautsprecher_csv(pfad)
+    assert (box.name, box.hersteller) == ("Monitor", "Beispiel")
+
+
+def test_gll_viewer_seiten_verschieden(tmp_path):
+    pfad = schreibe_viewer(tmp_path / "s.csv", lambda n: 90 + 5 * n[1])
+    with pytest.warns(UserWarning, match="Meridian 0 gilt als links"):
+        box = lade_lautsprecher_csv(pfad)
+    ist = np.abs(box.richtcharakteristik(np.array([[0, 1.0, 0], [0, -1.0, 0]]), TERZEN[[8]]))
+    assert 20 * np.log10(ist[0, 0] / ist[1, 0]) == pytest.approx(10, abs=0.01)
+
+
+def test_gll_viewer_fehler(tmp_path):
+    pfad = tmp_path / "f.csv"
+
+    def eben(n):
+        return 90.0
+
+    alle = (125, 500, 510, 2000, 16000)
+    for angaben, meldung in (
+        ({"weg": [(40, 50, 500)]}, "Nicht jede Richtung"),
+        ({"weg": [(40, 50, f) for f in alle]}, "volle Kugel"),
+        ({"schritt": 30}, "volle Kugel"),
+        ({"frequenzen": (130, 16000)}, "keine Werte"),
+    ):
+        with pytest.raises(ValueError, match=meldung):
+            lade_lautsprecher_csv(schreibe_viewer(pfad, eben, **angaben))
+    kopf = "meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg\n"
+    for text, meldung in (
+        ("meridian_deg,parallel_deg,freq_hz,level_db\n0,0,125,90", "braucht die Spalten"),
+        (kopf, "Tabelle fehlt"),
+        (kopf + "0,0,125,90,0\n0,0,125,,0", "Zeile 3"),
+        (kopf + "0,0,125,nan,0", "Zeile 2"),
+        (kopf + "0,0,125,90", "Zeile 2"),
+        (kopf + "360,0,125,90,0", "Meridian 0 bis"),
+        (kopf + "0,0,125,90,0\n0,0,125,90,0", "mehrfach"),
+    ):
+        pfad.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match=meldung):
+            lade_lautsprecher_csv(pfad)
 
 
 @pytest.mark.skipif(not GENELEC.is_file(), reason="Messdaten fehlen (AKUFORA_DATEN)")
