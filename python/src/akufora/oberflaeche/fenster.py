@@ -65,6 +65,7 @@ from akufora.kalibrierung import mit_materialien
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.oberflaeche import (
+    aufraeumen,
     ausgabe,
     ausrichtung,
     bearbeiten,
@@ -161,6 +162,7 @@ class Fenster(QMainWindow):
 
     def __init__(self, projekt: Projekt | None = None, ansicht: QWidget | None = None):
         super().__init__()
+        aufraeumen.nur_im_hauptfaden()
         self.projekt = projekt or Projekt(OHNE_NAMEN)  # der angezeigte Stand
         self.grund = self.projekt  # das Projekt der Datei, zu dem die Varianten gehoeren
         self.gegen: Projekt | None = None  # Stand, mit dem verglichen wird
