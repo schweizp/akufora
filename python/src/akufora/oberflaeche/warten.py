@@ -4,6 +4,7 @@
 import threading
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 
 from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QVBoxLayout, QWidget
@@ -11,6 +12,22 @@ from PySide6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QVBox
 from akufora.oberflaeche.felder import px
 
 SOFORT_S = 0.15  # was schneller fertig ist, braucht kein Fenster
+
+
+@contextmanager
+def wartezeiger():
+    """Sanduhr als Mauszeiger, sobald ein Fenster zu sehen ist.
+
+    Vorher, also beim Aufbau des ersten Fensters, stuerzt Qt unter macOS dabei ab.
+    """
+    sichtbar = any(w.isVisible() for w in QApplication.topLevelWidgets())
+    if sichtbar:
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        yield
+    finally:
+        if sichtbar:
+            QApplication.restoreOverrideCursor()
 
 
 class Wartefenster(QDialog):
@@ -53,14 +70,11 @@ def warte_auf(eltern: QWidget | None, text: str, aufgabe: Callable, *werte, **an
             ausgang["fehler"] = fehler
 
     faden = threading.Thread(target=fuehre_aus, daemon=True)
-    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-    try:
+    with wartezeiger():
         faden.start()
         faden.join(SOFORT_S)
         if faden.is_alive():
             _zeige_bis_fertig(faden, text, QApplication.activeModalWidget() or eltern)
-    finally:
-        QApplication.restoreOverrideCursor()
     if "fehler" in ausgang:
         raise ausgang["fehler"]
     return ausgang["wert"]

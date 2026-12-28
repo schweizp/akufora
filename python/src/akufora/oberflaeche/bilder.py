@@ -36,6 +36,7 @@ from akufora.oberflaeche.ausgabe import (
 from akufora.oberflaeche.felder import Auswahl, Terzwahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.warten import wartezeiger
 from akufora.projekt import Projekt
 
 FORMATE = "PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)"
@@ -195,15 +196,13 @@ class Bilder(QDialog):
         angaben = self.angaben()
         self.band.setEnabled(angaben["art"] not in KARTEN or angaben["groesse"] not in OHNE_BAND)
         puffer, bild = io.BytesIO(), QPixmap()
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            zeichne(self.projekt, ziel=puffer, staende=self.staende, **angaben)
-            bild.loadFromData(puffer.getvalue())
-            self.feld.zeige(bild)
+            with wartezeiger():
+                zeichne(self.projekt, ziel=puffer, staende=self.staende, **angaben)
+                bild.loadFromData(puffer.getvalue())
+                self.feld.zeige(bild)
         except (ValueError, ImportError) as fehler:
             self.feld.zeige_text(fehlertext(fehler))
-        finally:
-            QApplication.restoreOverrideCursor()
         for knopf in (self._speichern, self._kopieren):
             knopf.setEnabled(not self.feld.bild.isNull())
 

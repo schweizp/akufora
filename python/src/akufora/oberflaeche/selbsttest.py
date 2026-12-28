@@ -88,6 +88,7 @@ def _fenster():
     from akufora.oberflaeche.ansicht3d import Ansicht3D
     from akufora.oberflaeche.beispiel import beispielprojekt
     from akufora.oberflaeche.fenster import Fenster, uebersetze_qt
+    from akufora.oberflaeche.warten import warte_auf, wartezeiger
 
     app = QApplication.instance() or QApplication([])
     if not uebersetze_qt(app):
@@ -102,6 +103,9 @@ def _fenster():
                 raise RuntimeError("Das Fenster erscheint nicht")
             app.processEvents()
             time.sleep(0.01)
+        with wartezeiger():  # stuerzte dort ab, solange kein Fenster zu sehen war
+            app.processEvents()
+        warte_auf(fenster, "Selbsttest", time.sleep, 0.5)
     fenster.geaendert = False
     fenster.close()
 

@@ -126,7 +126,7 @@ from akufora.oberflaeche.rechnung import (
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
 from akufora.oberflaeche.wachhalten import Wachhalter
-from akufora.oberflaeche.warten import warte_auf
+from akufora.oberflaeche.warten import warte_auf, wartezeiger
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from akufora.sprache import Sprachsituation
@@ -2155,11 +2155,10 @@ class Fenster(QMainWindow):
     def _zeichne_karte(self):
         if self._kartentakt.isActive():
             self._kartentakt.stop()
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            self._zeichne_karte_neu()
+            with wartezeiger():
+                self._zeichne_karte_neu()
         finally:
-            QApplication.restoreOverrideCursor()
             if self.statusBar().currentMessage().endswith(" wird berechnet …"):
                 self.statusBar().clearMessage()
 
