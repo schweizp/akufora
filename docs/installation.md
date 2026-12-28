@@ -113,5 +113,7 @@ Linux, vorher `export MACOSX_DEPLOYMENT_TARGET=15.0`.
 | `lizenzen/`, `lizenzhinweis.txt` | Lizenztexte, die in den Python-Paketen fehlen |
 
 - **Vor dem Weitergeben committen:** Der beigelegte Quelltext stammt aus dem letzten Commit.
+- **Änderungen:** Vor einem Release in `CHANGELOG.md` hinter der Version *in Arbeit* durch das Datum ersetzen. Das Bauskript
+  legt die Datei als `CHANGELOG.txt` bei, ihr Abschnitt gehört auch in den Text des Releases auf GitHub.
 - **WiX 5.0.2** (MS-RL) ist Absicht: Neuere Fassungen verlangen von manchen Nutzern eine Gebühr.
 - **Neue Bibliothek oder Version:** in der Entwicklungsumgebung testen, dann `anforderungen.txt` anpassen.

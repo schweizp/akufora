@@ -2,6 +2,7 @@
 
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Umsetzungsstand: was schon geht, was fehlt](umsetzungsstand.md)
+- [Änderungen je Version](../CHANGELOG.md)
 - [Programm installieren, Paket bauen](installation.md)
 - [Desktop-Oberfläche](oberflaeche.md)
 - [Praxistest für das Technikerteam](praxistest.md)

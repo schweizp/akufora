@@ -137,6 +137,8 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
 ## Regeln für Code und Beiträge
 
 - Jede Quelldatei beginnt mit `SPDX-License-Identifier: GPL-3.0-or-later` als Kommentar.
+- Was Anwender bemerken (neu, verbessert, behoben), kommt mit derselben Änderung in
+  [`CHANGELOG.md`](CHANGELOG.md), in Worten für Anwender. Er liegt jedem Release bei.
 - Commits mit `git commit -s` (Developer Certificate of Origin).
 - Jede neue Berechnung bekommt einen Test mit analytisch bekanntem Ergebnis. Python-Prototyp und
   C++-Kern werden gegen **dieselben Testwerte** geprüft; wer eine Formel ändert, ändert beide Seiten.

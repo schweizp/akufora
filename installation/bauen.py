@@ -159,6 +159,10 @@ def main():
     else:
         lege_lizenzen_an(ordner / "Lizenzen", [])
     shutil.copyfile(WURZEL / "LICENSE", ordner / "LICENSE.txt")
+    aenderungen = (WURZEL / "CHANGELOG.md").read_text(encoding="utf-8")
+    if f"## {fassung} (in Arbeit)" in aenderungen:
+        print(f"Achtung: {fassung} steht in CHANGELOG.md noch als in Arbeit")
+    (ordner / "CHANGELOG.txt").write_text(aenderungen, encoding="utf-8")
     stand = subprocess.run(
         ["git", "status", "--porcelain"], cwd=WURZEL, capture_output=True, check=True
     )

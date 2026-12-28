@@ -1,0 +1,57 @@
+# Akufora: Änderungen
+
+Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche Version läuft, steht unter
+*Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
+[Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
+
+## 0.1.1 (in Arbeit)
+
+Projektdateien aus 0.1.0 lassen sich weiter öffnen.
+
+### Neu
+
+**Saal und Lautsprecher**
+
+- **Flächen umgruppieren:** *Bearbeiten → Flächen umgruppieren* legt einzelne Flächen in eine andere oder neue Schicht, damit sie
+  ein eigenes Material bekommen. Schichten lassen sich umbenennen.
+- **Datenbank für Lautsprecher und Materialien:** Das Menü *Datenbank* importiert ganze ZIP-Dateien oder Ordner auf einmal. Die
+  Einträge lassen sich durchsuchen, ansehen und löschen.
+- **Solo:** Ein Befehl schaltet nur den gewählten Lautsprecher ein.
+- **Einfügen per Rechtsklick** auf die Überschriften im Projektbaum.
+
+**Rechnen**
+
+- **Alles auf einmal, etwa über Nacht:** *Alle Orte* und *Alle Verfahren* rechnen alles nacheinander. Ein Fehler hält die übrigen
+  Rechnungen nicht auf, und der Rechner bleibt solange wach.
+- **Raster der Karten:** beim Rechnen von 2 m bis 0,1 m wählbar, mit der Zahl der Plätze.
+- **Neu berechnen:** Rechtsklick auf ein Ergebnis rechnet es mit seinen bisherigen Einstellungen neu, F5 alle veralteten.
+- **Temperatur und Feuchte** der Luft im Saal sind einstellbar. 0.1.0 rechnete immer mit 20 °C und 50 %.
+- **Nachhallzeit nach Eyring** steht zum Vergleich neben der nach Sabine.
+
+**Ergebnisse**
+
+- **Schnittebenen im 3D-Bild:** Eine neue Ebene ist sofort im Saal zu sehen und lässt sich mit der Maus verschieben.
+- **Ankunftszeit:** Eine Karte zeigt für den Delay-Abgleich, wann der Direktschall ankommt.
+- **Reflexionswege** sind im Saal zu sehen.
+- **Bereiche aus mehreren Terzen** lassen sich als Karte zeigen.
+- **Erklärungen** zu Kenngrößen und Verfahren stehen direkt im Programm, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt*.
+
+**Projekte**
+
+- **Kopie zum Weitergeben:** zählt vorher auf, welche importierten Lautsprecher- und Materialdaten im Projekt stecken.
+
+### Verbessert
+
+- Karten wechseln schneller zwischen Kenngrößen und Terzen. Solange gerechnet wird, steht das unter der Karte.
+- Beim Importieren, Öffnen und Exportieren zeigt ein Fenster, dass gearbeitet wird.
+- Senkrechte Schnittebenen reichen beim Anlegen von Wand zu Wand.
+
+### Behoben
+
+- Ein möglicher Absturz beim Importieren, Sichern und Rechnen ist behoben.
+
+## 0.1.0 (Alpha), 28.12.2026
+
+Erste Version für den Praxistest: Säle importieren oder anlegen, Lautsprecher setzen, rechnen, Varianten vergleichen und als
+Report ausgeben. Pakete und Einzelheiten stehen beim
+[Release 0.1.0](https://github.com/schweizp/akufora/releases/tag/v0.1.0).
