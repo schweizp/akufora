@@ -11,7 +11,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtGui import QDesktopServices  # noqa: E402
+from PySide6.QtGui import QAction, QDesktopServices  # noqa: E402
 from PySide6.QtWidgets import QApplication, QDialog, QDockWidget, QMessageBox  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
@@ -172,6 +172,19 @@ def test_speichern_wird_bestaetigt(f, tmp_path):
     f._neuer_platz()
     assert f.speichere(pfad)
     assert f.statusBar().currentMessage() == f"Gespeichert: {pfad}"
+
+
+def test_menue_entsteht_ohne_umweg_ueber_die_aktion(app, monkeypatch):
+    def geloescht(_):  # so scheiterte der Start unter macOS
+        raise RuntimeError("Internal C++ object already deleted")
+
+    with monkeypatch.context() as m:
+        m.setattr(QAction, "menu", geloescht)
+        fenster = Fenster()
+    datei = next(a.menu() for a in fenster.menuBar().actions() if a.text() == "&Datei")
+    texte = [a.text() for a in datei.actions()]
+    assert texte[1:4] == ["&Öffnen …", "&Zuletzt geöffnet", "&Beispielsaal laden"]
+    fenster.close()
 
 
 def test_zuletzt_geoeffnet(f, monkeypatch, tmp_path):

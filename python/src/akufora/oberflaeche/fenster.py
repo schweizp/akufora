@@ -264,10 +264,13 @@ class Fenster(QMainWindow):
 
     def _baue_menue(self):
         taste = QKeySequence.StandardKey
+        self.zuletzt = QMenu("&Zuletzt geöffnet", self)
+        self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
         self._menue(
             "&Datei",
             ("&Neu", taste.New, self._neu),
             ("&Öffnen …", taste.Open, self._oeffne),
+            self.zuletzt,
             ("&Beispielsaal laden", None, self._lade_beispiel),
             ("&Speichern", taste.Save, self._speichere),
             ("Speichern &unter …", taste.SaveAs, self._speichere_unter),
@@ -278,10 +281,6 @@ class Fenster(QMainWindow):
             None,
             ("B&eenden", taste.Quit, self.close),
         )
-        datei = self.menuBar().actions()[0].menu()
-        self.zuletzt = QMenu("&Zuletzt geöffnet", self)
-        self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
-        datei.insertMenu(datei.actions()[2], self.zuletzt)
         self.zurueck, self.vor, *_ = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
@@ -358,11 +357,18 @@ class Fenster(QMainWindow):
         )  # fmt: skip
 
     def _menue(self, titel: str, *eintraege) -> list[QAction]:
-        """Menue aus (Text, Tastenkuerzel, Ziel); None ergibt einen Trennstrich."""
+        """Menue aus (Text, Tastenkuerzel, Ziel) oder Untermenues; None ergibt einen Trennstrich.
+
+        Untermenues gehoeren hier hinein: Ueber ``QAction.menu()`` nachtraeglich geholt, war das
+        Menue unter macOS einmal schon geloescht, und das Programm startete nicht.
+        """
         menue, aktionen = self.menuBar().addMenu(titel), []
         for eintrag in eintraege:
             if eintrag is None:
                 menue.addSeparator()
+                continue
+            if isinstance(eintrag, QMenu):
+                menue.addMenu(eintrag)
                 continue
             text, kuerzel, ziel = eintrag
             aktion = QAction(text, self)
