@@ -22,7 +22,7 @@ from akufora.farbskala import VORDEFINIERT, Farbskala, _verlauf
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.farben import Farbknopf, streifen
-from akufora.oberflaeche.felder import Auswahl
+from akufora.oberflaeche.felder import Auswahl, reihe_ein
 from akufora.texte import zahlentext
 
 BEREICH, WERTE, STUFEN = "bereich", "werte", "stufen"
@@ -166,7 +166,7 @@ class Skalendialog(_Dialog):
             gitter.addWidget(QLabel("bis"), 0, 1)
             gitter.addWidget(self._wertfeld(n), 0, 2)
             gitter.addWidget(QLabel(self._einheit), 0, 3)
-        for nr, farbe in enumerate(self._farben):
+        for nr, farbe in reversed(list(enumerate(self._farben))):  # von oben, auch mit Tabulator
             zeile = n - nr
             knopf = self.farbknoepfe[nr] = Farbknopf(farbe)
             knopf.setAccessibleName(f"Farbe {nr + 1} von unten")
@@ -190,6 +190,7 @@ class Skalendialog(_Dialog):
         gitter.setColumnStretch(2, 1)
         gitter.setRowStretch(n + 1, 1)
         self._feld.setWidget(inhalt)
+        reihe_ein(self._feld, inhalt)
         self._pruefe()
 
     def _wertfeld(self, nr: int) -> QLineEdit:

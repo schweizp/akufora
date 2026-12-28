@@ -6,6 +6,7 @@ darunter. Zahlen gelten mit Komma und mit Punkt, gleich welche Sprache das Syste
 """
 
 import re
+from itertools import pairwise
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QColor, QKeySequence, QPalette, QValidator
@@ -46,6 +47,20 @@ def setze_groesse(fenster: QWidget, breite: int, hoehe: int):
     platz = 0.9 * fenster.screen().availableSize()
     fenster.resize(min(px(fenster, breite), max(breite, platz.width())),
                    min(px(fenster, hoehe), max(hoehe, platz.height())))  # fmt: skip
+
+
+def reihe_ein(vorher: QWidget, inhalt: QWidget):
+    """Tabulator geht nach `vorher` durch die Felder in inhalt.
+
+    Nachtraeglich angelegte Felder stehen in der Reihenfolge sonst ganz am Ende des Fensters.
+    """
+    felder, feld = [], inhalt.nextInFocusChain()
+    while inhalt.isAncestorOf(feld):
+        if feld.focusPolicy() & Qt.FocusPolicy.TabFocus and feld.focusProxy() is None:
+            felder.append(feld)
+        feld = feld.nextInFocusChain()
+    for eines, naechstes in pairwise([vorher, *felder]):
+        QWidget.setTabOrder(eines, naechstes)
 
 
 class _RuhigesRad:

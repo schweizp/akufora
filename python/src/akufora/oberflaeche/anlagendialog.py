@@ -92,6 +92,7 @@ class Anlagenangaben(_Dialog):
         reihe = QHBoxLayout()
         for feld, achse in zip(self.ursprung, "xyz", strict=True):
             feld.setPrefix(f"{achse}  ")
+            feld.setAccessibleName(f"Nullpunkt {achse}")
             reihe.addWidget(feld)
         for feld in (*self.ursprung, self.drehung):
             feld.valueChanged.connect(self._zeige)

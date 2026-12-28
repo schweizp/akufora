@@ -2,7 +2,6 @@
 """Eigenschaften des gewaehlten Objekts zum Ansehen und Aendern."""
 
 from dataclasses import replace
-from itertools import pairwise
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -36,7 +35,7 @@ from akufora.oberflaeche.bearbeiten import (
     schichten,
 )
 from akufora.oberflaeche.dialoge import OKTAVEN, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.projekt import Projekt
@@ -102,7 +101,7 @@ class Eigenschaften(QScrollArea):
             text = "Links oder im 3D-Bild ein Objekt wählen, um es zu ändern."
             self._form.addRow(QLabel(text, wordWrap=True))
         self.setWidget(inhalt)
-        self._reihe_ein(inhalt)
+        reihe_ein(self, inhalt)
         if gleich and vorher in self.felder:  # weiter mit Tabulator oder Pfeiltasten
             self.felder[vorher].setFocus()
         if gleich:
@@ -112,16 +111,6 @@ class Eigenschaften(QScrollArea):
                     self.felder[n].verticalScrollBar().setValue(stelle)
             inhalt.adjustSize()  # sonst kennt der Rollbalken seine Laenge noch nicht
             self.verticalScrollBar().setValue(blatt)
-
-    def _reihe_ein(self, inhalt: QWidget):
-        """Neue Felder stehen in der Tabulatorfolge sonst ganz am Ende des Fensters."""
-        felder, feld = [], inhalt.nextInFocusChain()
-        while inhalt.isAncestorOf(feld):
-            if feld.focusPolicy() & Qt.FocusPolicy.TabFocus and feld.focusProxy() is None:
-                felder.append(feld)
-            feld = feld.nextInFocusChain()
-        for vorher, feld in pairwise([self, *felder]):
-            QWidget.setTabOrder(vorher, feld)
 
     def _objekt(self, projekt: Projekt, art: str, name: str):
         self._art, self._name = art, name

@@ -45,6 +45,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.angezeigt = False  # ob Qt schon ein Bild gezeigt hat, nur mit `ueber_bild`
         super().__init__(eltern)
         self.setAccessibleName("Saal in 3D")
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # mit Tasten ist hier nichts zu tun
         if ueber_bild:
             self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen, False)
             self.GetRenderWindow().SetOffScreenRendering(1)
@@ -103,6 +104,12 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def _bildort(self, ereignis) -> tuple[float, float, float]:
         ort, b, h = ereignis.position(), max(self.width(), 1), max(self.height(), 1)
         return 2 * ort.x() / b - 1, 1 - 2 * ort.y() / h, b / h
+
+    def keyPressEvent(self, ereignis):
+        """VTK schaltete sonst mit W auf Drahtgitter oder verschoebe mit F den Blick."""
+        ereignis.ignore()
+
+    keyReleaseEvent = keyPressEvent
 
     def mousePressEvent(self, ereignis):
         if ereignis.button() == Qt.MouseButton.LeftButton:

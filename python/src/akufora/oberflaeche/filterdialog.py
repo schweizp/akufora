@@ -27,7 +27,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzgang
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel, px, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Tafel, px, reihe_ein, setze_groesse
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
 
@@ -193,6 +193,7 @@ class Filterdialog(QDialog):
         self._feld.hide()
         self._feld.deleteLater()
         self._feld = neu
+        reihe_ein(self.liste, neu)
 
     def _zahl(self, form, name, text, wert, von, bis, stellen, schritt, einheit):
         feld = zahlenfeld(wert, von, bis, stellen, schritt, einheit)

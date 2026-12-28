@@ -221,8 +221,6 @@ class Fenster(QMainWindow):
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
-        if ansicht is not None:  # mit Tabulator von links nach rechts
-            self.setTabOrder(self.eigenschaften, ansicht)
         self._teile_auf()
         self._grundaufteilung = self.saveState(AUFTEILUNG)
         # Erst spaeter angelegt, spraenge das Bild beim ersten Ziehen

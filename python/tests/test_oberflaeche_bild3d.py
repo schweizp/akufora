@@ -32,6 +32,26 @@ def _dunkle_mitte(bild) -> tuple[float, float]:
 
 
 @pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")
+def test_tasten_von_vtk_aendern_das_bild_nicht():
+    app = QApplication.instance() or QApplication([])
+    ansicht = Ansicht3D(ueber_bild=True)
+    ansicht.szene.zeige(beispielprojekt())
+    ansicht.szene.blicke("schraeg")
+    ansicht.resize(400, 300)
+    ansicht.show()
+    app.processEvents()
+    ansicht.setFocus()
+    vorher = ansicht.grab().toImage()
+    for taste in "wsrflpjeq3":
+        QTest.keyClicks(ansicht, taste)
+        ansicht.aktualisiere()
+        app.processEvents()
+        assert ansicht.grab().toImage() == vorher, taste
+    assert not ansicht.focusPolicy() & Qt.FocusPolicy.TabFocus  # Tabulator haelt hier nicht an
+    ansicht.schliesse()
+
+
+@pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")
 def test_ansicht_ueber_ein_bild_zeigt_dreht_und_folgt_der_groesse():
     app = QApplication.instance() or QApplication([])
     ansicht = Ansicht3D(ueber_bild=True)

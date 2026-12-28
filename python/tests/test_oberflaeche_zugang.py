@@ -14,26 +14,30 @@ from PySide6.QtGui import QAccessible, QColor, QPalette  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
+    QDialogButtonBox,
     QScrollBar,
     QWidget,
 )
 
 from akufora.baender import TERZ_MITTENFREQUENZEN  # noqa: E402
 from akufora.direktschall import Quelle  # noqa: E402
-from akufora.filter import TerzEQ  # noqa: E402
+from akufora.filter import Glocke, TerzEQ  # noqa: E402
 from akufora.gruppe import Gruppe, LineArray  # noqa: E402
+from akufora.import_xld import XldLautsprecher  # noqa: E402
 from akufora.oberflaeche import felder  # noqa: E402
+from akufora.oberflaeche.anlagendialog import Anlagenangaben  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.bilder import Bilder  # noqa: E402
 from akufora.oberflaeche.dialoge import Materialwahl, Reportangaben  # noqa: E402
 from akufora.oberflaeche.farbdialog import Farbdialog  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 from akufora.oberflaeche.filterdialog import Filterdialog  # noqa: E402
-from akufora.oberflaeche.skalendialog import STUFEN, Skalendialog  # noqa: E402
+from akufora.oberflaeche.skalendialog import BEREICH, STUFEN, Skalendialog  # noqa: E402
 from akufora.oberflaeche.sprachdialog import Sprachangaben  # noqa: E402
 from akufora.oberflaeche.startseite import Startseite  # noqa: E402
 
 TAB = Qt.Key.Key_Tab
+XLD = [XldLautsprecher("Main L", "LA-8", (0.0, 0.0, 5.0), 0.0, 0.0, 0.0, 0.0, (0.0,) * 21)]
 
 
 @pytest.fixture
@@ -189,6 +193,42 @@ def test_tab_folgt_dem_fenster_von_links_nach_rechts(f, app):
         f._zeige_projekt()
 
 
+def tabfolge(app, dialog, start) -> list[QWidget]:
+    dialog.show()
+    dialog.activateWindow()
+    QTest.qWait(20)
+    start.setFocus()
+    weg = [start]
+    while len(weg) < 60 and (naechstes := druecke_tab(app)) is not start:
+        weg.append(naechstes)
+    return weg
+
+
+def test_tab_im_filterfenster_geht_erst_zu_den_feldern_des_filters(app):
+    dialog = Filterdialog("Links", (Glocke(1000.0, 3.0),))
+    ok = dialog.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok)
+    for _ in range(2):  # auch bei einem neuen Filter
+        weg = tabfolge(app, dialog, dialog.liste)
+        namen = ("frequenz_hz", "verstaerkung_db", "guete")
+        assert weg[1:4] == [dialog.felder[n] for n in namen]
+        assert weg.index(dialog.weg) < weg.index(ok)
+        dialog.fuege_ein(Glocke(500.0, 1.0))
+    dialog.close()
+
+
+def test_tab_in_der_farbskala_geht_von_oben_nach_unten(app):
+    dialog = Skalendialog("Neu", "viridis", (), lambda: (0.0, 1.0))
+    ok = dialog.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
+    for art in (BEREICH, STUFEN):
+        dialog.art.setCurrentIndex(dialog.art.findData(art))
+        weg = tabfolge(app, dialog, dialog.name)
+        for felder_ in (dialog.farbknoepfe, dialog.wertfelder):
+            stellen = [weg.index(felder_[nr]) for nr in sorted(felder_, reverse=True)]
+            assert stellen == sorted(stellen)
+            assert all(stelle < weg.index(ok) for stelle in stellen)
+    dialog.close()
+
+
 def test_jedes_feld_hat_einen_namen_fuer_bildschirmleser(f, app):
     fehlt = {"Fenster": ohne_namen(f)}
     p = f.projekt
@@ -201,6 +241,7 @@ def test_jedes_feld_hat_einen_namen_fuer_bildschirmleser(f, app):
     dialoge = (
         Materialwahl("Wand"), Sprachangaben(p), Farbdialog(p, "pegel", lambda s: None),
         Filterdialog("Links", (TerzEQ([0.0] * len(TERZ_MITTENFREQUENZEN)),)),
+        Anlagenangaben("saal.xld", lambda **_: XLD, p, lambda _: None),
         Bilder(), Startseite(), Reportangaben("Saal", {"d": True}),
         Skalendialog("Neu", "viridis", (), lambda: (0.0, 1.0)),
     )  # fmt: skip
