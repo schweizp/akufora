@@ -5,6 +5,7 @@ Ein Installationspaket kann Teile vermissen, die erst beim Benutzen auffallen. D
 benutzt deshalb jeden davon einmal; ein Fenster zeigt er nur unter macOS.
 """
 
+import faulthandler
 import sys
 import tempfile
 import time
@@ -143,6 +144,8 @@ TEILE = {
 
 def pruefe(bericht: str | Path) -> int:
     """Schreibt je Teil eine Zeile in den Bericht; Rueckgabe: Zahl der Fehler."""
+    if sys.stderr is not None:  # fehlt unter Windows im Programm ohne Konsole
+        faulthandler.enable()  # nennt bei einem Absturz die Stelle im Code
     zeilen, fehler = [], 0
     for name, teil in TEILE.items():
         beginn = time.monotonic()
