@@ -160,6 +160,31 @@ gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und
 - *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* nur die gewählte.
 - Bei Verfahren mit Ray Tracing oder Wellenrechnung dauert es je Fläche entsprechend länger.
 
+## Alles auf einmal rechnen, etwa über Nacht
+
+*Verfahren → Alle Verfahren* und *Orte → Alle Orte* (Hörplätze, Publikumsflächen und Schnittebenen) lassen sich einzeln oder
+zusammen wählen, auf Wunsch mit *Alle Varianten rechnen*. Akufora rechnet dann nacheinander, die schnellen Verfahren zuerst.
+
+- **Fragen kommen vorher:** Was sich nicht rechnen lässt, etwa Nachhall in einem offenen Raummodell, steht mit Grund da und wird
+  ausgelassen. Danach läuft alles ohne weitere Fragen durch.
+- **Scheitert eine Rechnung,** geht es mit der nächsten weiter. Am Ende steht, was nicht gelungen ist.
+- **Fortsetzen:** Aktuelle Ergebnisse mit denselben Einstellungen bleiben. Nach einem Abbruch dieselbe Auswahl noch einmal
+  rechnen, dann kommt nur der Rest dran. Jedes fertige Ergebnis geht in die automatische Sicherung.
+- **Der Rechner bleibt wach,** solange gerechnet wird, nur der Bildschirm darf ausgehen. Notebook ans Netz anschließen und
+  aufgeklappt lassen. Unter Linux braucht es dafür systemd.
+
+## Raster der Karte
+
+*Raster* im Bereich *Rechnen* legt fest, wie dicht die Plätze der gewählten Flächen oder der Schnittebene liegen: 2, 1, 0,5, 0,25
+oder 0,1 m. Dahinter steht, wie viele Plätze das ergibt. Zwischenwerte: Fläche links anklicken und unter *Eigenschaften* eintragen.
+
+- **Halbes Raster, vierfacher Aufwand:** Es ergibt viermal so viele Plätze und eine entsprechend längere Rechnung. Für den Überblick genügt 1 m, für
+  Einzelheiten und den Report 0,5 m.
+- Das Raster gehört zur Fläche. Nach einer Änderung sind ihre bisherigen Ergebnisse veraltet; *Rückgängig* stellt Raster und
+  Ergebnisse wieder her. Andere Varianten behalten ihr Raster, eine Differenzkarte braucht in beiden dasselbe.
+- **Sehr feine Raster:** Mit Nachhall braucht jeder Platz rund 0,1 MB je Sekunde Rechendauer. Ab etwa 2 GB fragt Akufora vor dem
+  Rechnen nach. Direktschall braucht fast nichts und eignet sich auch für 0,1 m.
+
 ## Kennwerte einer Publikumsfläche
 
 Eine Publikumsfläche im 3D-Bild anklicken. Unter *Eigenschaften* stehen dann:
@@ -416,6 +441,8 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
 | `erklaerungen.py`, `kenngroessenfenster.py` | Texte zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |
 | `warten.py` | zeigt bei Importen und beim Öffnen, dass gearbeitet wird |
+| `wachhalten.py` | hält den Rechner während einer Rechnung wach |
+| `aufraeumen.py` | Pythons Speicherbereinigung nur im Hauptfaden, sonst stürzt Qt ab |
 | `felder.py`, `meldungen.py` | Eingabefelder, die sich nicht unbemerkt verstellen; Fehler in verständlichen Worten |
 | `sicherung.py`, `merkliste.py` | automatische Sicherung; zuletzt geöffnete Projekte und Fensteraufteilung |
 | `beispiel.py` | Beispielsaal |

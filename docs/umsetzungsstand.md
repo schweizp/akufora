@@ -13,7 +13,7 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports |
+| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen |
 | **0.1.0** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
@@ -64,6 +64,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Karten für Pegel, STI, C50, C80, D50, T20, T30, EDT | Muss | fertig | fertig | Größe unter *Karte* wählen |
 | Karte der Ankunftszeit, für den Delay-Abgleich | Muss | teilweise | fertig | *Ausgabe → Diagramme und Bilder*. In 0.1.0 nur in Python |
 | Einzelne Terz oder alle zusammen | Muss | teilweise | fertig | Unter *Karte*. Bereiche mit *bis Terz* ab 0.1.1. Oktaven nur im Report |
+| Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften* |
@@ -87,6 +88,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
 | Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
+| Alle Orte und alle Verfahren auf einmal rechnen | Soll | teilweise | fertig | Ab 0.1.1 *Alle Orte* und *Alle Verfahren* unter *Rechnen*. In 0.1.0 nur alle Publikumsflächen und Varianten |
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |
 | Temperatur und Luftfeuchte | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Temperatur und Feuchte*. 0.1.0 rechnet immer mit 20 °C und 50 % |
 | Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | im Fenster nur Rechtecksaal; Ränge, Dächer und Bühnen in Python |

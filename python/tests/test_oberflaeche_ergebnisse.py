@@ -86,7 +86,8 @@ def test_zu_allem_gibt_es_eine_erklaerung(app, f):
         assert f.groesse.itemData(nr, Qt.ItemDataRole.ToolTipRole)
     for nr in range(f.verfahren.count()):
         f.verfahren.setCurrentIndex(nr)
-        aussage = erklaerungen.VERFAHREN[f.verfahren.currentData()][1]
+        wahl = f.verfahren.currentData()
+        aussage = erklaerungen.VERFAHREN[wahl][1] if wahl != "alle" else "nacheinander"
         assert aussage in f._erklaerung.text()
     f.zeige_ergebnis("Plaetze")
     kopf = f.tafel.horizontalHeaderItem

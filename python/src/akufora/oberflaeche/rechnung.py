@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from akufora import fortschritt
+from akufora.oberflaeche.bearbeiten import sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Ergebnis, Projekt
 from akufora.sammelimport import Sammelergebnis, importiere_sammlung
@@ -38,6 +39,18 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
             "entfernt. Für dieses Verfahren braucht es mindestens 0,2 m."
         )
     return min(RADIUS_M, 0.99 * float(abstand))
+
+
+def bytes_je_platz(projekt: Projekt, verfahren: str) -> float:
+    """Ungefaehrer Speicherbedarf eines Ergebnisses je Hoerplatz.
+
+    Die Kurven laufen rund anderthalb Nachhallzeiten: je ms und Terz 4 Byte, bei der
+    Impulsantwort 8 Byte je Abtastwert (48 kHz). Reine Pegel zaehlen kaum.
+    """
+    if verfahren not in {"energie_zeit_kurve", "impulsantwort"} or projekt.raum is None:
+        return 28 * 8
+    dauer_s = 1.5 * (sabine_s(projekt.raum) or 2.0)
+    return dauer_s * (48_000 * 8 if verfahren == "impulsantwort" else 1000 * 28 * 4)
 
 
 def pruefe_abstand(projekt: Projekt, flaeche: str | None = None, schnitt: str | None = None):

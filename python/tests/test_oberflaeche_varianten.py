@@ -188,12 +188,14 @@ def test_namen_und_loeschen(fenster, meldungen, monkeypatch):
     assert "Grundlage des Projekts" in meldungen.pop() and len(saal.varianten) == 1
 
 
-def test_stand_ohne_diesen_ort(app, fenster, meldungen):
-    f = fenster
+def test_stand_ohne_diesen_ort(app, fenster, monkeypatch):
+    f, fragen = fenster, []
+    nein = QMessageBox.StandardButton.No
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: fragen.append(a[2]) or nein)
     f.lege_variante_an("Ohne Parkett")
     del f.projekt.publikum["Parkett"]
     f.waehle_variante(f.grund)
     f.alle.setChecked(True)
     f.ort.setCurrentText("Parkett")
     f.rechne()
-    assert f.rechnung is None and "„Ohne Parkett“: „Parkett“ gibt es" in meldungen.pop()
+    assert f.rechnung is None and "in „Ohne Parkett“:\n„Parkett“ gibt es" in fragen.pop()

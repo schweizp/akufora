@@ -114,9 +114,16 @@ from akufora.oberflaeche.karte import (
 )
 from akufora.oberflaeche.kenngroessenfenster import Kenngroessenfenster
 from akufora.oberflaeche.meldungen import fehlertext
-from akufora.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m, pruefe_abstand
+from akufora.oberflaeche.rechnung import (
+    Rechnung,
+    Reportlauf,
+    bytes_je_platz,
+    empfangsradius_m,
+    pruefe_abstand,
+)
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
+from akufora.oberflaeche.wachhalten import Wachhalter
 from akufora.oberflaeche.warten import warte_auf
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
@@ -139,7 +146,11 @@ VERFAHREN = {
 # Mit 20.000 Strahlen streut T30 merklich, siehe docs/oberflaeche.md; Python braucht zu lange
 _STRAHLEN = (20_000, 100_000, 500_000) if kern.modul else (2_000, 20_000, 100_000)
 STRAHLEN = dict(zip(("Vorschau", "Standard", "Genau"), _STRAHLEN, strict=True))
+# "Alle Verfahren": das Schnelle zuerst, damit frueh etwas zu sehen ist
+ALLE_VERFAHREN = ("direktschall", "reflexionen", "energie_zeit_kurve", "wellen", "impulsantwort")
 MIT_STRAHLEN = {"energie_zeit_kurve", "impulsantwort"}
+RASTER_M = (2.0, 1.0, 0.5, 0.25, 0.1)  # Stufen aus dem Pflichtenheft
+GROSS_BYTES = 2e9  # ab so grossen Ergebnissen fragt das Programm nach
 GESCHLOSSEN = {*MIT_STRAHLEN, "wellen"}  # Verfahren, die eine geschlossene Huelle brauchen
 ANSICHTEN = {
     "schraeg": "Schräg",
@@ -183,6 +194,9 @@ class Fenster(QMainWindow):
         self.flaechenwahl: Flaechenwahl | None = None  # offen, solange umgruppiert wird
         self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
+        self._gesamt, self._gesamtstart = 0, 0.0  # Zahl und Beginn der gemeinsam gestarteten
+        self._misslungen: list[str] = []  # davon, mit Grund
+        self._wachhalter = Wachhalter()
         self.bilder: Bilder | None = None
         self._kenngroessen: Kenngroessenfenster | None = None
         self._ergebnis: str | None = None  # angezeigtes
@@ -466,8 +480,16 @@ class Fenster(QMainWindow):
 
     def _baue_rechnen(self):
         self.verfahren, self.ort, self.genauigkeit = Auswahl(), Auswahl(), Auswahl()
+        self.raster = Auswahl()
+        self.raster.setToolTip(
+            "Abstand der Plätze in der Karte. Halbes Raster heißt viermal so viele Plätze und "
+            "entsprechend längere Rechnung.\nZwischenwerte: Fläche links anklicken, Eigenschaften"
+        )
+        self.ort.currentIndexChanged.connect(self._fuelle_raster)
+        self.raster.activated.connect(self._setze_raster)  # nur was der Nutzer waehlt
         for name, text in VERFAHREN.items():
             self.verfahren.addItem(text, name)
+        self.verfahren.addItem("Alle Verfahren", "alle")
         for name, strahlen in STRAHLEN.items():
             self.genauigkeit.addItem(f"{name} ({strahlen // 1000}.000 Strahlen)", strahlen)
         self.genauigkeit.setCurrentIndex(1)
@@ -483,6 +505,7 @@ class Fenster(QMainWindow):
         form.addRow("Verfahren", self.verfahren)
         form.addRow(self._erklaerung)
         form.addRow("Orte", self.ort)
+        form.addRow("Raster", self.raster)
         form.addRow("Genauigkeit", self.genauigkeit)
         form.addRow(self.alle)
         self._rechenform = form
@@ -935,7 +958,66 @@ class Fenster(QMainWindow):
         for art, namen in (("flaeche", p.publikum), ("schnitt", p.schnitte)):
             for name in namen:
                 self.ort.addItem(name, {art: name})
+        if self.ort.count() > 1 and (p.punkte_m or p.schnitte):
+            self.ort.addItem("Alle Orte", {"alle_orte": True})  # Hoerplaetze, Flaechen, Schnitte
         self.ort.setCurrentIndex(max(self.ort.findText(vorher), 0))
+        self._fuelle_raster()
+
+    def _rasterorte(self) -> dict[str, list[str]]:
+        """Feld des Projekts und Namen der Flaechen, fuer die das gewaehlte Raster gilt."""
+        orte = self.ort.currentData() or {}
+        if "alle_orte" in orte:
+            return {
+                "publikum": list(self.projekt.publikum),
+                "schnitte": list(self.projekt.schnitte),
+            }
+        if "alle_flaechen" in orte:
+            return {"publikum": list(self.projekt.publikum)}
+        felder = {"flaeche": "publikum", "schnitt": "schnitte"}
+        return {felder[art]: [name] for art, name in orte.items()}
+
+    def _fuelle_raster(self, *_):
+        """Die Stufen mit der Zahl der Plaetze; gewaehlt ist, was bei der Flaeche steht."""
+        p, orte, jetzt = self.projekt, self._rasterorte(), []
+        for feld, namen in orte.items():
+            for name in namen:
+                ort = getattr(p, feld)[name]
+                try:
+                    punkte = ort.punkte_m if feld == "publikum" else ort.raster(p.raum).punkte_m
+                    jetzt.append((ort.raster_m, len(punkte)))
+                except (ValueError, AttributeError):  # Schnittebene ausserhalb oder ohne Raum
+                    jetzt.append((ort.raster_m, None))
+        weiten = {weite for weite, _ in jetzt}
+        zahlen = None if any(n is None for _, n in jetzt) else jetzt
+        self.raster.clear()
+        for stufe in RASTER_M:
+            # Genau nur fuers jetzige Raster, sonst hochgerechnet: Zaehlen dauerte beim Ziehen
+            genau, text = weiten == {stufe}, f"{zahlentext(f'{stufe:g}')} m"
+            if zahlen:
+                anzahl = round(sum(n * (alt / stufe) ** 2 for alt, n in zahlen))
+                text += f" ({'' if genau else 'rund '}{_anzahl(anzahl, genau)} Plätze)"
+            self.raster.addItem(text, stufe)
+        weite = next(iter(weiten)) if len(weiten) == 1 else None
+        if weiten and weite not in RASTER_M:
+            wie = f"{zahlentext(f'{weite:g}')} m" if weite else "je Fläche verschieden"
+            self.raster.insertItem(0, f"wie eingestellt: {wie}", None)
+        self.raster.setCurrentIndex(max(self.raster.findData(weite), 0))
+        self._rechenform.setRowVisible(self.raster, bool(jetzt))
+
+    def _setze_raster(self, nr: int):
+        weite, orte = self.raster.itemData(nr), self._rasterorte()
+        flaechen = [(feld, name) for feld, namen in orte.items() for name in namen]
+        if weite is None or all(
+            getattr(self.projekt, feld)[name].raster_m == weite for feld, name in flaechen
+        ):
+            return
+        with self._aenderung(("raster", *flaechen)):
+            for feld, name in flaechen:
+                alle = getattr(self.projekt, feld)
+                try:
+                    alle[name] = replace(alle[name], raster_m=weite)
+                except ValueError as fehler:
+                    raise ValueError(f"„{name}“: {fehler}") from None
 
     def _fuelle_baum(self):
         p = self.projekt
@@ -2240,7 +2322,9 @@ class Fenster(QMainWindow):
         self._erklaerung.setText(text)
         frei = self.rechnung is None
         self.knopf.setEnabled(not fehlt or not frei)
-        self.genauigkeit.setEnabled(frei and self.verfahren.currentData() in MIT_STRAHLEN)
+        self.genauigkeit.setEnabled(
+            frei and self.verfahren.currentData() in {*MIT_STRAHLEN, "alle"}
+        )
 
     def _rechne_oder_brich_ab(self):
         if self.rechnung is not None:
@@ -2273,37 +2357,89 @@ class Fenster(QMainWindow):
         )
         return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
 
+    def _gewaehlte_orte(self, projekt: Projekt) -> list[tuple[str, dict]]:
+        """Name und Angaben je Ort; Sammelwahlen meinen alle Orte des genannten Stands."""
+        wahl, orte = self.ort.currentData(), []
+        if not {"alle_flaechen", "alle_orte"} & wahl.keys():
+            return [(self.ort.currentText(), wahl)]
+        if "alle_orte" in wahl and projekt.punkte_m:
+            orte.append(("Hörplätze", {}))
+        orte += [(name, {"flaeche": name}) for name in projekt.publikum]
+        if "alle_orte" in wahl:
+            orte += [(name, {"schnitt": name}) for name in projekt.schnitte]
+        return orte
+
     def rechne(self):
-        """Startet die Rechnung mit den Einstellungen im Fenster."""
+        """Startet die Rechnung mit den Einstellungen im Fenster.
+
+        Bei mehreren auf einmal bleibt, was schon aktuell ist, und Unmoegliches wird ausgelassen.
+        """
         verfahren = self.verfahren.currentData()
-        angaben, orte = {"verfahren": verfahren}, self.ort.currentData()
-        if verfahren in MIT_STRAHLEN:
-            angaben["strahlen"] = self.genauigkeit.currentData()
         alle = self.alle.isChecked() and len(self.staende()) > 1
-        ziele = [self.projekt]
+        staende = [self.projekt]
         if alle:
-            ziele += [p for p in self.staende() if p is not self.projekt]
-        schlange = []
-        for p in ziele:
-            je_ort = [(self.ort.currentText(), orte)]
-            if "alle_flaechen" in orte:
-                je_ort = [(flaeche, {"flaeche": flaeche}) for flaeche in p.publikum]
-            for ort, wo in je_ort:
-                name, was = f"{VERFAHREN[verfahren]}: {ort}", {**angaben, **wo}
-                try:
-                    genau = self._rechenangaben(p, was)
-                except ValueError as fehler:
-                    wer = [f"„{p.name}“"] * alle + [f"„{ort}“"] * (len(je_ort) > 1)
-                    self._melde(": ".join([", ".join(wer)] * bool(wer) + [str(fehler)]))
-                    return
-                e = p.ergebnisse.get(name) if alle else None
-                if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
-                    schlange.append((p, name, was))
-        if not schlange:
-            self.statusBar().showMessage("Alle Varianten sind schon gerechnet", 5000)
+            staende += [p for p in self.staende() if p is not self.projekt]
+        wuensche = [
+            (p, art, ort, wo)
+            for art in (ALLE_VERFAHREN if verfahren == "alle" else (verfahren,))
+            for p in staende
+            for ort, wo in self._gewaehlte_orte(p)
+        ]
+        schlange, unmoeglich = [], {}
+        for p, art, ort, wo in wuensche:
+            name, angaben = f"{VERFAHREN[art]}: {ort}", {"verfahren": art, **wo}
+            if art in MIT_STRAHLEN:
+                angaben["strahlen"] = self.genauigkeit.currentData()
+            try:
+                genau = self._rechenangaben(p, angaben)
+            except ValueError as fehler:
+                wer = f"„{name}“" + (f" in „{p.name}“" if alle else "")
+                unmoeglich.setdefault(str(fehler), []).append(wer)
+                continue
+            e = p.ergebnisse.get(name) if len(wuensche) > 1 else None
+            if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
+                schlange.append((p, name, angaben))
+        if unmoeglich and not self._auch_ohne(unmoeglich, len(wuensche), bool(schlange)):
             return
-        self._warteschlange = schlange
-        self._starte_naechste()
+        if not schlange:
+            self.statusBar().showMessage("Alles ist schon gerechnet und aktuell", 5000)
+        elif self._auch_gross(schlange):
+            self._starte(schlange)
+
+    def _auch_ohne(self, unmoeglich: dict[str, list[str]], gesamt: int, rest: bool) -> bool:
+        """Nennt, was sich nicht rechnen laesst (Grund -> Namen), und fragt, ob der Rest soll."""
+        if gesamt == 1:
+            self._melde(next(iter(unmoeglich)))
+            return False
+        text = "Das lässt sich nicht rechnen:\n\n" + "\n\n".join(
+            f"{_reihe(wer)}:\n{grund}" for grund, wer in unmoeglich.items()
+        )
+        if not rest:
+            self._melde(text)
+            return False
+        frage = text + "\n\nDas auslassen und das Übrige rechnen?"
+        return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
+
+    def _auch_gross(self, schlange: list[tuple[Projekt, str, dict]]) -> bool:
+        """Fragt nach, wenn die Ergebnisse den Arbeitsspeicher fuellen koennten."""
+        plaetze, bytes_ = {}, 0
+        for p, _, angaben in schlange:
+            orte = {k: angaben[k] for k in ("flaeche", "schnitt") if k in angaben}
+            anzahl = len(p._ort(**{"flaeche": None, "schnitt": None, **orte}).punkte_m if orte
+                         else p.punkte_m)  # fmt: skip
+            plaetze[id(p), *orte.items()] = anzahl  # mehrere Verfahren zaehlen denselben Platz
+            bytes_ += anzahl * bytes_je_platz(p, angaben["verfahren"])
+        if bytes_ < GROSS_BYTES:
+            return True
+        frage = (
+            f"Das sind {_anzahl(sum(plaetze.values()))} Plätze. Die Ergebnisse brauchen rund "
+            f"{zahlentext(f'{bytes_ / 1e9:.0f}')} GB Arbeitsspeicher und machen auch die "
+            "Projektdatei groß; die Rechnung kann sehr lange dauern.\n\nEin gröberes Raster ist "
+            "meist genau genug. Trotzdem rechnen?"
+        )
+        knopf = QMessageBox.StandardButton
+        wahl = QMessageBox.question(self, PROGRAMM, frage, knopf.Yes | knopf.No, knopf.No)
+        return wahl == knopf.Yes
 
     def _rechne_gezeigtes_neu(self):
         if self._ergebnis in self.projekt.ergebnisse:
@@ -2338,9 +2474,8 @@ class Fenster(QMainWindow):
                 schlange.append((self.projekt, name, angaben))
         if fehler:
             self._melde("Das lässt sich nicht neu berechnen:\n\n" + "\n\n".join(fehler))
-        if schlange and self._auch_ausserhalb(alle=False):
-            self._warteschlange = schlange
-            self._starte_naechste()
+        if schlange and self._auch_ausserhalb(alle=False) and self._auch_gross(schlange):
+            self._starte(schlange)
 
     def _rechenangaben(self, projekt: Projekt, angaben: dict) -> dict:
         """Parameter fuer diesen Stand; ValueError, wenn er sich so nicht rechnen laesst."""
@@ -2359,16 +2494,42 @@ class Fenster(QMainWindow):
             return {**angaben, "radius_m": empfangsradius_m(projekt, **orte)}
         return angaben
 
+    def _starte(self, schlange: list[tuple[Projekt, str, dict]]):
+        self._warteschlange, self._gesamt, self._misslungen = schlange, len(schlange), []
+        self._gesamtstart = time.monotonic()
+        self._starte_naechste()
+
     def _starte_naechste(self):
-        projekt, name, angaben = self._warteschlange.pop(0)
-        try:
-            # Erst jetzt: Der Stand kann sich seit dem Druck auf den Knopf geaendert haben
-            self.rechnung = Rechnung(projekt, name, **self._rechenangaben(projekt, angaben))
-        except (ValueError, OSError) as fehler:
-            self._warteschlange = []
-            self._melde(str(fehler))
+        """Beginnt die naechste moegliche Rechnung; danach folgt der Abschluss."""
+        while self._warteschlange:
+            projekt, name, angaben = self._warteschlange.pop(0)
+            try:
+                # Erst jetzt: Der Stand kann sich seit dem Druck auf den Knopf geaendert haben
+                self.rechnung = Rechnung(projekt, name, **self._rechenangaben(projekt, angaben))
+            except (ValueError, OSError, MemoryError) as fehler:
+                knapp = "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."
+                grund = knapp if isinstance(fehler, MemoryError) else fehlertext(fehler)
+                self._misslungen.append(f"{self._wer(projekt, name)}: {grund}")
+                continue
+            self._beginne_lauf()
             return
-        self._beginne_lauf()
+        self._schliesse_ab()
+
+    def _schliesse_ab(self):
+        """Meldet alles Misslungene auf einmal: Vorher hielte die Meldung den Rest auf."""
+        fertig = self._gesamt - len(self._misslungen)
+        if self._gesamt > 1:
+            dauer = _dauertext(time.monotonic() - self._gesamtstart)
+            text = f"{fertig} von {self._gesamt} Rechnungen fertig nach {dauer}"
+            self.statusBar().showMessage(text)
+            QApplication.alert(self)
+        if self._misslungen:
+            kopf = f"{text}. Nicht gelungen:\n\n" if self._gesamt > 1 else ""
+            misslungen, self._misslungen = self._misslungen, []
+            self._melde(kopf + _kurz(misslungen))
+
+    def _wer(self, projekt: Projekt, name: str) -> str:
+        return name + (f" in „{projekt.name}“" if len(self.staende()) > 1 else "")
 
     def _beginne_lauf(self):
         self._start = time.monotonic()
@@ -2390,7 +2551,8 @@ class Fenster(QMainWindow):
         self._stand_text.clear()
         self._rechenform.setRowVisible(self._stand_text, laeuft)
         self._zeige_anteil(None)
-        for auswahl in (self.verfahren, self.ort, self.genauigkeit, self.alle):
+        self._wachhalter.halte(laeuft)
+        for auswahl in (self.verfahren, self.ort, self.raster, self.genauigkeit, self.alle):
             auswahl.setEnabled(not laeuft)
         self._schalte_neurechnen()
         if not laeuft:
@@ -2404,28 +2566,43 @@ class Fenster(QMainWindow):
     def _frage_ab(self):
         dauer = time.monotonic() - self._start
         rechnung, was = self.rechnung, self.rechnung.name
-        if isinstance(rechnung, Rechnung) and len(self.staende()) > 1:
-            was += f" in „{rechnung.projekt.name}“"
+        if isinstance(rechnung, Rechnung):
+            was = self._wer(rechnung.projekt, was)
         try:
             ergebnis = rechnung.abfrage()
-        except RuntimeError as fehler:
-            self._warteschlange = []
+        except (RuntimeError, MemoryError) as fehler:
+            if isinstance(fehler, MemoryError):  # beim Abholen, der Prozess lebt vielleicht noch
+                rechnung.brich_ab()
+                fehler = "Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus."
             self._beende_rechnung()
-            self._melde(f"{was}: fehlgeschlagen\n\n{fehler}")
+            if isinstance(rechnung, Reportlauf):
+                self._melde(f"{was}: fehlgeschlagen\n\n{fehler}")
+                return
+            self._misslungen.append(f"{was}: fehlgeschlagen\n{fehler}")
+            self._starte_naechste()
             return
         if ergebnis is None:
-            rest = f", danach noch {len(self._warteschlange)}" if self._warteschlange else ""
             schritt, anteil = rechnung.stand
             if anteil is not None:
                 schritt += f" {100 * anteil:.0f} %"
             self._zeige_anteil(anteil)
             schritt = f"{schritt}, läuft" if schritt else "läuft"
-            self._stand_text.setText(f"{was}\n{schritt} seit {dauer:.0f} s{rest}")
+            if isinstance(rechnung, Rechnung) and self._gesamt > 1:
+                was = f"{self._gesamt - len(self._warteschlange)} von {self._gesamt}: {was}"
+            self._stand_text.setText(f"{was}\n{schritt} seit {_dauertext(dauer)}")
             return
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
             self._biete_an(ergebnis)
             return
+        try:
+            self._zeige_fertiges(rechnung)
+            dauer = zahlentext(f"{dauer:.1f}")
+            self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
+        finally:  # Ein Fehler beim Zeichnen soll die uebrigen Rechnungen nicht aufhalten
+            self._starte_naechste()
+
+    def _zeige_fertiges(self, rechnung: Rechnung):
         self.geaendert = True
         self._zeige_titel()
         if rechnung.projekt is self.projekt:
@@ -2438,10 +2615,6 @@ class Fenster(QMainWindow):
         self._frische_kennwerte_auf()
         self._frische_bilder_auf()
         self.sichere()  # Eine lange Rechnung ist mehr wert als zwei Minuten Arbeit
-        dauer = zahlentext(f"{dauer:.1f}")
-        self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
-        if self._warteschlange:
-            self._starte_naechste()
 
     def _biete_an(self, pfad: Path):
         self.statusBar().showMessage(f"Gespeichert: {pfad}")
@@ -2491,6 +2664,20 @@ def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
     fest["schnitt"] = ergebnis.schnitt
     gerechnet = {**ergebnis.angaben, **fest}
     return all(gerechnet.get(k) == wert for k, wert in angaben.items())
+
+
+def _dauertext(dauer_s: float) -> str:
+    minuten = round(dauer_s) // 60
+    if minuten < 60:
+        return f"{minuten} min {round(dauer_s) % 60} s" if minuten else f"{dauer_s:.0f} s"
+    return f"{minuten // 60} h {minuten % 60} min"
+
+
+def _anzahl(zahl: int, genau: bool = True) -> str:
+    """Mit Tausenderpunkt; geschaetzte Zahlen auf zwei Stellen gerundet."""
+    if not genau and zahl >= 100:
+        zahl = round(zahl, 2 - len(str(zahl)))
+    return zahlentext(f"{zahl:,}")
 
 
 def _reihe(texte: list[str], hoechstens: int = 5) -> str:

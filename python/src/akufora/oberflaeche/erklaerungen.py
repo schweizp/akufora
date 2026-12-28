@@ -161,10 +161,16 @@ VERFAHREN = {
         "Endergebnis und zum Export als WAV.",
     ),
 }  # fmt: skip
+ALLE_VERFAHREN = (
+    "Rechnet alle Verfahren nacheinander, die schnellen zuerst.\n"
+    "Gut für die Pause oder über Nacht. Was schon gerechnet und aktuell ist, bleibt. Scheitert "
+    "eine Rechnung, geht es mit der nächsten weiter."
+)
 
 
 def zur_verfahrenswahl(verfahren: str) -> str:
-    return "\n".join(VERFAHREN[verfahren])
+    """verfahren: Schluessel aus VERFAHREN oder "alle"."""
+    return ALLE_VERFAHREN if verfahren == "alle" else "\n".join(VERFAHREN[verfahren])
 
 
 def hinweis(name: str) -> str:
