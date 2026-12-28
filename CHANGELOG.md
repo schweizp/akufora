@@ -4,6 +4,10 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
 
+## 0.1.2 (in Arbeit)
+
+Noch keine Änderungen gegenüber 0.1.1.
+
 ## 0.1.1 (Alpha), 28.12.2026
 
 Projektdateien aus 0.1.0 lassen sich weiter öffnen.
