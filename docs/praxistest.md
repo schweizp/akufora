@@ -1,8 +1,11 @@
 # Praxistest für das Technikerteam
 
 Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr ohne Hilfe zurecht, und passen die
-Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine halbe Stunde, Teil 3 je nach Saal
+Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.
+
+**Schon ein Paket vom 27.12.2026 getestet?** Dann reichen aus Teil 2 die Schritte 11 bis 16, die sind neu oder geändert. Vorher das
+neue Paket installieren. Projekte und importierte Daten bleiben erhalten.
 
 **Noch nicht für Entscheidungen verwenden:** Akufora ist ein Prototyp. Plant damit keine Anlage, ohne die Ergebnisse
 anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
@@ -20,13 +23,22 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr zwei ZIP-Dateien. Für den Beispielsaal braucht ihr sie nicht, erst für
-Teil 3. Entpacken und wie beschrieben importieren, einmal je Rechner:
+**Neue und alte Pakete heißen gleich.** Am schnellsten erkennt ihr das neue an *Datei → Zuletzt geöffnet*: Diesen
+Eintrag gab es vorher nicht.
+
+**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien. Für den Beispielsaal braucht ihr sie nicht, erst für
+Teil 3. Immer zuerst entpacken und dann wie beschrieben importieren, einmal je Rechner:
 
 | Datei | Inhalt | Import |
 | --- | --- | --- |
 | `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 | Schicht unter *Materialien* anklicken, *Material zuweisen → Eigene Materialien importieren*, dann `herstellermaterialien.json` wählen |
 | `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors und mehrerer PA-Lautsprecher, siehe `Zuerst lesen.txt` | Lautsprecher anklicken, unter *Eigenschaften* *Lautsprecherdaten importieren*, dann die gewünschte Datei wählen (`.h5` oder `.csv`) |
+| `Akufora-Lautsprechersammlung.zip` | PA-Lautsprecher nach Herstellern geordnet, entpackt rund 2,7 GB. `Boxenliste.csv` nennt Hersteller, Box und Datei | wie oben, nur die Boxen importieren, die ihr braucht |
+
+- **Welche der beiden Lautsprecherdateien?** Die kleine reicht zum Ausprobieren. Die Sammlung lohnt sich, wenn ihr in
+  Teil 3 mit euren eigenen Boxen rechnen wollt.
+- **Vor dem Rechnen** `Zuerst lesen.txt` ansehen: Der Pegel gilt für 2,83 V und nicht für den Maximalpegel, und die
+  Filter des Herstellers sind meist schon enthalten.
 
 Die Herstellermaterialien und die Daten der PA-Lautsprecher sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
 
@@ -62,7 +74,22 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 9. *Nachhall und Kennwerte* für die *Hörplätze* rechnen, dabei *Alle Varianten rechnen* ankreuzen. Unter *Karte* bei
    *Differenz zu* den anderen Stand wählen: In der Tabelle steht der Unterschied in Klammern.
 10. *Ausgabe → Report erstellen (PDF)*. Könntet ihr den Report so einem Kunden geben?
-11. Projekt speichern, Akufora beenden und die Datei mit einem Doppelklick wieder öffnen.
+
+**Speichern und Sicherung**
+
+11. Projekt speichern. Unten im Fenster steht, wohin. Akufora beenden und die Datei mit einem Doppelklick wieder öffnen.
+12. Einen Lautsprecher verschieben, **nicht speichern**, gut zwei Minuten warten und Akufora dann gewaltsam beenden: unter
+    Windows im Task-Manager, auf dem Mac mit Cmd+Alt+Esc, unter Linux mit `pkill -9 -i akufora`. Beim nächsten Start
+    *Wiederherstellen* wählen. **Steht der Lautsprecher am neuen Ort?** Bitte nur mit dem Beispielsaal ausprobieren.
+
+**Eingaben und Anzeige**
+
+13. Bei einem Lautsprecher die Höhe `z` einmal als `5,5` und einmal als `5.5` eintragen. Beides soll 5,50 m ergeben.
+14. *Nachhall und Kennwerte* noch einmal rechnen: Der Balken zeigt für *Strahlen* den Anteil in Prozent.
+15. Ohne Maus: Mit der Tabulatortaste vom Projektbaum über *Eigenschaften* bis zum Knopf *Rechnen* gehen. **Seht ihr
+    immer, wo ihr gerade seid?**
+16. Wer ein **dunkles Farbschema** oder eine **vergrößerte Schrift** benutzt: Ist alles lesbar und nichts abgeschnitten?
+    Achtet besonders auf den Haken bei *Bei Änderungen sofort neu rechnen*, er erscheint rechts nach dem Direktschall.
 
 ## 3. Ein Saal, den ihr kennt
 
@@ -74,8 +101,12 @@ zählt eure Erfahrung.
 2. **Raum:** 3D-Modell importieren oder *Datei → Rechtecksaal anlegen*. Links muss *Hülle geschlossen* stehen.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
    raten musstet. Nach dem Import der Herstellermaterialien findet die Suche auch Hersteller und Produktnamen.
-4. **Lautsprecher:** Eigene Daten gehen als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL-Dateien kann Akufora
-   nicht lesen, CLF noch nicht. Ohne Messdaten ein einfaches Muster nehmen und das in der Rückmeldung angeben.
+4. **Lautsprecher:** Zuerst in der `Boxenliste.csv` der Lautsprechersammlung nach eurer Box suchen. Eigene Daten gehen
+   als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL-Dateien kann Akufora nicht lesen, CLF noch nicht. Ohne
+   Messdaten ein einfaches Muster nehmen und das in der Rückmeldung angeben.
+   - **Line-Arrays:** *Einfügen → Line-Array* und die Daten des einzelnen Elements verwenden.
+   - **Pegel:** Ihn über die *Verstärkung* an euren Betrieb anpassen. Nachhallzeit, C80 und die Unterschiede zwischen den
+     Plätzen hängen nicht davon ab, der absolute Pegel schon.
 5. **Rechnen** und mit Erwartung oder Messung vergleichen.
 
 **So genau ist Akufora bisher:** Beim Vergleich mit drei gemessenen Räumen lag die Nachhallzeit ab 500 Hz im Mittel
@@ -99,6 +130,11 @@ Tabelle wie in der Anleitung?             ja / nein, Werte:
 Drehen und Zoomen                         flüssig / ruckelt / unbrauchbar
 Karte folgt beim Ziehen                   sofort / verzögert / gar nicht
 Doppelklick öffnet das Projekt?           ja / nein
+Sicherung nach dem Abbruch                vollständig / unvollständig / keine
+Komma und Punkt gehen beide?              ja / nein
+Tabulatortaste: Position erkennbar?       ja / nein, unklar bei:
+Farbschema hell / dunkel, Schriftgröße:
+Haken und Warnungen gut lesbar?           ja / nein, schlecht bei:
 Report brauchbar für Kunden?              ja / nein, es fehlt:
 
 EIGENER SAAL
@@ -107,6 +143,7 @@ Vergleich mit                             Messung / Erfahrung
 Nachhallzeit erwartet / Akufora:
 Pegel erwartet / Akufora:
 Sprachverständlichkeit plausibel?
+Benutzte Lautsprecherdaten (Dateiname):
 Wo musstet ihr raten (Material, Lautsprecher)?
 Zeit für das Anlegen:
 
