@@ -16,6 +16,16 @@ box = db.lade_lautsprecher(kennung)
 materialien = db.alle_materialien()            # mitgelieferte und eigene
 ```
 
+**Alles auf einmal** aus ZIP-Dateien, Ordnern oder einzelnen Dateien, im Programm über das Menü
+[*Datenbank*](oberflaeche.md#lautsprecher-und-materialien-sammeln):
+
+```python
+from akufora.sammelimport import importiere_sammlung
+
+ergebnis = importiere_sammlung("lautsprecher.zip")  # oder ein Ordner oder eine Liste
+print(ergebnis.lautsprecher, ergebnis.vorhanden, ergebnis.fehler)
+```
+
 - Die Kennung eines Lautsprechers entsteht aus Hersteller und Name, wahlweise selbst angeben.
 - Was es schon gibt, wird nur mit `ersetzen=True` überschrieben. Ein eigenes Material mit der Kennung
   eines mitgelieferten hat dann Vorrang.
@@ -41,6 +51,7 @@ gleichzeitig aus zwei Programmen importieren.
 
 - `materialien.json`: wie die [mitgelieferte Materialdatenbank](materialien.md).
 - `lautsprecher/<kennung>.h5`: HDF5, ein Lautsprecher je Datei, rund 2 MB.
+- `lautsprecher/verzeichnis.json`: Namen und Herkunft für schnelle Listen, entsteht bei Bedarf neu.
 - `farbskalen.json`: eigene [Farbskalen](publikum.md) für Karten.
 - `einstellungen.json`: Name der Standardfarbskala.
 

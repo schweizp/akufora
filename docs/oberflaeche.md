@@ -20,8 +20,10 @@ unter *Karte* die Größe wechseln.
 2. **Materialien:** Jede Schicht des Modells steht links unter *Materialien*. Anklicken, dann *Material
    zuweisen*. Bis dahin gilt ein Platzhalter mit Absorptionsgrad 0,10, die Schicht ist rot markiert.
    Die Suche versteht gängige deutsche Begriffe auch bei englisch benannten Einträgen.
-3. **Lautsprecher, Hörplätze, Flächen:** über *Einfügen*. Alle Werte stehen unter *Eigenschaften*, eigene
-   Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren. Zu Arrays siehe unten.
+   Passt die Aufteilung nicht, siehe [Flächen umgruppieren](#flächen-umgruppieren).
+3. **Lautsprecher, Hörplätze, Flächen:** über *Einfügen* oder mit einem Rechtsklick
+   auf die Überschrift im Projektbaum. Alle Werte stehen unter *Eigenschaften*, eigene
+   Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren, viele auf einmal über das Menü [*Datenbank*](#lautsprecher-und-materialien-sammeln). Zu Arrays siehe unten.
 4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
    Umschalttaste nur nach oben und unten, in Schritten von 10 cm. Der Direktschall folgt dabei laufend, siehe unten.
 
@@ -44,6 +46,34 @@ Zahlen gelten mit Komma und mit Punkt. Das Mausrad ändert ein Feld nur, wenn es
 **Ohne Maus:** Die Tabulatortaste geht durch das Fenster: Projekt, Eigenschaften, *Rechnen*, *Karte*, Hörplätze. In
 Tabellen wechseln die Pfeiltasten die Zelle, Tab geht weiter zum nächsten Feld. Schriftgröße und helles oder dunkles
 Farbschema übernimmt Akufora vom System; Saal und Diagramme behalten ihren hellen Grund.
+
+## Flächen umgruppieren
+
+*Bearbeiten → Flächen umgruppieren* verschiebt einzelne Flächen in eine andere oder eine neue Schicht, damit sie ein eigenes
+Material bekommen.
+
+1. Flächen in der Liste wählen oder im Saal anklicken. Zusammenhängende Teile einer Ebene gelten als eine Fläche;
+   *Einzelne Teilflächen* hebt das auf.
+2. Unter *In Schicht* eine vorhandene Schicht wählen oder einen neuen Namen eintippen, dann *Verschieben*. Eine neue
+   Schicht übernimmt zunächst das Material der bisherigen.
+
+Schichten umbenennen: links anklicken und unter *Eigenschaften* den Namen ändern. Wände teilen kann Akufora nicht, dafür
+muss die Grenze im 3D-Modell stehen.
+
+## Lautsprecher und Materialien sammeln
+
+Alles Importierte liegt in einer Datenbank auf dem eigenen Rechner und steht in jedem Projekt zur Wahl.
+
+- **Viele auf einmal:** *Datenbank → Aus ZIP-Dateien importieren* oder *Aus einem Ordner importieren*. Akufora sucht darin selbst nach
+  Lautsprechern (CSV, SOFA, HDF5) und Materialien (CSV, JSON); auspacken ist nicht nötig. Was es schon gibt, bleibt, außer
+  mit *Vorhandene Einträge ersetzen*. Am Ende steht, was aufgenommen, übergangen oder fehlerhaft war. Nach einem Abbruch
+  bleibt das schon Aufgenommene erhalten.
+- **Suchen und wählen:** *Aus der Datenbank wählen* in den Eigenschaften eines Lautsprechers öffnet den Baum mit Suche und
+  Ordnung nach Hersteller.
+- **Verwalten:** *Datenbank → Lautsprecher verwalten* oder *Materialien verwalten*: ansehen, suchen, löschen. Projekte behalten
+  ihre eigene Kopie, sie rechnen auch nach dem Löschen weiter.
+- **Platz und Zeit:** rund 2 MB je Lautsprecher. 1.500 Lautsprecher brauchen etwa 2,7 GB und einige Minuten. Einen anderen Ort legt
+  `AKUFORA_BENUTZERDATEN` fest, siehe [Benutzerdatenbank](benutzerdatenbank.md#speicherort).
 
 ## Speichern und automatische Sicherung
 
@@ -331,6 +361,11 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswe
 
 ## Hilfe
 
+**Was bedeutet der Wert?** Unter *Verfahren* steht, was das Ergebnis aussagt, unter *Größe*, was die Kenngröße bedeutet und
+welche Werte üblich sind. Die Spaltenköpfe der Tabelle, die Einträge der Auswahl und die Kennwerte einer Fläche zeigen
+dasselbe, wenn die Maus darauf steht. Alles zusammen: *Hilfe → Kenngrößen und Verfahren erklärt* (Umschalt+F1), das Fenster kann offen
+bleiben. Richtwerte sind Anhaltspunkte, keine Grenzwerte.
+
 *Hilfe* öffnet diese Anleitung (F1) und den Praxistest im Browser. *Fehlerbericht zeigen* öffnet die Datei mit
 unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für Rückmeldungen.
 
@@ -346,8 +381,11 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
-  Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle. Die Rechnung mit
-  denselben Einstellungen ersetzt es.
+  Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle.
+- **Neu berechnen:** Rechtsklick auf ein Ergebnis rechnet es mit seinen bisherigen Einstellungen neu, Rechtsklick auf
+  *Ergebnisse* alle oder nur die veralteten. Dasselbe steht unter *Bearbeiten*; F5 rechnet alle veralteten.
+- **Karte wechseln:** Beim ersten Mal dauert eine neue Größe bei vielen Plätzen ein bis zwei Sekunden, solange steht
+  *wird berechnet* unter der Karte. Danach wechselt sie sofort.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
 - **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen* und *Wellen* mit Prozent, *Raumgitter* und
@@ -357,7 +395,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 
 ## Was noch fehlt
 
-In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen, die Projektdatei ist dieselbe. Einzelne Raumflächen lassen sich nicht verändern, das bleibt Sache des
+In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen, die Projektdatei ist dieselbe. Form und Lage der Raumflächen lassen sich nicht verändern, das bleibt Sache des
 3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
 
 ## Aufbau
@@ -368,7 +406,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
@@ -376,6 +414,8 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
+| `erklaerungen.py`, `kenngroessenfenster.py` | Texte zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |
+| `warten.py` | zeigt bei Importen und beim Öffnen, dass gearbeitet wird |
 | `felder.py`, `meldungen.py` | Eingabefelder, die sich nicht unbemerkt verstellen; Fehler in verständlichen Worten |
 | `sicherung.py`, `merkliste.py` | automatische Sicherung; zuletzt geöffnete Projekte und Fensteraufteilung |
 | `beispiel.py` | Beispielsaal |

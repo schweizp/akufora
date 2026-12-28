@@ -16,12 +16,13 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from akufora.gruppe import LineArray
 from akufora.import_xld import XldLautsprecher
 from akufora.oberflaeche import bearbeiten
-from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
+from akufora.oberflaeche.dialoge import _Dialog, frage_box, kurzliste, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, setze_groesse
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
@@ -63,15 +64,25 @@ class Anlagenangaben(_Dialog):
         for zeile, modell in enumerate(self.modelle):
             self.tafel.setItem(zeile, 0, QTableWidgetItem(modell))
             self.tafel.setItem(zeile, 1, QTableWidgetItem(str(modelle.count(modell))))
-            knopf = QPushButton("Datei …")
-            knopf.setToolTip("Messdaten aus SOFA oder CSV importieren")
-            knopf.clicked.connect(lambda _=False, z=zeile: self._hole_box(z))
+            knoepfe = QWidget()
+            reihe = QHBoxLayout(knoepfe)
+            reihe.setContentsMargins(0, 0, 0, 0)
+            for text, hinweis, ziel in (
+                ("Datenbank …", "Unter allen importierten Lautsprechern suchen", self._waehle_box),
+                ("Datei …", "Messdaten aus SOFA oder CSV importieren", self._hole_box),
+            ):
+                knopf = QPushButton(text)
+                knopf.setToolTip(hinweis)
+                knopf.setAccessibleName(f"{hinweis}: {modell}")
+                knopf.setAutoDefault(False)
+                knopf.clicked.connect(lambda _=False, z=zeile, ziel=ziel: ziel(z))
+                reihe.addWidget(knopf)
             pegel = zahlenfeld(VORGABE_DBA, AUS_MESSDATEN, 200, stellen=1, schritt=1,
                                einheit="dB(A)")  # fmt: skip
             pegel.setToolTip(bearbeiten.PEGELHINWEIS)
             pegel.setSpecialValueText("aus Messdaten")
             felder = (
-                Auswahl(), knopf, pegel, Ganzzahlfeld(minimum=1, maximum=64),
+                Auswahl(), knoepfe, pegel, Ganzzahlfeld(minimum=1, maximum=64),
                 zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m"),
             )  # fmt: skip
             for spalte, feld in enumerate(felder, 2):
@@ -118,7 +129,7 @@ class Anlagenangaben(_Dialog):
         setze_groesse(self, 960, 480)
         self._lade_typen()
         for typ, modell in zip(self.typ, self.modelle, strict=True):
-            typ.setCurrentText(bearbeiten.passender_typ(modell, self._typen))
+            _setze(typ, bearbeiten.passender_typ(modell, self._typen))
         self._zeige()
 
     def _lade_typen(self):
@@ -132,8 +143,9 @@ class Anlagenangaben(_Dialog):
             alt = wahl.currentText()
             wahl.blockSignals(True)
             wahl.clear()
-            wahl.addItems(list(self._typen))
-            wahl.setCurrentIndex(max(0, wahl.findText(alt)))
+            wahl.addItems(list(kurzliste(self._typen)))
+            if alt in self._typen:
+                _setze(wahl, alt)
             wahl.blockSignals(False)
 
     def _hole_box(self, zeile: int):
@@ -141,7 +153,16 @@ class Anlagenangaben(_Dialog):
         if kennung is None:
             return
         self._lade_typen()
-        self.typ[zeile].setCurrentText(next(t for t, k in self._typen.items() if k == kennung))
+        self._setze_box(zeile, kennung)
+
+    def _waehle_box(self, zeile: int):
+        """Aus der Datenbank; dort lassen sich auch neue Lautsprecher importieren."""
+        if (kennung := frage_box(self)) is not None:
+            self._lade_typen()
+            self._setze_box(zeile, kennung)
+
+    def _setze_box(self, zeile: int, kennung: str):
+        _setze(self.typ[zeile], next(t for t, k in self._typen.items() if k == kennung))
         self._zeige()
 
     def angaben(self) -> dict:
@@ -193,6 +214,12 @@ class Anlagenangaben(_Dialog):
         self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setEnabled(
             bool(anlage) and not gekippt and (not doppelt or self.ersetzen.isChecked())
         )
+
+
+def _setze(wahl: Auswahl, text: str):
+    if wahl.findText(text) < 0:  # eine grosse Datenbank steht nicht in der Liste
+        wahl.addItem(text)
+    wahl.setCurrentText(text)
 
 
 def lagetext(anlage: list[XldLautsprecher], projekt: Projekt) -> str:

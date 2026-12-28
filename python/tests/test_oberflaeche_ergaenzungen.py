@@ -186,6 +186,7 @@ def test_karte_eines_bereichs(f):
     f.zeige_ergebnis("K")
     f.band.setCurrentIndex(f.band.findData(63.0))
     f.band.bis.setCurrentIndex(f.band.bis.findData(125.0))
+    f._kartentakt.timeout.emit()
     pegel = f.projekt.ergebnisse["K"].daten.terzpegel_db()[:, 5:9]  # 63, 80, 100, 125 Hz
     soll = 10 * np.log10((10 ** (pegel / 10)).sum(axis=1))
     np.testing.assert_allclose(f._bild.werte, soll)

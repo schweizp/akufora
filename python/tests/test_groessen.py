@@ -214,3 +214,32 @@ def test_karte_ankunftszeit(anlage, bilder):
     anlage.schalte_stumm("L")
     with pytest.raises(ValueError, match="stumm: L"):
         anlage.ankunftszeiten_ms("Delay", "L")
+
+
+def test_kartenwerte_bleiben_beim_umschalten_gespeichert(saal, monkeypatch):
+    """Zweimal dieselbe Karte rechnet nur einmal und ergibt dieselben Werte wie `kurvenwerte`."""
+    from akufora import projekt as modul
+
+    name = next(iter(saal.ergebnisse))
+    daten = saal.ergebnisse[name].daten
+    modul._kurvenspeicher.clear()
+    faelle = [
+        ("t30", None),
+        ("c80", None),
+        ("edt", 1000.0),
+        ("c80", (500.0, 1000.0)),
+        ("sti", None),
+    ]
+    quellen = list(saal.aktive_quellen().values())
+    soll = [modul.kurvenwerte(daten, g, b, quellen, saal.sprache) for g, b in faelle]
+    ist = [saal._kurvenwerte(saal.ergebnisse[name], g, b) for g, b in faelle]
+    for a, b in zip(soll, ist, strict=True):
+        np.testing.assert_allclose(b, a, rtol=1e-9)
+
+    def verboten(*_):
+        raise AssertionError("noch einmal gerechnet")
+
+    for funktion in ("kennwerte", "mittelwerte", "kurvenwerte"):
+        monkeypatch.setattr(modul, funktion, verboten)
+    for (g, b), a in zip(faelle, ist, strict=True):
+        np.testing.assert_array_equal(saal._kurvenwerte(saal.ergebnisse[name], g, b), a)

@@ -73,9 +73,7 @@ def test_bandmittel_gegen_numerische_integration():
     quellen = [Quelle((0, 0, 0), 90 + 2 * i, verzoegerung_s=t) for i, t in enumerate(dt)]
     ist = terzpegel(quellen, [1, 0, 0])[0]
     amplituden = 10 ** ((90 + 2 * np.arange(3)) / 20)
-    for band, (unten, oben) in enumerate(
-        zip(*bandgrenzen(exakte_mittenfrequenzen()), strict=True)
-    ):
+    for band, (unten, oben) in enumerate(zip(*bandgrenzen(exakte_mittenfrequenzen()), strict=True)):
         n = 20000  # Mittelpunktsregel
         f = unten + (np.arange(n) + 0.5) * (oben - unten) / n
         p = amplituden @ np.exp(-2j * np.pi * np.outer(dt, f))
@@ -88,9 +86,7 @@ def test_bandmittel_gegen_numerische_integration():
     [(0, 0, (1, 0, 0)), (90, 0, (0, 1, 0)), (0, 90, (0, 0, 1)), (180, -90, (0, 0, -1))],
 )
 def test_ausrichtung_der_niere(azimut, elevation, vorne):
-    q = Quelle(
-        (0, 0, 0), azimut_grad=azimut, elevation_grad=elevation, richtcharakteristik=niere
-    )
+    q = Quelle((0, 0, 0), azimut_grad=azimut, elevation_grad=elevation, richtcharakteristik=niere)
     vorne = np.array(vorne, dtype=float)
     seite = np.roll(vorne, 1)
     p = np.abs(schalldruck([q], [vorne, seite, -vorne], 100.0))[:, 0]

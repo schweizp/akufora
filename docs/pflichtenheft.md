@@ -83,7 +83,7 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | --- | --- | --- |
 | F01 | Import von Raumgeometrie (siehe Abschnitt Raumgeometrie) | Muss |
 | F02 | Prüfung der Geometrie: geschlossene Hülle, Normalen, Lücken, doppelte Flächen | Muss |
-| F03 | Gruppieren von Flächen zu Materialschichten (Layer) | Muss |
+| F03 | Gruppieren von Flächen zu Materialschichten (Layer), auch nachträglich im Programm | Muss |
 | F04 | Materialdatenbank mit Absorption und Streuung in Terzbändern (Oktavwerte daraus abgeleitet) | Muss |
 | F05 | Lautsprecherdatenbank, Import der offenen Formate CLF und SOFA (AES69) | Muss |
 | F06 | Platzieren und Ausrichten von Lautsprechern, Pegel, Delay, Polarität, einfacher EQ | Muss |
@@ -107,6 +107,8 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F24 | Fortschrittsanzeige und Abbruch für lange Rechnungen | Muss |
 | F25 | Startseite mit Beispielsaal und zuletzt geöffneten Projekten, Menü Hilfe | Soll |
 | F26 | Bedienung nur mit der Tastatur, Unterstützung von Bildschirmlesern, dunklem Farbschema und großer Schrift | Soll |
+| F27 | Lautsprecher und Materialien gesammelt importieren (ZIP-Datei, Ordner) und in einer durchsuchbaren Datenbank verwalten | Soll |
+| F28 | Kenngrößen und Verfahren direkt im Programm erklären, mit Richtwerten | Soll |
 
 ## Berechnungsverfahren
 
@@ -211,7 +213,7 @@ Vorschlag: eigenes JSON-Schema angelehnt an openMat, Import aus CSV/Excel, Start
 
 Lautsprecher- und Materialdaten von Herstellern werden in der Software ausdrücklich genutzt. Sie sind aber nicht Teil des Quellcodes, werden nicht ins Repository eingecheckt und nicht mit der Software verteilt. Der Nutzer importiert sie selbst.
 
-- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten und Datenblätter als CSV) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller.
+- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten und Datenblätter als CSV) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller. Viele Datensätze lassen sich in einem Schritt aus ZIP-Dateien oder Ordnern übernehmen. In der Datenbank sind sie als Baum geordnet, durchsuchbar und löschbar.
 - **Speicherort:** eine Benutzerdatenbank je Benutzer außerhalb des Programmordners, getrennt von der mitgelieferten offenen Startdatenbank (PTB, pyroomacoustics, eigene Messungen).
 - **Herkunft:** jeder importierte Datensatz speichert Hersteller, Originaldatei, Version und Importdatum.
 - **Projektdateien:** enthalten eine Kopie der verwendeten Daten, damit Ergebnisse reproduzierbar bleiben. Wer ein Projekt weitergibt oder auf die Web-Plattform lädt, gibt diese Daten mit; die Applikation weist beim Export darauf hin.
@@ -292,6 +294,8 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Ist „Rechnen“ gesperrt, steht daneben, was noch fehlt | Muss |
 | Neue Lautsprecher und Hörplätze liegen nebeneinander, nicht übereinander | Soll |
 | Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
+| Beim gewählten Verfahren steht, was sein Ergebnis aussagt und wann es sich eignet; bei der gewählten Kenngröße, was sie bedeutet und welche Werte üblich sind. Zielgruppe sind Techniker, die nicht täglich mit Raumakustik zu tun haben | Soll |
+| Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind | Soll |
 | Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
 
 ### Eingaben und Import
@@ -303,7 +307,9 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Das Mausrad ändert nur Felder, die der Nutzer vorher angeklickt hat | Muss |
 | Nennt eine Modelldatei keine Längeneinheit, fragt der Import danach. Nach jedem Import stehen die Maße des Saals da, damit eine falsche Einheit auffällt | Muss |
 | Beim erneuten Import eines Modells lassen sich die Materialien gleichnamiger Schichten übernehmen | Soll |
-| Die Materialliste ist durchsuchbar und sagt, wenn die Suche nichts findet | Soll |
+| Material- und Lautsprecherlisten sind durchsuchbar, nach Hersteller oder Kategorie geordnet und bleiben mit über 1.000 Einträgen übersichtlich. Findet die Suche nichts, steht das da | Soll |
+| Ein Sammelimport zeigt den Fortschritt, lässt sich abbrechen und nennt am Ende, was aufgenommen, übergangen oder fehlerhaft war | Soll |
+| Ein Rechtsklick auf eine Überschrift im Projektbaum bietet an, dort ein neues Element einzufügen, ein Rechtsklick auf ein Element die Befehle dazu. Alles steht auch im Menü | Soll |
 
 ### Rechnen und Meldungen
 
@@ -312,7 +318,9 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Lautsprecher, Hörplätze und Flächen, die nicht ganz im Raum liegen, sind markiert; vor dem Rechnen fragt die Applikation nach | Muss |
 | Lange Rechnungen laufen im Hintergrund, lassen sich abbrechen und zeigen den laufenden Schritt, bei Strahlen und Wellen mit Prozentangabe | Muss |
 | Fehlermeldungen sagen in der Sprache des Nutzers, was los ist, welches Objekt betroffen ist und wie es weitergeht | Muss |
-| Bei veralteten Ergebnissen steht, wie sie sich erneuern lassen | Soll |
+| Jede Eingabe zeigt sofort eine Wirkung. Dauert die Arbeit länger, etwa beim Wechsel der Karte, beim Import oder beim Öffnen, steht da, was gerade geschieht | Muss |
+| Beim Wechsel zwischen Kenngrößen und Terzen einer schon gerechneten Karte bleibt das Warten kurz: höchstens 2 s beim ersten Mal, danach unter 0,2 s | Soll |
+| Bei veralteten Ergebnissen steht, wie sie sich erneuern lassen. Ein Ergebnis, alle veralteten oder alle lassen sich mit ihren bisherigen Einstellungen direkt neu berechnen | Soll |
 
 ### Speichern und Sicherung
 

@@ -131,8 +131,12 @@ def _lies(pfad):
                     "herkunft": "Export aus dem EASE GLL Viewer (2,83 V, 1 m)",
                     "abstand_m": "1",
                 }
-                rest = csv.reader(text.splitlines()[nr:], delimiter=trenner)
-                return {**vorgaben, **angaben}, *_lies_viewer(zellen, rest, nr + 1)
+                zeilen = text.splitlines()[nr:]
+                messung = _lies_viewer_schnell(zellen, zeilen, trenner)
+                if messung is None:
+                    rest = csv.reader(zeilen, delimiter=trenner)
+                    messung = _lies_viewer(zellen, rest, nr + 1)
+                return {**vorgaben, **angaben}, *messung
             if name == "azimut":
                 kopf = [z.lower() for z in zellen]
                 spalten, phasen = _spalten(kopf)
@@ -170,6 +174,42 @@ def _lies(pfad):
     return angaben, np.array(winkel), werte[:, :anzahl], phase, pegel_1m, list(spalten)
 
 
+def _lies_viewer_schnell(kopf, zeilen, trenner):
+    """Wie `_lies_viewer`, fuer vollstaendige Tabellen; None, wenn etwas daran auffaellt.
+
+    Dann liest `_lies_viewer` Zeile fuer Zeile und nennt den Fehler.
+    """
+    if [z.lower() for z in kopf] != VIEWER_KOPF or not any(z.strip() for z in zeilen):
+        return None
+    if trenner != ",":
+        zeilen = [z.replace(",", ".") for z in zeilen]
+    try:
+        tabelle = np.loadtxt(zeilen, delimiter=trenner, comments=None, ndmin=2)
+    except ValueError:
+        return None
+    if not len(tabelle) or tabelle.shape[1] != len(VIEWER_KOPF) or not np.all(np.isfinite(tabelle)):
+        return None
+    unten, oben = tabelle[:, :2].min(axis=0), tabelle[:, :2].max(axis=0)
+    if min(unten) < 0 or oben[0] >= 360 or oben[1] > 180:
+        return None
+    tabelle = tabelle[np.isin(tabelle[:, 2], TERZ_MITTENFREQUENZEN)]
+    if not len(tabelle):
+        return None
+    baender, band = np.unique(tabelle[:, 2], return_inverse=True)
+    if len(tabelle) % len(baender):
+        return None
+    # Ueblich ist Richtung fuer Richtung mit allen Frequenzen in derselben Reihenfolge
+    tabelle = tabelle.reshape(-1, len(baender), len(VIEWER_KOPF))
+    band = band.reshape(-1, len(baender))
+    winkel = tabelle[:, :1, :2]
+    if np.any(tabelle[:, :, :2] != winkel) or np.any(band != np.arange(len(baender))):
+        return None
+    if len(np.unique(winkel[:, 0], axis=0)) != len(winkel):
+        return None
+    nummern = [TERZ_MITTENFREQUENZEN.index(f) for f in baender]
+    return _aus_viewer(winkel[:, 0], tabelle[:, :, 3], tabelle[:, :, 4], nummern)
+
+
 def _lies_viewer(kopf, zeilen, erste_zeile):
     """Tabelle aus dem GLL Viewer; Rueckgabe wie `_lies` ohne die Angaben."""
     if [z.lower() for z in kopf] != VIEWER_KOPF:
@@ -200,26 +240,30 @@ def _lies_viewer(kopf, zeilen, erste_zeile):
         raise ValueError("Tabelle fehlt: keine Werte für Terzen von 20 Hz bis 10 kHz")
     if any(len(m) != len(baender) for m in messungen.values()):
         raise ValueError("Export unvollständig: Nicht jede Richtung hat alle Frequenzen")
+    werte = np.array([[messung[b] for b in baender] for messung in messungen.values()])
+    return _aus_viewer(np.array(list(messungen)), werte[:, :, 0], werte[:, :, 1], baender)
 
+
+def _aus_viewer(richtungen, pegel, phase_grad, baender):
+    """Rueckgabe von `_lies_viewer`; richtungen: Meridian und Parallele (R, 2) in Grad."""
     # Luecken wuerden sonst unbemerkt interpoliert, etwa nach einem abgebrochenen Export
-    meridiane = np.unique([m for m, _ in messungen])
-    parallelen = np.unique([p for _, p in messungen])
+    vorhanden = set(map(tuple, richtungen.tolist()))
+    meridiane, parallelen = (np.unique(spalte) for spalte in richtungen.T)
     schritt = max(
         np.diff([*meridiane, meridiane[0] + 360]).max(), np.diff([0, *parallelen, 180]).max()
     )
     ringe = [p for p in parallelen if 0 < p < 180]
-    if schritt > SCHRITT_GRAD or any((m, p) not in messungen for m in meridiane for p in ringe):
+    if schritt > SCHRITT_GRAD or any((m, p) not in vorhanden for m in meridiane for p in ringe):
         raise ValueError(
             "Export unvollständig: Nötig ist die volle Kugel in Schritten bis "
             f"{SCHRITT_GRAD:g} Grad"
         )
 
-    m, p = np.radians(list(messungen)).T
+    m, p = np.radians(richtungen).T
     seite = np.sin(p) * np.cos(m)
     hoehe = np.sin(p) * np.sin(m)
     winkel = np.degrees([np.arctan2(seite, np.cos(p)), np.arcsin(np.clip(hoehe, -1, 1))]).T
-    werte = np.array([[messung[b] for b in baender] for messung in messungen.values()])
-    return winkel, werte[:, :, 0], np.exp(1j * np.radians(werte[:, :, 1])), None, baender
+    return winkel, pegel, np.exp(1j * np.radians(phase_grad)), None, baender
 
 
 def _spalten(kopf: list[str]) -> tuple[dict[int, int], dict[int, int]]:

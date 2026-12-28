@@ -224,5 +224,5 @@ def _verdeckungsmass_db(pegel_db: np.ndarray) -> np.ndarray:
 
 def _oktavenergie(kurve: EnergieZeitKurve) -> np.ndarray:
     """Energie der 7 Oktaven als Summe ihrer Terzen, Form (P, T, 7)."""
-    punkte, schritte, _ = kurve.energie_pa2.shape
-    return kurve.energie_pa2[:, :, ERSTE_TERZ:].reshape(punkte, schritte, 7, 3).sum(axis=3)
+    e = kurve.energie_pa2[:, :, ERSTE_TERZ:]
+    return e[..., 0::3] + e[..., 1::3] + e[..., 2::3]

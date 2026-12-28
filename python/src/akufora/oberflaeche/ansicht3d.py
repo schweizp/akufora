@@ -36,6 +36,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     gezogen = Signal(str, str, object)  # Art, Name, neuer Ort
     gerichtet = Signal(str, str, object)  # Art, Name, neuer Zielpunkt
     losgelassen = Signal()
+    flaeche_angeklickt = Signal(object)  # Nummer der Raumflaeche oder None, wenn `waehlt_flaechen`
     gemessen = Signal(bool)  # ob an der angeklickten Stelle etwas zum Messen ist
     gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
@@ -55,6 +56,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.GetRenderWindow().AddRenderer(self.szene.bild)
         self.SetInteractorStyle(vtkInteractorStyleTerrain())  # die z-Achse bleibt senkrecht
         self.misst = False  # Klicks setzen Messpunkte, statt etwas zu waehlen
+        self.waehlt_flaechen = False  # Klicks melden einzelne Raumflaechen
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
         self._zielt = False  # der Zielpunkt ist angefasst
@@ -114,7 +116,9 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     def mousePressEvent(self, ereignis):
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._gedrueckt = ereignis.position()
-        if ereignis.button() == Qt.MouseButton.LeftButton and not self.misst:
+        if ereignis.button() == Qt.MouseButton.LeftButton and not (
+            self.misst or self.waehlt_flaechen
+        ):
             auswahl, treffer = self.szene.auswahl, self.szene.treffer(*self._bildort(ereignis))
             if treffer and treffer[0] == "ziel":
                 self._zielt = True
@@ -152,6 +156,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 pass
             elif self.misst:
                 self.gemessen.emit(self.szene.miss(*self._bildort(ereignis)))
+            elif self.waehlt_flaechen:
+                self.flaeche_angeklickt.emit(self.szene.flaeche(*self._bildort(ereignis)))
             else:
                 treffer = self.szene.treffer(*self._bildort(ereignis))
                 self.angeklickt.emit(*(treffer or ("", "")))

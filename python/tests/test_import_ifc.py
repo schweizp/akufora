@@ -284,7 +284,7 @@ def test_echtes_modell():
     assert len(raeume) == 21
     for r in raeume:
         stoffe = {n: Material(n or "offen", 0.1) for n in ifc_materialien(pfad, r.kennung)}
-        raum = lade_ifc(pfad, stoffe | {'IfcSlab': STOFFE['Beton']}, r.kennung, einbauten=False)
+        raum = lade_ifc(pfad, stoffe | {"IfcSlab": STOFFE["Beton"]}, r.kennung, einbauten=False)
         assert raum.pruefe() == [], r.name
         revit = get_psets(datei.by_guid(r.kennung))["PSet_Revit_Dimensions"].get("Volume")
         if revit:

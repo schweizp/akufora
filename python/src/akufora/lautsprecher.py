@@ -7,6 +7,7 @@ Pegel nicht senken. Die Phase gilt relativ zur Achse.
 
 import warnings
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO
 
@@ -170,14 +171,29 @@ def rasterrichtungen() -> np.ndarray:
 
 def raster(richtung: np.ndarray, werte: np.ndarray) -> np.ndarray:
     """Interpoliert Messrichtungen (R, 3) auf das Winkelraster, linear auf Dreiecken."""
-    # Mehrfach gemessene Richtungen (oft der Pol) mitteln
-    erste, gruppe = np.unique(gleiche_punkte(richtung, 1e-4), return_inverse=True)
+    erste, gruppe, ecken, gewicht, luecke = _dreiecksnetz(np.asarray(richtung, float).tobytes())
+    if luecke > LUECKE_GRAD:
+        warnings.warn(f"Messrichtungen haben Lücken bis {luecke:.0f} Grad", stacklevel=3)
     anzahl = np.bincount(gruppe)[:, None]
-    richtung = richtung[erste]
     betrag, phase = (np.zeros((len(erste), werte.shape[1]), dtype=complex) for _ in range(2))
     np.add.at(betrag, gruppe, np.abs(werte))
     np.add.at(phase, gruppe, einheitlich(werte))
     betrag, phase = betrag.real / anzahl, einheitlich(phase)
+    b = np.einsum("pe,pef->pf", gewicht, betrag[ecken])
+    p = np.einsum("pe,pef->pf", gewicht, phase[ecken])
+    return (b * einheitlich(p)).reshape(*RASTERFORM, -1)
+
+
+@lru_cache(maxsize=4)  # Boxen aus derselben Quelle haben meist dieselben Messrichtungen
+def _dreiecksnetz(richtungen: bytes) -> tuple[np.ndarray, ...]:
+    """Verschiedene Richtungen und Mischung der drei Ecken je Rasterrichtung, nur zu lesen.
+
+    Nummern der Richtungen (E,), Zuordnung (R,), Ecken und Gewichte (P, 3), groesste Luecke in Grad.
+    """
+    richtung = np.frombuffer(richtungen).reshape(-1, 3)
+    # Mehrfach gemessene Richtungen (oft der Pol) werden gemittelt
+    erste, gruppe = np.unique(gleiche_punkte(richtung, 1e-4), return_inverse=True)
+    richtung = richtung[erste]
 
     fehlt = "Messrichtungen umschließen den Lautsprecher nicht, eine volle Kugel ist nötig"
     try:
@@ -188,8 +204,6 @@ def raster(richtung: np.ndarray, werte: np.ndarray) -> np.ndarray:
     if tiefe.min() < 0.05:
         raise ValueError(fehlt)
     luecke = 2 * np.degrees(np.arccos(np.clip(tiefe.min(), 0, 1)))
-    if luecke > LUECKE_GRAD:
-        warnings.warn(f"Messrichtungen haben Lücken bis {luecke:.0f} Grad", stacklevel=3)
 
     ziel = rasterrichtungen()
     # Richtung als Mischung der drei Ecken: nur im getroffenen Dreieck sind alle Anteile positiv.
@@ -206,6 +220,4 @@ def raster(richtung: np.ndarray, werte: np.ndarray) -> np.ndarray:
         gewicht.append(anteile[:, np.arange(len(bestes)), bestes].T)
     ecken, gewicht = np.concatenate(ecken), np.maximum(np.concatenate(gewicht), 0)
     gewicht /= gewicht.sum(axis=1, keepdims=True)
-    b = np.einsum("pe,pef->pf", gewicht, betrag[ecken])
-    p = np.einsum("pe,pef->pf", gewicht, phase[ecken])
-    return (b * einheitlich(p)).reshape(*RASTERFORM, -1)
+    return erste, gruppe, ecken, gewicht, luecke

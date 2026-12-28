@@ -6,6 +6,9 @@ Liegt je Benutzer ausserhalb des Programmordners und getrennt von der mitgeliefe
 
     materialien.json          Format wie die mitgelieferte Datenbank
     lautsprecher/<kennung>.h5 ein Lautsprecher je Datei, siehe `speichere_lautsprecher`
+    lautsprecher/verzeichnis.json
+                              Angaben aller Lautsprecher, damit die Liste schnell da ist; entsteht
+                              bei Bedarf neu
     farbskalen.json           eigene Farbskalen fuer Karten
     einstellungen.json        Standardfarbskala
 """
@@ -16,6 +19,8 @@ import re
 import sys
 import unicodedata
 import warnings
+from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -35,9 +40,15 @@ from akufora.lautsprecher import (
     lies_angaben,
     speichere_lautsprecher,
 )
-from akufora.materialien import Materialdatenbank, lade_materialien, lade_materialien_csv
+from akufora.materialien import (
+    Eintrag,
+    Materialdatenbank,
+    lade_materialien,
+    lade_materialien_csv,
+)
 
 UMGEBUNGSVARIABLE = "AKUFORA_BENUTZERDATEN"
+VERZEICHNIS = "verzeichnis.json"
 _LESER = {".sofa": lade_sofa, ".csv": lade_lautsprecher_csv, ".h5": lade_lautsprecher}
 
 
@@ -63,6 +74,10 @@ def benutzerordner() -> Path:
 
 class Vorhanden(ValueError):
     """Den Eintrag gibt es schon; ersetzen=True ueberschreibt ihn."""
+
+
+# Ordner -> Dateiname -> (Aenderungszeit und Groesse, Angaben)
+_verzeichnisse: dict[Path, dict[str, tuple[tuple[int, int], dict]]] = {}
 
 
 class Benutzerdatenbank:
@@ -96,26 +111,40 @@ class Benutzerdatenbank:
         leser = {".csv": lade_materialien_csv, ".json": lade_materialien}.get(pfad.suffix.lower())
         if leser is None:
             raise ValueError(f"{pfad.name}: Materialien nur als .csv oder .json")
-        neu = {
-            k: replace(
-                e,
-                originaldatei=e.originaldatei or pfad.name,
-                importdatum=e.importdatum or date.today().isoformat(),
-            )
-            for k, e in leser(pfad).items()
-        }
-        eigene = dict(self.materialien())
+        neu = leser(pfad)
         vorhanden = sorted(neu.keys() & self.alle_materialien().keys())
         if vorhanden and not ersetzen:
             raise Vorhanden(
                 f"{len(vorhanden)} Kennungen gibt es schon ({', '.join(vorhanden[:5])})"
             )
-        self._schreibe_materialien({**eigene, **neu})
+        self.ergaenze_materialien(neu, pfad.name, ersetzen=True)
         return list(neu)
 
-    def entferne_material(self, kennung: str):
+    def ergaenze_materialien(
+        self, eintraege: Mapping[str, Eintrag], originaldatei: str, ersetzen: bool = False
+    ) -> tuple[list[str], list[str]]:
+        """Nimmt Materialien auf; Kennungen der aufgenommenen und der ausgelassenen.
+
+        Vorhandene Kennungen, auch mitgelieferte, bleiben ohne ersetzen=True, wie sie sind.
+        """
+        vorhanden = [] if ersetzen else sorted(eintraege.keys() & self.alle_materialien().keys())
+        neu = {
+            k: replace(
+                e,
+                originaldatei=e.originaldatei or originaldatei,
+                importdatum=e.importdatum or date.today().isoformat(),
+            )
+            for k, e in eintraege.items()
+            if k not in vorhanden
+        }
+        if neu:
+            self._schreibe_materialien({**self.materialien(), **neu})
+        return list(neu), vorhanden
+
+    def entferne_material(self, *kennungen: str):
         eigene = dict(self.materialien())
-        del eigene[kennung]
+        for kennung in kennungen:
+            del eigene[kennung]
         self._schreibe_materialien(eigene)
 
     def _schreibe_materialien(self, eintraege: dict):
@@ -126,12 +155,28 @@ class Benutzerdatenbank:
 
     def lautsprecher(self) -> dict[str, dict]:
         """Kennung -> Angaben (Name, Hersteller, Bereich, ...), ohne die Messdaten zu laden."""
-        ergebnis = {}
-        for pfad in sorted((self.ordner / "lautsprecher").glob("*.h5")):
-            try:
-                ergebnis[pfad.stem] = lies_angaben(pfad)
-            except (OSError, ValueError, KeyError) as fehler:
-                warnings.warn(f"{pfad.name} ist nicht lesbar: {fehler}", stacklevel=2)
+        ordner = self.ordner / "lautsprecher"
+        bekannt = _verzeichnisse.get(ordner) or _lies_verzeichnis(ordner / VERZEICHNIS)
+        neu, ergebnis = {}, {}
+        for name, stand in sorted(_dateistaende(ordner).items()):
+            if name in bekannt and bekannt[name][0] == stand:
+                neu[name] = bekannt[name]
+            else:
+                try:
+                    neu[name] = stand, lies_angaben(ordner / name)
+                except (OSError, ValueError, KeyError) as fehler:
+                    warnings.warn(f"{name} ist nicht lesbar: {fehler}", stacklevel=2)
+                    continue
+            ergebnis[Path(name).stem] = dict(neu[name][1])
+        if neu != bekannt:
+            with suppress(OSError):  # ohne Verzeichnis dauert nur das naechste Lesen laenger
+                _ersetze(
+                    ordner / VERZEICHNIS,
+                    lambda datei: datei.write_text(
+                        json.dumps(neu, ensure_ascii=False), encoding="utf-8"
+                    ),
+                )
+        _verzeichnisse[ordner] = neu
         return ergebnis
 
     def lade_lautsprecher(self, kennung: str) -> Lautsprecher:
@@ -163,20 +208,22 @@ class Benutzerdatenbank:
         box = replace(box, name=name or box.name, hersteller=hersteller or box.hersteller)
         if not box.hersteller:
             warnings.warn(f"{pfad.name} nennt keinen Hersteller, bitte angeben", stacklevel=2)
-        if kennung is None:
-            doppelt = box.name.casefold().startswith(box.hersteller.casefold())
-            kennung = _kennung(box.name if doppelt else f"{box.hersteller} {box.name}")
+        kennung = kennung or kennung_fuer(box)
+        self.nimm_lautsprecher(box, kennung, ersetzen)
+        return kennung
+
+    def nimm_lautsprecher(self, box: Lautsprecher, kennung: str, ersetzen: bool = False):
         ziel = self._lautsprecherdatei(kennung)
         if ziel.exists() and not ersetzen:
             raise Vorhanden(f"Lautsprecher „{kennung}“ gibt es schon")
         _ersetze(ziel, lambda datei: speichere_lautsprecher(box, datei))
-        return kennung
 
-    def entferne_lautsprecher(self, kennung: str):
-        pfad = self._lautsprecherdatei(kennung)
-        if not pfad.exists():
-            raise KeyError(kennung)
-        pfad.unlink()
+    def entferne_lautsprecher(self, *kennungen: str):
+        for kennung in kennungen:
+            pfad = self._lautsprecherdatei(kennung)
+            if not pfad.exists():
+                raise KeyError(kennung)
+            pfad.unlink()
 
     # Farbskalen
 
@@ -218,6 +265,35 @@ class Benutzerdatenbank:
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", kennung):
             raise ValueError(f"Kennung '{kennung}': nur a-z, 0-9 und Bindestriche dazwischen")
         return self.ordner / "lautsprecher" / f"{kennung}.h5"
+
+
+def _dateistaende(ordner: Path) -> dict[str, tuple[int, int]]:
+    """Name -> Aenderungszeit in ns und Groesse je Lautsprecherdatei."""
+    if not ordner.is_dir():
+        return {}
+    with os.scandir(ordner) as dateien:
+        return {
+            d.name: (d.stat().st_mtime_ns, d.stat().st_size)
+            for d in dateien
+            if d.name.endswith(".h5")
+        }
+
+
+def _lies_verzeichnis(pfad: Path) -> dict[str, tuple[tuple[int, int], dict]]:
+    """Leer, wenn es fehlt oder beschaedigt ist; dann werden die Angaben neu gelesen."""
+    try:
+        return {
+            name: (tuple(stand), {**angaben, "bereich_hz": tuple(angaben["bereich_hz"])})
+            for name, (stand, angaben) in json.loads(pfad.read_text(encoding="utf-8")).items()
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def kennung_fuer(box: Lautsprecher) -> str:
+    """Kennung aus Hersteller und Name, der Hersteller nur einmal."""
+    doppelt = box.name.casefold().startswith(box.hersteller.casefold())
+    return _kennung(box.name if doppelt else f"{box.hersteller} {box.name}")
 
 
 def _kennung(text: str) -> str:

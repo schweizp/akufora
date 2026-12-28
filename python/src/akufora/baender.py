@@ -5,8 +5,34 @@ import numpy as np
 
 #: Nenn-Mittenfrequenzen der Terzbaender von 20 Hz bis 10 kHz in Hz.
 TERZ_MITTENFREQUENZEN: tuple[float, ...] = (
-    20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
-    800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000,
+    20,
+    25,
+    31.5,
+    40,
+    50,
+    63,
+    80,
+    100,
+    125,
+    160,
+    200,
+    250,
+    315,
+    400,
+    500,
+    630,
+    800,
+    1000,
+    1250,
+    1600,
+    2000,
+    2500,
+    3150,
+    4000,
+    5000,
+    6300,
+    8000,
+    10000,
 )
 
 
@@ -28,7 +54,8 @@ def oktavenergie(terzenergie) -> np.ndarray:
     Die 20-Hz-Terz gehoert zu keiner vollstaendigen Oktave und entfaellt.
     """
     energie = np.asarray(terzenergie, dtype=float)[..., 1:]
-    return energie.reshape(*energie.shape[:-1], 9, 3).sum(axis=-1)
+    # Bei grossen Feldern mehrfach schneller als eine Summe ueber eine Achse der Laenge 3
+    return energie[..., 0::3] + energie[..., 1::3] + energie[..., 2::3]
 
 
 def oktavmitten() -> np.ndarray:

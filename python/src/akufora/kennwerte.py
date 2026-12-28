@@ -49,32 +49,62 @@ def nachhallzeit_s(energie: np.ndarray, aufloesung_s: float, oben_db: float, unt
 
 def kennwerte(kurve: EnergieZeitKurve) -> Kennwerte:
     """T20, T30, EDT, C50, C80, D50 und Schwerpunktzeit Ts je Punkt und Terzband."""
-    e = np.moveaxis(kurve.energie_pa2, 1, 2)  # (P, B, T)
-    punkte, baender, schritte = e.shape
+    punkte, schritte, baender = kurve.energie_pa2.shape
     dt = kurve.aufloesung_s
     werte = np.full((7, punkte, baender), np.nan)
-    raender = np.arange(schritte + 1) * dt
+    mitten = (np.arange(schritte) + 0.5) * dt
     for p, beginn in enumerate(kurve.beginn_s):
         if not np.isfinite(beginn) or beginn >= schritte * dt:
             continue
-        start = int(beginn / dt)
-        for b in range(baender):
-            energie = e[p, b]
-            gesamt = energie.sum()
-            if gesamt <= 0:
-                continue
-            for i, (oben, unten) in enumerate([(-5, -25), (-5, -35), (0, -10)]):
-                werte[i, p, b] = nachhallzeit_s(energie[start:], dt, oben, unten)
-            # Zeitgrenze innerhalb eines Zeitschritts linear aufteilen
-            kumuliert = np.concatenate([[0], np.cumsum(energie)])
-            frueh50, frueh80 = np.interp(beginn + np.array([0.05, 0.08]), raender, kumuliert)
-            with np.errstate(divide="ignore"):
-                werte[3, p, b] = 10 * np.log10(np.divide(frueh50, max(gesamt - frueh50, 0.0)))
-                werte[4, p, b] = 10 * np.log10(np.divide(frueh80, max(gesamt - frueh80, 0.0)))
-            werte[5, p, b] = frueh50 / gesamt
-            schwerpunkt = energie @ (raender[:-1] + dt / 2) / gesamt - beginn
-            werte[6, p, b] = max(schwerpunkt, 0.0)
+        e = np.ascontiguousarray(kurve.energie_pa2[p].T, dtype=float)  # (B, T)
+        da = np.flatnonzero(e.sum(axis=1) > 0)
+        if not len(da):
+            continue
+        e = e[da]
+        kumuliert = np.cumsum(e, axis=1)
+        gesamt = kumuliert[:, -1]  # genau so gerundet wie die Teilsummen
+        werte[:3, p, da] = _nachhallzeiten_s(
+            e[:, int(beginn / dt) :], dt, [(-5, -25), (-5, -35), (0, -10)]
+        )
+        frueh50, frueh80 = (_bis(kumuliert, beginn + t, dt) for t in (0.05, 0.08))
+        with np.errstate(divide="ignore"):
+            werte[3, p, da] = 10 * np.log10(frueh50 / np.maximum(gesamt - frueh50, 0.0))
+            werte[4, p, da] = 10 * np.log10(frueh80 / np.maximum(gesamt - frueh80, 0.0))
+        werte[5, p, da] = frueh50 / gesamt
+        werte[6, p, da] = np.maximum(e @ mitten / gesamt - beginn, 0.0)
     return Kennwerte(*werte)
+
+
+def _bis(kumuliert: np.ndarray, zeit_s: float, dt: float) -> np.ndarray:
+    """Energie (B,) bis zu einem Zeitpunkt, innerhalb eines Zeitschritts linear aufgeteilt."""
+    lage = zeit_s / dt
+    i = int(lage)
+    if i >= kumuliert.shape[1]:
+        return kumuliert[:, -1]
+    davor = kumuliert[:, i - 1] if i else np.zeros(len(kumuliert))
+    return davor + (lage - i) * (kumuliert[:, i] - davor)
+
+
+def _nachhallzeiten_s(energie: np.ndarray, dt: float, bereiche) -> np.ndarray:
+    """Wie `nachhallzeit_s` fuer mehrere Baender (B, T) und Bereiche zugleich, Form (N, B)."""
+    ergebnis = np.full((len(bereiche), len(energie)), np.nan)
+    gesamt = energie.sum(axis=1)
+    rest = np.array([restenergie(e) for e in energie])
+    pegel = abklingkurve_db(energie)
+    zeit = np.arange(energie.shape[1]) * dt
+    for ziel, (oben, unten) in zip(ergebnis, bereiche, strict=True):
+        with np.errstate(divide="ignore", invalid="ignore"):
+            wahl = (pegel <= oben) & (pegel >= unten)
+            anzahl = wahl.sum(axis=1)
+            gut = (gesamt > 0) & (rest / gesamt <= 10 ** ((unten - 10) / 10)) & (anzahl >= 3)
+            # Regressionsgerade: Kovarianz durch Varianz der Zeit, beide um die Mittelwerte
+            y = np.where(wahl, pegel, 0.0)
+            abweichung = np.where(wahl, zeit - (wahl @ zeit / anzahl)[:, None], 0.0)
+            y -= np.where(wahl, (y.sum(axis=1) / anzahl)[:, None], 0.0)
+            steigung = (abweichung * y).sum(axis=1) / (abweichung**2).sum(axis=1)
+            gut &= steigung < 0
+        ziel[gut] = -60 / steigung[gut]
+    return ergebnis
 
 
 def seitenschallgrad(energie_zeit: EnergieZeitKurve) -> np.ndarray:

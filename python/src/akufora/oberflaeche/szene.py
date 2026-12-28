@@ -89,6 +89,9 @@ class Szene:
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
+        self._flaeche = np.empty(0, dtype=int)  # je Dreieck die Nummer der Raumflaeche
+        #: Nummern einzeln gewaehlter Raumflaechen, farbig wie eine gewaehlte Schicht
+        self.markiert: set[int] = set()
         self._publikum: dict[str, Polygon] = {}  # Boden der Publikumsflaechen
         self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
         #: Deckkraft je Schicht von 0 bis 1, ohne Eintrag 1. Danach `zeichne_waende` aufrufen
@@ -265,6 +268,11 @@ class Szene:
             return "flaeche", flaeche
         return None if nr is None else ("schicht", self._schicht[nr])
 
+    def flaeche(self, x: float, y: float, seitenverhaeltnis: float) -> int | None:
+        """Nummer der Raumflaeche an einem Bildpunkt, durchsichtige Schichten zaehlen nicht."""
+        nr, _ = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
+        return None if nr is None else int(self._flaeche[nr])
+
     def _publikum_an(self, x, y, seitenverhaeltnis: float, wand) -> str | None:
         """Vorderste Publikumsflaeche an einem Bildpunkt; wand: Ort davor oder dahinter."""
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
@@ -405,13 +413,18 @@ class Szene:
 
     def _zeichne_auswahl(self):
         art, name = self.auswahl or ("", "")
-        gewaehlt = self._dreiecke[self._schicht == name] if art == "schicht" else ()
-        if len(gewaehlt):
+        if self.markiert:
+            self._faerbe_waende(np.isin(self._flaeche, list(self.markiert)), 1.0)
+        elif art == "schicht":
+            self._faerbe_waende(self._schicht == name, self.sichtbarkeit.get(name, 1.0))
+
+    def _faerbe_waende(self, wahl: np.ndarray, deckkraft: float):
+        if len(gewaehlt := self._dreiecke[wahl]):
             koerper = _koerper(_netz(gewaehlt, 3), GEWAEHLTE_WAND)
             koerper.GetProperty().BackfaceCullingOn()
             koerper.GetProperty().SetAmbient(0.6)
             koerper.GetProperty().SetDiffuse(0.45)
-            koerper.GetProperty().SetOpacity(self.sichtbarkeit.get(name, 1.0))
+            koerper.GetProperty().SetOpacity(deckkraft)
             abbildung = koerper.GetMapper()  # vor der Wand, nicht in ihr
             abbildung.SetResolveCoincidentTopologyToPolygonOffset()
             abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(-2, -2)
@@ -431,7 +444,7 @@ class Szene:
     def _zeichne_raum(self, projekt: Projekt):
         self._ersetze("raum", [])
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
-        self._deckkraft = np.empty(0)
+        self._deckkraft, self._flaeche = np.empty(0), np.empty(0, dtype=int)
         if projekt.raum is None:
             orte = [q.position_m for q in projekt.alle_quellen().values()]
             orte += list(projekt.punkte_m.values())
@@ -443,6 +456,7 @@ class Szene:
         self._unten, self._oben = ecken.min(axis=0), ecken.max(axis=0)
         netze = [f.ecken_m[dreiecke(f)] for f in projekt.raum.flaechen]
         self._dreiecke = np.concatenate(netze)
+        self._flaeche = np.repeat(np.arange(len(netze)), [len(n) for n in netze])
         self._schicht = np.array(
             [f.material.name for f, n in zip(projekt.raum.flaechen, netze, strict=True) for _ in n],
             dtype=object,

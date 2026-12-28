@@ -132,6 +132,7 @@ def test_im_fenster(app, p, monkeypatch, tmp_path):
     assert "Störgeräusch" in f.beschriftung.text() and "ohne" not in f.beschriftung.text()
     f.zeige_ergebnis("Flaeche")
     f.groesse.setCurrentIndex(f.groesse.findData("sti"))
+    f._kartentakt.timeout.emit()
     assert "dB(A) in 1 m, Störgeräusch" in f.beschriftung.text()
     # Nur dieser Stand, und beides steht in der Projektdatei
     f.setze_sprache(Sprachsituation())

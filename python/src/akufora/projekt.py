@@ -49,7 +49,13 @@ from akufora.fdtd import Wellenfeld, wellenfeld
 from akufora.filter import filter_als_json, filter_aus_json
 from akufora.flatterecho import Flatterecho, flatterechos
 from akufora.geometrie import Material, Polygon, Raum, Schwinger
-from akufora.groessen import Frequenzwahl, beschrifte, kurvenwerte, pegel_im_bereich
+from akufora.groessen import (
+    Frequenzwahl,
+    beschrifte,
+    kurvenwerte,
+    pegel_im_bereich,
+    terzen,
+)
 from akufora.groessen import groesse as finde_groesse
 from akufora.gruppe import Gruppe, LineArray, fernfeld
 from akufora.import_xld import lade_xld
@@ -66,7 +72,7 @@ from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from akufora.richtbild import zeichne_ballon, zeichne_polar
 from akufora.schnitt import Schnittebene, Schnittraster
 from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
-from akufora.sprache import Sprachsituation, sprachpegel_dba
+from akufora.sprache import Sprachsituation, mittelwerte, sprachpegel_dba
 from akufora.symbol import Symbol
 from akufora.texte import uebersetze, zahlentext
 from akufora.wege import Weg, waehle_wege
@@ -112,6 +118,7 @@ _QUELLENWERTE = (
 # Dateiinhalt je Lautsprecher: Beim erneuten Speichern bleibt er Byte fuer Byte gleich, sonst
 # aenderte jede Umrechnung in Betrag und Phase die letzte Stelle und damit die Pruefsumme.
 _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
+_kurvenspeicher: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> siehe `Projekt._kurvenwerte`
 
 
 class Veraltet(ValueError):
@@ -354,6 +361,19 @@ class Projekt:
         )
         return self.ergebnisse[name]
 
+    def rechenangaben(self, ergebnis: str) -> dict:
+        """Womit ein Ergebnis gerechnet ist: passende Angaben fuer `berechne`, auch verfahren.
+
+        Angaben, die es im Verfahren nicht mehr gibt (Datei einer frueheren Fassung), fallen weg.
+        """
+        e = self.ergebnisse[ergebnis]
+        if e.verfahren not in _VERFAHREN:
+            raise ValueError(f"Verfahren '{e.verfahren}' gibt es nicht: {', '.join(_VERFAHREN)}")
+        bekannt = inspect.signature(_VERFAHREN[e.verfahren][0]).parameters
+        orte = {k: w for k, w in (("flaeche", e.flaeche), ("schnitt", e.schnitt)) if w}
+        angaben = {k: w for k, w in e.angaben.items() if k in bekannt}
+        return {"verfahren": e.verfahren, **angaben, **orte}
+
     def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
         if flaeche and schnitt:
             raise ValueError("Entweder Publikumsfläche oder Schnittebene angeben, nicht beides")
@@ -575,19 +595,46 @@ class Projekt:
         if groesse == "pegel" and band_hz is None and bewertung is None:
             return *_summenpegel(e), {}
         if groesse == "pegel":
-            werte, text = pegel_im_bereich(e.daten.terzpegel_db(), band_hz, bewertung or "Z")
+            werte, text = pegel_im_bereich(_terzpegel(e.daten), band_hz, bewertung or "Z")
         elif art.echo:
             if band_hz is not None:
                 raise ValueError("Das Echo-Kriterium hat ein festes Frequenzband, ohne band_hz")
             werte, text = self._echos(e, art.echo)[0], beschrifte(groesse, None, self.sprache)
         else:
-            alle = _energiekurve(e.daten, slice(None))
-            quellen = list(self.aktive_quellen().values())
-            werte = kurvenwerte(alle, groesse, band_hz, quellen, self.sprache)
+            werte = self._kurvenwerte(e, groesse, band_hz)
             text = beschrifte(groesse, band_hz, self.sprache)
         if not np.isfinite(werte).any():
             raise ValueError(f"{text}: an keinem Platz auswertbar")
         return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
+
+    def _kurvenwerte(self, e: Ergebnis, groesse: str, band_hz: Frequenzwahl | None) -> np.ndarray:
+        """Wie `kurvenwerte`; was nur von den Daten abhaengt, bleibt fuer das naechste Mal."""
+        merke = _kurvenspeicher.setdefault(e.daten, {})
+        if feld := finde_groesse(groesse).feld:
+            # Alle Kennwerte entstehen zusammen, danach kostet das Umschalten nichts mehr
+            faktor = finde_groesse(groesse).faktor
+            if band_hz is None:
+                if "mittel" not in merke:
+                    merke["mittel"] = mittelwerte(_energiekurve(e.daten, slice(None)))
+                return faktor * merke["mittel"][feld]
+            wahl = range(len(TERZ_MITTENFREQUENZEN))[terzen(band_hz)]
+            if fehlend := [nr for nr in wahl if nr not in merke]:
+                kurve = _energiekurve(e.daten, slice(None))
+                teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., fehlend])
+                werte = vars(kennwerte(teil))
+                merke |= {nr: {k: w[:, i] for k, w in werte.items()}
+                          for i, nr in enumerate(fehlend)}  # fmt: skip
+            return faktor * np.mean([merke[nr][feld] for nr in wahl], axis=0)
+        # Mit Sprachpegel haengt der STI auch von den Quellen ab
+        fest = groesse == "sti" and self.sprache.sprachpegel_1m_dba is None and band_hz is None
+        if fest and (groesse, self.sprache) in merke:
+            return merke[groesse, self.sprache].copy()
+        quellen = list(self.aktive_quellen().values())
+        kurve = _energiekurve(e.daten, slice(None))
+        werte = kurvenwerte(kurve, groesse, band_hz, quellen, self.sprache)
+        if fest:
+            merke[groesse, self.sprache] = werte.copy()
+        return werte
 
     def stelle_sprachpegel_ein(self, ergebnis: str, pegel_dba: float, platz: str | None = None):
         """Setzt `sprache` so, dass Sprache am Platz mit pegel_dba ankommt.
@@ -1405,7 +1452,15 @@ def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
         was = uebersetze("Summenpegel unbewertet, 20 bis {bis} Hz", bis=bis)
         return e.daten.basspegel_db(), was
     was = uebersetze("Summenpegel dB(A), 20 Hz bis 10 kHz")
-    return summenpegel(e.daten.terzpegel_db(), "A"), was
+    return summenpegel(_terzpegel(e.daten), "A"), was
+
+
+def _terzpegel(daten) -> np.ndarray:
+    """`terzpegel_db` der Daten, nur beim ersten Mal gerechnet."""
+    merke = _kurvenspeicher.setdefault(daten, {})
+    if "pegel" not in merke:
+        merke["pegel"] = daten.terzpegel_db()
+    return merke["pegel"]
 
 
 def _auswahl(daten, nummern: list[int] | slice):

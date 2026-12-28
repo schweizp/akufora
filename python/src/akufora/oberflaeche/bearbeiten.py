@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Aendern eines Projekts, unabhaengig vom Fenster: Import, Materialien, Objekte, Rueckgaengig."""
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.benutzerdatenbank import Benutzerdatenbank
+from akufora.beugung import finde_ebenen
 from akufora.direktschall import Quelle, kugel, niere, summenpegel
 from akufora.geometrie import Material, Polygon, Raum, quader
 from akufora.gruppe import Gruppe, LineArray
@@ -35,6 +40,7 @@ MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
 DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
 ABSTAND_NEU_M = 1.0  # so weit liegen neue Objekte neben den vorhandenen
 BODEN_NAHE_M = 0.05  # so weit darf eine Publikumsflaeche von ihrem Boden abweichen
+RAND_M = 1e-3  # so nah aneinander gelten Flaechen einer Ebene als verbunden
 MITTEN = slice(13, 19)  # Terzen der Oktaven 500 Hz und 1 kHz
 #: Art eines Objekts -> Feld in `Projekt`
 FELDER = {
@@ -143,6 +149,89 @@ def schichten(raum: Raum | None) -> dict[str, Schicht]:
 def weise_zu(raum: Raum, schicht: str, eintrag: Eintrag) -> Raum:
     """Die Schicht behaelt ihren Namen, sonst verschmoelze sie mit gleich belegten Schichten."""
     return mit_materialien(raum, {schicht: replace(eintrag.material(), name=schicht)})
+
+
+def ebene_teile(raum: Raum) -> list[np.ndarray]:
+    """Nummern der Flaechen, die in einer Ebene und Schicht aneinander liegen, groesste zuerst.
+
+    So wird aus den Dreiecken eines Modells wieder die Wand, die man sieht.
+    """
+    gruppen: dict[tuple[int, str], list[int]] = {}
+    for nr, (ebene, f) in enumerate(zip(finde_ebenen(raum), raum.flaechen, strict=True)):
+        gruppen.setdefault((int(ebene), f.material.name), []).append(nr)
+    teile = [t for nummern in gruppen.values() for t in _zusammenhaengend(raum, nummern)]
+    return sorted(teile, key=lambda t: -sum(raum.flaechen[i].flaeche_m2 for i in t))
+
+
+def _zusammenhaengend(raum: Raum, nummern: list[int]) -> list[np.ndarray]:
+    """Teilt Flaechen einer Ebene nach gemeinsamen Raendern auf.
+
+    Eine Ecke auf dem Rand der anderen genuegt, auch mitten auf einer langen Kante.
+    """
+    if len(nummern) == 1:
+        return [np.array(nummern)]
+    ecken = [raum.flaechen[i].ecken_m for i in nummern]
+    besitzer = np.repeat(np.arange(len(ecken)), [len(e) for e in ecken])
+    anfang = np.concatenate(ecken)
+    weg = np.concatenate([np.roll(e, -1, axis=0) for e in ecken]) - anfang
+    # Nur Ecken in der Naehe einer Kante kommen infrage
+    weiten = np.linalg.norm(weg, axis=1) / 2 + 2 * RAND_M
+    nahe = cKDTree(anfang).query_ball_point(anfang + weg / 2, weiten)
+    kante = np.repeat(np.arange(len(anfang)), [len(n) for n in nahe])
+    ecke = np.concatenate([np.asarray(n, dtype=int) for n in nahe])
+    ab, laengs = anfang[ecke] - anfang[kante], weg[kante]
+    quadrat = np.maximum(np.sum(laengs**2, axis=1), 1e-18)
+    anteil = np.clip(np.sum(ab * laengs, axis=1) / quadrat, 0, 1)
+    liegt = np.linalg.norm(ab - anteil[:, None] * laengs, axis=1) < RAND_M
+    paare = besitzer[kante[liegt]], besitzer[ecke[liegt]]
+    netz = coo_matrix((np.ones(liegt.sum()), paare), shape=(len(ecken), len(ecken)))
+    anzahl, teil = connected_components(netz, directed=False)
+    reihe = np.argsort(teil, kind="stable")
+    return np.split(np.array(nummern)[reihe], np.cumsum(np.bincount(teil, minlength=anzahl))[:-1])
+
+
+def ordne_zu(raum: Raum, nummern: Iterable[int], ziel: str) -> Raum:
+    """Legt Flaechen in eine andere Schicht, die es noch nicht geben muss.
+
+    In einer vorhandenen Schicht gilt deren Material. Eine neue behaelt das bisherige, wenn alle
+    Flaechen dasselbe haben, sonst bekommt sie den Platzhalter.
+    """
+    ziel, nummern = ziel.strip(), {int(i) for i in nummern}
+    if not ziel:
+        raise ValueError("Die Schicht braucht einen Namen.")
+    if not nummern:
+        raise ValueError("Es ist keine Fläche ausgewählt.")
+    vorhanden = schichten(raum)
+    if ziel in vorhanden:
+        material = vorhanden[ziel].material
+    else:
+        bisher = {raum.flaechen[i].material.name for i in nummern}
+        material = platzhalter(ziel)
+        if len(bisher) == 1:
+            material = replace(vorhanden[bisher.pop()].material, name=ziel)
+    return Raum(
+        [replace(f, material=material) if i in nummern else f for i, f in enumerate(raum.flaechen)]
+    )
+
+
+def benenne_schicht_um(raum: Raum, alt: str, neu: str) -> Raum:
+    if not (neu := neu.strip()):
+        raise ValueError("Die Schicht braucht einen Namen.")
+    if neu in schichten(raum):
+        raise ValueError(
+            f"Die Schicht „{neu}“ gibt es schon. Zum Zusammenlegen im Menü Bearbeiten "
+            "„Flächen umgruppieren“ wählen."
+        )
+    return mit_materialien(raum, {alt: replace(schichten(raum)[alt].material, name=neu)})
+
+
+def lagewort(flaeche: Polygon) -> str:
+    """Wohin die Innenseite zeigt: Boeden nach oben, Decken nach unten."""
+    z = flaeche.normale[2]
+    if abs(z) < 0.2:
+        return "senkrecht"
+    schraeg = "" if abs(z) > 0.999 else ", geneigt"
+    return ("nach oben" if z > 0 else "nach unten") + schraeg
 
 
 def gleichnamige(neu: Raum, alt: Raum | None) -> dict[str, Material]:
@@ -305,11 +394,19 @@ def lies_zahl(text: str) -> float:
 
 def boxtypen() -> dict[str, object]:
     """Beschriftung und Typ fuer `mit_typ`: einfache Muster und die Benutzerdatenbank."""
-    eigene = {
-        " ".join(filter(None, (a["hersteller"], a["name"]))): kennung
-        for kennung, a in Benutzerdatenbank().lautsprecher().items()
-    }
-    return {**EINFACH, **eigene}
+    return {**EINFACH, **boxnamen(Benutzerdatenbank().lautsprecher())}
+
+
+def boxnamen(boxen: Mapping[str, Mapping]) -> dict[str, str]:
+    """Eindeutige Beschriftung -> Kennung; bei gleichem Namen steht die Messdatei dabei."""
+    namen = {k: " ".join(filter(None, (a["hersteller"], a["name"]))) for k, a in boxen.items()}
+    haeufig = Counter(namen.values())
+    ergebnis = {}
+    for kennung, name in namen.items():
+        if haeufig[name] > 1:
+            name = f"{name} ({Path(boxen[kennung]['originaldatei']).stem or kennung})"
+        ergebnis[f"{name} ({kennung})" if name in ergebnis else name] = kennung
+    return ergebnis
 
 
 def boxen(objekt: Quelle | LineArray | Gruppe) -> list[Quelle]:

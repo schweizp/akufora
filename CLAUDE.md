@@ -63,7 +63,7 @@ prüfen (siehe Tabelle „Lizenz des Projekts“ im Pflichtenheft).
 5. Web-Plattform zum Austausch und Betrachten.
 6. Ausbau: GPU-Beschleunigung, Line-Arrays, Auralisation.
 
-**Stand 25.12.2026:** Der Python-Prototyp deckt die Stufen 1 und 3 weitgehend ab, dazu die Teile der
+**Stand 28.12.2026:** Der Python-Prototyp deckt die Stufen 1 und 3 weitgehend ab, dazu die Teile der
 Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 [`docs/README.md`](docs/README.md).
 
@@ -72,7 +72,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Flatterechos, EQ und Weichen, Line-Arrays, Anpassung der Materialien an gemessene Nachhallzeiten.
 - **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV,
   Anlagen aus XLD;
-  Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank.
+  Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank, auch als Sammelimport aus ZIP oder Ordner.
 - **Ergebnisse:** Karten, Schnittebenen, Diagramme, 3D-Ansicht, Variantenvergleich, Report (deutsch und
   englisch), Export als CSV, WAV, SOFA und glTF; alles über `Projekt` und die Projektdatei.
 - **Geprüft** an analytischen Fällen, drei BRAS-Räumen, dem Messraum Arni, der Nikolauskapelle Aachen
@@ -87,7 +87,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
-- Desktop-Oberfläche: Säle anlegen und importieren, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
+- Desktop-Oberfläche: Säle anlegen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
   XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report, Export und automatische Sicherung gehen

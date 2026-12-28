@@ -2,6 +2,8 @@
 """Rechnet im eigenen Prozess: Das Fenster bleibt bedienbar, Abbrechen wirkt sofort."""
 
 import multiprocessing
+import shutil
+import tempfile
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,6 +12,7 @@ import numpy as np
 from akufora import fortschritt
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Ergebnis, Projekt
+from akufora.sammelimport import Sammelergebnis, importiere_sammlung
 from akufora.texte import zahlentext
 
 RADIUS_M, KLEINSTER_RADIUS_M = 1.0, 0.2  # Empfangskugeln beim Ray Tracing
@@ -72,6 +75,10 @@ def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
     return pfad
 
 
+def _importiere(quellen: list[Path], ersetzen: bool, ablage: Path) -> Sammelergebnis:
+    return importiere_sammlung(quellen, ersetzen=ersetzen, ablage=ablage)
+
+
 def _fuehre_aus(rohr, aufgabe, werte):
     fortschritt.empfange(lambda schritt, anteil: rohr.send(("stand", (schritt, anteil))))
     try:
@@ -84,6 +91,8 @@ def _fuehre_aus(rohr, aufgabe, werte):
 
 class _Auftrag:
     """Eine Aufgabe im eigenen Prozess; sie bekommt Kopien der Werte vom Zeitpunkt des Starts."""
+
+    wort = "Die Rechnung"
 
     def __init__(self, name: str, aufgabe, *werte):
         self.name = name
@@ -116,7 +125,7 @@ class _Auftrag:
             self._prozess.join(ENDE_S)
             code = self._prozess.exitcode
             self._rohr.close()
-            raise RuntimeError(f"Die Rechnung ist abgestürzt (Code {code}).") from None
+            raise RuntimeError(f"{self.wort} ist abgestürzt (Code {code}).") from None
         self._prozess.join(ENDE_S)
         self._rohr.close()
         if art == "fehler":
@@ -156,3 +165,33 @@ class Reportlauf(_Auftrag):
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
         super().__init__("Report", _berichte, _kopie(projekt, wahl), pfad, angaben)
+
+
+class Importlauf(_Auftrag):
+    """Nimmt Dateien in die Benutzerdatenbank auf; Rueckgabe: `Sammelergebnis`.
+
+    Nach einem Abbruch bleiben die schon aufgenommenen Eintraege in der Datenbank.
+    """
+
+    wort = "Der Import"
+
+    def __init__(self, quellen: list[Path], ersetzen: bool = False):
+        self._ablage = Path(tempfile.mkdtemp(prefix="akufora-"))
+        super().__init__("Import", _importiere, quellen, ersetzen, self._ablage)
+
+    def abfrage(self) -> Sammelergebnis | None:
+        try:
+            ergebnis = super().abfrage()
+        except RuntimeError:
+            self._raeume_auf()
+            raise
+        if ergebnis is not None:
+            self._raeume_auf()
+        return ergebnis
+
+    def brich_ab(self):
+        super().brich_ab()
+        self._raeume_auf()
+
+    def _raeume_auf(self):
+        shutil.rmtree(self._ablage, ignore_errors=True)

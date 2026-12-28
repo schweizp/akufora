@@ -34,7 +34,8 @@ from akufora.oberflaeche.bearbeiten import (
     mittelwert,
     schichten,
 )
-from akufora.oberflaeche.dialoge import OKTAVEN, zahlenfeld
+from akufora.oberflaeche.dialoge import OKTAVEN, Typwahl, kurzliste, zahlenfeld
+from akufora.oberflaeche.erklaerungen import hinweis
 from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
@@ -57,7 +58,9 @@ class Eigenschaften(QScrollArea):
     geaendert = Signal(str, str, object, str)  # Art, Name, neues Objekt, Name der Eigenschaft
     umbenannt = Signal(str, str, str)  # Art, alter und neuer Name
     streugrad = Signal(str, float)
+    umgruppieren_gewuenscht = Signal()
     material_gewuenscht = Signal(str)
+    box_gewuenscht = Signal(str, str)  # Art und Name
     box_import_gewuenscht = Signal(str)
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
@@ -189,9 +192,8 @@ class Eigenschaften(QScrollArea):
     def _box(self):
         """Typ und Pegel, bei Gruppen gemeinsam fuer alle Boxen."""
         objekt, alle = self._wert, bearbeiten.boxen(self._wert)
-        typ, typen = Auswahl(), bearbeiten.boxtypen()
-        for text, wert in typen.items():
-            typ.addItem(text, wert)
+        typen = kurzliste(bearbeiten.boxtypen())
+        typ = Typwahl(typen)
         muster = {id(q.richtcharakteristik) for q in alle}
         q = alle[0]
         jetzt = [i for i, m in enumerate(typen.values()) if len(muster) == 1 and id(m) in muster]
@@ -210,6 +212,11 @@ class Eigenschaften(QScrollArea):
             )
         )
         self._zeile("typ", "Typ", typ)
+        name = self._name
+        self._knopf(
+            "datenbank", "Aus der Datenbank wählen …",
+            lambda: self._spaeter(self.box_gewuenscht, self._art, name),
+        )  # fmt: skip
         importieren = QPushButton("Lautsprecherdaten importieren …")
         importieren.clicked.connect(lambda: self._spaeter(self.box_import_gewuenscht, self._name))
         self._form.addRow(importieren)
@@ -426,6 +433,8 @@ class Eigenschaften(QScrollArea):
                 for j, text in enumerate(zeile):
                     feld = QLabel(text, wordWrap=j == 0)
                     feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    if i:
+                        feld.setToolTip(hinweis(zeile[0].split()[0]))
                     if j:
                         feld.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
                     gitter.addWidget(feld, i + 1, j)
@@ -480,7 +489,14 @@ class Eigenschaften(QScrollArea):
 
     def _schicht(self, projekt: Projekt, name: str):
         s = schichten(projekt.raum)[name]
-        self._form.addRow("Schicht", QLabel(name, wordWrap=True))
+        feld = QLineEdit(name)
+        feld.editingFinished.connect(
+            lambda: (
+                feld.text().strip() != name
+                and self._spaeter(self.umbenannt, "schicht", name, feld.text())
+            )
+        )
+        self._zeile("name", "Schicht", feld)
         self._form.addRow("Fläche", QLabel(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
         anzeige = Auswahl()
         for wort, deckkraft in SICHTBARKEIT.items():
@@ -497,6 +513,10 @@ class Eigenschaften(QScrollArea):
         knopf.clicked.connect(lambda: self._spaeter(self.material_gewuenscht, name))
         self.felder["material"] = knopf
         self._form.addRow(knopf)
+        self._knopf(
+            "umgruppieren", "Flächen umgruppieren …",
+            lambda: self._spaeter(self.umgruppieren_gewuenscht),
+        ).setToolTip("Einzelne Flächen in eine andere oder neue Schicht legen")  # fmt: skip
         if s.zugewiesen:
             alpha = np.broadcast_to(s.material.absorptionsgrad, 28)
             zeilen = [f"{f} Hz: {zahlentext(f'{alpha[nr]:.2f}')}" for f, nr in OKTAVEN.items()]

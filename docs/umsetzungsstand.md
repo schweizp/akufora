@@ -3,8 +3,8 @@
 Stand: 28.12.2026 · **Zum Testen: Version 0.1.0** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
-Von den 26 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in beiden Versionen 20 fertig, 3 teilweise
-fertig und 3 offen. Es fehlen vor allem der CLF-Import, das Anhören am Hörplatz und die Web-Plattform. Die angestrebte Genauigkeit ist noch
+Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
+fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3. Es fehlen vor allem der CLF-Import, das Anhören am Hörplatz und die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
 
 ## Welche Version gilt für mich?
@@ -13,7 +13,7 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal |
+| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports |
 | **0.1.0** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
@@ -28,7 +28,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | --- | --- | --- | --- | --- | --- |
 | F01 | Raummodell importieren | Muss | fertig | fertig | *Datei → Raummodell importieren*: OBJ, glTF, DXF, IFC, SKP. Rhino und Laserscans (Kann) fehlen |
 | F02 | Geometrie prüfen | Muss | fertig | fertig | Links steht, ob die Hülle geschlossen ist. Lücken im 3D-Programm schließen, Akufora repariert sie nicht |
-| F03 | Flächen zu Materialschichten gruppieren | Muss | teilweise | teilweise | Schichten kommen aus dem 3D-Modell. Einzelne Flächen lassen sich in Akufora nicht umgruppieren |
+| F03 | Flächen zu Materialschichten gruppieren | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Flächen umgruppieren*. In 0.1.0 gelten die Schichten des 3D-Modells |
 | F04 | Materialdatenbank in Terzen | Muss | fertig | fertig | Schicht anklicken, *Material zuweisen*. Eigene Materialien als CSV oder JSON |
 | F05 | Lautsprecherdatenbank, CLF und SOFA | Muss | teilweise | teilweise | SOFA und CSV gehen. **CLF fehlt**, weil die Formatbeschreibung noch nicht vorliegt |
 | F06 | Lautsprecher platzieren, Pegel, Delay, Polarität, EQ | Muss | fertig | fertig | *Einfügen → Lautsprecher*, dann ziehen oder *Eigenschaften* |
@@ -52,6 +52,8 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F24 | Fortschritt und Abbruch | Muss | fertig | fertig | rechts oben |
 | F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, Menü *Hilfe* |
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |
+| F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren |
+| F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt* |
 
 ## Ergebnisse und Darstellung
 
@@ -83,6 +85,9 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | --- | --- | --- | --- | --- |
 | Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Oberfläche nur deutsch, Report auch englisch |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
+| Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten |
+| Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
+| Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |
 | Temperatur und Luftfeuchte | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Temperatur und Feuchte*. 0.1.0 rechnet immer mit 20 °C und 50 % |
 | Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | im Fenster nur Rechtecksaal; Ränge, Dächer und Bühnen in Python |
 

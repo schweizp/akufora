@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dialoge: Material waehlen, Rechtecksaal, Angaben zu Importen und zum Report."""
 
-from PySide6.QtCore import Qt
+from pathlib import Path
+
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFileDialog,
@@ -20,11 +21,13 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.luft import Luft
 from akufora.materialien import Eintrag, enthaelt
+from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.felder import (
     Auswahl,
     Ganzzahlfeld,
@@ -34,8 +37,10 @@ from akufora.oberflaeche.felder import (
     setze_groesse,
 )
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.warten import warte_auf
 from akufora.texte import zahlentext
 
+LISTE_MAX = 30  # laengere Auswahllisten sind nicht mehr zu ueberblicken
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Hz -> Nummer der Terz
 EINHEITEN = {"Meter": 1.0, "Zentimeter": 0.01, "Millimeter": 0.001, "Zoll": 0.0254, "Fuß": 0.3048}
 
@@ -163,10 +168,10 @@ class Arrayangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
         super().__init__("Line-Array einfügen", eltern)
         form = QFormLayout(self)
-        self.typ = _typwahl(typen)
+        self.typ = Typwahl(typen)
         self.anzahl = Ganzzahlfeld(minimum=1, maximum=64, value=8)
         self.hoehe = zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m")
-        form.addRow("Element", self.typ)
+        form.addRow("Element", self.typ.mit_knopf())
         form.addRow("Anzahl", self.anzahl)
         form.addRow("Höhe eines Elements", self.hoehe)
         hinweis = "Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays."
@@ -178,7 +183,7 @@ class Subangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
         super().__init__("Sub-Array einfügen", eltern)
         form = QFormLayout(self)
-        self.typ, self.anordnung = _typwahl(typen), Auswahl()
+        self.typ, self.anordnung = Typwahl(typen), Auswahl()
         self.anordnung.addItem("Nebeneinander", "reihe")
         self.anordnung.addItem("Niere: zwei hintereinander", "niere")
         self.anzahl = Ganzzahlfeld(minimum=2, maximum=64, value=4)
@@ -186,18 +191,62 @@ class Subangaben(_Dialog):
         self.anordnung.currentIndexChanged.connect(
             lambda _: self.anzahl.setEnabled(self.anordnung.currentData() == "reihe")
         )
-        form.addRow("Sub", self.typ)
+        form.addRow("Sub", self.typ.mit_knopf())
         form.addRow("Anordnung", self.anordnung)
         form.addRow("Anzahl", self.anzahl)
         form.addRow("Abstand der Mitten", self.abstand)
         form.addRow(self.knoepfe)
 
 
-def _typwahl(typen: dict[str, object]) -> QComboBox:
-    wahl = Auswahl()
-    for text, typ in typen.items():
-        wahl.addItem(text, typ)
-    return wahl
+class Typwahl(Auswahl):
+    """Messdaten einer Box. Eine grosse Datenbank steht nicht in der Liste, sondern im Dialog."""
+
+    def __init__(self, typen: dict[str, object]):
+        super().__init__()
+        for text, typ in kurzliste(typen).items():
+            self.addItem(text, typ)
+
+    def frage(self):
+        """Laesst in der Datenbank waehlen und zeigt die Wahl hier an."""
+        if (kennung := frage_box(self)) is not None:
+            self.nimm(beschriftung(kennung), kennung)
+
+    def nimm(self, text: str, typ):
+        if self.findText(text) < 0:
+            self.addItem(text, typ)
+        self.setCurrentIndex(self.findText(text))
+
+    def mit_knopf(self) -> QWidget:
+        """Die Auswahl und daneben der Knopf zur Datenbank."""
+        rahmen, knopf = QWidget(), QPushButton("Datenbank …")
+        knopf.setToolTip("Unter allen importierten Lautsprechern suchen")
+        knopf.setAutoDefault(False)
+        knopf.clicked.connect(self.frage)
+        reihe = QHBoxLayout(rahmen)
+        reihe.setContentsMargins(0, 0, 0, 0)
+        reihe.addWidget(self, 1)
+        reihe.addWidget(knopf)
+        return rahmen
+
+
+def kurzliste(typen: dict[str, object]) -> dict[str, object]:
+    """Alles, solange es uebersichtlich ist, sonst ohne die Lautsprecher der Datenbank."""
+    if len(typen) <= LISTE_MAX:
+        return typen
+    return {t: w for t, w in typen.items() if not isinstance(w, str)}  # Kennungen sind Texte
+
+
+def beschriftung(kennung: str) -> str:
+    """Wie ein Lautsprecher der Datenbank in den Auswahllisten heisst."""
+    return next(t for t, k in bearbeiten.boxtypen().items() if k == kennung)
+
+
+def frage_box(eltern: QWidget, suchtext: str = "") -> str | None:
+    """Kennung eines Lautsprechers aus der Datenbank, None bei Abbruch."""
+    from akufora.oberflaeche.datenbankdialog import Boxwahl  # benutzt selbst dieses Modul
+
+    dialog = Boxwahl(eltern, suchtext)
+    return dialog.kennung if dialog.exec() else None
 
 
 class Reportangaben(_Dialog):
@@ -252,9 +301,11 @@ class Materialwahl(_Dialog):
         setze_groesse(self, 900, 560)
         self.suche = QLineEdit(placeholderText="Suchen, z. B. Vorhang")
         self.kategorie = Auswahl()
+        self.hersteller = Auswahl()
         self.liste = Tafel(0, 2 + len(OKTAVEN))
         self.suche.setAccessibleName("Material suchen")
         self.kategorie.setAccessibleName("Kategorie")
+        self.hersteller.setAccessibleName("Hersteller")
         self.liste.setAccessibleName("Materialien")
         koepfe = [f"{f} Hz" if f < 1000 else f"{f // 1000} kHz" for f in OKTAVEN]
         self.liste.setHorizontalHeaderLabels(["Material", "Kategorie", *koepfe])
@@ -270,6 +321,7 @@ class Materialwahl(_Dialog):
         oben, unten, alles = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
         oben.addWidget(self.suche, 2)
         oben.addWidget(self.kategorie, 1)
+        oben.addWidget(self.hersteller, 1)
         unten.addWidget(importieren)
         unten.addWidget(self.knoepfe, 1)
         alles.addLayout(oben)
@@ -279,6 +331,7 @@ class Materialwahl(_Dialog):
         self._lade()
         self.suche.textChanged.connect(self._filtere)
         self.kategorie.currentIndexChanged.connect(self._filtere)
+        self.hersteller.currentIndexChanged.connect(self._filtere)
         self.liste.itemSelectionChanged.connect(self._zeige_herkunft)
         self.liste.itemDoubleClicked.connect(lambda _: self.accept())
         importieren.clicked.connect(self._importiere)
@@ -293,12 +346,17 @@ class Materialwahl(_Dialog):
 
     def _lade(self):
         self._datenbank = {e.kennung: e for e in Benutzerdatenbank().alle_materialien().suche()}
-        self.kategorie.blockSignals(True)
-        self.kategorie.clear()
-        self.kategorie.addItem("Alle Kategorien", None)
-        for kategorie in sorted({e.kategorie for e in self._datenbank.values() if e.kategorie}):
-            self.kategorie.addItem(kategorie, kategorie)
-        self.kategorie.blockSignals(False)
+        for wahl, alle, feld in (
+            (self.kategorie, "Alle Kategorien", "kategorie"),
+            (self.hersteller, "Alle Hersteller", "hersteller"),
+        ):
+            werte = {getattr(e, feld).strip() for e in self._datenbank.values()} - {""}
+            with QSignalBlocker(wahl):
+                wahl.clear()
+                wahl.addItem(alle, None)
+                for wert in sorted(werte, key=str.casefold):
+                    wahl.addItem(wert, wert)
+        self.hersteller.setVisible(self.hersteller.count() > 1)
         self.liste.setRowCount(len(self._datenbank))
         for i, e in enumerate(sorted(self._datenbank.values(), key=lambda e: e.name.casefold())):
             alpha = e.material().absorptionsgrad
@@ -310,11 +368,13 @@ class Materialwahl(_Dialog):
 
     def _filtere(self):
         suchtext, kategorie = self.suche.text().strip(), self.kategorie.currentData()
+        hersteller = self.hersteller.currentData()
         self._treffer = 0
         for i in range(self.liste.rowCount()):
             e = self._datenbank[self.liste.item(i, 0).data(Qt.ItemDataRole.UserRole)]
             text = f"{e.name} {e.kategorie} {e.hersteller} {e.bemerkung} {e.kennung}"
-            passt = kategorie in (None, e.kategorie) and enthaelt(text, suchtext)
+            passt = kategorie in (None, e.kategorie.strip()) and enthaelt(text, suchtext)
+            passt = passt and hersteller in (None, e.hersteller.strip())
             self.liste.setRowHidden(i, not passt)
             self._treffer += passt
             if not passt and i == self.liste.currentRow():
@@ -340,6 +400,8 @@ class Materialwahl(_Dialog):
             text += f" zu „{suchtext}“"
         if self.kategorie.currentData() is not None:
             text += f" in der Kategorie „{self.kategorie.currentText()}“"
+        if self.hersteller.currentData() is not None:
+            text += f" von „{self.hersteller.currentText()}“"
         return (
             f"{text}. Einen kürzeren oder anderen Suchbegriff versuchen, „Alle Kategorien“ wählen "
             "oder eigene Materialien importieren."
@@ -352,7 +414,8 @@ class Materialwahl(_Dialog):
         if not pfad:
             return
         try:
-            Benutzerdatenbank().importiere_materialien(pfad)
+            text = f"Materialien werden eingelesen: {Path(pfad).name}"
+            warte_auf(self, text, Benutzerdatenbank().importiere_materialien, pfad)
         except Vorhanden as fehler:
             text = f"Nichts importiert: {fehler}. Jede Kennung darf es nur einmal geben."
             QMessageBox.warning(self, self.windowTitle(), text)
