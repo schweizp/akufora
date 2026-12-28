@@ -1,6 +1,6 @@
 # Pflichtenheft: Akufora – Raumakustik-Simulation für Veranstaltungssäle
 
-Stand: 26.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+Stand: 28.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
 
 **Inhalt**
 
@@ -17,6 +17,12 @@ Stand: 26.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2D
   - [Mappings im Detail](#mappings-im-detail)
   - [Bedienung der 3D-Ansicht](#bedienung-der-3d-ansicht)
   - [Report, Bild- und 3D-Export](#report-bild--und-3d-export)
+- [Bedienung und Zugänglichkeit](#bedienung-und-zugänglichkeit)
+  - [Einstieg und Hilfe](#einstieg-und-hilfe)
+  - [Eingaben und Import](#eingaben-und-import)
+  - [Rechnen und Meldungen](#rechnen-und-meldungen)
+  - [Speichern und Sicherung](#speichern-und-sicherung)
+  - [Zugänglichkeit](#zugänglichkeit)
 - [Nichtfunktionale Anforderungen](#nichtfunktionale-anforderungen)
 - [Technologie und Architektur](#technologie-und-architektur)
   - [Plattformen](#plattformen)
@@ -95,6 +101,12 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F18 | Binaurale Auralisation mit HRTF (SOFA) | Kann |
 | F19 | Optimierung von Ausrichtung und Delays per Algorithmus | Kann |
 | F20 | Web-Plattform: Projekte hochladen, austauschen und im Browser betrachten | Soll |
+| F21 | Automatische Sicherung ungespeicherter Änderungen, Wiederherstellung nach einem Absturz | Muss |
+| F22 | Rückgängig und Wiederholen für Änderungen an Raum, Materialien, Lautsprechern und Hörplätzen | Muss |
+| F23 | Prüfung vor dem Rechnen: fehlende Angaben nennen, vor Objekten außerhalb des Raums warnen | Muss |
+| F24 | Fortschrittsanzeige und Abbruch für lange Rechnungen | Muss |
+| F25 | Startseite mit Beispielsaal und zuletzt geöffneten Projekten, Menü Hilfe | Soll |
+| F26 | Bedienung nur mit der Tastatur, Unterstützung von Bildschirmlesern, dunklem Farbschema und großer Schrift | Soll |
 
 ## Berechnungsverfahren
 
@@ -268,6 +280,65 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **3D-Modell:** Export als glTF mit dem Mapping als Farbtextur; dieses Format nutzt auch die Web-Plattform.
 - **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen.
 
+## Bedienung und Zugänglichkeit
+
+Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-Plattform. Leitgedanke: Kein Bedienfehler darf unbemerkt zu einem falschen Ergebnis führen, und keine Arbeit darf unbemerkt verloren gehen. Die Prioritäten sind Vorschläge.
+
+### Einstieg und Hilfe
+
+| Vorgabe | Priorität |
+| --- | --- |
+| Ein leeres Projekt zeigt die ersten Schritte: Beispielsaal öffnen, Modell importieren, einfachen Saal anlegen, zuletzt geöffnete Projekte | Soll |
+| Ist „Rechnen“ gesperrt, steht daneben, was noch fehlt | Muss |
+| Neue Lautsprecher und Hörplätze liegen nebeneinander, nicht übereinander | Soll |
+| Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
+| Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
+
+### Eingaben und Import
+
+| Vorgabe | Priorität |
+| --- | --- |
+| Jede Pegelangabe nennt Bezug und Bewertung. Der Pegel eines Lautsprechers mit einfachem Muster wird als Summenpegel in dB(A) in 1 m eingegeben, nicht als Pegel je Terz | Muss |
+| Zahlenfelder nehmen Komma und Punkt als Dezimalzeichen an, unabhängig von der Systemsprache | Muss |
+| Das Mausrad ändert nur Felder, die der Nutzer vorher angeklickt hat | Muss |
+| Nennt eine Modelldatei keine Längeneinheit, fragt der Import danach. Nach jedem Import stehen die Maße des Saals da, damit eine falsche Einheit auffällt | Muss |
+| Beim erneuten Import eines Modells lassen sich die Materialien gleichnamiger Schichten übernehmen | Soll |
+| Die Materialliste ist durchsuchbar und sagt, wenn die Suche nichts findet | Soll |
+
+### Rechnen und Meldungen
+
+| Vorgabe | Priorität |
+| --- | --- |
+| Lautsprecher, Hörplätze und Flächen, die nicht ganz im Raum liegen, sind markiert; vor dem Rechnen fragt die Applikation nach | Muss |
+| Lange Rechnungen laufen im Hintergrund, lassen sich abbrechen und zeigen den laufenden Schritt, bei Strahlen und Wellen mit Prozentangabe | Muss |
+| Fehlermeldungen sagen in der Sprache des Nutzers, was los ist, welches Objekt betroffen ist und wie es weitergeht | Muss |
+| Bei veralteten Ergebnissen steht, wie sie sich erneuern lassen | Soll |
+
+### Speichern und Sicherung
+
+| Vorgabe | Priorität |
+| --- | --- |
+| Ungespeicherte Änderungen werden mindestens alle 2 Minuten und nach jeder fertigen Rechnung gesichert, ohne die Arbeit zu unterbrechen | Muss |
+| Nach einem Absturz bietet der nächste Start die Sicherung an. Die Projektdatei bleibt unverändert, bis der Nutzer selbst speichert | Muss |
+| Ist keine Sicherung möglich, bleibt eine Warnung sichtbar | Muss |
+| Wurde die Projektdatei inzwischen anderswo geändert, fragt das Speichern nach, statt sie zu überschreiben | Muss |
+| Das Speichern wird mit dem Speicherort bestätigt | Soll |
+| Vor endgültigem Löschen und vor dem Verwerfen ungespeicherter Änderungen fragt die Applikation nach | Muss |
+
+### Zugänglichkeit
+
+Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, soweit sie sich auf eine Desktop-Applikation übertragen lassen.
+
+| Vorgabe | Priorität |
+| --- | --- |
+| **Tastatur:** Jede Funktion ist ohne Maus erreichbar. Die Tab-Taste folgt der Leserichtung, bleibt nirgends hängen, und das aktive Feld ist sichtbar hervorgehoben. Ausrichten per Maus hat immer auch eine Zahleneingabe | Soll |
+| **Tastenkürzel:** Kurzbuchstaben sind je Menü eindeutig. Tasten ohne sichtbare Beschriftung oder Dokumentation lösen nichts aus | Soll |
+| **Kontrast:** Text mindestens 4,5:1, große Schrift und Bedienelemente mindestens 3:1, im hellen wie im dunklen Farbschema | Soll |
+| **Farbe:** Warnungen und Zustände sind nie nur an der Farbe erkennbar, sondern auch am Text oder Symbol. Für Karten gibt es Farbskalen für Farbsehschwäche (siehe Mappings im Detail) | Muss |
+| **Farbschema und Schriftgröße** folgen dem Betriebssystem, auch bei einem Wechsel im Betrieb. 3D-Ansicht und Diagramme bleiben hell, damit sie wie im Report aussehen | Soll |
+| **Große Schrift:** Bei 1,5-facher Schriftgröße ist nichts abgeschnitten und alles bedienbar | Soll |
+| **Bildschirmleser:** Jedes Eingabefeld und jede Schaltfläche hat einen aussagekräftigen Namen | Soll |
+
 ## Nichtfunktionale Anforderungen
 
 | Bereich | Anforderung (Vorschlag) |
@@ -278,7 +349,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 | Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
 | Reproduzierbarkeit | Gleicher Seed und gleiche Eingabe liefern gleiche Ergebnisse; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
-| Bedienung | Deutsch und Englisch; Einheiten metrisch |
+| Bedienung | Deutsch und Englisch; Einheiten metrisch; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
 | Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, regelmäßige Backups der Projektdateien und Datenbank |
 
@@ -459,6 +530,7 @@ Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validieru
 | SOFA | Spatially Oriented Format for Acoustics (AES69) |
 | SPDX | Software Package Data Exchange; SPDX-Kennungen bezeichnen Lizenzen in Quelldateien |
 | UTD | Uniform Theory of Diffraction, Verfahren zur Berechnung von Kantenbeugung |
+| WCAG | Web Content Accessibility Guidelines, Richtlinien des W3C für barrierefreie Bedienung |
 | XLD | dokumentiertes Textformat von AFMG für Lautsprecher-Konfigurationen |
 
 ## Quellen
@@ -480,4 +552,5 @@ Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validieru
 - [PFFDTD: FDTD-Simulation für Raumakustik (GitHub, MIT)](https://github.com/bsxfun/pffdtd)
 - [openCFS: Lizenz und FAQ](https://opencfs.org/)
 - [edg-acoustics: DG-Raumakustik (GitHub, GPL-3.0)](https://github.com/EDG-Acoustics/edg-acoustics)
+- [W3C: Web Content Accessibility Guidelines (WCAG) 2.2](https://www.w3.org/TR/WCAG22/)
 - [Willemsen et al.: CHORAS, Community Hub for Open-source Room Acoustics Software (2025)](https://dael.euracoustics.org/confs/fa2025/data/articles/000900.pdf)
