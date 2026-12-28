@@ -89,7 +89,7 @@ from akufora.oberflaeche.dialoge import (
 from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel
+from akufora.oberflaeche.felder import Auswahl, Tafel, px, warnfarbe
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.karte import (
     OHNE_BAND,
@@ -146,7 +146,6 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
-WARNFARBE = "#b3261e"
 AUFTEILUNG = 1  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
@@ -168,7 +167,7 @@ class Fenster(QMainWindow):
         self.sicherung.gesichert.connect(self._sicherung_gelingt)
         # Eigenes Feld: Andere Meldungen der Statuszeile sollen die Warnung nicht verdraengen
         self._sicherungswarnung = QLabel("Automatische Sicherung nicht möglich, selbst speichern!")
-        self._sicherungswarnung.setStyleSheet(f"color: {WARNFARBE}")
+        self._faerbe_sicherungswarnung()
         self._dateistand: int | None = None  # der Projektdatei beim letzten Lesen oder Schreiben
         self._sicherungstakt = QTimer(self, interval=sicherung.ABSTAND_MS)
         self._sicherungstakt.timeout.connect(self.sichere)
@@ -222,6 +221,8 @@ class Fenster(QMainWindow):
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        if ansicht is not None:  # mit Tabulator von links nach rechts
+            self.setTabOrder(self.eigenschaften, ansicht)
         self._teile_auf()
         self._grundaufteilung = self.saveState(AUFTEILUNG)
         # Erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
@@ -233,6 +234,16 @@ class Fenster(QMainWindow):
         self.setze_projekt(self.projekt)
 
     # Aufbau
+
+    def _faerbe_sicherungswarnung(self):
+        farbe = warnfarbe(self.palette()).name()
+        self._sicherungswarnung.setStyleSheet(f"color: {farbe}")
+
+    def changeEvent(self, ereignis):
+        super().changeEvent(ereignis)
+        if ereignis.type() == QEvent.Type.PaletteChange and hasattr(self, "tafel"):
+            self._faerbe_sicherungswarnung()  # das System wechselt zwischen hell und dunkel
+            self._fuelle_baum()
 
     def _teile_auf(self):
         docks = {d.windowTitle(): d for d in self.findChildren(QDockWidget)}
@@ -290,7 +301,7 @@ class Fenster(QMainWindow):
             ("&Hörplatz", None, self._neuer_platz),
             ("&Publikumsfläche …", None, self._neue_flaeche),
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
-            ("Schnittebene, &senkrecht", None, lambda: self._neuer_schnitt(False)),
+            ("Schnittebene, sen&krecht", None, lambda: self._neuer_schnitt(False)),
         )
         self._menue(
             "&Varianten",
@@ -375,9 +386,11 @@ class Fenster(QMainWindow):
     def _baue_projektbaum(self):
         self.baum = QTreeWidget()
         self.baum.setHeaderHidden(True)
+        self.baum.setAccessibleName("Projekt")
         self.baum.itemChanged.connect(self._schalte)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
         self.variante = Auswahl()
+        self.variante.setAccessibleName("Variante")
         self.variante.setToolTip("Angezeigter und bearbeiteter Stand des Projekts")
         self.variante.currentIndexChanged.connect(
             lambda nr: self.waehle_variante(self.staende()[nr])
@@ -391,7 +404,7 @@ class Fenster(QMainWindow):
 
     def _baue_eigenschaften(self):
         self.eigenschaften = Eigenschaften()
-        self.eigenschaften.setMinimumWidth(290)
+        self.eigenschaften.setMinimumWidth(max(290, px(self.eigenschaften, 250)))
         self.eigenschaften.geaendert.connect(self._setze_objekt)
         self.eigenschaften.umbenannt.connect(self._benenne_um)
         self.eigenschaften.streugrad.connect(self._setze_streugrad)
@@ -466,9 +479,11 @@ class Fenster(QMainWindow):
         rahmen = QScrollArea(widgetResizable=True, frameShape=QScrollArea.Shape.NoFrame)
         rahmen.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         rahmen.setMinimumWidth(inhalt.sizeHint().width())
+        rahmen.setAccessibleName("Karte")
         rahmen.setWidget(inhalt)
         self._dock("Karte", rahmen, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tafel = Tafel()
+        self.tafel.setAccessibleName("Kennwerte an den Hörplätzen")
         self.tafel.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tafel.verticalHeader().hide()
         self.tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -852,7 +867,7 @@ class Fenster(QMainWindow):
             eintrag = self._eintrag(zweig, name, "schicht")
             if not schicht.zugewiesen:
                 eintrag.setText(0, f"{name} (nicht zugewiesen)")
-                eintrag.setForeground(0, QColor(WARNFARBE))
+                eintrag.setForeground(0, warnfarbe(self.palette()))
             if self.sichtbarkeit.get(name) == 0:
                 eintrag.setText(0, f"{eintrag.text(0)} (ausgeblendet)")
         zweig = self._zweig("Lautsprecher")
@@ -871,7 +886,7 @@ class Fenster(QMainWindow):
         for art, name in self._ausserhalb(p):
             eintrag = self._suche_eintrag(art, name)
             eintrag.setText(0, f"{name} (außerhalb des Raums)")
-            eintrag.setForeground(0, QColor(WARNFARBE))
+            eintrag.setForeground(0, warnfarbe(self.palette()))
         zweig = self._zweig("Ergebnisse")
         for name in p.ergebnisse:
             eintrag = self._eintrag(zweig, name, "ergebnis")
@@ -879,6 +894,11 @@ class Fenster(QMainWindow):
                 eintrag.setText(0, f"{name} (veraltet)")
             if name == self._ergebnis and self.auswahl is None:
                 self.baum.setCurrentItem(eintrag)
+        for i in range(self.baum.topLevelItemCount()):
+            zweig = self.baum.topLevelItem(i)
+            for eintrag in (zweig.child(j) for j in range(zweig.childCount())):
+                hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
+                eintrag.setToolTip(0, "\n".join(filter(None, (eintrag.text(0), hinweis))))
         self.baum.expandAll()
         self.baum.blockSignals(False)
 

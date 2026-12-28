@@ -41,6 +41,10 @@ Nennt eine DXF-Datei keine Einheit, fragt der Import danach. Die Maße des Saals
 
 Zahlen gelten mit Komma und mit Punkt. Das Mausrad ändert ein Feld nur, wenn es angeklickt ist.
 
+**Ohne Maus:** Die Tabulatortaste geht durch das Fenster: Projekt, Eigenschaften, Saal, *Rechnen*, *Karte*, Hörplätze. In
+Tabellen wechseln die Pfeiltasten die Zelle, Tab geht weiter zum nächsten Feld. Schriftgröße und helles oder dunkles
+Farbschema übernimmt Akufora vom System; Saal und Diagramme behalten ihren hellen Grund.
+
 ## Speichern und automatische Sicherung
 
 *Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. *Datei → Zuletzt geöffnet* nennt die

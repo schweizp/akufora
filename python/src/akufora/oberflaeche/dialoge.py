@@ -18,14 +18,13 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
-    QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
 )
 
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.materialien import Eintrag, enthaelt
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Zahlenfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, Zahlenfeld, setze_groesse
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.texte import zahlentext
 
@@ -178,7 +177,7 @@ class Reportangaben(_Dialog):
         form.addRow("Ergebnisse", self.liste)
         form.addRow(self.flatterechos)
         form.addRow(self.knoepfe)
-        self.resize(480, 360)
+        setze_groesse(self, 480, 360)
 
     def ergebnisse(self) -> list[str]:
         eintraege = (self.liste.item(i) for i in range(self.liste.count()))
@@ -203,10 +202,13 @@ class Materialwahl(_Dialog):
 
     def __init__(self, schicht: str, eltern=None):
         super().__init__(f"Material für „{schicht}“", eltern)
-        self.resize(900, 560)
+        setze_groesse(self, 900, 560)
         self.suche = QLineEdit(placeholderText="Suchen, z. B. Vorhang")
         self.kategorie = Auswahl()
-        self.liste = QTableWidget(0, 2 + len(OKTAVEN))
+        self.liste = Tafel(0, 2 + len(OKTAVEN))
+        self.suche.setAccessibleName("Material suchen")
+        self.kategorie.setAccessibleName("Kategorie")
+        self.liste.setAccessibleName("Materialien")
         koepfe = [f"{f} Hz" if f < 1000 else f"{f // 1000} kHz" for f in OKTAVEN]
         self.liste.setHorizontalHeaderLabels(["Material", "Kategorie", *koepfe])
         self.liste.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)

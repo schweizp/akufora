@@ -66,6 +66,7 @@ def test_jeder_text_ist_uebersetzt():
 
 def test_zahlen_und_umschalten():
     assert (zahlentext("-1.5"), zahlentext("20,000")) == ("−1,5", "20.000")
+    assert zahlentext("Platz 0 (22.5; -1.5 m)") == "Platz 0 (22,5; −1,5 m)"
     with textsprache("en"):
         assert (zahlentext("-1.5"), zahlentext("20,000")) == ("−1.5", "20,000")
         assert uebersetze("Publikumsfläche {name}", name="A {b}") == "Audience area A {b}"

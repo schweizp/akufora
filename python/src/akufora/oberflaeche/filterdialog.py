@@ -27,7 +27,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzgang
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
-from akufora.oberflaeche.felder import Auswahl
+from akufora.oberflaeche.felder import Auswahl, Tafel, px, setze_groesse
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
 
@@ -54,7 +54,8 @@ class Kurve(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(460, 220)
+        self.setMinimumSize(px(self, 460), px(self, 220))
+        self.setAccessibleName("Frequenzgang der Filter")
         self.frequenz_hz = np.geomspace(20, 20000, 400)
         self.pegel_db = np.zeros(400)
 
@@ -67,7 +68,9 @@ class Kurve(QWidget):
         maler = QPainter(self)
         maler.setRenderHint(QPainter.RenderHint.Antialiasing)
         maler.fillRect(self.rect(), QColor("white"))
-        feld = QRectF(44, 10, self.width() - 56, self.height() - 36)
+        hoehe = max(18, self.fontMetrics().height())
+        links, rand = px(self, 44), px(self, 14)
+        feld = QRectF(links, 10, self.width() - links - rand, self.height() - hoehe - 18)
         # Vielfache des Schritts, damit immer eine Linie bei 0 dB liegt
         schritt = 6 if np.ptp(self.pegel_db) <= 24 else 12
         oben = schritt * np.ceil(max(self.pegel_db.max(), 0) / schritt + 0.2)
@@ -85,13 +88,13 @@ class Kurve(QWidget):
             maler.setPen(QColor(RASTER))
             maler.drawLine(QPointF(x(f), feld.top()), QPointF(x(f), feld.bottom()))
             maler.setPen(QColor(TEXT))
-            rahmen = QRectF(x(f) - 25, feld.bottom() + 4, 50, 18)
+            rahmen = QRectF(x(f) - links, feld.bottom() + 4, 2 * links, hoehe)
             maler.drawText(rahmen, Qt.AlignmentFlag.AlignCenter, text)
         for p in np.arange(unten, oben + 1, schritt):
             maler.setPen(QPen(QColor(TEXT if p == 0 else RASTER), 1))
             maler.drawLine(QPointF(feld.left(), y(p)), QPointF(feld.right(), y(p)))
             maler.setPen(QColor(TEXT))
-            rahmen = QRectF(0, y(p) - 9, 38, 18)
+            rahmen = QRectF(0, y(p) - hoehe / 2, links - 6, hoehe)
             art = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
             maler.drawText(rahmen, art, zahlentext(f"{p:+.0f}" if p else "0 dB"))
         maler.setClipRect(feld)
@@ -109,7 +112,8 @@ class Filterdialog(QDialog):
         self.filter = tuple(filter_)
         self.felder: dict[str, QWidget] = {}
         self.liste = QListWidget()
-        self.liste.setMinimumWidth(270)
+        self.liste.setMinimumWidth(px(self.liste, 270))
+        self.liste.setAccessibleName("Filter")
         self.liste.currentRowChanged.connect(self._zeige_felder)
         dazu = QPushButton("Hinzufügen", autoDefault=False)
         auswahl = QMenu(dazu)
@@ -136,7 +140,7 @@ class Filterdialog(QDialog):
         alles.addLayout(reihe)
         alles.addWidget(self.kurve, 1)
         alles.addWidget(knoepfe)
-        self.resize(620, 620)
+        setze_groesse(self, 620, 620)
         self._fuelle(0)
 
     def fuege_ein(self, f: Filter):
@@ -212,7 +216,8 @@ class Filterdialog(QDialog):
         form.addRow(QLabel(hinweis, wordWrap=True))
 
     def _terzen(self, f: TerzEQ) -> QTableWidget:
-        tafel = QTableWidget(len(f.pegel_db), 1)
+        tafel = Tafel(len(f.pegel_db), 1)
+        tafel.setAccessibleName("Verstärkung je Terz")
         tafel.setHorizontalHeaderLabels(["Verstärkung in dB"])
         tafel.setVerticalHeaderLabels([zahlentext(f"{b:g}") + " Hz" for b in TERZ_MITTENFREQUENZEN])
         tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)

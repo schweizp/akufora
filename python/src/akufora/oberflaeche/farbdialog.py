@@ -154,6 +154,15 @@ class Farbdialog(_Dialog):
         if band is None and (enden := grenzen(self.stufe.value())):
             self.ziel.setValue(sum(enden) / 2)
 
+        for feld_, name in (
+            (self.von, "Feste Grenzen von"), (self.bis, "Feste Grenzen bis"),
+            (self.linienwerte, "Isolinien bei"), (self.ziel_von, "Zielbereich mindestens"),
+            (self.ziel_bis, "Zielbereich höchstens"), (self.ziel, "Ziel des Toleranzbands"),
+            (self.unter, "Erlaubt darunter"), (self.ueber, "Erlaubt darüber"),
+            (self.farbe, "Farbe im Toleranzband"), (self.farbe_unter, "Farbe für zu niedrig"),
+            (self.farbe_ueber, "Farbe für zu hoch"),
+        ):  # fmt: skip
+            feld_.setAccessibleName(name)
         form, unten = QFormLayout(), QFormLayout(self.band)
         form.addRow("Farbskala", self.skala)
         form.addRow("", _reihe(self.neu, self.aendern, self.loeschen))

@@ -2,10 +2,10 @@
 """Eigenschaften des gewaehlten Objekts zum Ansehen und Aendern."""
 
 from dataclasses import replace
+from itertools import pairwise
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
     QFormLayout,
@@ -36,7 +36,7 @@ from akufora.oberflaeche.bearbeiten import (
     schichten,
 )
 from akufora.oberflaeche.dialoge import OKTAVEN, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.projekt import Projekt
@@ -46,6 +46,9 @@ from akufora.texte import zahlentext
 
 GRENZE_M = 1e5
 SICHTBARKEIT = {"sichtbar": 1.0, "durchsichtig": DURCHSICHTIG, "ausgeblendet": 0.0}
+TAFELN = {
+    "boxen": "Boxen der Gruppe", "elemente": "Elemente des Line-Arrays", "ecken": "Eckpunkte",
+}  # fmt: skip
 ALLE = -1  # statt der Nummer eines Elements
 
 
@@ -65,6 +68,7 @@ class Eigenschaften(QScrollArea):
     def __init__(self, eltern=None):
         super().__init__(eltern)
         self.setWidgetResizable(True)
+        self.setAccessibleName("Eigenschaften")
         self.felder: dict[str, QWidget] = {}
         self._offen: list[tuple] = []  # Wuensche, die noch auf das Ende des Ereignisses warten
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
@@ -98,6 +102,7 @@ class Eigenschaften(QScrollArea):
             text = "Links oder im 3D-Bild ein Objekt wählen, um es zu ändern."
             self._form.addRow(QLabel(text, wordWrap=True))
         self.setWidget(inhalt)
+        self._reihe_ein(inhalt)
         if gleich and vorher in self.felder:  # weiter mit Tabulator oder Pfeiltasten
             self.felder[vorher].setFocus()
         if gleich:
@@ -107,6 +112,16 @@ class Eigenschaften(QScrollArea):
                     self.felder[n].verticalScrollBar().setValue(stelle)
             inhalt.adjustSize()  # sonst kennt der Rollbalken seine Laenge noch nicht
             self.verticalScrollBar().setValue(blatt)
+
+    def _reihe_ein(self, inhalt: QWidget):
+        """Neue Felder stehen in der Tabulatorfolge sonst ganz am Ende des Fensters."""
+        felder, feld = [], inhalt.nextInFocusChain()
+        while inhalt.isAncestorOf(feld):
+            if feld.focusPolicy() & Qt.FocusPolicy.TabFocus and feld.focusProxy() is None:
+                felder.append(feld)
+            feld = feld.nextInFocusChain()
+        for vorher, feld in pairwise([self, *felder]):
+            QWidget.setTabOrder(vorher, feld)
 
     def _objekt(self, projekt: Projekt, art: str, name: str):
         self._art, self._name = art, name
@@ -364,11 +379,11 @@ class Eigenschaften(QScrollArea):
                 fest = text is None or isinstance(text, tuple)
                 feld = QTableWidgetItem((text or ("–",))[0] if fest else text)
                 if fest:
-                    feld.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
-                    feld.setForeground(QColor("#5a6370"))
+                    tafel.sperre(feld)
                 tafel.setItem(i, j, feld)
         tafel.resizeColumnsToContents()
-        tafel.setMinimumHeight(min(34 + 31 * len(zeilen), 300))
+        tafel.setMinimumHeight(px(tafel, min(34 + 31 * len(zeilen), 300)))
+        tafel.setAccessibleName(TAFELN[schluessel])
         tafel.cellChanged.connect(
             lambda i, j: self._aendere(
                 f"{schluessel} {i} {j}", lambda: setze(i, j, tafel.item(i, j).text())

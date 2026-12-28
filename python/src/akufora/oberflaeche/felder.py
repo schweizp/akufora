@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Eingabefelder, die sich nicht unbemerkt verstellen.
+"""Eingabefelder, die sich nicht unbemerkt verstellen, dazu Farben und Masse nach dem System.
 
 Das Mausrad aendert nur ein Feld, das schon angeklickt ist; sonst blaettert es den Bereich
 darunter. Zahlen gelten mit Komma und mit Punkt, gleich welche Sprache das System hat.
@@ -8,10 +8,44 @@ darunter. Zahlen gelten mit Komma und mit Punkt, gleich welche Sprache das Syste
 import re
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QKeySequence, QValidator
-from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QSpinBox, QTableWidget
+from PySide6.QtGui import QColor, QKeySequence, QPalette, QValidator
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
+)
 
 _ZAHL = re.compile(r"([+-]?)(\d*)(?:[.,](\d*))?")
+SCHRIFTHOEHE_PX = 16  # Zeilenhoehe, fuer die feste Masse im Code gedacht sind
+
+
+def warnfarbe(palette: QPalette) -> QColor:
+    """Rot, das auf hellem und auf dunklem Grund lesbar ist."""
+    return QColor("#ff8f86" if _ist_dunkel(palette) else "#b3261e")
+
+
+def nebenfarbe(palette: QPalette) -> QColor:
+    """Grau fuer Werte, die nur zu lesen sind."""
+    return QColor("#aeb6c0" if _ist_dunkel(palette) else "#5a6370")
+
+
+def _ist_dunkel(palette: QPalette) -> bool:
+    return palette.color(QPalette.ColorRole.Base).lightnessF() < 0.5
+
+
+def px(feld: QWidget, laenge: int) -> int:
+    """Laenge, die mit einer grossen Systemschrift mitwaechst."""
+    return max(laenge, round(laenge * feld.fontMetrics().height() / SCHRIFTHOEHE_PX))
+
+
+def setze_groesse(fenster: QWidget, breite: int, hoehe: int):
+    """Anfangsgroesse nach der Schrift; waechst hoechstens bis an den Rand des Bildschirms."""
+    platz = 0.9 * fenster.screen().availableSize()
+    fenster.resize(min(px(fenster, breite), max(breite, platz.width())),
+                   min(px(fenster, hoehe), max(hoehe, platz.height())))  # fmt: skip
 
 
 class _RuhigesRad:
@@ -70,7 +104,30 @@ class Zahlenfeld(_RuhigesRad, QDoubleSpinBox):
 
 
 class Tafel(QTableWidget):
-    """Behaelt die Taste Entf fuer sich, sonst loeschte sie das im Projekt gewaehlte Objekt."""
+    """Tabelle, die der Tastatur nicht im Weg steht.
+
+    Tab geht zum naechsten Feld des Fensters, die Pfeiltasten wechseln die Zelle. Entf bleibt in der
+    Tabelle, sonst loeschte die Taste das im Projekt gewaehlte Objekt.
+    """
+
+    def __init__(self, *werte):
+        super().__init__(*werte)
+        self.setTabKeyNavigation(False)
+        self._gesperrt: list[QTableWidgetItem] = []
+
+    def sperre(self, feld: QTableWidgetItem):
+        """Diese Zelle ist nur zu lesen."""
+        feld.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+        feld.setForeground(nebenfarbe(self.palette()))
+        self._gesperrt.append(feld)
+
+    def changeEvent(self, ereignis):
+        super().changeEvent(ereignis)
+        if ereignis.type() == QEvent.Type.PaletteChange:  # hell oder dunkel
+            self.blockSignals(True)  # keine Eingabe
+            for feld in self._gesperrt:
+                feld.setForeground(nebenfarbe(self.palette()))
+            self.blockSignals(False)
 
     def event(self, ereignis):
         if ereignis.type() == QEvent.Type.ShortcutOverride and ereignis.matches(

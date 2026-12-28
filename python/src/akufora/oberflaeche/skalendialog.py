@@ -112,6 +112,7 @@ class Skalendialog(_Dialog):
         knoepfe.addStretch(1)
         self._feld = QScrollArea(widgetResizable=True)
         self._feld.setMinimumHeight(300)
+        self._feld.setAccessibleName("Farben und Werte")
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
         spalte.addWidget(QLabel("Oben steht der höchste Wert, wie in der Legende."))
@@ -168,6 +169,7 @@ class Skalendialog(_Dialog):
         for nr, farbe in enumerate(self._farben):
             zeile = n - nr
             knopf = self.farbknoepfe[nr] = Farbknopf(farbe)
+            knopf.setAccessibleName(f"Farbe {nr + 1} von unten")
             knopf.geaendert.connect(lambda neue, nr=nr: self._faerbe(nr, neue))
             gitter.addWidget(knopf, zeile, 0)
             if art != BEREICH:
@@ -182,6 +184,7 @@ class Skalendialog(_Dialog):
                 start=4,
             ):
                 klein = QToolButton(text=zeichen, toolTip=tipp, enabled=geht)
+                klein.setAccessibleName(f"{tipp}, Farbe {nr + 1} von unten")
                 klein.clicked.connect(lambda _=False, tun=tun, nr=nr: tun(nr))
                 gitter.addWidget(klein, zeile, spalte)
         gitter.setColumnStretch(2, 1)
@@ -191,6 +194,7 @@ class Skalendialog(_Dialog):
 
     def _wertfeld(self, nr: int) -> QLineEdit:
         feld = self.wertfelder[nr] = QLineEdit(self._werte[nr])
+        feld.setAccessibleName(f"Wert {nr + 1} von unten")
 
         def merke(text):
             self._werte[nr] = text

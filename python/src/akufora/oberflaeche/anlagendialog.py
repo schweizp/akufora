@@ -22,7 +22,7 @@ from akufora.gruppe import LineArray
 from akufora.import_xld import XldLautsprecher
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, setze_groesse
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
@@ -53,7 +53,8 @@ class Anlagenangaben(_Dialog):
         self._typen: dict[str, object] = {}
         modelle = [e.modell for e in lies()]
         self.modelle = list(dict.fromkeys(modelle))
-        self.tafel = QTableWidget(len(self.modelle), len(KOEPFE))
+        self.tafel = Tafel(len(self.modelle), len(KOEPFE))
+        self.tafel.setAccessibleName("Lautsprecher der Datei")
         self.tafel.setHorizontalHeaderLabels(KOEPFE)
         self.tafel.verticalHeader().hide()
         self.tafel.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
@@ -74,6 +75,7 @@ class Anlagenangaben(_Dialog):
                 zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m"),
             )  # fmt: skip
             for spalte, feld in enumerate(felder, 2):
+                feld.setAccessibleName(f"{KOEPFE[spalte] or 'Messdaten importieren'}: {modell}")
                 self.tafel.setCellWidget(zeile, spalte, feld)
             self.typ.append(felder[0])
             self.pegel.append(pegel)
@@ -112,7 +114,7 @@ class Anlagenangaben(_Dialog):
         spalte.addLayout(form)
         spalte.addWidget(self.ersetzen)
         spalte.addWidget(self.knoepfe)
-        self.resize(960, 480)
+        setze_groesse(self, 960, 480)
         self._lade_typen()
         for typ, modell in zip(self.typ, self.modelle, strict=True):
             typ.setCurrentText(bearbeiten.passender_typ(modell, self._typen))

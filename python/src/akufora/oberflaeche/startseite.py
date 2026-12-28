@@ -6,6 +6,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
+from akufora.oberflaeche.felder import px
+
 SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "beispiel": ("Beispielsaal laden", "Fertiger Saal zum Ausprobieren"),
     "modell": ("Raummodell importieren …", "OBJ, glTF, DXF, IFC oder SKP aus dem 3D-Programm"),
@@ -35,8 +37,8 @@ class Startseite(QWidget):
         spalte.addWidget(titel, alignment=mitte)
         for name, (text, erklaerung) in SCHRITTE.items():
             knopf = QPushButton(text)
-            knopf.setFixedWidth(280)
-            knopf.setMinimumHeight(34)
+            knopf.setFixedWidth(px(self, BREITE_PX))
+            knopf.setMinimumHeight(px(self, 34))
             knopf.setAccessibleDescription(erklaerung)
             knopf.clicked.connect(lambda _=False, n=name: self.gewaehlt.emit(n))
             self.knoepfe[name] = knopf
@@ -60,13 +62,14 @@ class Startseite(QWidget):
             knopf.hide()
             knopf.deleteLater()  # vielleicht hat gerade dieser Knopf den Wechsel ausgeloest
         self._pfade, self.zuletzt = pfade, []
+        breite = px(self, BREITE_PX)
         for pfad in pfade:
             knopf = QPushButton(flat=True)
-            knopf.setFixedWidth(BREITE_PX)
+            knopf.setFixedWidth(breite)
             text = knopf.fontMetrics().elidedText(
                 f"{pfad.stem}  –  {pfad.parent.name or pfad.parent}",
                 Qt.TextElideMode.ElideRight,
-                BREITE_PX - 24,
+                breite - px(self, 24),
             )
             knopf.setText(text.replace("&", "&&"))
             knopf.setToolTip(str(pfad))  # der ganze Ort

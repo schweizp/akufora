@@ -32,7 +32,7 @@ from akufora.oberflaeche.ausgabe import (
     orte,
     zeichne,
 )
-from akufora.oberflaeche.felder import Auswahl
+from akufora.oberflaeche.felder import Auswahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Projekt
@@ -95,7 +95,7 @@ class Bilder(QDialog):
         self._kopieren = QPushButton("In die Zwischenablage", autoDefault=False)
         self._kopieren.clicked.connect(lambda: QApplication.clipboard().setPixmap(self.feld.bild))
         links = QWidget()
-        links.setFixedWidth(270)
+        links.setFixedWidth(px(links, 270))
         self._form = QFormLayout(links)
         for text, auswahl in (
             ("Ergebnis", self.ergebnis), ("Bild", self.art), ("Ort", self.ort),
@@ -111,7 +111,7 @@ class Bilder(QDialog):
         reihe = QHBoxLayout(self)
         reihe.addWidget(links)
         reihe.addWidget(self.feld, 1)
-        self.resize(1150, 600)
+        setze_groesse(self, 1150, 600)
 
     def zeige_projekt(
         self, projekt: Projekt, ergebnis: str | None = None, staende: Sequence[Projekt] = ()

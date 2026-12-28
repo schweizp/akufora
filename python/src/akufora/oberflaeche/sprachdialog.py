@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, px
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.projekt import Projekt
 from akufora.sprache import OKTAVEN_HZ, Sprachsituation, nr_kurve
@@ -39,6 +39,7 @@ class Sprachangaben(_Dialog):
         gitter = QGridLayout()
         for spalte, (f, feld) in enumerate(zip(OKTAVEN_HZ, self.oktaven, strict=True)):
             gitter.addWidget(QLabel(f"{f} Hz"), 0, spalte)
+            feld.setAccessibleName(f"Störpegel bei {f} Hz")
             gitter.addWidget(feld, 1, spalte)
         if jetzt.stoerpegel_db is not None:
             passend = [nr for nr in range(101) if nr_kurve(nr) == jetzt.stoerpegel_db]
@@ -58,6 +59,7 @@ class Sprachangaben(_Dialog):
             for platz in projekt.ergebnisse[name].punkte:
                 self.ort.addItem(f"am Hörplatz „{platz}“ von „{name}“", (name, platz))
         self.pegel = zahlenfeld(AM_PLATZ_DBA, -50, 200, 1, 1, "dB(A)")
+        self.pegel.setAccessibleName("Pegel der Sprache in dB(A)")
         self.hinweis = QLabel(wordWrap=True)
         self._ort = OHNE_PEGEL
         if jetzt.sprachpegel_1m_dba is not None:
@@ -79,7 +81,7 @@ class Sprachangaben(_Dialog):
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
         spalte.addWidget(self.knoepfe)
-        self.setMinimumWidth(620)
+        self.setMinimumWidth(px(self, 620))
         self.stoerung.currentIndexChanged.connect(self._waehle_stoerung)
         self.nr.valueChanged.connect(lambda nr: self._setze_oktaven(nr_kurve(nr)))
         for feld in (self.nr, *self.oktaven):

@@ -38,9 +38,9 @@ def uebersetze(text: str, **werte) -> str:
 
 
 def zahlentext(text: str) -> str:
-    """Zahl in Python-Schreibweise mit Dezimalzeichen der Sprache und echtem Minuszeichen."""
+    """Zahlen in Python-Schreibweise mit Dezimalzeichen der Sprache und echtem Minuszeichen."""
     if _aktuell.get() == "de":
-        text = text.replace(",", " ").replace(".", ",").replace(" ", ".")
+        text = text.translate({ord(","): ".", ord("."): ","})
     return text.replace("-", "\N{MINUS SIGN}")
 
 

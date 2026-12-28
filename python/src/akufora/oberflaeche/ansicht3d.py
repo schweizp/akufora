@@ -44,6 +44,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self._bild = None  # zuletzt gezeichnetes Bild, None: veraltet
         self.angezeigt = False  # ob Qt schon ein Bild gezeigt hat, nur mit `ueber_bild`
         super().__init__(eltern)
+        self.setAccessibleName("Saal in 3D")
         if ueber_bild:
             self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen, False)
             self.GetRenderWindow().SetOffScreenRendering(1)
