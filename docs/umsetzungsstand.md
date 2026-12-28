@@ -1,6 +1,6 @@
 # Akufora: Umsetzungsstand
 
-Stand: 28.12.2026 · **Zum Testen: Version 0.1.0** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 28.12.2026 · **Zum Testen: Version 0.1.1** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
@@ -13,8 +13,8 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
-| **0.1.0** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
+| **0.1.1** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
+| 0.1.0 | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
 - **teilweise:** Ein Teil fehlt oder geht nur mit Python-Skripten, nicht im Fenster.

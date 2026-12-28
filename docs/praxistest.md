@@ -4,8 +4,12 @@ Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr 
 Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.
 
-**Schon ein Paket vom 27.12.2026 getestet?** Dann reichen aus Teil 2 die Schritte 11 bis 16, die sind neu oder geändert. Vorher das
-neue Paket installieren. Projekte und importierte Daten bleiben erhalten.
+**Schon 0.1.0 getestet?** Dann reichen aus Teil 2 die Schritte 17 bis 21, die sind neu. Vorher 0.1.1 einfach darüber
+installieren. Projekte und importierte Daten bleiben erhalten. Was sich sonst geändert hat, steht im
+[Änderungsprotokoll](../CHANGELOG.md).
+
+**Auf dem Mac bitte auf 0.1.1 wechseln:** 0.1.0 kann dort beim Importieren eines Raummodells und bei *Diagramme und Bilder*
+abstürzen.
 
 **Noch nicht für Entscheidungen verwenden:** Akufora ist ein Prototyp. Plant damit keine Anlage, ohne die Ergebnisse
 anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
@@ -14,30 +18,31 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 
 | Rechner | Paket |
 | --- | --- |
-| Windows | `Akufora-0.1.0-Windows.msi` |
-| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.1.0-macOS-Apple-Silicon.dmg` |
-| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.1.0-macOS-Intel.dmg` |
-| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.1.0-Linux.deb` |
-| Anderes Linux | `Akufora-0.1.0-Linux.tar.gz` |
+| Windows | `Akufora-0.1.1-Windows.msi` |
+| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.1.1-macOS-Apple-Silicon.dmg` |
+| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.1.1-macOS-Intel.dmg` |
+| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.1.1-Linux.deb` |
+| Anderes Linux | `Akufora-0.1.1-Linux.tar.gz` |
 
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-**Neue und alte Pakete heißen gleich.** Am schnellsten erkennt ihr das neue an *Datei → Zuletzt geöffnet*: Diesen
-Eintrag gab es vorher nicht.
+Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) stehen auf GitHub. Welche Version läuft, zeigt
+*Hilfe → Über Akufora*.
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien. Für den Beispielsaal braucht ihr sie nicht, erst für
-Teil 3. Immer zuerst entpacken und dann wie beschrieben importieren, einmal je Rechner:
+**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, nicht über GitHub, sondern direkt. Für den Beispielsaal braucht
+ihr sie nicht, erst für Teil 3. **Entpacken ist nicht mehr nötig:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien
+importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
 
-| Datei | Inhalt | Import |
-| --- | --- | --- |
-| `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 | Schicht unter *Materialien* anklicken, *Material zuweisen → Eigene Materialien importieren*, dann `herstellermaterialien.json` wählen |
-| `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors und mehrerer PA-Lautsprecher, siehe `Zuerst lesen.txt` | Lautsprecher anklicken, unter *Eigenschaften* *Lautsprecherdaten importieren*, dann die gewünschte Datei wählen (`.h5` oder `.csv`) |
-| `Akufora-Lautsprechersammlung.zip` | PA-Lautsprecher nach Herstellern geordnet, entpackt rund 2,7 GB. `Boxenliste.csv` nennt Hersteller, Box und Datei | wie oben, nur die Boxen importieren, die ihr braucht |
+| Datei | Inhalt |
+| --- | --- |
+| `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 |
+| `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors und mehrerer PA-Lautsprecher |
+| `Akufora-Lautsprechersammlung.zip` | PA-Lautsprecher nach Herstellern geordnet, rund 1.500 Dateien. Der Import dauert einige Minuten und braucht rund 2 GB |
 
 - **Welche der beiden Lautsprecherdateien?** Die kleine reicht zum Ausprobieren. Die Sammlung lohnt sich, wenn ihr in
   Teil 3 mit euren eigenen Boxen rechnen wollt.
-- **Vor dem Rechnen** `Zuerst lesen.txt` ansehen: Der Pegel gilt für 2,83 V und nicht für den Maximalpegel, und die
+- **Vor dem Rechnen** `Zuerst lesen.txt` in der ZIP-Datei ansehen: Der Pegel gilt für 2,83 V und nicht für den Maximalpegel, und die
   Filter des Herstellers sind meist schon enthalten.
 
 Die Herstellermaterialien und die Daten der PA-Lautsprecher sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
@@ -91,6 +96,16 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 16. Wer ein **dunkles Farbschema** oder eine **vergrößerte Schrift** benutzt: Ist alles lesbar und nichts abgeschnitten?
     Achtet besonders auf den Haken bei *Bei Änderungen sofort neu rechnen*, er erscheint rechts nach dem Direktschall.
 
+**Neu in 0.1.1**
+
+17. Einen Lautsprecher links mit der **rechten Maustaste** anklicken, *Kopieren*, dann auf der Überschrift *Lautsprecher*
+    *Einfügen*. Der neue steht 1 m daneben. Danach *Bearbeiten → Rückgängig*.
+18. Links unter *Raum* die Zeile *Luft* doppelklicken und 30 °C eintragen. Vorhandene Ergebnisse gelten danach als „veraltet“,
+    F5 rechnet sie neu.
+19. *Einfügen → Schnittebene, waagrecht*. Sie ist im Saal zu sehen und lässt sich am Griff mit der Maus verschieben.
+20. *Orte: Alle Orte* mit *Verfahren: Direktschall* rechnen. Alles wird nacheinander gerechnet.
+21. Unter *Größe* und *Verfahren* die Erklärungen lesen. **Versteht sie auch jemand, der nicht jeden Tag mit Akustik zu tun hat?**
+
 ## 3. Ein Saal, den ihr kennt
 
 Am meisten bringt ein Saal, zu dem es Messwerte gibt, etwa eine Nachhallzeit oder Pegel vom letzten Einmessen. Sonst
@@ -100,8 +115,8 @@ zählt eure Erfahrung.
    verständlich? Sonst passt man die Erinnerung leicht ans Ergebnis an.
 2. **Raum:** 3D-Modell importieren oder *Datei → Rechtecksaal anlegen*. Links muss *Hülle geschlossen* stehen.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
-   raten musstet. Nach dem Import der Herstellermaterialien findet die Suche auch Hersteller und Produktnamen.
-4. **Lautsprecher:** Zuerst in der `Boxenliste.csv` der Lautsprechersammlung nach eurer Box suchen. Eigene Daten gehen
+   raten musstet. Nach dem Import der Herstellermaterialien (siehe Teil 1) findet die Suche auch Hersteller und Produktnamen.
+4. **Lautsprecher:** Nach dem Import unter *Eigenschaften* mit *Aus der Datenbank wählen* nach eurer Box suchen. Eigene Daten gehen
    als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL-Dateien kann Akufora nicht lesen, CLF noch nicht. Ohne
    Messdaten ein einfaches Muster nehmen und das in der Rückmeldung angeben.
    - **Line-Arrays:** *Einfügen → Line-Array* und die Daten des einzelnen Elements verwenden.
@@ -136,6 +151,10 @@ Tabulatortaste: Position erkennbar?       ja / nein, unklar bei:
 Farbschema hell / dunkel, Schriftgröße:
 Haken und Warnungen gut lesbar?           ja / nein, schlecht bei:
 Report brauchbar für Kunden?              ja / nein, es fehlt:
+Kopieren und Einfügen                     wie erwartet / nein, weil:
+Schnittebene mit der Maus verschieben     gut / umständlich / geht nicht
+Erklärungen verständlich?                 ja / nein, unklar bei:
+Import der ZIP-Dateien                    ging / Fehler, Dauer:
 
 EIGENER SAAL
 Saal, ungefähres Volumen:
