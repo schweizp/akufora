@@ -23,8 +23,16 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
+from akufora.luft import Luft
 from akufora.materialien import Eintrag, enthaelt
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, Zahlenfeld, setze_groesse
+from akufora.oberflaeche.felder import (
+    Auswahl,
+    Ganzzahlfeld,
+    Tafel,
+    Zahlenfeld,
+    px,
+    setze_groesse,
+)
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.texte import zahlentext
 
@@ -63,6 +71,45 @@ class Rechtecksaal(_Dialog):
 
     def masse_m(self) -> tuple[float, ...]:
         return tuple(feld.value() for feld in self.masse)
+
+
+class Luftangaben(_Dialog):
+    """Temperatur, Feuchte und Druck der Luft im Saal."""
+
+    def __init__(self, luft: Luft, eltern=None):
+        super().__init__("Temperatur und Feuchte", eltern)
+        self.temperatur = zahlenfeld(luft.temperatur_c, -30, 60, 1, 1, "°C")
+        self.feuchte = zahlenfeld(luft.feuchte_prozent, 0, 100, 0, 5, "%")
+        self.druck = zahlenfeld(luft.druck_kpa * 10, 500, 1100, 1, 10, "hPa")
+        self.druck.setToolTip("Auf Meereshöhe rund 1013 hPa, je 100 m Höhe rund 12 hPa weniger")
+        self.alle = QCheckBox("Gilt für alle Varianten")
+        hinweis = "Trockene Luft dämpft hohe Töne stärker, die Temperatur bestimmt die Laufzeiten. "
+        hinweis += "Vorhandene Ergebnisse sind nach einer Änderung veraltet."
+        self._luft, self._felder = luft, (self.temperatur, self.feuchte, self.druck)
+        self._vorher = [feld.value() for feld in self._felder]
+        self._form = form = QFormLayout(self)
+        form.addRow("Temperatur", self.temperatur)
+        form.addRow("Relative Feuchte", self.feuchte)
+        form.addRow("Luftdruck", self.druck)
+        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(self.alle)
+        form.setRowVisible(self.alle, False)
+        form.addRow(self.knoepfe)
+        self.setMinimumWidth(px(self, 420))
+
+    def biete_varianten_an(self, gleich: bool):
+        """Zeigt den Haken fuer alle Varianten; gleich: ob sie bisher uebereinstimmen."""
+        self._form.setRowVisible(self.alle, True)
+        self.alle.setChecked(gleich)
+
+    def luft(self) -> Luft:
+        """Unveraenderte Felder behalten ihren genauen Wert, sonst veralteten Ergebnisse."""
+        genau = (self._luft.temperatur_c, self._luft.feuchte_prozent, self._luft.druck_kpa)
+        teiler = (1, 1, 10)
+        return Luft(*(
+            alt if feld.value() == vorher else feld.value() / t
+            for alt, feld, vorher, t in zip(genau, self._felder, self._vorher, teiler, strict=True)
+        ))  # fmt: skip
 
 
 class Objangaben(_Dialog):

@@ -1,11 +1,14 @@
 # Akufora: Umsetzungsstand
 
-Stand: 28.12.2026, Fassung 0.1.0 · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 28.12.2026, Fassung 0.1.1 · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 26 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind 20 fertig, 3 teilweise fertig und 3 offen. Es
 fehlen vor allem der CLF-Import, das Anhören am Hörplatz und die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
+
+**Neu seit 0.1.0,** in den Testpaketen noch nicht enthalten: Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo,
+Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit und Reflexionswege.
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
 - **teilweise:** Ein Teil fehlt oder geht nur mit Python-Skripten, nicht im Fenster.
@@ -27,7 +30,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F08 | Direktschall-Karte | Muss | fertig | *Verfahren: Direktschall*, folgt beim Ziehen |
 | F09 | Impulsantworten und Energie-Zeit-Kurven | Muss | fertig | *Verfahren: Breitband-Impulsantwort* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Muss | fertig | *Verfahren: Nachhall und Kennwerte* |
-| F11 | Nachhallzeit nach Sabine und Eyring | Muss | fertig | Links unter dem Raum steht der Wert nach Sabine, der nach Eyring nur in Python |
+| F11 | Nachhallzeit nach Sabine und Eyring | Muss | fertig | Links unter dem Raum |
 | F12 | Projektdatei speichern und laden | Muss | fertig | *Datei* |
 | F13 | Line-Arrays und Gruppen | Soll | fertig | *Einfügen → Line-Array* oder *Sub-Array* |
 | F14 | Bassbereich bis 250 Hz als Wellenrechnung | Muss | fertig | *Verfahren: Bassbereich bis 250 Hz*. Zur Genauigkeit siehe unten |
@@ -51,14 +54,14 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Vorgabe | Priorität | Stand | Hinweis |
 | --- | --- | --- | --- |
 | Karten für Pegel, STI, C50, C80, D50, T20, T30, EDT | Muss | fertig | Größe unter *Karte* wählen |
-| Karte der Ankunftszeit, für den Delay-Abgleich | Muss | teilweise | nur in Python |
-| Einzelne Terz oder alle zusammen | Muss | teilweise | Bereiche aus mehreren Terzen nur in Python, Oktaven nur im Report |
+| Karte der Ankunftszeit, für den Delay-Abgleich | Muss | fertig | *Ausgabe → Diagramme und Bilder* |
+| Einzelne Terz oder alle zusammen | Muss | fertig | Mit *bis Terz* auch Bereiche. Oktaven nur im Report |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | *Farben, Linien und Ziel* unter der Karte |
-| Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | Stumm über das Häkchen links. Solo nur in Python |
+| Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | fertig | Stumm über das Häkchen links, Solo unter *Bearbeiten* |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | Menü *Ansicht* und *Eigenschaften* |
 | Schnittebenen, waagrecht und senkrecht | Muss | fertig | *Einfügen → Schnittebene* |
 | Diagramme je Hörplatz | Muss | fertig | *Ausgabe → Diagramme und Bilder* |
-| Reflexionswege | Soll | teilweise | Reflektogramm im Fenster, Wege im 3D-Bild nur in Python |
+| Reflexionswege | Soll | fertig | *Ausgabe → Diagramme und Bilder*, als Reflektogramm und als Wege im Saal |
 | Polardiagramm und Abstrahlballon | Soll | fertig | *Ausgabe → Diagramme und Bilder* |
 | Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist |
 | Seitenschallgrad LF und IACC | Kann | teilweise | LF als Karte, IACC fehlt |
@@ -73,8 +76,8 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Vorgabe | Priorität | Stand | Hinweis |
 | --- | --- | --- | --- |
 | Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | Oberfläche nur deutsch, Report auch englisch |
-| Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | nur in Python. **Im Fenster selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
-| Temperatur und Luftfeuchte | Muss | teilweise | Die Luftdämpfung wird gerechnet, andere Werte für die Luft gehen nur in Python |
+| Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | fertig | *Datei → Kopie zum Weitergeben* zählt die enthaltenen Daten auf |
+| Temperatur und Luftfeuchte | Muss | fertig | *Bearbeiten → Temperatur und Feuchte* |
 | Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | im Fenster nur Rechtecksaal; Ränge, Dächer und Bühnen in Python |
 
 ## Genauigkeit und Technik

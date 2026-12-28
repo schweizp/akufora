@@ -8,7 +8,7 @@ darunter. Zahlen gelten mit Komma und mit Punkt, gleich welche Sprache das Syste
 import re
 from itertools import pairwise
 
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QSignalBlocker, Qt
 from PySide6.QtGui import QColor, QKeySequence, QPalette, QValidator
 from PySide6.QtWidgets import (
     QComboBox,
@@ -18,6 +18,10 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QWidget,
 )
+
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.groessen import Frequenzwahl
+from akufora.texte import zahlentext
 
 _ZAHL = re.compile(r"([+-]?)(\d*)(?:[.,](\d*))?")
 SCHRIFTHOEHE_PX = 16  # Zeilenhoehe, fuer die feste Masse im Code gedacht sind
@@ -77,6 +81,47 @@ class _RuhigesRad:
 
 class Auswahl(_RuhigesRad, QComboBox):
     pass
+
+
+class Terzwahl(Auswahl):
+    """Eine Terz oder, zusammen mit `bis`, ein Bereich aus mehreren.
+
+    Signale zuerst hier verbinden lassen: `bis` richtet sich nach der untersten Terz.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.addItem("Alle", None)
+        for f in TERZ_MITTENFREQUENZEN:
+            self.addItem(zahlentext(f"{f:g}") + " Hz", f)
+        self.bis = Auswahl()
+        self.bis.setToolTip("Fasst alle Terzen von der oberen bis zu dieser Auswahl zusammen")
+        self.currentIndexChanged.connect(self._fuelle_bis)
+        self._fuelle_bis()
+
+    def _fuelle_bis(self, *_):
+        """Nur hoehere Terzen; die gewaehlte bleibt, wenn sie noch passt."""
+        von, vorher = self.currentData(), self.bis.currentData()
+        with QSignalBlocker(self.bis):
+            self.bis.clear()
+            self.bis.addItem("nur diese Terz" if von is not None else "–", None)
+            for f in TERZ_MITTENFREQUENZEN if von is not None else ():
+                if f > von:
+                    self.bis.addItem(zahlentext(f"{f:g}") + " Hz", f)
+            self.bis.setCurrentIndex(max(self.bis.findData(vorher), 0) if vorher else 0)
+        self._schalte_bis()
+
+    def setEnabled(self, an: bool):
+        super().setEnabled(an)
+        self._schalte_bis()
+
+    def _schalte_bis(self):
+        self.bis.setEnabled(self.isEnabled() and self.bis.count() > 1)
+
+    def band_hz(self) -> Frequenzwahl | None:
+        """Eine Terz, unterste und oberste Terz oder None fuer alle."""
+        von, bis = self.currentData(), self.bis.currentData()
+        return von if von is None or bis is None else (von, bis)
 
 
 class Ganzzahlfeld(_RuhigesRad, QSpinBox):

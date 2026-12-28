@@ -49,7 +49,6 @@ from PySide6.QtWidgets import (
 )
 
 from akufora import kern
-from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
@@ -64,6 +63,7 @@ from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
 from akufora.kalibrierung import mit_materialien
 from akufora.lautsprecher import Lautsprecher
+from akufora.luft import Luft
 from akufora.oberflaeche import (
     ausgabe,
     ausrichtung,
@@ -80,6 +80,7 @@ from akufora.oberflaeche.dialoge import (
     Arrayangaben,
     Boxangaben,
     Dxfangaben,
+    Luftangaben,
     Materialwahl,
     Objangaben,
     Rechtecksaal,
@@ -89,7 +90,7 @@ from akufora.oberflaeche.dialoge import (
 from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel, px, warnfarbe
+from akufora.oberflaeche.felder import Auswahl, Tafel, Terzwahl, px, warnfarbe
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.karte import (
     OHNE_BAND,
@@ -274,6 +275,7 @@ class Fenster(QMainWindow):
             ("&Beispielsaal laden", None, self._lade_beispiel),
             ("&Speichern", taste.Save, self._speichere),
             ("Speichern &unter …", taste.SaveAs, self._speichere_unter),
+            ("Kopie zum &Weitergeben …", None, self._gib_weiter),
             None,
             ("Raummodell &importieren …", None, self._importiere_modell),
             ("&Rechtecksaal anlegen …", None, self._lege_saal_an),
@@ -281,14 +283,18 @@ class Fenster(QMainWindow):
             None,
             ("B&eenden", taste.Quit, self.close),
         )
-        self.zurueck, self.vor, *_ = self._menue(
+        self.zurueck, self.vor, _, _, self.solo, self.alle_an, *_ = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
             ("&Wiederholen", taste.Redo, self._vor),
             ("&Verdoppeln", "Ctrl+D", self._verdoppele),
             ("&Löschen", taste.Delete, self._loesche),
             None,
+            ("&Nur diesen Lautsprecher einschalten (Solo)", None, self._schalte_solo),
+            ("&Alle Lautsprecher einschalten", None, self._schalte_alle_an),
+            None,
             ("&Sprache und Störgeräusch …", None, self._stelle_sprache_ein),
+            ("&Temperatur und Feuchte …", None, self._stelle_luft_ein),
         )
         self._menue(
             "&Einfügen",
@@ -392,6 +398,8 @@ class Fenster(QMainWindow):
         self.baum.setHeaderHidden(True)
         self.baum.setAccessibleName("Projekt")
         self.baum.itemChanged.connect(self._schalte)
+        self.baum.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+        self.baum.addActions([self.solo, self.alle_an])
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
         self.variante = Auswahl()
         self.variante.setAccessibleName("Variante")
@@ -451,11 +459,8 @@ class Fenster(QMainWindow):
         self._zeige_erklaerung()
 
     def _baue_ergebnis(self):
-        self.groesse, self.band = Auswahl(), Auswahl()
-        self.band.addItem("Alle", None)
-        for f in TERZ_MITTENFREQUENZEN:
-            self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
-        for auswahl in (self.groesse, self.band):
+        self.groesse, self.band = Auswahl(), Terzwahl()
+        for auswahl in (self.groesse, self.band, self.band.bis):
             auswahl.currentIndexChanged.connect(self._zeichne_karte)
         self.vergleich = Auswahl()
         self.vergleich.currentIndexChanged.connect(self._vergleiche)
@@ -466,6 +471,7 @@ class Fenster(QMainWindow):
         form = QFormLayout(inhalt)
         form.addRow("Größe", self.groesse)
         form.addRow("Terz", self.band)
+        form.addRow("bis Terz", self.band.bis)
         form.addRow("Differenz zu", self.vergleich)
         self._kartenform = form
         self.farben = QPushButton("Farben, Linien und Ziel …")
@@ -542,8 +548,41 @@ class Fenster(QMainWindow):
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._zeige_titel()
         self._fuelle_varianten()
-        self.statusBar().showMessage(f"Gespeichert: {pfad}", 10_000)
+        hinweis = ". Enthält importierte Daten" if self.grund.importierte_daten() else ""
+        self.statusBar().showMessage(f"Gespeichert: {pfad}{hinweis}", 10_000)
         return True
+
+    def _gib_weiter(self):
+        """Schreibt eine Kopie; vorher steht da, welche importierten Daten sie enthaelt."""
+        self.eigenschaften.uebernimm_eingabe()
+        if (daten := self.grund.importierte_daten()) and not self._darf_weitergeben(daten):
+            return
+        pfad = self._frage_ziel(
+            "Kopie zum Weitergeben speichern", f"{self.grund.name} - Kopie", ".akufora", DATEIEN
+        )
+        if pfad is not None and pfad == self.pfad:
+            self.speichere(pfad)  # keine Kopie, sondern die offene Datei
+        else:
+            self._schreibe(pfad, self.grund.speichere, pfad)
+
+    def _darf_weitergeben(self, daten: list[str]) -> bool:
+        text = (
+            "Die Projektdatei enthält diese importierten Daten vollständig:\n\n"
+            f"{_kurz(daten)}\n\n"
+            "Wer die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben "
+            "darfst. Auch ein Report nennt die Absorptionsgrade der Materialien, aber keine "
+            "Messdaten der Lautsprecher."
+        )
+        frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
+        if len(daten) > 8:
+            frage.setDetailedText("\n".join(daten))
+        rolle = QMessageBox.ButtonRole
+        weiter = frage.addButton("Kopie speichern …", rolle.AcceptRole)
+        ab = frage.addButton("Abbrechen", rolle.RejectRole)
+        frage.setDefaultButton(ab)
+        frage.setEscapeButton(ab)
+        frage.exec()
+        return frage.clickedButton() is weiter
 
     def _fremd_geaendert(self, pfad: str | Path) -> bool:
         """Ob jemand anders die offene Projektdatei seit dem Lesen oder Speichern geaendert hat."""
@@ -767,6 +806,8 @@ class Fenster(QMainWindow):
         self._frische_bilder_auf()
 
     def _zeige_auswahl(self):
+        self.solo.setEnabled(bool(self.auswahl) and self.auswahl[0] in {"quelle", "gruppe"})
+        self.alle_an.setEnabled(bool(self.projekt.stumm))
         self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
         if self._ansicht is not None:
             szene = self._ansicht.szene
@@ -864,6 +905,10 @@ class Fenster(QMainWindow):
                 texte.append(f"{zahlentext(f'{p.raum.volumen_m3:,.0f}')} m³")
                 if (t := bearbeiten.sabine_s(p.raum)) is not None:
                     texte.append(f"Nachhall nach Sabine: {zahlentext(f'{t:.1f}')} s")
+                if (t := bearbeiten.eyring_s(p.raum)) is not None:
+                    texte.append(f"Nachhall nach Eyring: {zahlentext(f'{t:.1f}')} s")
+            grad, feuchte = p.luft.temperatur_c, p.luft.feuchte_prozent
+            texte.append(f"Luft: {zahlentext(f'{grad:.1f}')} °C, {feuchte:.0f} % Feuchte")
             for text in texte:
                 QTreeWidgetItem(zweig, [text]).setToolTip(0, "\n".join(fehler))
         zweig = self._zweig("Materialien")
@@ -934,6 +979,15 @@ class Fenster(QMainWindow):
         self.geaendert = True
         # Erst nach dem Ereignis: Der Baum entsteht neu, auch der Eintrag, der es ausgeloest hat
         QTimer.singleShot(0, self._zeige_projekt)
+
+    def _schalte_solo(self):
+        if self.auswahl and self.auswahl[0] in {"quelle", "gruppe"}:
+            with self._aenderung():
+                self.projekt.solo(self.auswahl[1])
+
+    def _schalte_alle_an(self):
+        with self._aenderung():
+            self.projekt.schalte_stumm()
 
     def _waehle_im_baum(self):
         for eintrag in self.baum.selectedItems():
@@ -1700,6 +1754,10 @@ class Fenster(QMainWindow):
                     )
                 self.tafel.setItem(i, j, feld)
 
+    def _band_hz(self):
+        """Terz oder Bereich der Karte; None fuer alle und fuer Groessen ohne Terzwahl."""
+        return None if self.groesse.currentData() in OHNE_BAND else self.band.band_hz()
+
     def _zeichne_karte(self):
         while (teil := self._legende.takeAt(0)) is not None:
             teil.widget().hide()
@@ -1709,7 +1767,7 @@ class Fenster(QMainWindow):
         direkt = self._direktschall(self._ergebnis) is not None
         self._kartenform.setRowVisible(self.live, direkt)
         auf_flaeche = e is not None and bool(e.flaeche or e.schnitt)
-        groesse = self.groesse.currentData()
+        groesse, band_hz = self.groesse.currentData(), self._band_hz()
         self.groesse.setEnabled(auf_flaeche)
         self.band.setEnabled(auf_flaeche and groesse not in OHNE_BAND)
         self.farben.setEnabled(auf_flaeche)
@@ -1719,7 +1777,6 @@ class Fenster(QMainWindow):
         )
         bild, text = None, "Rechne eine Publikumsfläche oder Schnittebene, um eine Karte zu sehen."
         if auf_flaeche:
-            band_hz = None if groesse in OHNE_BAND else self.band.currentData()
             try:
                 namen = zugehoerige(projekt, self._ergebnis)
                 flaechen = [projekt.ergebnisse[n].flaeche for n in namen[1:]]
@@ -1765,8 +1822,7 @@ class Fenster(QMainWindow):
         QToolTip.showText(bildschirmort, text, self._ansicht)
 
     def _stelle_farben_ein(self):
-        groesse = self.groesse.currentData()
-        band_hz = None if groesse in OHNE_BAND else self.band.currentData()
+        groesse, band_hz = self.groesse.currentData(), self._band_hz()
 
         def grenzen(stufe: float):
             return gemeinsame_grenzen(self.staende(), self._ergebnis, groesse, band_hz, stufe)
@@ -1845,6 +1901,26 @@ class Fenster(QMainWindow):
         self._frische_kennwerte_auf()
         self._frische_bilder_auf()
 
+    def _stelle_luft_ein(self):
+        dialog = Luftangaben(self.projekt.luft, self)
+        if len(self.staende()) > 1:
+            dialog.biete_varianten_an(all(p.luft == self.projekt.luft for p in self.staende()))
+        if dialog.exec():
+            self.setze_luft(dialog.luft(), dialog.alle.isChecked())
+
+    def setze_luft(self, luft: Luft, alle_varianten: bool = False):
+        """Jede Variante nimmt die Aenderung fuer sich zurueck."""
+        andere = [p for p in self.staende() if p is not self.projekt and p.luft != luft]
+        for p in andere if alle_varianten else ():
+            self._verlaeufe.setdefault(id(p), bearbeiten.Verlauf()).merke(p)
+            p.luft = luft
+            self.geaendert = True
+        if self.projekt.luft == luft:
+            self._zeige_projekt()
+            return
+        with self._aenderung():
+            self.projekt.luft = luft
+
     def _zeige_bilder(self):
         if self.bilder is None:
             self.bilder = Bilder(self)
@@ -1914,8 +1990,7 @@ class Fenster(QMainWindow):
             return
         angaben, e = {}, self.projekt.ergebnisse.get(self._ergebnis)
         if e is not None and (e.flaeche or e.schnitt) and self.projekt.ist_aktuell(self._ergebnis):
-            groesse = self.groesse.currentData()
-            band_hz = None if groesse in OHNE_BAND else self.band.currentData()
+            groesse, band_hz = self.groesse.currentData(), self._band_hz()
             namen = zugehoerige(self.projekt, self._ergebnis)
             angaben = {"ergebnisse": namen, "groesse": groesse, "band_hz": band_hz}
         pfad = self._frage_ziel(

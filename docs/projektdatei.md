@@ -46,6 +46,7 @@ siehe [Publikumsflächen und Karten](publikum.md), oder in der [Desktop-Oberflä
 
 `projekt.exportiere(pfad)` schreibt dieselbe Datei wie `speichere` und warnt, wenn Daten von
 Herstellern oder andere importierte Daten enthalten sind. `projekt.importierte_daten()` listet sie auf.
+Im Fenster geht dasselbe mit *Datei → Kopie zum Weitergeben*.
 Ob sie weitergegeben werden dürfen, muss vorher geklärt sein. Projektdateien gehören nicht ins
 Repository (`.gitignore`).
 

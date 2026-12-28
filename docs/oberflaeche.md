@@ -64,6 +64,12 @@ Verloren gehen kann also, was seit der letzten Sicherung dazukam. Speichern, Ver
 Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `sicherung`, unter Windows
 `%LOCALAPPDATA%\akufora\sicherung`, und lässt sich notfalls wie jede Projektdatei öffnen.
 
+### Projekt weitergeben
+
+Eine Projektdatei enthält die Messdaten der verwendeten Lautsprecher und importierte Materialien vollständig. *Datei →
+Kopie zum Weitergeben* zählt sie vorher auf, mit Hersteller und bei Lautsprechern auch mit Lizenz, und speichert dann eine Kopie. Ob du sie
+weitergeben darfst, musst du selbst klären. Beim normalen Speichern steht in der Statuszeile *Enthält importierte Daten*.
+
 ## Lautsprecher ausrichten
 
 1. Lautsprecher oder Array anklicken. Seine Achse erscheint bis zur ersten Raumfläche, am Ende steht der Zielpunkt
@@ -101,6 +107,19 @@ Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `s
 Gemessen auf einem Rechner mit 20 logischen Kernen: 17 ms je Mausschritt im Beispielsaal. Mit zwei Arrays aus je 12
 Elementen mit Messdaten und EQ auf 12.288 Plätzen (Raster 0,25 m) rund 0,1 s je Schritt als Vorschau, das volle
 Raster steht 2 s nach dem Loslassen.
+
+**Einen Lautsprecher allein hören:** links auswählen, dann *Bearbeiten → Nur diesen Lautsprecher einschalten (Solo)* oder
+dasselbe mit der rechten Maustaste. *Alle Lautsprecher einschalten* hebt es auf, auch einzeln gesetzte Häkchen.
+
+**Delays abgleichen:** *Ausgabe → Diagramme und Bilder*, Bild *Ankunftszeit (Delays)*. Mit einem Lautsprecher und einem
+unter *Verglichen mit* zeigt die Karte, um wie viel der Direktschall des ersten später kommt; negativ heißt früher. An der
+Linie bei 0 ms treffen beide gleichzeitig ein.
+
+## Temperatur und Feuchte
+
+*Bearbeiten → Temperatur und Feuchte* stellt die Luft im Saal ein, vorgegeben sind 20 °C, 50 % und 1013 hPa. Davon hängen die
+Dämpfung hoher Töne und die Laufzeiten ab. Der angezeigte Direktschall rechnet danach neu, andere Ergebnisse sind veraltet.
+Die Nachhallzeiten nach Sabine und Eyring links unter *Raum* berücksichtigen die Luft nicht, sie dienen nur zum Vergleich.
 
 ## Mehrere Publikumsflächen
 
@@ -302,13 +321,13 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 | Eintrag | Inhalt |
 | --- | --- |
-| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Varianten nebeneinander, Differenzkarte, Reflektogramm, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
 | Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
 | 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
 
-Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm und Abstrahlung brauchen keines.
+Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswege, Ankunftszeit und Abstrahlung brauchen keines.
 
 ## Hilfe
 
@@ -323,7 +342,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
-| Karte (rechts unten) | Größe und Terz der Karte, mit Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
+| Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.

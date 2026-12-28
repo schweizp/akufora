@@ -5,6 +5,7 @@ import warnings
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from akufora.groessen import Frequenzwahl
 from akufora.impulsantwort import Impulsantwort
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich, zugehoerige
 from akufora.projekt import Projekt
@@ -16,7 +17,9 @@ KURVEN_MAX = 8  # so viele Plaetze zeigt ein Diagramm gemeinsam
 class Bildart(NamedTuple):
     """ort: "platz" eines Ergebnisses, "hoerplatz" des Projekts, "quelle", "variante" oder leer.
 
+    Dazu "flaeche", eine Publikumsflaeche oder Schnittebene des Projekts.
     einzeln: nur ein Platz je Bild. band: ob sich eine Terz waehlen laesst; ohne: was dann gilt.
+    box: ob sich ein einzelner Lautsprecher waehlen laesst; bezug: auch einer zum Vergleichen.
     """
 
     name: str
@@ -24,6 +27,8 @@ class Bildart(NamedTuple):
     einzeln: bool = False
     band: bool = False
     ohne: str = "Alle"
+    box: bool = False
+    bezug: bool = False
 
 
 BILDARTEN = {
@@ -36,11 +41,13 @@ BILDARTEN = {
     "vergleich": Bildart("Varianten nebeneinander", band=True),
     "differenz": Bildart("Differenz zu einer Variante", "variante", band=True),
     "reflektogramm": Bildart("Reflektogramm", "hoerplatz", True, band=True, ohne="A-bewertet"),
+    "wege": Bildart("Reflexionswege im Saal", "hoerplatz", True, True, "A-bewertet", box=True),
+    "ankunftszeit": Bildart("Ankunftszeit (Delays)", "flaeche", box=True, bezug=True),
     "polar": Bildart("Polardiagramm", "quelle"),
     "ballon": Bildart("Abstrahlballon", "quelle"),
 }
 KARTEN = {"karte", "ansicht", "vergleich", "differenz"}  # mit waehlbarer Groesse
-OHNE_ERGEBNIS = {"reflektogramm", "polar", "ballon"}
+OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "ballon"}
 
 
 def aktuelle(projekt: Projekt) -> list[str]:
@@ -81,6 +88,9 @@ def bildarten(projekt: Projekt, ergebnis: str | None, staende: Sequence[Projekt]
                 arten.append("differenz")
     if projekt.punkte_m and projekt.aktive_quellen():
         arten.append("reflektogramm")
+        arten += ["wege"] if projekt.raum else []
+    if (projekt.publikum or projekt.schnitte) and projekt.aktive_quellen():
+        arten.append("ankunftszeit")
     if projekt.alle_quellen():
         arten += ["polar", "ballon"]
     return arten
@@ -100,6 +110,9 @@ def orte(
         return {name: name for name in [*projekt.quellen, *projekt.gruppen]}
     if was.ort == "hoerplatz":
         return {name: name for name in projekt.punkte_m}
+    if was.ort == "flaeche":
+        flaechen = {name: f"flaeche:{name}" for name in projekt.publikum}
+        return flaechen | {f"Schnittebene {name}": f"schnitt:{name}" for name in projekt.schnitte}
     if was.ort != "platz":
         return {}
     e = projekt.ergebnisse[ergebnis]
@@ -116,12 +129,21 @@ def orte(
     return plaetze
 
 
+def boxen(projekt: Projekt) -> list[str]:
+    """Eingeschaltete Lautsprecher und Gruppen, deren Elemente alle eingeschaltet sind."""
+    an = set(projekt.aktive_quellen())
+    gruppen = [name for name in projekt.gruppen if an.issuperset(projekt._elemente(name))]
+    return [*(name for name in projekt.quellen if name in an), *gruppen]
+
+
 def zeichne(
     projekt: Projekt, art: str, ziel, ergebnis: str | None = None, ort=None,
-    groesse: str = "pegel", band_hz: float | None = None, staende: Sequence[Projekt] = (),
+    groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
+    box: str | None = None, bezug: str | None = None,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
+    box: nur dieser Lautsprecher, bezug: die Ankunftszeit gegenueber diesem.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -146,6 +168,12 @@ def zeichne(
             projekt.zeichne_differenz(ergebnis, gegen, ziel, groesse, band_hz=band_hz)
         elif art == "reflektogramm":
             projekt.zeichne_reflektogramm(ort, ziel, band_hz=band_hz)
+        elif art == "wege":
+            wege = projekt.reflexionswege(ort, quellen=box, band_hz=band_hz)
+            projekt.zeichne_ansicht(ziel, plaetze=[ort], wege=wege)
+        elif art == "ankunftszeit":
+            wo, _, name = ort.partition(":")
+            projekt.zeichne_ankunftszeit(ziel, **{wo: name}, quellen=box, bezug=bezug)
         elif art == "polar":
             projekt.zeichne_polar(ort, ziel)
         elif art == "ballon":

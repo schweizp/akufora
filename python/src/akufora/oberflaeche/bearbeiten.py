@@ -23,7 +23,7 @@ from akufora.luft import Luft
 from akufora.materialien import Eintrag
 from akufora.projekt import Projekt
 from akufora.publikum import MAX_NEIGUNG_GRAD, Publikumsflaeche
-from akufora.statistik import nachhallzeit_sabine
+from akufora.statistik import nachhallzeit_eyring, nachhallzeit_sabine
 from akufora.texte import zahlentext
 
 #: Kennzeichnet Schichten, denen noch niemand ein Material zugewiesen hat
@@ -183,6 +183,15 @@ def sabine_s(raum: Raum) -> float | None:
     if not any(alpha):
         return None
     return nachhallzeit_sabine(raum.volumen_m3, [f.flaeche_m2 for f in raum.flaechen], alpha)
+
+
+def eyring_s(raum: Raum) -> float | None:
+    """Wie `sabine_s`, nach Eyring; None auch, wenn alles vollstaendig absorbiert."""
+    alpha = [mittelwert(f.material.absorptionsgrad) for f in raum.flaechen]
+    try:
+        return nachhallzeit_eyring(raum.volumen_m3, [f.flaeche_m2 for f in raum.flaechen], alpha)
+    except ValueError:
+        return None
 
 
 # Objekte

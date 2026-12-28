@@ -21,22 +21,22 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.groessen import GROESSEN
 from akufora.oberflaeche.ausgabe import (
     BILDARTEN,
     KARTEN,
     OHNE_ERGEBNIS,
+    Bildart,
     aktuelle,
     bildarten,
+    boxen,
     orte,
     zeichne,
 )
-from akufora.oberflaeche.felder import Auswahl, px, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Terzwahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Projekt
-from akufora.texte import zahlentext
 
 FORMATE = "PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)"
 
@@ -81,13 +81,13 @@ class Bilder(QDialog):
         self.setWindowTitle("Diagramme und Bilder")
         self.projekt, self.staende = Projekt(""), []
         self.art, self.ergebnis, self.ort = Auswahl(), Auswahl(), Auswahl()
-        self.groesse, self.band = Auswahl(), Auswahl()
-        self.band.addItem("Alle", None)
-        for f in TERZ_MITTENFREQUENZEN:
-            self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
+        self.groesse, self.band = Auswahl(), Terzwahl()
+        self.box, self.bezug = Auswahl(), Auswahl()
         self.ergebnis.currentIndexChanged.connect(self._fuelle_arten)
         self.art.currentIndexChanged.connect(self._fuelle_orte)
-        for auswahl in (self.ort, self.groesse, self.band):
+        for auswahl in (
+            self.ort, self.groesse, self.band, self.band.bis, self.box, self.bezug,
+        ):  # fmt: skip
             auswahl.currentIndexChanged.connect(self._zeichne)
         self.feld = Bildfeld()
         self._speichern = QPushButton("Speichern unter …", autoDefault=False)
@@ -99,7 +99,8 @@ class Bilder(QDialog):
         self._form = QFormLayout(links)
         for text, auswahl in (
             ("Ergebnis", self.ergebnis), ("Bild", self.art), ("Ort", self.ort),
-            ("Größe", self.groesse), ("Terz", self.band),
+            ("Größe", self.groesse), ("Terz", self.band), ("bis Terz", self.band.bis),
+            ("Lautsprecher", self.box), ("Verglichen mit", self.bezug),
         ):  # fmt: skip
             auswahl.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -132,10 +133,14 @@ class Bilder(QDialog):
 
     def angaben(self) -> dict:
         """Parameter fuer `ausgabe.zeichne`."""
+        art = self.art.currentData()
+        was = BILDARTEN.get(art, Bildart(""))
         return {
-            "art": self.art.currentData(), "ergebnis": self.ergebnis.currentData(),
+            "art": art, "ergebnis": self.ergebnis.currentData(),
             "ort": self.ort.currentData(), "groesse": self.groesse.currentData() or "pegel",
-            "band_hz": self.band.currentData(),
+            "band_hz": self.band.band_hz() if art in KARTEN else self.band.currentData(),
+            "box": self.box.currentData() if was.box else None,
+            "bezug": self.bezug.currentData() if was.bezug else None,
         }  # fmt: skip
 
     def speichere(self, pfad: str | Path) -> bool:
@@ -162,7 +167,11 @@ class Bilder(QDialog):
         _fuelle(self.ort, orte(self.projekt, ergebnis, art, self.staende), self.ort.currentData())
         self._form.setRowVisible(self.ort, bool(was.ort))
         self._form.labelForField(self.ort).setText(
-            {"quelle": "Lautsprecher", "variante": "Verglichen mit"}.get(was.ort, "Hörplatz")
+            {
+                "quelle": "Lautsprecher",
+                "variante": "Verglichen mit",
+                "flaeche": "Fläche",
+            }.get(was.ort, "Hörplatz")
         )
         self.ergebnis.setEnabled(art not in OHNE_ERGEBNIS or self.ergebnis.count() > 1)
         mit_groesse = art in KARTEN
@@ -173,6 +182,12 @@ class Bilder(QDialog):
                 self.groesse, {GROESSEN[g].name: g for g in groessen}, self.groesse.currentData()
             )
         self._form.setRowVisible(self.band, was.band)
+        self._form.setRowVisible(self.band.bis, mit_groesse)
+        namen = {name: name for name in boxen(self.projekt)}
+        for auswahl, ohne in ((self.box, "Alle eingeschalteten"), (self.bezug, "–")):
+            _fuelle(auswahl, {ohne: None, **namen}, auswahl.currentData())
+        self._form.setRowVisible(self.box, was.box)
+        self._form.setRowVisible(self.bezug, was.bezug)
         self.band.setItemText(0, was.ohne)
         self._zeichne()
 
