@@ -28,7 +28,7 @@ Für 64-Bit-PCs (x86-64) ab Ubuntu 22.04, Debian 12 oder vergleichbar neu (glibc
 ein Doppelklick auf eine `.akufora`-Datei öffnet das Projekt.
 
 ```
-sudo apt install ./Akufora-0.1.0-Linux.deb      # entfernen: sudo apt remove akufora
+sudo apt install ./Akufora-<Fassung>-Linux.deb      # entfernen: sudo apt remove akufora
 ```
 
 **Andere Distributionen, oder ohne Administratorrechte:** `Akufora-<Fassung>-Linux.tar.gz` entpacken und darin

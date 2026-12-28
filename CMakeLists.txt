@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 project(akufora
-  VERSION 0.1.0
+  VERSION 0.1.1
   DESCRIPTION "Akustik-Simulation fuer Veranstaltungssaele"
   LANGUAGES CXX)
 
