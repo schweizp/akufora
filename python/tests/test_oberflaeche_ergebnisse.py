@@ -187,20 +187,18 @@ def test_warten_zeigt_sich_und_reicht_ergebnis_und_fehler_durch(app, f, monkeypa
     assert warte_auf(f, "Box", abs, -3) == 3 and not gesehen  # Schnelles blitzt nicht auf
 
 
-def test_wartezeiger_erst_wenn_ein_fenster_zu_sehen_ist(app, monkeypatch):
-    """Vorher stuerzt Qt unter macOS dabei ab, also schon beim Start des Programms."""
+def test_kein_wartezeiger_unter_macos(f, monkeypatch):
+    """Qt stuerzt dort dabei ab."""
     zeiger = []
     echt = QApplication.setOverrideCursor
     monkeypatch.setattr(QApplication, "setOverrideCursor", lambda z: zeiger.append(z) or echt(z))
-    for w in app.topLevelWidgets():
-        w.hide()
-    f = Fenster()
+    monkeypatch.setattr("akufora.oberflaeche.warten.sys.platform", "darwin")
     f._zeichne_karte()
+    warte_auf(f, "Box", abs, 1)
     assert not zeiger
-    f.show()
+    monkeypatch.setattr("akufora.oberflaeche.warten.sys.platform", "win32")
     f._zeichne_karte()
     assert len(zeiger) == 1 and QApplication.overrideCursor() is None
-    f.close()
 
 
 def test_import_eines_lautsprechers_meldet_was_er_liest(f, monkeypatch):

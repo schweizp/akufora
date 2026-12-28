@@ -52,6 +52,7 @@ Projektdateien aus 0.1.0 lassen sich weiter öffnen.
 ### Behoben
 
 - Ein möglicher Absturz beim Importieren, Sichern und Rechnen ist behoben.
+- Unter macOS konnte Akufora beim Importieren eines Modells und bei *Diagramme und Bilder* abstürzen.
 
 ## 0.1.0 (Alpha), 28.12.2026
 

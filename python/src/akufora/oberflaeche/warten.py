@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Laengere Aufgaben, auf die das Fenster warten muss: Es zeigt, dass es arbeitet."""
 
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -16,17 +17,14 @@ SOFORT_S = 0.15  # was schneller fertig ist, braucht kein Fenster
 
 @contextmanager
 def wartezeiger():
-    """Sanduhr als Mauszeiger, sobald ein Fenster zu sehen ist.
-
-    Vorher, also beim Aufbau des ersten Fensters, stuerzt Qt unter macOS dabei ab.
-    """
-    sichtbar = any(w.isVisible() for w in QApplication.topLevelWidgets())
-    if sichtbar:
+    """Sanduhr als Mauszeiger, ausser unter macOS: Dort stuerzt Qt 6.11 dabei ab."""
+    umstellen = sys.platform != "darwin"
+    if umstellen:
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
     try:
         yield
     finally:
-        if sichtbar:
+        if umstellen:
             QApplication.restoreOverrideCursor()
 
 

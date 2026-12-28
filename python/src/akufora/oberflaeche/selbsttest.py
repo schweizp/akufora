@@ -103,7 +103,7 @@ def _fenster():
                 raise RuntimeError("Das Fenster erscheint nicht")
             app.processEvents()
             time.sleep(0.01)
-        with wartezeiger():  # stuerzte dort ab, solange kein Fenster zu sehen war
+        with wartezeiger():  # stuerzte dort ab
             app.processEvents()
         warte_auf(fenster, "Selbsttest", time.sleep, 0.5)
     fenster.geaendert = False

@@ -62,7 +62,7 @@ class Textfeld(QLabel):
         self._halte_hoehe()
 
     def _halte_hoehe(self):
-        self.setMinimumHeight(self.heightForWidth(self.width()))
+        self.setMinimumHeight(max(self.heightForWidth(self.width()), 0))
 
 
 class Stufenlegende(QWidget):
