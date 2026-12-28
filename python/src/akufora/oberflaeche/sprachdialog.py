@@ -4,15 +4,14 @@
 import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFormLayout,
     QGridLayout,
     QLabel,
-    QSpinBox,
     QVBoxLayout,
 )
 
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.projekt import Projekt
 from akufora.sprache import OKTAVEN_HZ, Sprachsituation, nr_kurve
@@ -32,9 +31,9 @@ class Sprachangaben(_Dialog):
         self._projekt, jetzt = projekt, projekt.sprache
         self._abstand_db: dict[tuple, float] = {IN_1M: 0.0}  # Pegel am Ort minus dem in 1 m
         # Stoergeraeusch
-        self.stoerung = QComboBox()
+        self.stoerung = Auswahl()
         self.stoerung.addItems(["keines", "Grenzkurve NR (Lüftung)", "Pegel je Oktave"])
-        self.nr = QSpinBox(minimum=0, maximum=100, value=VORGABE_NR)
+        self.nr = Ganzzahlfeld(minimum=0, maximum=100, value=VORGABE_NR)
         self.nr.setToolTip("Steht oft in der Vorgabe für die Lüftung")
         self.oktaven = [zahlenfeld(w, -20, 120, 1, 1) for w in nr_kurve(VORGABE_NR)]
         gitter = QGridLayout()
@@ -49,7 +48,7 @@ class Sprachangaben(_Dialog):
             self._setze_oktaven(jetzt.stoerpegel_db)
         self.summe = QLabel()
         # Sprache
-        self.ort = QComboBox()
+        self.ort = Auswahl()
         self.ort.addItem("nicht angegeben", OHNE_PEGEL)
         self.ort.addItem("in 1 m vor dem lautesten Lautsprecher", IN_1M)
         geeignet = [n for n in projekt.ergebnisse if hat_kurve(projekt, n)]

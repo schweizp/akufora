@@ -247,7 +247,7 @@ def test_fortschritt_im_fenster(app, f):
     gesehen, ende = [], time.monotonic() + 120
     while f.rechnung and time.monotonic() < ende:
         f._frage_ab()
-        gesehen.append((f._balken.maximum(), f._balken.value(), f.statusBar().currentMessage()))
+        gesehen.append((f._balken.maximum(), f._balken.value(), f._stand_text.text()))
         time.sleep(0.005)
     f.sicherung.warte()
     assert f.rechnung is None and f.projekt.ergebnisse

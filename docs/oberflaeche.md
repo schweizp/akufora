@@ -35,15 +35,21 @@ rot markiert, etwa nach dem Wechsel des Raums. *Rechnen* fragt dann nach. Bei of
 **Rechnen ist grau?** Darüber steht, was noch fehlt.
 
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
-vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen.
+vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen. Heißen Schichten gleich wie
+bisher, etwa nach einer Korrektur im 3D-Programm, bietet Akufora an, ihre Materialien zu übernehmen.
+
+Zahlen gelten mit Komma und mit Punkt. Das Mausrad ändert ein Feld nur, wenn es angeklickt ist.
 
 ## Speichern und automatische Sicherung
 
 *Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. *Datei → Zuletzt geöffnet* nennt die
-letzten acht Projekte.
+letzten acht Projekte, die Startseite die letzten drei.
+
+Hat jemand anders die geöffnete Projektdatei inzwischen geändert, etwa auf einem Netzlaufwerk, fragt das Speichern nach:
+*Speichern unter* behält beide Fassungen, *Überschreiben* verwirft die fremde.
 
 Solange es ungespeicherte Änderungen gibt, sichert Akufora sie im Hintergrund: alle zwei Minuten und nach jeder fertigen
-Rechnung. Stürzt das Programm ab oder fällt der Strom aus, bietet der nächste Start die Sicherung an:
+Rechnung. Geht das nicht, steht unten rechts eine rote Warnung. Stürzt das Programm ab oder fällt der Strom aus, bietet der nächste Start die Sicherung an:
 
 - **Wiederherstellen** öffnet den gesicherten Stand. Er ist noch nicht gespeichert, die Projektdatei bleibt bis dahin
   unverändert. Wurde sie seither anderswo geändert, fragt das Speichern nach einem neuen Ort.
@@ -320,7 +326,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
   denselben Einstellungen ersetzt es.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
-- **Fortschritt:** Die Statuszeile nennt den Schritt: *Strahlen* und *Wellen* mit Prozent, *Raumgitter* und
+- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen* und *Wellen* mit Prozent, *Raumgitter* und
   *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
   die Strahlen mit doppelter Dauer noch einmal.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.
@@ -346,5 +352,6 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
+| `felder.py`, `meldungen.py` | Eingabefelder, die sich nicht unbemerkt verstellen; Fehler in verständlichen Worten |
 | `sicherung.py`, `merkliste.py` | automatische Sicherung; zuletzt geöffnete Projekte und Fensteraufteilung |
 | `beispiel.py` | Beispielsaal |

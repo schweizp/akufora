@@ -170,6 +170,7 @@ def test_fehler_beim_sichern_steht_in_der_statuszeile(app, f):
     ordner.write_text("im Weg", encoding="utf-8")
     f.sichere()
     assert "Sicherung nicht möglich" in f.statusBar().currentMessage()
+    assert not f._sicherungswarnung.isHidden()
     ordner.unlink()
     f.sichere()  # versucht es wieder
     f.sicherung.warte()

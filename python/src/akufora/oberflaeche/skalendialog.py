@@ -5,7 +5,6 @@ from collections.abc import Callable, Collection
 
 import numpy as np
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialogButtonBox,
     QFormLayout,
     QGridLayout,
@@ -23,6 +22,7 @@ from akufora.farbskala import VORDEFINIERT, Farbskala, _verlauf
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.farben import Farbknopf, streifen
+from akufora.oberflaeche.felder import Auswahl
 from akufora.texte import zahlentext
 
 BEREICH, WERTE, STUFEN = "bereich", "werte", "stufen"
@@ -87,7 +87,7 @@ class Skalendialog(_Dialog):
                 werte.append(2 * werte[-1] - werte[-2])
             self._werte = [_text(w) for w in werte]
         self.name = QLineEdit(name)
-        self.art = QComboBox()
+        self.art = Auswahl()
         for kennung, text in ARTEN.items():
             self.art.addItem(text, kennung)
         self.art.setCurrentIndex(self.art.findData(art))

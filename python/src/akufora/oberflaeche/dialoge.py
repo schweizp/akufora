@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
@@ -19,14 +18,15 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
 )
 
-from akufora.benutzerdatenbank import Benutzerdatenbank
+from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.materialien import Eintrag, enthaelt
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Zahlenfeld
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.texte import zahlentext
 
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Hz -> Nummer der Terz
@@ -34,9 +34,9 @@ EINHEITEN = {"Meter": 1.0, "Zentimeter": 0.01, "Millimeter": 0.001, "Zoll": 0.02
 
 
 def zahlenfeld(wert: float, von: float, bis: float, stellen=2, schritt=0.1, einheit="") -> (
-    QDoubleSpinBox
+    Zahlenfeld
 ):  # fmt: skip
-    feld = QDoubleSpinBox(minimum=von, maximum=bis, decimals=stellen, singleStep=schritt)
+    feld = Zahlenfeld(minimum=von, maximum=bis, decimals=stellen, singleStep=schritt)
     feld.setSuffix(f" {einheit}" if einheit else "")
     feld.setKeyboardTracking(False)  # erst die fertige Zahl zaehlt
     feld.setValue(wert)
@@ -72,7 +72,7 @@ class Objangaben(_Dialog):
     def __init__(self, eltern=None):
         super().__init__("OBJ-Datei importieren", eltern)
         form = QFormLayout(self)
-        self.einheit = QComboBox()
+        self.einheit = Auswahl()
         for text, wert in EINHEITEN.items():
             self.einheit.addItem(text, wert)
         self.y_oben = QCheckBox("y-Achse zeigt nach oben (statt z)")
@@ -99,7 +99,7 @@ class Arrayangaben(_Dialog):
         super().__init__("Line-Array einfügen", eltern)
         form = QFormLayout(self)
         self.typ = _typwahl(typen)
-        self.anzahl = QSpinBox(minimum=1, maximum=64, value=8)
+        self.anzahl = Ganzzahlfeld(minimum=1, maximum=64, value=8)
         self.hoehe = zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m")
         form.addRow("Element", self.typ)
         form.addRow("Anzahl", self.anzahl)
@@ -113,10 +113,10 @@ class Subangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
         super().__init__("Sub-Array einfügen", eltern)
         form = QFormLayout(self)
-        self.typ, self.anordnung = _typwahl(typen), QComboBox()
+        self.typ, self.anordnung = _typwahl(typen), Auswahl()
         self.anordnung.addItem("Nebeneinander", "reihe")
         self.anordnung.addItem("Niere: zwei hintereinander", "niere")
-        self.anzahl = QSpinBox(minimum=2, maximum=64, value=4)
+        self.anzahl = Ganzzahlfeld(minimum=2, maximum=64, value=4)
         self.abstand = zahlenfeld(1.2, 0.1, 20, einheit="m")
         self.anordnung.currentIndexChanged.connect(
             lambda _: self.anzahl.setEnabled(self.anordnung.currentData() == "reihe")
@@ -129,7 +129,7 @@ class Subangaben(_Dialog):
 
 
 def _typwahl(typen: dict[str, object]) -> QComboBox:
-    wahl = QComboBox()
+    wahl = Auswahl()
     for text, typ in typen.items():
         wahl.addItem(text, typ)
     return wahl
@@ -142,7 +142,7 @@ class Reportangaben(_Dialog):
         super().__init__("Report erstellen", eltern)
         form = QFormLayout(self)
         self.titel, self.bearbeiter = QLineEdit(titel), QLineEdit()
-        self.sprache = QComboBox()
+        self.sprache = Auswahl()
         self.sprache.addItem("Deutsch", "de")
         self.sprache.addItem("Englisch", "en")
         self.liste = QListWidget()
@@ -186,7 +186,7 @@ class Materialwahl(_Dialog):
         super().__init__(f"Material für „{schicht}“", eltern)
         self.resize(900, 560)
         self.suche = QLineEdit(placeholderText="Suchen, z. B. Vorhang")
-        self.kategorie = QComboBox()
+        self.kategorie = Auswahl()
         self.liste = QTableWidget(0, 2 + len(OKTAVEN))
         koepfe = [f"{f} Hz" if f < 1000 else f"{f // 1000} kHz" for f in OKTAVEN]
         self.liste.setHorizontalHeaderLabels(["Material", "Kategorie", *koepfe])
@@ -285,7 +285,12 @@ class Materialwahl(_Dialog):
             return
         try:
             Benutzerdatenbank().importiere_materialien(pfad)
+        except Vorhanden as fehler:
+            text = f"Nichts importiert: {fehler}. Jede Kennung darf es nur einmal geben."
+            QMessageBox.warning(self, self.windowTitle(), text)
+            return
         except (OSError, ValueError, KeyError) as fehler:
-            QMessageBox.warning(self, self.windowTitle(), str(fehler))
+            text = f"Die Materialien lassen sich nicht importieren:\n{pfad}\n\n"
+            QMessageBox.warning(self, self.windowTitle(), text + fehlertext(fehler, pfad))
             return
         self._lade()

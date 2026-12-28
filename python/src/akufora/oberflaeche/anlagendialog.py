@@ -7,14 +7,12 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -24,6 +22,7 @@ from akufora.gruppe import LineArray
 from akufora.import_xld import XldLautsprecher
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
@@ -71,7 +70,7 @@ class Anlagenangaben(_Dialog):
             pegel.setToolTip(bearbeiten.PEGELHINWEIS)
             pegel.setSpecialValueText("aus Messdaten")
             felder = (
-                QComboBox(), knopf, pegel, QSpinBox(minimum=1, maximum=64),
+                Auswahl(), knopf, pegel, Ganzzahlfeld(minimum=1, maximum=64),
                 zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m"),
             )  # fmt: skip
             for spalte, feld in enumerate(felder, 2):

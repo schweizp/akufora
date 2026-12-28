@@ -25,7 +25,6 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
-    QComboBox,
     QDockWidget,
     QFileDialog,
     QFormLayout,
@@ -51,17 +50,18 @@ from PySide6.QtWidgets import (
 
 from akufora import kern
 from akufora.baender import TERZ_MITTENFREQUENZEN
-from akufora.benutzerdatenbank import Benutzerdatenbank
+from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
 from akufora.export_daten import _dateinamen
 from akufora.farbskala import STANDARD
-from akufora.geometrie import Raum
+from akufora.geometrie import Material, Raum
 from akufora.groessen import GROESSEN, beschrifte_sti
 from akufora.gruppe import LineArray
 from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
+from akufora.kalibrierung import mit_materialien
 from akufora.lautsprecher import Lautsprecher
 from akufora.oberflaeche import (
     ausgabe,
@@ -87,6 +87,7 @@ from akufora.oberflaeche.dialoge import (
 from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
+from akufora.oberflaeche.felder import Auswahl, Tafel
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.karte import (
     OHNE_BAND,
@@ -99,6 +100,7 @@ from akufora.oberflaeche.karte import (
     tabelle,
     zugehoerige,
 )
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
@@ -161,6 +163,11 @@ class Fenster(QMainWindow):
         self._gesichert = 0  # Stand der letzten Sicherung
         self.sicherung = sicherung.Sicherung(self)
         self.sicherung.fehlgeschlagen.connect(self._sicherung_scheitert)
+        self.sicherung.gesichert.connect(self._sicherung_gelingt)
+        # Eigenes Feld: Andere Meldungen der Statuszeile sollen die Warnung nicht verdraengen
+        self._sicherungswarnung = QLabel("Automatische Sicherung nicht möglich, selbst speichern!")
+        self._sicherungswarnung.setStyleSheet(f"color: {WARNFARBE}")
+        self._dateistand: int | None = None  # der Projektdatei beim letzten Lesen oder Schreiben
         self._sicherungstakt = QTimer(self, interval=sicherung.ABSTAND_MS)
         self._sicherungstakt.timeout.connect(self.sichere)
         self.geaendert = False
@@ -172,6 +179,7 @@ class Fenster(QMainWindow):
         self._tafelergebnis: str | None = None  # zuletzt angezeigtes an Hoerplaetzen
         self._ansicht = ansicht
         self._start = 0.0
+        self._gedrueckt_s = -np.inf  # wann der Knopf die Rechnung gestartet hat
         self._bild: Karte | None = None  # die gezeigte Karte
         self._laeufe: dict[str, nachfuehrung.Direktschalllauf] = {}  # fuellen die Karte nach
         self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
@@ -190,6 +198,8 @@ class Fenster(QMainWindow):
         self.resize(1360, 860)
         self.startseite = Startseite()
         self.startseite.gewaehlt.connect(self._beginne_mit)
+        self.startseite.projekt_gewaehlt.connect(self._oeffne_zuletzt)
+        self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._mitte = QStackedWidget()
         self._mitte.addWidget(self.startseite)
         self._mitte.addWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
@@ -212,7 +222,9 @@ class Fenster(QMainWindow):
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
         self._teile_auf()
         self._grundaufteilung = self.saveState(AUFTEILUNG)
-        self.statusBar()  # erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
+        # Erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
+        self.statusBar().addPermanentWidget(self._sicherungswarnung)
+        self._sicherungswarnung.hide()
         self._takt = QTimer(self, interval=200)
         self._takt.timeout.connect(self._frage_ab)
         self._sicherungstakt.start()
@@ -350,19 +362,20 @@ class Fenster(QMainWindow):
             aktionen.append(aktion)
         return aktionen
 
-    def _dock(self, titel: str, inhalt: QWidget, seite: Qt.DockWidgetArea):
+    def _dock(self, titel: str, inhalt: QWidget, seite: Qt.DockWidgetArea) -> QDockWidget:
         dock = QDockWidget(titel, self)
         dock.setObjectName(titel)
         dock.setWidget(inhalt)
         self.addDockWidget(seite, dock)
         self._ansichtsmenue.addAction(dock.toggleViewAction())
+        return dock
 
     def _baue_projektbaum(self):
         self.baum = QTreeWidget()
         self.baum.setHeaderHidden(True)
         self.baum.itemChanged.connect(self._schalte)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
-        self.variante = QComboBox()
+        self.variante = Auswahl()
         self.variante.setToolTip("Angezeigter und bearbeiteter Stand des Projekts")
         self.variante.currentIndexChanged.connect(
             lambda nr: self.waehle_variante(self.staende()[nr])
@@ -389,7 +402,7 @@ class Fenster(QMainWindow):
         self._dock("Eigenschaften", self.eigenschaften, Qt.DockWidgetArea.LeftDockWidgetArea)
 
     def _baue_rechnen(self):
-        self.verfahren, self.ort, self.genauigkeit = QComboBox(), QComboBox(), QComboBox()
+        self.verfahren, self.ort, self.genauigkeit = Auswahl(), Auswahl(), Auswahl()
         for name, text in VERFAHREN.items():
             self.verfahren.addItem(text, name)
         for name, strahlen in STRAHLEN.items():
@@ -412,17 +425,20 @@ class Fenster(QMainWindow):
         self._rechenform = form
         form.addRow(self.knopf)
         form.addRow(self._balken)
-        self._dock("Rechnen", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
+        self._stand_text = QLabel(wordWrap=True)
+        form.addRow(self._stand_text)
+        form.setRowVisible(self._stand_text, False)
+        self._rechendock = self._dock("Rechnen", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
         self._zeige_erklaerung()
 
     def _baue_ergebnis(self):
-        self.groesse, self.band = QComboBox(), QComboBox()
+        self.groesse, self.band = Auswahl(), Auswahl()
         self.band.addItem("Alle", None)
         for f in TERZ_MITTENFREQUENZEN:
             self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
         for auswahl in (self.groesse, self.band):
             auswahl.currentIndexChanged.connect(self._zeichne_karte)
-        self.vergleich = QComboBox()
+        self.vergleich = Auswahl()
         self.vergleich.currentIndexChanged.connect(self._vergleiche)
         self.beschriftung = Textfeld()
         self._legende = QVBoxLayout()
@@ -450,7 +466,7 @@ class Fenster(QMainWindow):
         rahmen.setMinimumWidth(inhalt.sizeHint().width())
         rahmen.setWidget(inhalt)
         self._dock("Karte", rahmen, Qt.DockWidgetArea.RightDockWidgetArea)
-        self.tafel = QTableWidget()
+        self.tafel = Tafel()
         self.tafel.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tafel.verticalHeader().hide()
         self.tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -460,6 +476,7 @@ class Fenster(QMainWindow):
 
     def setze_projekt(self, projekt: Projekt, pfad: str | Path | None = None):
         self.projekt, self.pfad = projekt, Path(pfad) if pfad else None
+        self._dateistand = sicherung.dateistand(self.pfad)
         self.grund, self.gegen = projekt, None
         self.geaendert, self._ergebnis, self._tafelergebnis = False, None, None
         self.auswahl, self.verlauf = None, bearbeiten.Verlauf()
@@ -472,29 +489,61 @@ class Fenster(QMainWindow):
             self.zeige_ergebnis(next(reversed(projekt.ergebnisse)))
 
     def lade(self, pfad: str | Path) -> bool:
+        stand = sicherung.dateistand(pfad)  # vor dem Lesen, sonst entginge eine Aenderung dabei
         try:
             projekt = lade_projekt(pfad)
         except Exception as fehler:  # eine beschaedigte Datei darf das Programm nicht beenden
-            self._melde(f"Die Datei lässt sich nicht öffnen:\n{pfad}\n\n{fehler}")
+            self._melde_datei("Die Datei lässt sich nicht öffnen", pfad, fehler)
             return False
         self.setze_projekt(projekt, pfad)
+        self._dateistand = stand
         merkliste.merke(pfad)
+        self.startseite.zeige_zuletzt(merkliste.zuletzt())
         return True
 
     def speichere(self, pfad: str | Path) -> bool:
+        if self._fremd_geaendert(pfad):
+            wahl = self._frage_ueberschreiben()
+            if wahl == "unter":
+                return self._speichere_unter()
+            if wahl != "ueberschreiben":
+                return False
         if self.grund.name == OHNE_NAMEN:
             self.grund.name = self._freier_name(Path(pfad).stem, self.grund)
         try:
             self.grund.speichere(pfad)
         except (OSError, ValueError) as fehler:
-            self._melde(f"Die Datei lässt sich nicht speichern:\n{pfad}\n\n{fehler}")
+            self._melde_datei("Die Datei lässt sich nicht speichern", pfad, fehler)
             return False
         self.pfad, self.geaendert = Path(pfad), False
+        self._dateistand = sicherung.dateistand(pfad)
         merkliste.merke(pfad)
+        self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._zeige_titel()
         self._fuelle_varianten()
         self.statusBar().showMessage(f"Gespeichert: {pfad}", 10_000)
         return True
+
+    def _fremd_geaendert(self, pfad: str | Path) -> bool:
+        """Ob jemand anders die offene Projektdatei seit dem Lesen oder Speichern geaendert hat."""
+        stand = sicherung.dateistand(pfad)
+        return Path(pfad) == self.pfad and stand not in (None, self._dateistand)
+
+    def _frage_ueberschreiben(self) -> str:
+        """„unter“, „ueberschreiben“ oder leer bei Abbruch."""
+        text = (
+            f"Die Projektdatei wurde inzwischen von anderer Seite geändert:\n{self.pfad}\n\n"
+            "„Überschreiben“ verwirft diese fremden Änderungen endgültig. „Speichern unter …“ "
+            "behält beide Fassungen."
+        )
+        frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
+        rolle = QMessageBox.ButtonRole
+        unter = frage.addButton("Speichern unter …", rolle.AcceptRole)
+        ueber = frage.addButton("Überschreiben", rolle.DestructiveRole)
+        frage.setEscapeButton(frage.addButton("Abbrechen", rolle.RejectRole))
+        frage.setDefaultButton(unter)
+        frage.exec()
+        return {unter: "unter", ueber: "ueberschreiben"}.get(frage.clickedButton(), "")
 
     def _neu(self):
         if self._darf_verwerfen():
@@ -519,13 +568,15 @@ class Fenster(QMainWindow):
             self.zuletzt.addAction("Noch keine Projekte").setEnabled(False)
             return
         self.zuletzt.addSeparator()
-        self.zuletzt.addAction("&Liste leeren").triggered.connect(
-            lambda _=False: merkliste.vergiss()
-        )
+        self.zuletzt.addAction("&Liste leeren").triggered.connect(lambda _=False: self._vergiss())
+
+    def _vergiss(self, pfad: Path | None = None):
+        merkliste.vergiss(pfad)
+        self.startseite.zeige_zuletzt(merkliste.zuletzt())
 
     def _oeffne_zuletzt(self, pfad: Path):
         if not pfad.is_file():
-            merkliste.vergiss(pfad)
+            self._vergiss(pfad)
             self._melde(
                 f"Die Datei gibt es nicht mehr, oder das Laufwerk fehlt:\n{pfad}\n\n"
                 "Der Eintrag wurde aus der Liste entfernt."
@@ -541,9 +592,11 @@ class Fenster(QMainWindow):
                 self._melde(str(fehler))
 
     def _speichere(self) -> bool:
+        self.eigenschaften.uebernimm_eingabe()
         return self.speichere(self.pfad) if self.pfad else self._speichere_unter()
 
     def _speichere_unter(self) -> bool:
+        self.eigenschaften.uebernimm_eingabe()
         vorschlag = str(self.pfad or f"{self.grund.name}.akufora")
         pfad, _ = QFileDialog.getSaveFileName(self, "Projekt speichern", vorschlag, DATEIEN)
         if not pfad:
@@ -563,21 +616,26 @@ class Fenster(QMainWindow):
         self._stand += 1
         if not wert:
             self.sicherung.loesche()
+            self._sicherungswarnung.hide()
 
     def sichere(self):
         """Sichert, was seit der letzten Sicherung geaendert wurde."""
         if (
             self.geaendert
             and self._gesichert != self._stand
-            and self.sicherung.sichere(self.grund, self.pfad)
+            and self.sicherung.sichere(self.grund, self.pfad, self._dateistand)
         ):
             self._gesichert = self._stand
 
     def _sicherung_scheitert(self, grund: str):
         self._gesichert = 0  # beim naechsten Takt noch einmal
-        self.statusBar().showMessage(
-            f"Automatische Sicherung nicht möglich, bitte selbst speichern: {grund}"
-        )
+        if self.geaendert:  # sonst inzwischen gespeichert
+            self._sicherungswarnung.setToolTip(grund)
+            self._sicherungswarnung.show()
+            self.statusBar().showMessage(f"Automatische Sicherung nicht möglich: {grund}")
+
+    def _sicherung_gelingt(self):
+        self._sicherungswarnung.hide()
 
     def biete_sicherungen_an(self):
         """Beim Start: Sicherungen nach einem Absturz, bis eine wiederhergestellt ist."""
@@ -607,9 +665,11 @@ class Fenster(QMainWindow):
         try:
             projekt = lade_projekt(fund.datei)
         except Exception as fehler:
-            self._melde(f"Die Sicherung lässt sich nicht lesen:\n{fund.datei}\n\n{fehler}")
+            self._melde_datei("Die Sicherung lässt sich nicht lesen", fund.datei, fehler)
             return False
         self.setze_projekt(projekt, None if fund.original_neuer else fund.pfad)
+        if self.pfad:
+            self._dateistand = fund.dateistand
         self.sicherung.uebernimm(fund)
         self.geaendert = True
         self._gesichert = self._stand
@@ -619,6 +679,7 @@ class Fenster(QMainWindow):
 
     def _darf_verwerfen(self) -> bool:
         """Fragt nach laufender Rechnung und ungespeicherten Aenderungen."""
+        self.eigenschaften.uebernimm_eingabe()
         knopf = QMessageBox.StandardButton
         if self.rechnung is not None:
             wahl = QMessageBox.question(self, PROGRAMM, "Die laufende Rechnung abbrechen?")
@@ -1330,9 +1391,9 @@ class Fenster(QMainWindow):
                 warnings.simplefilter("always")
                 raum = self._warte_auf(bearbeiten.lies_modell, pfad, **angaben)
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
-            self._melde(f"Das Modell lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
+            self._melde_datei("Das Modell lässt sich nicht importieren", pfad, fehler)
             return
-        self._setze_raum(raum, Path(pfad).stem)
+        self._setze_raum(self._mit_materialien(raum), Path(pfad).stem)
         texte = [*self._raumfehler(raum), *(str(h.message) for h in hinweise)]
         if texte:
             self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
@@ -1347,7 +1408,21 @@ class Fenster(QMainWindow):
     def _lege_saal_an(self):
         dialog = Rechtecksaal(self)
         if dialog.exec():
-            self._setze_raum(bearbeiten.rechtecksaal(*dialog.masse_m()))
+            self._setze_raum(self._mit_materialien(bearbeiten.rechtecksaal(*dialog.masse_m())))
+
+    def _mit_materialien(self, raum: Raum) -> Raum:
+        """Bietet an, die Materialien gleichnamiger Schichten vom bisherigen Raum zu uebernehmen."""
+        gleiche = bearbeiten.gleichnamige(raum, self.projekt.raum)
+        if not gleiche:
+            return raum
+        frage = (
+            "Diese Schichten gibt es auch im bisherigen Raum:\n\n"
+            f"{_kurz([f'{n}: {_materialname(m)}' for n, m in gleiche.items()])}\n\n"
+            "Ihre Materialien übernehmen? Bei einem anderen Saal besser „Nein“."
+        )
+        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+            return raum
+        return mit_materialien(raum, gleiche)
 
     def _setze_raum(self, raum: Raum, name: str = ""):
         with self._aenderung():
@@ -1395,8 +1470,14 @@ class Fenster(QMainWindow):
                 warnings.simplefilter("always")
                 kennung = self._warte_auf(datenbank.importiere_lautsprecher, pfad, **angaben)
             box = datenbank.lade_lautsprecher(kennung)
+        except Vorhanden as fehler:
+            self._melde(
+                f"{fehler}. Er steht in den Eigenschaften unter „Typ“ zur Wahl. Für neue "
+                "Messdaten beim Import einen anderen Namen eintragen."
+            )
+            return None
         except Exception as fehler:
-            self._melde(f"Der Lautsprecher lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
+            self._melde_datei("Der Lautsprecher lässt sich nicht importieren", pfad, fehler)
             return None
         if hinweise:
             texte = [str(h.message) for h in hinweise]
@@ -1438,7 +1519,7 @@ class Fenster(QMainWindow):
                 warnings.simplefilter("always")
                 lies_xld(pfad)
         except (OSError, ValueError) as fehler:
-            self._melde(f"Die Anlage lässt sich nicht importieren:\n{pfad}\n\n{fehler}")
+            self._melde_datei("Die Anlage lässt sich nicht importieren", pfad, fehler)
             return
         dialog = Anlagenangaben(str(pfad), lies, self.projekt, hole_box, self)
         if not dialog.exec():
@@ -1677,7 +1758,8 @@ class Fenster(QMainWindow):
             for name in dialog.geloeschte & set(db.farbskalen()):
                 db.entferne_farbskala(name)
         except (OSError, ValueError) as fehler:
-            self._melde(f"Die Farbskalen lassen sich nicht für alle Projekte speichern:\n{fehler}")
+            grund = fehlertext(fehler)
+            self._melde(f"Die Farbskalen lassen sich nicht für alle Projekte speichern:\n{grund}")
         darstellung = dialog.darstellung()
         gewaehlt = {dialog.projektskala, darstellung.farbskala}
         for p in self.staende():
@@ -1837,7 +1919,7 @@ class Fenster(QMainWindow):
         try:
             self._warte_auf(aufgabe, *werte, **angaben)
         except (OSError, ValueError, ImportError) as fehler:
-            self._melde(f"Das Speichern ist fehlgeschlagen:\n{ziel}\n\n{fehler}")
+            self._melde_datei("Das Speichern ist fehlgeschlagen", ziel, fehler)
         else:
             self.statusBar().showMessage(f"Gespeichert: {ziel}")
 
@@ -1860,9 +1942,14 @@ class Fenster(QMainWindow):
 
     def _rechne_oder_brich_ab(self):
         if self.rechnung is not None:
-            self.brich_ab()
-        elif self._auch_ausserhalb():
+            # Der zweite Klick eines Doppelklicks soll nicht gleich wieder abbrechen
+            if time.monotonic() - self._gedrueckt_s > QApplication.doubleClickInterval() / 1000:
+                self.brich_ab()
+            return
+        self.eigenschaften.uebernimm_eingabe()
+        if self._auch_ausserhalb():
             self.rechne()
+            self._gedrueckt_s = time.monotonic()
 
     def _auch_ausserhalb(self) -> bool:
         """Fragt nach, wenn etwas ausserhalb des Raums liegt; die Werte dort sind wertlos."""
@@ -1942,6 +2029,7 @@ class Fenster(QMainWindow):
     def _beginne_lauf(self):
         self._start = time.monotonic()
         self._zeige_lauf(True)
+        self._rechendock.show()  # dort stehen der Fortschritt und der Knopf zum Abbrechen
         self._takt.start()
 
     def brich_ab(self):
@@ -1955,6 +2043,8 @@ class Fenster(QMainWindow):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
         self.knopf.setEnabled(True)  # nach dem Lauf entscheidet `_zeige_erklaerung`
         self._balken.setVisible(laeuft)
+        self._stand_text.clear()
+        self._rechenform.setRowVisible(self._stand_text, laeuft)
         self._zeige_anteil(None)
         for auswahl in (self.verfahren, self.ort, self.genauigkeit, self.alle):
             auswahl.setEnabled(not laeuft)
@@ -1985,7 +2075,7 @@ class Fenster(QMainWindow):
                 schritt += f" {100 * anteil:.0f} %"
             self._zeige_anteil(anteil)
             schritt = f"{schritt}, läuft" if schritt else "läuft"
-            self.statusBar().showMessage(f"{was}: {schritt} seit {dauer:.0f} s{rest}")
+            self._stand_text.setText(f"{was}\n{schritt} seit {dauer:.0f} s{rest}")
             return
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
@@ -2037,6 +2127,9 @@ class Fenster(QMainWindow):
     def _melde(self, text: str):
         QMessageBox.warning(self, PROGRAMM, text)
 
+    def _melde_datei(self, text: str, pfad: str | Path, fehler: Exception):
+        self._melde(f"{text}:\n{pfad}\n\n{fehlertext(fehler, pfad)}")
+
 
 def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
     """Ob ein Ergebnis mit diesen Angaben gerechnet ist."""
@@ -2068,6 +2161,10 @@ def _sicherungstext(fund: sicherung.Fund) -> str:
 
 def _oeffne_adresse(adresse: str):
     QDesktopServices.openUrl(QUrl(adresse))
+
+
+def _materialname(material: Material) -> str:
+    return material.eintrag.name if material.eintrag else "eigene Werte"
 
 
 def _kurz(texte: list[str], hoechstens: int = 8) -> str:

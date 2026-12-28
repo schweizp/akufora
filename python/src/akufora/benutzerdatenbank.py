@@ -61,6 +61,10 @@ def benutzerordner() -> Path:
     return frueher if frueher.is_dir() and not ordner.exists() else ordner
 
 
+class Vorhanden(ValueError):
+    """Den Eintrag gibt es schon; ersetzen=True ueberschreibt ihn."""
+
+
 class Benutzerdatenbank:
     """Importierte Daten eines Benutzers; der Ordner entsteht beim ersten Import."""
 
@@ -103,9 +107,8 @@ class Benutzerdatenbank:
         eigene = dict(self.materialien())
         vorhanden = sorted(neu.keys() & self.alle_materialien().keys())
         if vorhanden and not ersetzen:
-            raise ValueError(
-                f"{len(vorhanden)} Kennungen gibt es schon ({', '.join(vorhanden[:5])}), zum "
-                "Überschreiben ersetzen=True"
+            raise Vorhanden(
+                f"{len(vorhanden)} Kennungen gibt es schon ({', '.join(vorhanden[:5])})"
             )
         self._schreibe_materialien({**eigene, **neu})
         return list(neu)
@@ -165,9 +168,7 @@ class Benutzerdatenbank:
             kennung = _kennung(box.name if doppelt else f"{box.hersteller} {box.name}")
         ziel = self._lautsprecherdatei(kennung)
         if ziel.exists() and not ersetzen:
-            raise ValueError(
-                f"Lautsprecher '{kennung}' gibt es schon: andere kennung oder ersetzen=True angeben"
-            )
+            raise Vorhanden(f"Lautsprecher „{kennung}“ gibt es schon")
         _ersetze(ziel, lambda datei: speichere_lautsprecher(box, datei))
         return kennung
 
@@ -186,7 +187,7 @@ class Benutzerdatenbank:
     def speichere_farbskala(self, skala: Farbskala, ersetzen: bool = False):
         eigene = self.farbskalen()
         if skala.name in eigene and not ersetzen:
-            raise ValueError(f"Farbskala '{skala.name}' gibt es schon, ersetzen=True angeben")
+            raise Vorhanden(f"Farbskala „{skala.name}“ gibt es schon")
         eigene[skala.name] = skala
         _ersetze(self._farbdatei, lambda datei: speichere_farbskalen(eigene, datei))
 

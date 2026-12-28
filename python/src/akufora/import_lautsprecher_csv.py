@@ -139,7 +139,10 @@ def _lies(pfad):
             elif name in ANGABEN:
                 angaben[name] = f"{trenner} ".join(z for z in zellen[1:] if z)
             else:
-                raise ValueError(f"Zeile {nr}: '{zellen[0]}' ist unbekannt, erlaubt: {ANGABEN}")
+                raise ValueError(
+                    f"Zeile {nr}: „{zellen[0]}“ ist unbekannt. Vor der Kopfzeile mit „azimut“ sind "
+                    f"nur diese Angaben erlaubt: {', '.join(ANGABEN)}"
+                )
             continue
         zellen += [""] * (len(kopf) - len(zellen))
         ist_achspegel = zellen[0].lower() == "pegel_1m"

@@ -8,7 +8,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QFormLayout,
     QGridLayout,
     QHBoxLayout,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QScrollArea,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QWidget,
@@ -38,6 +36,7 @@ from akufora.oberflaeche.bearbeiten import (
     schichten,
 )
 from akufora.oberflaeche.dialoge import OKTAVEN, zahlenfeld
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.projekt import Projekt
@@ -67,6 +66,7 @@ class Eigenschaften(QScrollArea):
         super().__init__(eltern)
         self.setWidgetResizable(True)
         self.felder: dict[str, QWidget] = {}
+        self._offen: list[tuple] = []  # Wuensche, die noch auf das Ende des Ereignisses warten
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
         self.zeige(None, None)
 
@@ -131,7 +131,28 @@ class Eigenschaften(QScrollArea):
 
     def _spaeter(self, signal, *werte):
         """Erst nach dem Ereignis: Danach entstehen die Felder neu, auch das ausloesende."""
-        QTimer.singleShot(0, lambda: signal.emit(*werte))
+        self._offen.append((signal, werte))
+        QTimer.singleShot(0, self.erledige)
+
+    def erledige(self):
+        """Meldet alles Aufgeschobene."""
+        while self._offen:
+            signal, werte = self._offen.pop(0)
+            signal.emit(*werte)
+
+    def uebernimm_eingabe(self):
+        """Uebernimmt eine getippte Zahl, die noch niemand mit Enter bestaetigt hat.
+
+        Nur ausserhalb von Ereignissen der Felder: Danach entstehen sie neu.
+        """
+        feld = self.focusWidget()
+        if feld is None or not feld.hasFocus():
+            return
+        name = next((n for n, f in self.felder.items() if f is feld), None)
+        feld.clearFocus()
+        self.erledige()
+        if name in self.felder:
+            self.felder[name].setFocus()
 
     def _aendere(self, schluessel: str, baue):
         try:
@@ -164,7 +185,7 @@ class Eigenschaften(QScrollArea):
     def _box(self):
         """Typ und Pegel, bei Gruppen gemeinsam fuer alle Boxen."""
         objekt, alle = self._wert, bearbeiten.boxen(self._wert)
-        typ, typen = QComboBox(), bearbeiten.boxtypen()
+        typ, typen = Auswahl(), bearbeiten.boxtypen()
         for text, wert in typen.items():
             typ.addItem(text, wert)
         muster = {id(q.richtcharakteristik) for q in alle}
@@ -284,7 +305,7 @@ class Eigenschaften(QScrollArea):
     def _line_array(self):
         a: LineArray = self._wert
         self._box()
-        anzahl = QSpinBox(minimum=1, maximum=64, value=a.anzahl)
+        anzahl = Ganzzahlfeld(minimum=1, maximum=64, value=a.anzahl)
         anzahl.setKeyboardTracking(False)
         anzahl.valueChanged.connect(
             lambda n: self._aendere("anzahl", lambda: bearbeiten.mit_anzahl(a, n))
@@ -335,7 +356,7 @@ class Eigenschaften(QScrollArea):
 
         setze(zeile, spalte, text) liefert das neue Objekt.
         """
-        tafel = QTableWidget(len(zeilen), len(koepfe))
+        tafel = Tafel(len(zeilen), len(koepfe))
         tafel.setHorizontalHeaderLabels(koepfe)
         tafel.setVerticalHeaderLabels(namen or [str(i + 1) for i in range(len(zeilen))])
         for i, zeile in enumerate(zeilen):
@@ -457,7 +478,7 @@ class Eigenschaften(QScrollArea):
         s = schichten(projekt.raum)[name]
         self._form.addRow("Schicht", QLabel(name, wordWrap=True))
         self._form.addRow("Fläche", QLabel(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
-        anzeige = QComboBox()
+        anzeige = Auswahl()
         for wort, deckkraft in SICHTBARKEIT.items():
             anzeige.addItem(wort, deckkraft)
         anzeige.setCurrentIndex(anzeige.findData(self.sichtbarkeit.get(name, 1.0)))

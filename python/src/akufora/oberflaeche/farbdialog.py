@@ -8,7 +8,6 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialogButtonBox,
     QFormLayout,
     QGroupBox,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
-    QSpinBox,
     QVBoxLayout,
 )
 
@@ -29,6 +27,7 @@ from akufora.karte import MAX_STUFEN
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.farben import Farbknopf, streifen
+from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
 from akufora.oberflaeche.skalendialog import Skalendialog
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
@@ -75,7 +74,7 @@ class Farbdialog(_Dialog):
         self._standard = Benutzerdatenbank().standardfarbskala
         self._skalen = {**Benutzerdatenbank().farbskalen(), **projekt.farbskalen}
         self._projektskala = projekt.farbskala or self._standard
-        self.skala = QComboBox()
+        self.skala = Auswahl()
         self.skala.setIconSize(STREIFEN)
         self._staende = staende or [projekt]
         self._einheit = art.einheit
@@ -97,7 +96,7 @@ class Farbdialog(_Dialog):
         )
         self.automatisch.setChecked(jetzt.automatisch)
         self._automatik = automatik
-        self.stufenzahl = QSpinBox(minimum=2, maximum=MAX_FESTE_STUFEN)
+        self.stufenzahl = Ganzzahlfeld(minimum=2, maximum=MAX_FESTE_STUFEN)
         self.stufenzahl.setValue(jetzt.stufenzahl or MAX_STUFEN)
         self.stufenzahl.setToolTip(f"Bis {MAX_FESTE_STUFEN}; mehr Stufen zeigen feinere Übergänge")
         beginn = art.stufe

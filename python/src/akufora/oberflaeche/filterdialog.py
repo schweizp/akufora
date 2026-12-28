@@ -8,7 +8,6 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -28,6 +27,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzgang
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
+from akufora.oberflaeche.felder import Auswahl
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
 
@@ -197,7 +197,7 @@ class Filterdialog(QDialog):
         form.addRow(text, feld)
 
     def _flanke(self, form, f):
-        feld = QComboBox()
+        feld = Auswahl()
         feld.addItems(list(FLANKEN))
         feld.setCurrentIndex(list(FLANKEN.values()).index((f.bauart, f.ordnung)))
 

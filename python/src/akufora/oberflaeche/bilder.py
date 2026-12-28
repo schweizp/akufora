@@ -32,7 +32,9 @@ from akufora.oberflaeche.ausgabe import (
     orte,
     zeichne,
 )
+from akufora.oberflaeche.felder import Auswahl
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
@@ -78,8 +80,8 @@ class Bilder(QDialog):
         super().__init__(eltern)
         self.setWindowTitle("Diagramme und Bilder")
         self.projekt, self.staende = Projekt(""), []
-        self.art, self.ergebnis, self.ort = QComboBox(), QComboBox(), QComboBox()
-        self.groesse, self.band = QComboBox(), QComboBox()
+        self.art, self.ergebnis, self.ort = Auswahl(), Auswahl(), Auswahl()
+        self.groesse, self.band = Auswahl(), Auswahl()
         self.band.addItem("Alle", None)
         for f in TERZ_MITTENFREQUENZEN:
             self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
@@ -140,7 +142,7 @@ class Bilder(QDialog):
         try:
             zeichne(self.projekt, ziel=pfad, staende=self.staende, **self.angaben())
         except (OSError, ValueError) as fehler:
-            text = f"Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}"
+            text = f"Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehlertext(fehler, pfad)}"
             QMessageBox.warning(self, self.windowTitle(), text)
             return False
         return True

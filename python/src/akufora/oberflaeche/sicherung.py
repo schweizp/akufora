@@ -19,6 +19,7 @@ from pathlib import Path
 from PySide6.QtCore import QLockFile, QObject, Signal
 
 from akufora.benutzerdatenbank import _ersetze, benutzerordner
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Projekt
 
 ABSTAND_MS = 120_000  # so oft wird gesichert, wenn sich etwas geaendert hat
@@ -41,7 +42,7 @@ def _loesche(ordner: Path, kennung: str, endungen=(".akufora", ".json", ".neu"))
             (ordner / f"{kennung}{endung}").unlink(missing_ok=True)
 
 
-def _dateistand(pfad: str | Path | None) -> int | None:
+def dateistand(pfad: str | Path | None) -> int | None:
     try:
         return Path(pfad).stat().st_mtime_ns if pfad else None
     except OSError:
@@ -65,6 +66,7 @@ class Fund:
     sperre: QLockFile
     name: str = ""
     pfad: Path | None = None  # Original; None, wenn es keines gab
+    dateistand: int | None = None  # des Originals, als das Programm es zuletzt las oder schrieb
     original_neuer: bool = False  # Das Original wurde seither anderswo geaendert
 
     @property
@@ -99,8 +101,8 @@ def finde() -> list[Fund]:
             fund.name = str(angaben["name"])
             if angaben["pfad"]:
                 fund.pfad = Path(angaben["pfad"])
-                stand = _dateistand(fund.pfad)
-                fund.original_neuer = stand is not None and stand != angaben["dateistand"]
+                fund.dateistand, stand = angaben["dateistand"], dateistand(fund.pfad)
+                fund.original_neuer = stand not in (None, fund.dateistand)
         funde.append(fund)
     return sorted(funde, key=lambda f: f.zeit, reverse=True)
 
@@ -108,6 +110,7 @@ def finde() -> list[Fund]:
 class Sicherung(QObject):
     """Sicherung eines Fensters. Geschrieben wird nebenher, das Fenster bleibt bedienbar."""
 
+    gesichert = Signal()
     fehlgeschlagen = Signal(str)
 
     def __init__(self, eltern: QObject | None = None):
@@ -123,14 +126,17 @@ class Sicherung(QObject):
     def datei(self) -> Path:
         return self._ordner / f"{self._kennung}.akufora"
 
-    def sichere(self, projekt: Projekt, pfad: Path | None) -> bool:
-        """Beginnt eine Sicherung; False, wenn noch eine laeuft oder der Ordner nicht geht."""
+    def sichere(self, projekt: Projekt, pfad: Path | None, stand: int | None = None) -> bool:
+        """Beginnt eine Sicherung; False, wenn noch eine laeuft oder der Ordner nicht geht.
+
+        stand: `dateistand` des Originals, zu dem das Projekt gehoert.
+        """
         if self._arbeit is not None and self._arbeit.is_alive():
             return False
         try:
             self._ordner.mkdir(parents=True, exist_ok=True)
         except OSError as fehler:
-            self.fehlgeschlagen.emit(str(fehler))
+            self.fehlgeschlagen.emit(fehlertext(fehler))
             return False
         if self._sperre is None:
             self._sperre = _sperre(self._ordner, self._kennung)
@@ -140,7 +146,7 @@ class Sicherung(QObject):
         angaben = {
             "name": projekt.name,
             "pfad": str(Path(pfad).absolute()) if pfad else "",
-            "dateistand": _dateistand(pfad),
+            "dateistand": stand,
         }
         self._arbeit = threading.Thread(
             target=self._schreibe, args=(kopie(projekt), angaben, self._kennung, self._lauf)
@@ -160,9 +166,11 @@ class Sicherung(QObject):
                         self._ordner / f"{kennung}.json",
                         lambda ziel: ziel.write_text(text, encoding="utf-8"),
                     )
+            with contextlib.suppress(RuntimeError):  # Fenster schon geschlossen
+                self.gesichert.emit()
         except Exception as fehler:  # sonst erfuehre niemand davon
             with contextlib.suppress(RuntimeError):  # Fenster schon geschlossen
-                self.fehlgeschlagen.emit(str(fehler) or type(fehler).__name__)
+                self.fehlgeschlagen.emit(fehlertext(fehler))
         finally:
             with contextlib.suppress(OSError):
                 neu.unlink(missing_ok=True)

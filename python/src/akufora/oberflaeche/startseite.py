@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Erste Schritte in der Mitte des Fensters, solange das Projekt leer ist."""
 
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -10,21 +12,27 @@ SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "saal": ("Rechtecksaal anlegen …", "Einfacher Saal aus Länge, Breite und Höhe"),
     "projekt": ("Projekt öffnen …", "Eine gespeicherte Projektdatei"),
 }
+ZULETZT = 3  # mehr nennt das Menue Datei
+BREITE_PX = 280
 
 
 class Startseite(QWidget):
     gewaehlt = Signal(str)  # Name aus `SCHRITTE`
+    projekt_gewaehlt = Signal(object)  # Pfad eines zuletzt geoeffneten Projekts
 
     def __init__(self):
         super().__init__()
         self.knoepfe: dict[str, QPushButton] = {}
+        self.zuletzt: list[QPushButton] = []
+        self._pfade: list[Path] = []
+        mitte = Qt.AlignmentFlag.AlignHCenter
         spalte = QVBoxLayout(self)
         spalte.addStretch(2)
         titel = QLabel("Womit beginnen?")
         schrift = titel.font()
         schrift.setPointSizeF(1.6 * schrift.pointSizeF())
         titel.setFont(schrift)
-        spalte.addWidget(titel, alignment=Qt.AlignmentFlag.AlignHCenter)
+        spalte.addWidget(titel, alignment=mitte)
         for name, (text, erklaerung) in SCHRITTE.items():
             knopf = QPushButton(text)
             knopf.setFixedWidth(280)
@@ -32,7 +40,38 @@ class Startseite(QWidget):
             knopf.setAccessibleDescription(erklaerung)
             knopf.clicked.connect(lambda _=False, n=name: self.gewaehlt.emit(n))
             self.knoepfe[name] = knopf
-            spalte.addSpacing(14)
-            spalte.addWidget(knopf, alignment=Qt.AlignmentFlag.AlignHCenter)
-            spalte.addWidget(QLabel(erklaerung), alignment=Qt.AlignmentFlag.AlignHCenter)
+            spalte.addSpacing(10)
+            spalte.addWidget(knopf, alignment=mitte)
+            spalte.addWidget(QLabel(erklaerung), alignment=mitte)
+        spalte.addSpacing(10)
+        self._titel = QLabel("Zuletzt geöffnet", visible=False)
+        spalte.addWidget(self._titel, alignment=mitte)
+        self._liste = QVBoxLayout()
+        self._liste.setSpacing(2)
+        spalte.addLayout(self._liste)
         spalte.addStretch(3)
+
+    def zeige_zuletzt(self, pfade: list[Path]):
+        pfade = pfade[:ZULETZT]
+        if pfade == self._pfade:
+            return
+        for knopf in self.zuletzt:
+            self._liste.removeWidget(knopf)
+            knopf.hide()
+            knopf.deleteLater()  # vielleicht hat gerade dieser Knopf den Wechsel ausgeloest
+        self._pfade, self.zuletzt = pfade, []
+        for pfad in pfade:
+            knopf = QPushButton(flat=True)
+            knopf.setFixedWidth(BREITE_PX)
+            text = knopf.fontMetrics().elidedText(
+                f"{pfad.stem}  –  {pfad.parent.name or pfad.parent}",
+                Qt.TextElideMode.ElideRight,
+                BREITE_PX - 24,
+            )
+            knopf.setText(text.replace("&", "&&"))
+            knopf.setToolTip(str(pfad))  # der ganze Ort
+            knopf.setAccessibleName(f"{pfad.stem} öffnen")
+            knopf.clicked.connect(lambda _=False, p=pfad: self.projekt_gewaehlt.emit(p))
+            self._liste.addWidget(knopf, alignment=Qt.AlignmentFlag.AlignHCenter)
+            self.zuletzt.append(knopf)
+        self._titel.setVisible(bool(pfade))

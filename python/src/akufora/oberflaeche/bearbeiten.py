@@ -141,6 +141,16 @@ def weise_zu(raum: Raum, schicht: str, eintrag: Eintrag) -> Raum:
     return mit_materialien(raum, {schicht: replace(eintrag.material(), name=schicht)})
 
 
+def gleichnamige(neu: Raum, alt: Raum | None) -> dict[str, Material]:
+    """Zugewiesene Materialien aus alt fuer die Schichten von neu, die noch keines haben."""
+    vorher = schichten(alt)
+    return {
+        name: vorher[name].material
+        for name, s in schichten(neu).items()
+        if not s.zugewiesen and name in vorher and vorher[name].zugewiesen
+    }
+
+
 def mit_streugrad(raum: Raum, schicht: str, streugrad: float) -> Raum:
     material = schichten(raum)[schicht].material
     return mit_materialien(raum, {schicht: replace(material, streugrad=streugrad)})
