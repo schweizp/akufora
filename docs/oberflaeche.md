@@ -27,6 +27,19 @@ unter *Karte* die Größe wechseln.
 4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
    Umschalttaste nur nach oben und unten, in Schritten von 10 cm. Der Direktschall folgt dabei laufend, siehe unten.
 
+**Kopieren und bearbeiten:** Ein Rechtsklick auf einen Lautsprecher, Hörplatz, eine Publikumsfläche oder Schnittebene bietet
+an, was damit geht; dasselbe steht im Menü *Bearbeiten*.
+
+| Befehl | Taste | Wirkung |
+| --- | --- | --- |
+| Ausschneiden, Kopieren | Strg+X, Strg+C | Merkt sich das Objekt mit allen Einstellungen |
+| Einfügen | Strg+V | Setzt es an den alten Ort. Liegt dort schon eines, 1 m daneben, waagrechte Schnittebenen 0,5 m höher oder tiefer. Geht auch in einer anderen Variante oder einem anderen Projekt |
+| Verdoppeln | Strg+D | Kopieren und Einfügen in einem Schritt |
+| Umbenennen | F2 | Springt zum Namen unter *Eigenschaften* |
+| Löschen | Entf | Mit *Rückgängig* wieder da, außer bei Ergebnissen; dort fragt Akufora vorher |
+
+Bei einem Material bietet der Rechtsklick an, es zuzuweisen, umzubenennen und im Bild auszublenden.
+
 **Pegel in 1 m** ist bei einfachen Mustern der Summenpegel in dB(A) auf der Achse, 20 Hz bis 10 kHz, ohne Verstärkung und
 EQ. Er verteilt sich gleichmäßig auf alle Terzen: Bei 105,7 dB(A) sind es 94 dB je Terz. Nennt das Datenblatt einen
 unbewerteten Summenpegel, sind bei dieser Verteilung 2,8 dB abzuziehen. Aus Python bleibt `pegel_1m_db` der Pegel je Terz.
@@ -64,8 +77,8 @@ muss die Grenze im 3D-Modell stehen.
 
 Alles Importierte liegt in einer Datenbank auf dem eigenen Rechner und steht in jedem Projekt zur Wahl.
 
-- **Viele auf einmal:** *Datenbank → Aus ZIP-Dateien importieren* oder *Aus einem Ordner importieren*. Akufora sucht darin selbst nach
-  Lautsprechern (CSV, SOFA, HDF5) und Materialien (CSV, JSON); auspacken ist nicht nötig. Was es schon gibt, bleibt, außer
+- **Viele auf einmal:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien importieren* oder *… aus Ordner importieren*.
+  Akufora sucht darin selbst nach Lautsprechern (CSV, SOFA, HDF5) und Materialien (CSV, JSON), einzeln oder gemischt; auspacken ist nicht nötig. Was es schon gibt, bleibt, außer
   mit *Vorhandene Einträge ersetzen*. Am Ende steht, was aufgenommen, übergangen oder fehlerhaft war. Nach einem Abbruch
   bleibt das schon Aufgenommene erhalten.
 - **Suchen und wählen:** *Aus der Datenbank wählen* in den Eigenschaften eines Lautsprechers öffnet den Baum mit Suche und
@@ -147,7 +160,8 @@ Linie bei 0 ms treffen beide gleichzeitig ein.
 
 ## Temperatur und Feuchte
 
-*Bearbeiten → Temperatur und Feuchte* stellt die Luft im Saal ein, vorgegeben sind 20 °C, 50 % und 1013 hPa. Davon hängen die
+*Bearbeiten → Temperatur und Feuchte* oder ein Doppelklick oder Rechtsklick auf die Zeile *Luft* links unter *Raum* stellt die
+Luft im Saal ein, vorgegeben sind 20 °C, 50 % und 1013 hPa. Davon hängen die
 Dämpfung hoher Töne und die Laufzeiten ab. Der angezeigte Direktschall rechnet danach neu, andere Ergebnisse sind veraltet.
 Die Nachhallzeiten nach Sabine und Eyring links unter *Raum* berücksichtigen die Luft nicht, sie dienen nur zum Vergleich.
 

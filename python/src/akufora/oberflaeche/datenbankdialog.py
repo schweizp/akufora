@@ -38,6 +38,7 @@ from akufora.oberflaeche.rechnung import Importlauf
 from akufora.sammelimport import Sammelergebnis
 from akufora.texte import zahlentext
 
+BEIDES = "Lautsprecher und/oder Materialien, auch gemischt in einer Datei"
 OHNE = "ohne Angabe"
 OFFEN_BIS = 40  # so viele Treffer zeigt der Baum aufgeklappt
 SUCHPAUSE_MS = 200
@@ -221,6 +222,7 @@ class Boxwahl(_Dialog):
         super().__init__("Lautsprecher wählen", eltern)
         self.daten = _boxbaum()
         importieren = QPushButton("ZIP-Dateien importieren …")
+        importieren.setToolTip(BEIDES)
         importieren.setAutoDefault(False)
         unten, alles = QHBoxLayout(), QVBoxLayout(self)
         unten.addWidget(importieren)
@@ -267,6 +269,8 @@ class Datenbankfenster(QDialog):
         self.reiter.setCurrentWidget(self._seiten[seite])
         self.zip = QPushButton("ZIP-Dateien importieren …")
         self.ordner = QPushButton("Ordner importieren …")
+        self.zip.setToolTip(BEIDES)
+        self.ordner.setToolTip(BEIDES)
         self.loeschen = QPushButton("Löschen …")
         zu = QPushButton("Schließen")
         self.angaben = QLabel(wordWrap=True)
@@ -369,14 +373,16 @@ def _groesse(zahl: int) -> str:
 def importiere_zip(eltern: QWidget) -> bool:
     """Fragt nach ZIP-Dateien; ob danach etwas Neues in der Datenbank sein kann."""
     pfade, _ = QFileDialog.getOpenFileNames(
-        eltern, "Lautsprecher und Materialien importieren", "",
+        eltern, "Lautsprecher und/oder Materialien importieren", "",
         "ZIP und einzelne Dateien (*.zip *.csv *.sofa *.h5 *.json)",
     )  # fmt: skip
     return bool(pfade) and _importiere(pfade, eltern)
 
 
 def importiere_ordner(eltern: QWidget) -> bool:
-    ordner = QFileDialog.getExistingDirectory(eltern, "Ordner mit Unterordnern importieren")
+    ordner = QFileDialog.getExistingDirectory(
+        eltern, "Ordner mit Lautsprechern und/oder Materialien wählen"
+    )
     return bool(ordner) and _importiere([ordner], eltern)
 
 
@@ -401,8 +407,8 @@ class Importdialog(QDialog):
         namen = ", ".join(q.name for q in quellen[:4]) + (" …" if quellen[4:] else "")
         self.text = QLabel(
             f"{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5) und Materialien (CSV, "
-            "JSON). Alles andere wird übergangen. Tausend Lautsprecher brauchen einige Minuten "
-            "und rund 2 GB Speicherplatz.",
+            "JSON), einzeln oder gemischt. Alles andere wird übergangen. Tausend Lautsprecher "
+            "brauchen einige Minuten und rund 2 GB Speicherplatz.",
             wordWrap=True,
         )
         self.ersetzen = QCheckBox("Vorhandene Einträge ersetzen")

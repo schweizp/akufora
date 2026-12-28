@@ -13,7 +13,7 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild |
+| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
 | **0.1.0** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
@@ -90,6 +90,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
 | Alle Orte und alle Verfahren auf einmal rechnen | Soll | teilweise | fertig | Ab 0.1.1 *Alle Orte* und *Alle Verfahren* unter *Rechnen*. In 0.1.0 nur alle Publikumsflächen und Varianten |
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |
+| Ausschneiden, Kopieren, Einfügen, Verdoppeln, Umbenennen und Löschen im Menü und per Rechtsklick | Soll | teilweise | fertig | In 0.1.0 im Menü *Bearbeiten* nur Verdoppeln (Lautsprecher und Hörplätze) und Löschen; umbenennen unter *Eigenschaften* |
 | Temperatur und Luftfeuchte | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Temperatur und Feuchte*. 0.1.0 rechnet immer mit 20 °C und 50 % |
 | Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | im Fenster nur Rechtecksaal; Ränge, Dächer und Bühnen in Python |
 

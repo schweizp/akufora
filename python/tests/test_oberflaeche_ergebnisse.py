@@ -150,10 +150,9 @@ def test_rechtsklick_auf_ueberschrift_fuegt_ein(f):
     assert bietet("Lautsprecher")[:3] == ["Lautsprecher", "Line-Array …", "Sub-Array …"]
     assert bietet("Lautsprecher")[-1] == "Alle Lautsprecher einschalten"
     assert bietet("Hörplätze") == ["Hörplatz"] and bietet("Publikumsflächen")
-    assert len(bietet("Schnittebenen")) == 2 and len(bietet("Raum")) == 2
-    assert bietet("Materialien") == [] and f._baummenue(None) == []
-    # Auf einer Box steht zuerst, was sie selbst betrifft
-    assert "Solo" in texte(f._baummenue(zweig(f, "Lautsprecher").child(0)))[0]
+    assert len(bietet("Schnittebenen")) == 2
+    assert bietet("Raum")[-2:] == ["Flächen umgruppieren …", "Temperatur und Feuchte …"]
+    assert bietet("Materialien") == ["Flächen umgruppieren …"] and f._baummenue(None) == []
     f._baummenue(zweig(f, "Lautsprecher"))[0][0].trigger()
     f._baummenue(zweig(f, "Hörplätze"))[0][0].trigger()
     assert len(f.projekt.quellen) == 2 and len(f.projekt.punkte_m) == 3

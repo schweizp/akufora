@@ -166,8 +166,9 @@ class Zahlenfeld(_RuhigesRad, QDoubleSpinBox):
 class Tafel(QTableWidget):
     """Tabelle, die der Tastatur nicht im Weg steht.
 
-    Tab geht zum naechsten Feld des Fensters, die Pfeiltasten wechseln die Zelle. Entf bleibt in der
-    Tabelle, sonst loeschte die Taste das im Projekt gewaehlte Objekt.
+    Tab geht zum naechsten Feld des Fensters, die Pfeiltasten wechseln die Zelle. Entf, Kopieren,
+    Ausschneiden und Einfuegen bleiben in der Tabelle, sonst traefen sie das im Projekt gewaehlte
+    Objekt.
     """
 
     def __init__(self, *werte):
@@ -190,8 +191,9 @@ class Tafel(QTableWidget):
             self.blockSignals(False)
 
     def event(self, ereignis):
-        if ereignis.type() == QEvent.Type.ShortcutOverride and ereignis.matches(
-            QKeySequence.StandardKey.Delete
+        taste = QKeySequence.StandardKey
+        if ereignis.type() == QEvent.Type.ShortcutOverride and any(
+            ereignis.matches(t) for t in (taste.Delete, taste.Copy, taste.Cut, taste.Paste)
         ):
             ereignis.accept()
             return True

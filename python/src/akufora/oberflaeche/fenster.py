@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
     QCheckBox,
     QDockWidget,
@@ -32,6 +33,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -192,6 +194,8 @@ class Fenster(QMainWindow):
         self._merkt_aufteilung = False
         self.flaechenwahl: Flaechenwahl | None = None  # offen, solange umgruppiert wird
         self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
+        # Art, Name und Objekt der letzten Kopie; gilt auch in anderen Varianten und Projekten
+        self._kopie: tuple[str, str, object] | None = None
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
         self._gesamt, self._gesamtstart = 0, 0.0  # Zahl und Beginn der gemeinsam gestarteten
         self._misslungen: list[str] = []  # davon, mit Grund
@@ -308,7 +312,12 @@ class Fenster(QMainWindow):
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
             ("&Wiederholen", taste.Redo, self._vor),
+            None,
+            ("A&usschneiden", taste.Cut, self._schneide_aus),
+            ("&Kopieren", taste.Copy, self._kopiere),
+            ("E&infügen", taste.Paste, self._fuege_kopie_ein),
             ("&Verdoppeln", "Ctrl+D", self._verdoppele),
+            ("U&mbenennen", "F2", self._beginne_umbenennen),
             ("&Löschen", taste.Delete, self._loesche),
             None,
             ("&Flächen umgruppieren …", None, self._gruppiere_um),
@@ -323,7 +332,10 @@ class Fenster(QMainWindow):
             ("Veraltete Ergebnisse neu &berechnen", "F5", self._rechne_veraltete_neu),
             ("Alle Ergebnisse neu berec&hnen", None, self._rechne_alle_neu),
         )
-        self.zurueck, self.vor, _, _, self.umgruppieren, self.solo, self.alle_an, *_ = aktionen
+        self.zurueck, self.vor, *aktionen = aktionen
+        self.ausschneiden, self.kopieren, self.einfuegen_kopie, *aktionen = aktionen
+        self.verdoppeln, self.umbenennen, self.loeschen, *aktionen = aktionen
+        self.umgruppieren, self.solo, self.alle_an, _, self.luft, *_ = aktionen
         self.neu_gezeigtes, self.neu_veraltete, self.neu_alle = aktionen[-3:]
         box, array, subs, platz, flaeche, waagrecht, senkrecht = self._menue(
             "&Einfügen",
@@ -335,6 +347,13 @@ class Fenster(QMainWindow):
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
             ("Schnittebene, sen&krecht", None, lambda: self._neuer_schnitt(False)),
         )
+        # Nur per Rechtsklick; im Fenster stehen sie unter Eigenschaften
+        self.materialwahl = QAction("Material zuweisen …", self)
+        self.materialwahl.triggered.connect(lambda _=False: self._waehle_material(self.auswahl[1]))
+        self.ausblenden = QAction("Im Bild ausblenden", self)
+        self.ausblenden.triggered.connect(lambda _=False: self._blende_um())
+        self.platzblick = QAction("Blick von hier", self)
+        self.platzblick.triggered.connect(lambda _=False: self._blicke_vom_platz(self.auswahl[1]))
         # Titel im Projektbaum -> was ein Rechtsklick dort einfuegt
         self.einfuegen = {
             "Raum": [saal, modell],
@@ -354,8 +373,10 @@ class Fenster(QMainWindow):
         )
         self._menue(
             "Daten&bank",
-            ("Aus &ZIP-Dateien importieren …", None, lambda: importiere_zip(self)),
-            ("Aus einem &Ordner importieren …", None, lambda: importiere_ordner(self)),
+            ("Lautsprecher und/oder Materialien aus &ZIP-Dateien importieren …", None,
+             lambda: importiere_zip(self)),
+            ("Lautsprecher und/oder Materialien aus &Ordner importieren …", None,
+             lambda: importiere_ordner(self)),
             None,
             ("&Lautsprecher verwalten …", None, lambda: Datenbankfenster(self).exec()),
             ("&Materialien verwalten …", None,
@@ -397,7 +418,7 @@ class Fenster(QMainWindow):
         aktion = QAction("Fensteraufteilung &zurücksetzen", self)
         aktion.triggered.connect(lambda _=False: self._setze_aufteilung_zurueck())
         self._ansichtsmenue.addAction(aktion)
-        self._menue(
+        *_, self.nachschlagen, _, _, _ = self._menue(
             "&Hilfe",
             ("&Anleitung (im Browser)", QKeySequence.StandardKey.HelpContents,
              lambda: _oeffne_adresse(hilfe.ANLEITUNG)),
@@ -448,6 +469,7 @@ class Fenster(QMainWindow):
         self.baum.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.baum.customContextMenuRequested.connect(self._zeige_baummenue)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
+        self.baum.itemDoubleClicked.connect(self._bearbeite_im_baum)
         self.variante = Auswahl()
         self.variante.setAccessibleName("Variante")
         self.variante.setToolTip("Angezeigter und bearbeiteter Stand des Projekts")
@@ -475,7 +497,8 @@ class Fenster(QMainWindow):
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
         self.eigenschaften.fehler.connect(self._lehne_ab)
-        self._dock("Eigenschaften", self.eigenschaften, Qt.DockWidgetArea.LeftDockWidgetArea)
+        seite = Qt.DockWidgetArea.LeftDockWidgetArea
+        self._eigenschaftendock = self._dock("Eigenschaften", self.eigenschaften, seite)
 
     def _baue_rechnen(self):
         self.verfahren, self.ort, self.genauigkeit = Auswahl(), Auswahl(), Auswahl()
@@ -876,6 +899,7 @@ class Fenster(QMainWindow):
         self.solo.setEnabled(bool(self.auswahl) and self.auswahl[0] in {"quelle", "gruppe"})
         self.alle_an.setEnabled(bool(self.projekt.stumm))
         self.umgruppieren.setEnabled(self.projekt.raum is not None)
+        self._schalte_bearbeiten()
         self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
         if self._ansicht is not None:
             szene = self._ansicht.szene
@@ -1038,7 +1062,10 @@ class Fenster(QMainWindow):
             texte.append(f"Luft: {zahlentext(f'{grad:.1f}')} °C, {feuchte:.0f} % Feuchte")
             for text in texte:
                 hinweis = erklaerungen.hinweis("sabine") if text.startswith("Nachhall") else ""
-                QTreeWidgetItem(zweig, [text]).setToolTip(0, "\n".join(fehler) or hinweis)
+                hinweis = "\n".join(fehler) or hinweis
+                if text.startswith("Luft:"):
+                    hinweis = "Ändern: Doppelklick oder Rechtsklick"
+                QTreeWidgetItem(zweig, [text]).setToolTip(0, hinweis)
         zweig = self._zweig("Materialien")
         for name, schicht in bearbeiten.schichten(p.raum).items():
             eintrag = self._eintrag(zweig, name, "schicht")
@@ -1098,11 +1125,52 @@ class Fenster(QMainWindow):
         titel, ist_zweig = zweig.text(0), zweig is eintrag
         if titel == "Ergebnisse":
             self._schalte_neurechnen()
-            return [[self.neu_gezeigtes, self.neu_veraltete, self.neu_alle][ist_zweig:]]
-        gruppen = [[self.solo, self.alle_an][ist_zweig:]] if titel == "Lautsprecher" else []
-        if einfuegen := self.einfuegen.get(titel):
-            gruppen.insert(0 if ist_zweig else 1, einfuegen)
+            self._schalte_bearbeiten()
+            neu = [self.neu_gezeigtes, self.neu_veraltete, self.neu_alle]
+            return [neu[1:]] if ist_zweig else [neu, [self.loeschen]]
+        if ist_zweig:
+            return self._zweigmenue(titel)
+        if titel == "Raum":
+            text = eintrag.text(0)
+            if text.startswith("Luft:"):
+                return [[self.luft]]
+            if text.startswith("Nachhall"):
+                return [[self.nachschlagen]]
+            return [[self.umgruppieren], self.einfuegen["Raum"]]
+        self._schalte_bearbeiten()
+        if titel == "Materialien":
+            aus = self.sichtbarkeit.get(eintrag.data(0, NAME)) == 0
+            self.ausblenden.setText("Im Bild einblenden" if aus else "Im Bild ausblenden")
+            return [[self.materialwahl, self.umbenennen, self.ausblenden], [self.umgruppieren]]
+        gruppen = [
+            [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],
+            [self.umbenennen, self.loeschen],
+        ]
+        if titel == "Lautsprecher":
+            gruppen.append([self.solo, self.alle_an])
+        if titel == "Hörplätze":
+            gruppen.append([self.platzblick])
         return gruppen
+
+    def _zweigmenue(self, titel: str) -> list[list[QAction]]:
+        """Fuer eine Ueberschrift: was sich dort einfuegen laesst, und was alles darunter meint."""
+        gruppen = [self.einfuegen[titel]] if titel in self.einfuegen else []
+        if titel == "Raum":
+            gruppen.append([self.umgruppieren, self.luft])
+        elif titel == "Materialien" and self.projekt.raum is not None:
+            gruppen.append([self.umgruppieren])
+        elif titel == "Lautsprecher":
+            gruppen.append([self.alle_an])
+        if self._kopie and self._zweig_der_art(self._kopie[0]) == titel:
+            gruppen.insert(1, [self.einfuegen_kopie])
+        return gruppen
+
+    @staticmethod
+    def _zweig_der_art(art: str) -> str:
+        return {
+            "quelle": "Lautsprecher", "gruppe": "Lautsprecher", "platz": "Hörplätze",
+            "flaeche": "Publikumsflächen", "schnitt": "Schnittebenen",
+        }[art]  # fmt: skip
 
     def _zeige_baummenue(self, ort):
         eintrag = self.baum.itemAt(ort)
@@ -1114,6 +1182,11 @@ class Fenster(QMainWindow):
                     menue.addSeparator()
                 menue.addActions(aktionen)
             menue.popup(self.baum.viewport().mapToGlobal(ort))
+
+    def _bearbeite_im_baum(self, eintrag: QTreeWidgetItem, _spalte: int = 0):
+        """Doppelklick auf die Luft oeffnet ihre Werte."""
+        if eintrag.parent() is not None and eintrag.text(0).startswith("Luft:"):
+            self._stelle_luft_ein()
 
     def _suche_eintrag(self, art: str, name: str) -> QTreeWidgetItem:
         zweige = (self.baum.topLevelItem(i) for i in range(self.baum.topLevelItemCount()))
@@ -1629,16 +1702,72 @@ class Fenster(QMainWindow):
             15_000,
         )
 
+    def _schalte_bearbeiten(self):
+        """Was im Menue Bearbeiten mit der jetzigen Auswahl geht."""
+        art = self.auswahl[0] if self.auswahl else None
+        objekt = art in bearbeiten.FELDER
+        for aktion in (self.ausschneiden, self.kopieren, self.verdoppeln):
+            aktion.setEnabled(objekt)
+        self.umbenennen.setEnabled(art is not None)
+        ergebnis = art is None and self._ergebnis in self.projekt.ergebnisse
+        self.loeschen.setEnabled(objekt or ergebnis)
+        self.einfuegen_kopie.setEnabled(self._kopie is not None)
+        zusatz = f" ({_menuetext(self._kopie[1])})" if self._kopie else ""
+        self.einfuegen_kopie.setText("E&infügen" + zusatz)
+
+    def _im_textfeld(self, befehl: str) -> bool:
+        """Fuehrt befehl im Eingabefeld aus, wenn gerade eines bedient wird; ob das so war."""
+        feld = QApplication.focusWidget()
+        if isinstance(feld, QAbstractSpinBox):
+            feld = feld.lineEdit()
+        if not isinstance(feld, QLineEdit) or (befehl != "paste" and not feld.hasSelectedText()):
+            return False
+        getattr(feld, befehl)()
+        return True
+
+    def _kopiere(self) -> bool:
+        if self._im_textfeld("copy"):
+            return False
+        art, name = self.auswahl or ("", "")
+        if art not in bearbeiten.FELDER:
+            return False
+        self._kopie = (art, name, self._namen(art)[name])
+        self._schalte_bearbeiten()
+        self.statusBar().showMessage(f"„{name}“ kopiert", 5000)
+        return True
+
+    def _schneide_aus(self):
+        if not self._im_textfeld("cut") and self._kopiere():
+            self._loesche()
+
+    def _fuege_kopie_ein(self):
+        """Am alten Ort und mit altem Namen, wenn beide frei sind, sonst daneben."""
+        if self._kopie is not None and not self._im_textfeld("paste"):
+            self._lege_daneben(*self._kopie)
+
+    def _lege_daneben(self, art: str, name: str, objekt):
+        neu = bearbeiten.daneben(self.projekt, art, objekt)
+        self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu, name)
+
     def _verdoppele(self):
         art, name = self.auswahl or ("", "")
-        if art not in {"quelle", "gruppe", "platz"}:
-            self.statusBar().showMessage("Verdoppeln geht bei Lautsprechern und Hörplätzen", 5000)
-            return
-        objekt = self._namen(art)[name]
-        x, y, z = objekt if art == "platz" else objekt.position_m
-        ort = (float(x), float(y) + 1.0, float(z))
-        neu = ort if art == "platz" else replace(objekt, position_m=ort)
-        self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu)
+        if art in bearbeiten.FELDER:
+            self._lege_daneben(art, name, self._namen(art)[name])
+
+    def _beginne_umbenennen(self):
+        """Der Name steht unter Eigenschaften; dorthin, mit markiertem Text."""
+        feld = self.eigenschaften.felder.get("name")
+        if self.auswahl is not None and feld is not None:
+            self._eigenschaftendock.show()
+            self._eigenschaftendock.raise_()
+            self.eigenschaften.ensureWidgetVisible(feld)
+            feld.setFocus()
+            feld.selectAll()
+
+    def _blende_um(self):
+        name = self.auswahl[1]
+        self._setze_sichtbarkeit(name, 1.0 if self.sichtbarkeit.get(name) == 0 else 0.0)
+        self._zeige_auswahl()
 
     def _loesche(self):
         if self.auswahl is None:
@@ -1962,6 +2091,7 @@ class Fenster(QMainWindow):
     def zeige_ergebnis(self, name: str):
         self._ergebnis = name
         self._schalte_neurechnen()
+        self._schalte_bearbeiten()
         e = self.projekt.ergebnisse[name]
         # Bleibt die Groesse moeglich, bleibt sie auch gewaehlt
         vorher = self.groesse.currentData()
@@ -2668,6 +2798,11 @@ def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
     fest["schnitt"] = ergebnis.schnitt
     gerechnet = {**ergebnis.angaben, **fest}
     return all(gerechnet.get(k) == wert for k, wert in angaben.items())
+
+
+def _menuetext(name: str) -> str:
+    """Name in einem Menue: gekuerzt, und & ist dort keine Tastenmarke."""
+    return (name if len(name) <= 30 else name[:29] + "…").replace("&", "&&")
 
 
 def _dauertext(dauer_s: float) -> str:

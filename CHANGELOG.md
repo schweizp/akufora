@@ -17,7 +17,9 @@ Projektdateien aus 0.1.0 lassen sich weiter öffnen.
 - **Datenbank für Lautsprecher und Materialien:** Das Menü *Datenbank* importiert ganze ZIP-Dateien oder Ordner auf einmal. Die
   Einträge lassen sich durchsuchen, ansehen und löschen.
 - **Solo:** Ein Befehl schaltet nur den gewählten Lautsprecher ein.
-- **Einfügen per Rechtsklick** auf die Überschriften im Projektbaum.
+- **Ausschneiden, Kopieren und Einfügen** für Lautsprecher, Arrays, Hörplätze, Publikumsflächen und Schnittebenen, auch in eine
+  andere Variante oder ein anderes Projekt.
+- **Rechtsklick im Projektbaum:** Auf den Überschriften fügt er Neues ein, auf den Einträgen bietet er die passenden Befehle.
 
 **Rechnen**
 
@@ -44,6 +46,7 @@ Projektdateien aus 0.1.0 lassen sich weiter öffnen.
 
 - Karten wechseln schneller zwischen Kenngrößen und Terzen. Solange gerechnet wird, steht das unter der Karte.
 - Beim Importieren, Öffnen und Exportieren zeigt ein Fenster, dass gearbeitet wird.
+- *Verdoppeln* geht auch bei Publikumsflächen und Schnittebenen, F2 benennt um.
 - Senkrechte Schnittebenen reichen beim Anlegen von Wand zu Wand.
 
 ### Behoben

@@ -309,7 +309,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Beim erneuten Import eines Modells lassen sich die Materialien gleichnamiger Schichten übernehmen | Soll |
 | Material- und Lautsprecherlisten sind durchsuchbar, nach Hersteller oder Kategorie geordnet und bleiben mit über 1.000 Einträgen übersichtlich. Findet die Suche nichts, steht das da | Soll |
 | Ein Sammelimport zeigt den Fortschritt, lässt sich abbrechen und nennt am Ende, was aufgenommen, übergangen oder fehlerhaft war | Soll |
-| Ein Rechtsklick auf eine Überschrift im Projektbaum bietet an, dort ein neues Element einzufügen, ein Rechtsklick auf ein Element die Befehle dazu. Alles steht auch im Menü | Soll |
+| Ein Rechtsklick auf eine Überschrift im Projektbaum bietet an, dort ein neues Element einzufügen, ein Rechtsklick auf ein Element die Befehle, die dort sinnvoll sind: ausschneiden, kopieren, einfügen, verdoppeln, umbenennen und löschen, bei Temperatur und Feuchte das Ändern der Werte. Kopiertes lässt sich auch in andere Varianten und Projekte einfügen. Die üblichen Befehle stehen auch im Menü Bearbeiten | Soll |
 
 ### Rechnen und Meldungen
 

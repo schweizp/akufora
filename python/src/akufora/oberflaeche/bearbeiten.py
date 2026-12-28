@@ -387,6 +387,48 @@ def neuer_schnitt(raum: Raum, waagrecht: bool) -> Schnittebene:
     return ebene
 
 
+def daneben(projekt: Projekt, art: str, objekt):
+    """objekt an einem Ort, an dem noch keines seiner Art liegt: am eigenen oder 1 m daneben.
+
+    Waagrechte Schnittebenen weichen in der Hoehe aus, um 0,5 m und moeglichst im Raum.
+    """
+
+    def ort(o) -> tuple[float, ...]:
+        werte = np.ravel(o.ecken_m) if art == "flaeche" else lage_m(art, o)
+        return tuple(np.round(werte, 3).tolist())
+
+    if art in {"quelle", "gruppe"}:
+        belegt = {ort(o) for o in (*projekt.quellen.values(), *projekt.gruppen.values())}
+    else:
+        belegt = {ort(o) for o in getattr(projekt, FELDER[art]).values()}
+    versuche = [objekt]
+    if art == "schnitt":
+        stufe = 0.5 if objekt.hoehe_m is not None else 1.0
+        for n in range(1, len(belegt) + 200):
+            for weite in (n * stufe, -n * stufe):
+                neu = _versetze_schnitt(objekt, weite)
+                if projekt.raum is None or len(neu.kanten_m(projekt.raum)):
+                    versuche.append(neu)
+    else:
+        for n in range(1, len(belegt) + 1):
+            if art == "flaeche":
+                versuche.append(replace(objekt, ecken_m=objekt.ecken_m + [0.0, n, 0.0]))
+            else:
+                x, y, z = (float(w) for w in lage_m(art, objekt))
+                neu = (x, y + n, z)
+                versuche.append(neu if art == "platz" else replace(objekt, position_m=neu))
+    return next((o for o in versuche if ort(o) not in belegt), objekt)
+
+
+def _versetze_schnitt(ebene: Schnittebene, weite_m: float) -> Schnittebene:
+    if ebene.hoehe_m is not None:
+        return replace(ebene, hoehe_m=round(ebene.hoehe_m + weite_m, 6))
+    weg = np.round(weite_m * ebene.normale[:2], 6)
+    return replace(
+        ebene, **{f: tuple((getattr(ebene, f) + weg).tolist()) for f in ("von_m", "bis_m")}
+    )
+
+
 def verschiebe(projekt: Projekt, art: str, name: str, ort_m):
     ort = tuple(float(x) for x in ort_m)
     if art in {"quelle", "gruppe"}:
