@@ -13,7 +13,7 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen |
+| 0.1.1 | in Arbeit | noch keines | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild |
 | **0.1.0** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).
@@ -68,7 +68,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften* |
-| Schnittebenen, waagrecht und senkrecht | Muss | fertig | fertig | *Einfügen → Schnittebene* |
+| Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften* |
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal |
 | Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder* |

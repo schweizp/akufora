@@ -486,6 +486,8 @@ class Eigenschaften(QScrollArea):
                     )  # fmt: skip
         self._zahl("raster", "Raster", s.raster_m, lambda x: replace(s, raster_m=x), 0.05, 20,
                    einheit="m")  # fmt: skip
+        hinweis = QLabel("Verschieben auch im 3D-Bild: am Würfel der Ebene ziehen.", wordWrap=True)
+        self._form.addRow(hinweis)
 
     def _schicht(self, projekt: Projekt, name: str):
         s = schichten(projekt.raum)[name]

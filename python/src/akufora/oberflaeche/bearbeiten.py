@@ -27,7 +27,8 @@ from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.materialien import Eintrag
 from akufora.projekt import Projekt
-from akufora.publikum import MAX_NEIGUNG_GRAD, Publikumsflaeche
+from akufora.publikum import HOEHE_SITZEND_M, MAX_NEIGUNG_GRAD, Publikumsflaeche
+from akufora.schnitt import Schnittebene
 from akufora.statistik import nachhallzeit_eyring, nachhallzeit_sabine
 from akufora.texte import zahlentext
 
@@ -365,11 +366,39 @@ def loesche(projekt: Projekt, art: str, name: str):
         projekt.stumm = projekt.stumm - {name}
 
 
+def lage_m(art: str, objekt) -> tuple[float, ...]:
+    """Ort, den `verschiebe` setzt; bei Schnittebenen (0, 0, Hoehe) oder der Punkt "Von"."""
+    if art == "platz":
+        return objekt
+    if art != "schnitt":
+        return objekt.position_m
+    return (0.0, 0.0, objekt.hoehe_m) if objekt.hoehe_m is not None else (*objekt.von_m, 0.0)
+
+
+def neuer_schnitt(raum: Raum, waagrecht: bool) -> Schnittebene:
+    """Waagrecht in Ohrhoehe oder senkrecht laengs durch die Raummitte, von Wand zu Wand."""
+    x, y, z = freier_ort(raum, HOEHE_SITZEND_M)
+    if waagrecht:
+        return Schnittebene(hoehe_m=z, raster_m=0.5)
+    ebene = Schnittebene(von_m=(x, y), bis_m=(x + 1, y), raster_m=0.5)
+    orte = ebene.kanten_m(raum)[..., 0].round(1)
+    if orte.size and np.ptp(orte) > 0:
+        ebene = replace(ebene, von_m=(orte.min(), y), bis_m=(orte.max(), y))
+    return ebene
+
+
 def verschiebe(projekt: Projekt, art: str, name: str, ort_m):
     ort = tuple(float(x) for x in ort_m)
     if art in {"quelle", "gruppe"}:
         feld = getattr(projekt, FELDER[art])
         feld[name] = replace(feld[name], position_m=ort)
+    elif art == "schnitt":
+        s = projekt.schnitte[name]
+        if s.hoehe_m is not None:
+            projekt.schnitte[name] = replace(s, hoehe_m=ort[2])
+        else:
+            bis = (np.add(s.bis_m, np.subtract(ort[:2], s.von_m))).round(6)
+            projekt.schnitte[name] = replace(s, von_m=ort[:2], bis_m=tuple(bis.tolist()))
     else:
         projekt.punkte_m[name] = ort
 

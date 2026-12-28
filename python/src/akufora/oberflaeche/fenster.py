@@ -127,7 +127,6 @@ from akufora.oberflaeche.wachhalten import Wachhalter
 from akufora.oberflaeche.warten import warte_auf
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
-from akufora.schnitt import Schnittebene
 from akufora.sprache import Sprachsituation
 from akufora.texte import zahlentext
 
@@ -1487,9 +1486,13 @@ class Fenster(QMainWindow):
     def _ziehe(self, art: str, name: str, ort_m):
         """Waehrend des Ziehens nur Bild und Direktschall, der Rest folgt beim Loslassen."""
         alt = self._namen(art)[name]
-        if np.allclose(alt if art == "platz" else alt.position_m, ort_m):
+        if np.allclose(bearbeiten.lage_m(art, alt), ort_m):
             return  # noch im selben 10-cm-Schritt
-        with self._zug(("ziehen", art, name), f"{name}: {bearbeiten.ortstext(ort_m)}", art):
+        ort = bearbeiten.ortstext(ort_m)
+        if art == "schnitt":
+            hoehe = f"Höhe {zahlentext(f'{ort_m[2]:.2f}')} m"
+            ort = hoehe if alt.hoehe_m is not None else f"Von {bearbeiten.ortstext(ort_m[:2])}"
+        with self._zug(("ziehen", art, name), f"{name}: {ort}", art):
             bearbeiten.verschiebe(self.projekt, art, name, ort_m)
 
     def _richte(self, art: str, name: str, ziel_m):
@@ -1619,11 +1622,12 @@ class Fenster(QMainWindow):
         if self.projekt.raum is None:
             self._melde("Schnittebenen brauchen einen Raum.")
             return
-        x, y, z = bearbeiten.freier_ort(self.projekt.raum, HOEHE_SITZEND_M)
-        ebene = Schnittebene(hoehe_m=z, raster_m=0.5)
-        if not waagrecht:
-            ebene = Schnittebene(von_m=(x, y), bis_m=(x + 1, y), raster_m=0.5)
+        ebene = bearbeiten.neuer_schnitt(self.projekt.raum, waagrecht)
         self._fuege_ein("schnitt", "Schnitt", ebene)
+        self.statusBar().showMessage(
+            "Rot im Bild: die neue Ebene. Am Würfel ziehen oder unter Eigenschaften eingeben",
+            15_000,
+        )
 
     def _verdoppele(self):
         art, name = self.auswahl or ("", "")

@@ -23,7 +23,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     """Drehen mit der linken Maustaste, verschieben mit der mittleren, Zoom mit dem Mausrad.
 
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
-    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten. Am Zielpunkt des gewaehlten
+    gleicher Hoehe, mit der Umschalttaste nur nach oben und unten, Schnittebenen am Griff nur
+    senkrecht zu sich selbst. Am Zielpunkt des gewaehlten
     Lautsprechers dreht Ziehen ihn dorthin. Ohne gedrueckte Taste meldet
     `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
 
@@ -123,7 +124,11 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             if treffer and treffer[0] == "ziel":
                 self._zielt = True
                 return
-            if auswahl and auswahl[0] in {"quelle", "gruppe", "platz"} and treffer == auswahl:
+            if (
+                auswahl
+                and auswahl[0] in {"quelle", "gruppe", "platz", "schnitt"}
+                and treffer == auswahl
+            ):
                 self._griff = self.szene.griff(*self._bildort(ereignis))
                 return  # Ziehen dreht dann nicht zugleich das Bild
         super().mousePressEvent(ereignis)
@@ -142,7 +147,10 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         elif self._weit_genug(ereignis):
             senkrecht = bool(ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier)
             anfang, punkt = self._griff
-            ort = self.szene.zieh_ort(punkt, *self._bildort(ereignis), senkrecht)
+            if (achse := self.szene.zug_achse()) is not None:
+                ort = self.szene.zieh_laengs(punkt, achse, *self._bildort(ereignis))
+            else:
+                ort = self.szene.zieh_ort(punkt, *self._bildort(ereignis), senkrecht)
             if ort is not None:
                 # Nur was sich bewegt, rastet auf 10 cm ein
                 weg = ort - punkt

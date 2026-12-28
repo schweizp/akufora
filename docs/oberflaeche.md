@@ -173,6 +173,18 @@ zusammen wählen, auf Wunsch mit *Alle Varianten rechnen*. Akufora rechnet dann 
 - **Der Rechner bleibt wach,** solange gerechnet wird, nur der Bildschirm darf ausgehen. Notebook ans Netz anschließen und
   aufgeklappt lassen. Unter Linux braucht es dafür systemd.
 
+## Schnittebenen legen
+
+*Einfügen → Schnittebene* legt eine waagrechte Ebene in Ohrhöhe oder eine senkrechte längs durch die Raummitte an. Sie steht
+sofort im 3D-Bild: als Linie dort, wo sie Wände, Boden und Einbauten schneidet, und rot gefüllt, solange sie gewählt ist.
+
+- **Verschieben:** am Würfel der Ebene ziehen, in Schritten von 0,1 m. Waagrechte Ebenen gehen dabei nach oben und unten,
+  senkrechte zur Seite, die Richtung bleibt. Nicht gewählte Ebenen zuerst an ihrem Würfel anklicken. Genau von oben lässt
+  sich eine waagrechte Ebene nicht ziehen, dafür die Ansicht schräg stellen.
+- **Genau eingeben oder drehen:** unter *Eigenschaften* die Höhe oder die Punkte *Von* und *Bis* ändern. Beide sind bei der
+  gewählten Ebene im Bild beschriftet, sie läuft durch beide Punkte und darüber hinaus bis zu den Wänden.
+- Trifft eine Ebene den Raum nicht, erscheint sie als Rahmen mit dem Zusatz *außerhalb des Raums*.
+
 ## Raster der Karte
 
 *Raster* im Bereich *Rechnen* legt fest, wie dicht die Plätze der gewählten Flächen oder der Schnittebene liegen: 2, 1, 0,5, 0,25

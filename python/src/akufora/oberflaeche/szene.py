@@ -2,6 +2,7 @@
 """3D-Szene eines Projekts mit VTK, unabhaengig vom Fenster."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 import numpy as np
 import vtkmodules.vtkInteractionStyle  # noqa: F401  meldet die Maussteuerung an
@@ -25,6 +26,7 @@ from akufora.gruppe import Gruppe
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG
 from akufora.projekt import Projekt
+from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
 
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
@@ -36,6 +38,8 @@ FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bil
 BOX_STUMM = "#a9afb6"
 MESSUNG = "#00695c"
 KEGEL = "#b35c00"
+SCHNITT = "#6a3fb5"
+SCHNITTFELDER = 40  # so fein ist die gewaehlte Schnittebene gefuellt, je laengste Raumseite
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
 SCHRAFFUR = 0.02  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
@@ -88,6 +92,7 @@ class Szene:
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
+        self._schnittnormalen: dict[str, np.ndarray] = {}
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         self._flaeche = np.empty(0, dtype=int)  # je Dreieck die Nummer der Raumflaeche
         #: Nummern einzeln gewaehlter Raumflaechen, farbig wie eine gewaehlte Schicht
@@ -144,6 +149,7 @@ class Szene:
             strecken = np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
             farbe = self._farbe("flaeche", name, UMRISS)
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
+        self._zeichne_schnitte(projekt)
         self._zeichne_messung()
 
     def zeige_karte(
@@ -254,7 +260,8 @@ class Szene:
         return np.where(bild[:, 3:] > 0, bild[:, :2] / bild[:, 3:], np.nan)
 
     def treffer(self, x: float, y: float, seitenverhaeltnis: float) -> tuple[str, str] | None:
-        """Art und Name an einem Bildpunkt: Quelle, Gruppe oder Platz, Publikumsflaeche, Schicht.
+        """Art und Name an einem Bildpunkt: Quelle, Gruppe, Platz oder Griff einer Schnittebene,
+        Publikumsflaeche, Schicht.
 
         Ist die Publikumsflaeche schon gewaehlt, gilt der Treffer der Schicht darunter.
         Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel".
@@ -379,6 +386,32 @@ class Szene:
             return None
         ziel = anfang + richtung * ((ort_m - anfang) @ normale / (richtung @ normale))
         return np.array([*ort_m[:2], ziel[2]]) if senkrecht else np.array([*ziel[:2], ort_m[2]])
+
+    def zieh_laengs(
+        self, ort_m, achse, x: float, y: float, seitenverhaeltnis: float
+    ) -> np.ndarray | None:
+        """Punkt auf der Geraden durch ort_m laengs achse, der dem Sehstrahl am naechsten liegt.
+
+        Er bleibt im Quader um den Raum. None, wenn der Blick fast laengs der Achse geht.
+        """
+        ort_m, achse = np.asarray(ort_m, dtype=float), np.asarray(achse, dtype=float)
+        anfang, richtung = self.strahl(x, y, seitenverhaeltnis)
+        cosinus = richtung @ achse
+        if abs(cosinus) > 0.98:
+            return None
+        ab = anfang - ort_m
+        weite = (ab @ achse - cosinus * (ab @ richtung)) / (1 - cosinus**2)
+        quer = np.abs(achse) > 1e-9
+        grenzen = np.stack([self._unten - ort_m, self._oben - ort_m])[:, quer] / achse[quer]
+        kleinste, groesste = grenzen.min(axis=0).max(), grenzen.max(axis=0).min()
+        if kleinste <= 0 <= groesste:  # nicht, wenn sie schon ausserhalb liegt
+            weite = np.clip(weite, kleinste, groesste)
+        return ort_m + weite * achse
+
+    def zug_achse(self) -> np.ndarray | None:
+        """Laengs welcher Achse sich das Gewaehlte nur verschieben laesst; None: frei."""
+        art, name = self.auswahl or ("", "")
+        return self._schnittnormalen.get(name) if art == "schnitt" else None
 
     def zielort(self, x: float, y: float, seitenverhaeltnis: float) -> np.ndarray | None:
         """Worauf der gewaehlte Lautsprecher zeigen soll, wenn sein Zielpunkt am Bildpunkt liegt.
@@ -515,6 +548,66 @@ class Szene:
             if text not in beschriftet:  # Elemente einer Gruppe teilen sich eine Beschriftung
                 beschriftet.add(text)
                 self._beschrifte(text, ort + [0, 0, masse[2]])
+
+    def _zeichne_schnitte(self, projekt: Projekt):
+        """Linie jeder Schnittebene auf den Raumflaechen mit Griff; die gewaehlte ist gefuellt."""
+        self._schnittnormalen = {}
+        if projekt.raum is None:
+            return
+        halb = max(0.12, 0.005 * self.groesse_m)
+        for name, ebene in projekt.schnitte.items():
+            gewaehlt = self.auswahl == ("schnitt", name)
+            farbe = self._farbe("schnitt", name, SCHNITT)
+            kanten, zusatz = ebene.kanten_m(projekt.raum), ""
+            if not len(kanten):
+                kanten, zusatz = self._rahmen(ebene), ", außerhalb des Raums"
+            self._lege("projekt", _koerper(_netz(kanten, 2), farbe, 3 if gewaehlt else 2))
+            laengste = np.argmax(np.linalg.norm(kanten[:, 1] - kanten[:, 0], axis=1).round(6))
+            griff = kanten[laengste].mean(axis=0)
+            self._ziele["schnitt", name] = griff
+            self._gruppenort["schnitt", name] = np.array(
+                [0, 0, ebene.hoehe_m] if ebene.hoehe_m is not None else [*ebene.von_m, 0], float
+            )
+            self._schnittnormalen[name] = ebene.normale
+            wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + griff
+            self._lege("projekt", _koerper(_netz(wuerfel, 3), farbe))
+            self._beschrifte(name + zusatz, griff + [0, 0, 2 * halb])
+            if gewaehlt and not zusatz:
+                self._fuelle_schnitt(projekt.raum, ebene)
+            if gewaehlt and ebene.von_m is not None:
+                for text, ort in (("Von", ebene.von_m), ("Bis", ebene.bis_m)):
+                    marke = np.array([*ort, self._unten[2]])
+                    wuerfel = _quader(_WUERFEL * halb, _SEITEN)[0].reshape(-1, 3) + marke
+                    self._lege("projekt", _koerper(_netz(wuerfel, 3), farbe))
+                    self._beschrifte(text, marke + [0, 0, halb])
+
+    def _rahmen(self, ebene: Schnittebene) -> np.ndarray:
+        """Rechteck (4, 2, 3) in Raumgroesse fuer eine Ebene, die den Raum nicht trifft."""
+        (x0, y0, z0), (x1, y1, z1) = self._unten, self._oben
+        if ebene.hoehe_m is not None:
+            ecken = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            ecken = np.array([(*e, ebene.hoehe_m) for e in ecken])
+        else:
+            von, bis = np.array(ebene.von_m), np.array(ebene.bis_m)
+            laengs = (bis - von) / np.linalg.norm(bis - von)
+            mitte = von + ((self._unten + self._oben)[:2] / 2 - von) @ laengs * laengs
+            a, b = mitte - self.groesse_m / 2 * laengs, mitte + self.groesse_m / 2 * laengs
+            ecken = np.array([(*a, z0), (*b, z0), (*b, z1), (*a, z1)])
+        return np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
+
+    def _fuelle_schnitt(self, raum: Raum, ebene: Schnittebene):
+        try:
+            grob = replace(ebene, raster_m=self.groesse_m / SCHNITTFELDER)
+            zellen = grob.raster(raum).zellen_m
+        except ValueError:  # Raum nicht geschlossen oder zu schmal: Die Linie genuegt
+            return
+        flaeche = _koerper(_netz(zellen, 4), GEWAEHLT)
+        flaeche.GetProperty().SetOpacity(0.25)
+        flaeche.GetProperty().LightingOff()
+        abbildung = flaeche.GetMapper()  # hinter der Karte in derselben Ebene
+        abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+        abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(2, 2)
+        self._lege("projekt", flaeche)
 
     def _treffpunkte(self, ort, richtungen, sonst_m: float) -> np.ndarray:
         """Wo Strahlen den Raum treffen, knapp davor; nach sonst_m, wo sie nichts treffen."""

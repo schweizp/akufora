@@ -42,6 +42,14 @@ class Schnittebene:
             if np.hypot(*np.subtract(self.bis_m, self.von_m)) < 1e-3:
                 raise ValueError("von_m und bis_m müssen verschieden sein")
 
+    @property
+    def normale(self) -> np.ndarray:
+        return np.cross(*_lage(self)[1])
+
+    def kanten_m(self, raum: Raum) -> np.ndarray:
+        """Strecken (K, 2, 3), in denen die Ebene die Raumflaechen schneidet; ohne Raster."""
+        return _kanten(self, raum)
+
     def raster(self, raum: Raum) -> "Schnittraster":
         """Rasterpunkte im Raum; die zuletzt gebrauchten Raster bleiben im Speicher."""
         return _raster(self, raum)
@@ -56,23 +64,9 @@ class Schnittraster:
 
     def __init__(self, ebene: Schnittebene, raum: Raum):
         self.ebene = ebene
-        if ebene.hoehe_m is not None:
-            self._ursprung = np.array([0.0, 0.0, ebene.hoehe_m])
-            self._achsen = np.eye(3)[:2]
-            self._waagrecht = "x in m"
-        else:
-            von = np.array([*ebene.von_m, 0.0])
-            u = np.array([*ebene.bis_m, 0.0]) - von
-            u /= np.linalg.norm(u)
-            name = None
-            for achse in (0, 1):
-                if abs(u[1 - achse]) < _AUF_ACHSE:  # Beschriftung mit der Raumkoordinate
-                    u, name = np.eye(3)[achse], f"{'xy'[achse]} in m"
-                    von[achse] = 0.0
-            self._ursprung, self._achsen = von, np.stack([u, [0.0, 0.0, 1.0]])
-            self._waagrecht = name
-        self.normale = np.cross(*self._achsen)
-        self.kanten_m = _schnittkanten(raum, self._ursprung, self.normale)
+        self._ursprung, self._achsen, self._waagrecht = _lage(ebene)
+        self.normale = ebene.normale
+        self.kanten_m = ebene.kanten_m(raum)
         if not len(self.kanten_m):
             raise ValueError("Schnittebene liegt nicht im Raum")
 
@@ -111,7 +105,29 @@ class Schnittraster:
         return np.abs((np.asarray(punkte_m, dtype=float) - self._ursprung) @ self.normale)
 
 
-@lru_cache(maxsize=8)
+def _lage(ebene: Schnittebene) -> tuple[np.ndarray, np.ndarray, str | None]:
+    """Ursprung, die beiden Achsen in der Ebene und die Beschriftung der ersten."""
+    if ebene.hoehe_m is not None:
+        return np.array([0.0, 0.0, ebene.hoehe_m]), np.eye(3)[:2], "x in m"
+    von = np.array([*ebene.von_m, 0.0])
+    u = np.array([*ebene.bis_m, 0.0]) - von
+    u /= np.linalg.norm(u)
+    name = None
+    for achse in (0, 1):
+        if abs(u[1 - achse]) < _AUF_ACHSE:  # Beschriftung mit der Raumkoordinate
+            u, name = np.eye(3)[achse], f"{'xy'[achse]} in m"
+            von[achse] = 0.0
+    return von, np.stack([u, [0.0, 0.0, 1.0]]), name
+
+
+@lru_cache(maxsize=64)
+def _kanten(ebene: Schnittebene, raum: Raum) -> np.ndarray:
+    kanten = _schnittkanten(raum, _lage(ebene)[0], ebene.normale)
+    kanten.setflags(write=False)
+    return kanten
+
+
+@lru_cache(maxsize=16)
 def _raster(ebene: Schnittebene, raum: Raum) -> Schnittraster:
     return Schnittraster(ebene, raum)
 
