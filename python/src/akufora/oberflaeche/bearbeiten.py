@@ -76,19 +76,23 @@ class _Platzhalter(Mapping):
 
 
 def lies_modell(
-    pfad: str | Path, einheit_m: float = 1.0, y_oben: bool = False, ifc_raum: str | None = None
+    pfad: str | Path,
+    einheit_m: float | None = None,
+    y_oben: bool = False,
+    ifc_raum: str | None = None,
 ) -> Raum:
     """Raum aus einer Datei mit einem Platzhalter je Materialnamen.
 
-    einheit_m und y_oben gelten nur fuer OBJ, die anderen Formate geben beides selbst an.
+    einheit_m gilt fuer OBJ (sonst 1) und DXF (sonst die Einheit der Datei, `OhneEinheit`, wenn sie
+    fehlt), y_oben nur fuer OBJ. Die anderen Formate geben beides selbst an.
     """
     endung = Path(pfad).suffix.lower()
     if endung == ".obj":
-        return lade_obj(pfad, _Platzhalter(), einheit_m, y_oben)
+        return lade_obj(pfad, _Platzhalter(), einheit_m or 1.0, y_oben)
     if endung in {".glb", ".gltf"}:
         return lade_gltf(pfad, _Platzhalter())
     if endung == ".dxf":
-        return lade_dxf(pfad, _Platzhalter())
+        return lade_dxf(pfad, _Platzhalter(), einheit_m)
     if endung == ".ifc":
         return lade_ifc(pfad, _Platzhalter(), ifc_raum)
     if endung == ".skp":

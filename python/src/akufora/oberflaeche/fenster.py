@@ -58,6 +58,7 @@ from akufora.farbskala import STANDARD
 from akufora.geometrie import Material, Raum
 from akufora.groessen import GROESSEN, beschrifte_sti
 from akufora.gruppe import LineArray
+from akufora.import_dxf import OhneEinheit
 from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
@@ -78,6 +79,7 @@ from akufora.oberflaeche.bilder import Bilder
 from akufora.oberflaeche.dialoge import (
     Arrayangaben,
     Boxangaben,
+    Dxfangaben,
     Materialwahl,
     Objangaben,
     Rechtecksaal,
@@ -101,7 +103,7 @@ from akufora.oberflaeche.karte import (
     zugehoerige,
 )
 from akufora.oberflaeche.meldungen import fehlertext
-from akufora.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m
+from akufora.oberflaeche.rechnung import Rechnung, Reportlauf, empfangsradius_m, pruefe_abstand
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
@@ -589,7 +591,7 @@ class Fenster(QMainWindow):
             try:
                 self.setze_projekt(beispielprojekt())
             except ImportError as fehler:
-                self._melde(str(fehler))
+                self._melde(fehlertext(fehler))
 
     def _speichere(self) -> bool:
         self.eigenschaften.uebernimm_eingabe()
@@ -1389,11 +1391,21 @@ class Fenster(QMainWindow):
                     angaben = {"ifc_raum": raeume[text]}
             with warnings.catch_warnings(record=True) as hinweise:
                 warnings.simplefilter("always")
-                raum = self._warte_auf(bearbeiten.lies_modell, pfad, **angaben)
+                try:
+                    raum = self._warte_auf(bearbeiten.lies_modell, pfad, **angaben)
+                except OhneEinheit:
+                    dialog = Dxfangaben(Path(pfad).name, self)
+                    if not dialog.exec():
+                        return
+                    angaben = {"einheit_m": dialog.einheit.currentData()}
+                    raum = self._warte_auf(bearbeiten.lies_modell, pfad, **angaben)
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
             self._melde_datei("Das Modell lässt sich nicht importieren", pfad, fehler)
             return
         self._setze_raum(self._mit_materialien(raum), Path(pfad).stem)
+        ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
+        weiten = " × ".join(zahlentext(f"{w:.1f}") for w in np.ptp(ecken, axis=0))
+        self.statusBar().showMessage(f"Importiert: {weiten} m (x × y × Höhe)")
         texte = [*self._raumfehler(raum), *(str(h.message) for h in hinweise)]
         if texte:
             self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
@@ -1651,7 +1663,7 @@ class Fenster(QMainWindow):
             if self._tafelergebnis in self.projekt.ergebnisse:
                 koepfe, zeilen = tabelle(self.projekt, self._tafelergebnis, self.gegen)
         except ValueError as fehler:
-            koepfe, zeilen = [str(fehler)], []
+            koepfe, zeilen = [fehlertext(fehler)], []
         self.tafel.setColumnCount(len(koepfe))
         self.tafel.setRowCount(len(zeilen))
         self.tafel.setHorizontalHeaderLabels(koepfe)
@@ -1692,7 +1704,7 @@ class Fenster(QMainWindow):
                 if self._vorschau:
                     text += "\nVorschau in grobem Raster, wird verfeinert …"
             except ValueError as fehler:
-                text = str(fehler)
+                text = fehlertext(fehler)
                 if direkt and not projekt.aktive_quellen():
                     text = "Alle Lautsprecher sind stumm."
         elif e is not None:
@@ -2007,6 +2019,7 @@ class Fenster(QMainWindow):
                 raise ValueError(f"„{ort}“ gibt es in diesem Stand nicht.")
         if not orte and not projekt.punkte_m:
             raise ValueError("Es gibt keine Hörplätze.")
+        pruefe_abstand(projekt, **orte)
         if angaben["verfahren"] in GESCHLOSSEN and (fehler := self._raumfehler(projekt.raum)):
             raise ValueError(
                 "Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n" + _kurz(fehler)

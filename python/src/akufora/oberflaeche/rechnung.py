@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from akufora import fortschritt
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Ergebnis, Projekt
 from akufora.texte import zahlentext
 
@@ -36,6 +37,23 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
     return min(RADIUS_M, 0.99 * float(abstand))
 
 
+def pruefe_abstand(projekt: Projekt, flaeche: str | None = None, schnitt: str | None = None):
+    """ValueError mit den Namen, wenn ein Platz genau auf einem Lautsprecher liegt."""
+    if flaeche or schnitt:
+        punkte, namen = projekt._ort(flaeche, schnitt).punkte_m, None
+    else:
+        punkte, namen = np.array(list(projekt.punkte_m.values()), dtype=float), [*projekt.punkte_m]
+    for box, quelle in projekt.aktive_quellen().items():
+        treffer = np.flatnonzero((punkte == np.asarray(quelle.position_m)).all(axis=1))
+        if len(treffer):
+            platz = f"Der Hörplatz „{namen[treffer[0]]}“" if namen else "Ein Platz"
+            platz += "" if namen else f" von „{flaeche or schnitt}“"
+            wen = "Bitte einen von beiden" if namen else "Bitte den Lautsprecher"
+            raise ValueError(
+                f"{platz} liegt genau auf dem Lautsprecher „{box}“. {wen} verschieben."
+            )
+
+
 def _kopie(projekt: Projekt, ergebnisse: dict) -> Projekt:
     """Fuer den anderen Prozess, ohne die Varianten mit ihren Ergebnissen."""
     return replace(projekt, ergebnisse=ergebnisse, varianten=[])
@@ -61,7 +79,7 @@ def _fuehre_aus(rohr, aufgabe, werte):
     except MemoryError:
         rohr.send(("fehler", "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."))
     except Exception as fehler:
-        rohr.send(("fehler", str(fehler) or type(fehler).__name__))
+        rohr.send(("fehler", fehlertext(fehler)))
 
 
 class _Auftrag:

@@ -114,6 +114,14 @@ _QUELLENWERTE = (
 _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
 
 
+class Veraltet(ValueError):
+    """Das Projekt hat sich seit der Rechnung geaendert."""
+
+    def __init__(self, ergebnis: str, projekt: str):
+        super().__init__(f"Ergebnis '{ergebnis}' in '{projekt}' ist veraltet, neu berechnen")
+        self.ergebnis = ergebnis
+
+
 @dataclass(frozen=True, eq=False)
 class Ergebnis:
     """Berechnete Pegel oder Kurven und womit sie entstanden sind.
@@ -874,7 +882,7 @@ class Projekt:
 
     def _pruefe_aktuell(self, name: str):
         if not self.ist_aktuell(name):
-            raise ValueError(f"Ergebnis '{name}' in '{self.name}' ist veraltet, neu berechnen")
+            raise Veraltet(name, self.name)
 
     def zeichne_diagramm(
         self,

@@ -4,6 +4,7 @@
 import errno
 import os
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -328,3 +329,74 @@ def test_fehlertext():
     assert text.startswith("Die Datei ist beschädigt") and "NetCDF" in text
     assert fehlertext(KeyError("name")) == "Die Angabe „name“ fehlt."
     assert fehlertext(ValueError()) == "ValueError"
+
+
+def test_dxf_ohne_einheit_fragt_nach(f, monkeypatch, tmp_path):
+    ezdxf = pytest.importorskip("ezdxf")
+    zeichnung = ezdxf.new()
+    zeichnung.header["$INSUNITS"] = 0
+    e = [(x, y, z) for z in (0, 5000) for x, y in ((0, 0), (10000, 0), (10000, 8000), (0, 8000))]
+    seiten = (3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)
+    for seite in seiten:
+        zeichnung.modelspace().add_3dface([e[i] for i in seite], dxfattribs={"layer": "Wand"})
+    pfad = tmp_path / "ohne.dxf"
+    zeichnung.saveas(pfad)
+    meldungen, antwort = [], 0
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+
+    def exec_(dialog):
+        dialog.einheit.setCurrentText("Millimeter")
+        return antwort
+
+    monkeypatch.setattr(QDialog, "exec", exec_)
+    vorher = f.projekt.raum
+    f.importiere_modell(pfad)
+    assert f.projekt.raum is vorher and not meldungen  # abgebrochen
+    antwort = 1
+    f.importiere_modell(pfad)
+    assert f.projekt.raum.volumen_m3 == pytest.approx(400) and not meldungen
+    assert "10,0 × 8,0 × 5,0 m" in f.statusBar().currentMessage()
+
+
+def test_platz_genau_auf_einem_lautsprecher(f, monkeypatch):
+    meldungen = []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    p = f.projekt
+    f.verfahren.setCurrentIndex(f.verfahren.findData("direktschall"))
+    p.punkte_m["Mitte"] = p.quellen["Links"].position_m
+    f.rechne()
+    assert f.rechnung is None and len(meldungen) == 1
+    assert "„Mitte“" in meldungen[0] and "„Links“" in meldungen[0]
+    p.quellen["Links"] = replace(
+        p.quellen["Links"], position_m=tuple(map(float, p.publikum["Parkett"].punkte_m[3]))
+    )
+    f.ort.setCurrentText("Parkett")
+    f.rechne()
+    assert "Ein Platz von „Parkett“" in meldungen[1] and f.rechnung is None
+    p.stumm = {"Links"}  # stumme stoeren nicht
+    f.rechne()
+    assert f.rechnung is not None and len(meldungen) == 2
+
+
+def test_veraltet_nennt_den_knopf(f):
+    p = f.projekt
+    for ort in ({}, {"flaeche": "Parkett"}):
+        p.berechne(f"R {len(ort)}", verfahren="reflexionen", **ort)
+        f.zeige_ergebnis(f"R {len(ort)}")
+    p.quellen["Links"] = replace(p.quellen["Links"], verstaerkung_db=-20.0)
+    f._zeige_projekt()
+    for text in (f.tafel.horizontalHeaderItem(0).text(), f.beschriftung.text()):
+        assert "ist veraltet" in text and "„Rechnen“" in text
+
+
+def test_fehlende_zusatzpakete():
+    skp = ImportError(
+        "Für SketchUp-Dateien fehlt openskp: pip install akufora[skp]. "
+        "Alternativ in SketchUp als OBJ exportieren und lade_obj verwenden."
+    )
+    text = fehlertext(skp)
+    assert "als OBJ oder glTF exportieren" in text and "lade_obj" not in text
+    assert text.endswith('pip install "akufora[skp]"')
+    text = fehlertext(ImportError('Karten brauchen matplotlib: pip install "akufora[karte]"'))
+    assert text == 'Karten brauchen matplotlib.\n\nNachinstallieren: pip install "akufora[karte]"'
+    assert fehlertext(ImportError("DLL load failed")) == "DLL load failed"

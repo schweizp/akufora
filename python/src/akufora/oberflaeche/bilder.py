@@ -186,7 +186,7 @@ class Bilder(QDialog):
             bild.loadFromData(puffer.getvalue())
             self.feld.zeige(bild)
         except (ValueError, ImportError) as fehler:
-            self.feld.zeige_text(str(fehler))
+            self.feld.zeige_text(fehlertext(fehler))
         finally:
             QApplication.restoreOverrideCursor()
         for knopf in (self._speichern, self._kopieren):

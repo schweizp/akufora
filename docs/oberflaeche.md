@@ -37,6 +37,7 @@ rot markiert, etwa nach dem Wechsel des Raums. *Rechnen* fragt dann nach. Bei of
 *Bearbeiten* nimmt bis zu 100 Schritte zurück. Gelöschte Ergebnisse kommen nicht zurück, das Programm fragt
 vorher. Ein neuer Raum ersetzt den alten; Lautsprecher, Plätze und Flächen bleiben stehen. Heißen Schichten gleich wie
 bisher, etwa nach einer Korrektur im 3D-Programm, bietet Akufora an, ihre Materialien zu übernehmen.
+Nennt eine DXF-Datei keine Einheit, fragt der Import danach. Die Maße des Saals stehen anschließend in der Statuszeile.
 
 Zahlen gelten mit Komma und mit Punkt. Das Mausrad ändert ein Feld nur, wenn es angeklickt ist.
 

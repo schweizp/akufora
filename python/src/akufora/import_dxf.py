@@ -25,6 +25,10 @@ _VOLUMEN = {"3DSOLID", "BODY", "REGION", "SURFACE", "EXTRUDEDSURFACE", "LOFTEDSU
 _LINIEN = {"LWPOLYLINE", "POLYLINE", "CIRCLE", "ELLIPSE", "SPLINE", "LINE", "ARC"}
 
 
+class OhneEinheit(ValueError):
+    """Die Zeichnung nennt keine Einheit; `einheit_m` muss sie angeben."""
+
+
 def lade_dxf(
     pfad: str | Path,
     materialien: Mapping[str, Material],
@@ -148,7 +152,7 @@ def _oeffne(pfad: Path, einheit_m: float | None):
         raise ValueError(f"{pfad.name} ist nicht lesbar: {fehler}") from fehler
     if einheit_m is None:
         if not zeichnung.units:
-            raise ValueError(
+            raise OhneEinheit(
                 f"{pfad.name} nennt keine Einheit; einheit_m angeben, z. B. 0.001 bei Millimetern"
             )
         einheit_m = units.conversion_factor(zeichnung.units, units.M)

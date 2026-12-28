@@ -72,13 +72,32 @@ class Objangaben(_Dialog):
     def __init__(self, eltern=None):
         super().__init__("OBJ-Datei importieren", eltern)
         form = QFormLayout(self)
-        self.einheit = Auswahl()
-        for text, wert in EINHEITEN.items():
-            self.einheit.addItem(text, wert)
+        self.einheit = _einheitswahl()
         self.y_oben = QCheckBox("y-Achse zeigt nach oben (statt z)")
         form.addRow("Eine Einheit ist ein", self.einheit)
         form.addRow(self.y_oben)
         form.addRow(self.knoepfe)
+
+
+class Dxfangaben(_Dialog):
+    """Einheit einer Zeichnung, die selbst keine nennt."""
+
+    def __init__(self, datei: str, eltern=None):
+        super().__init__(f"{datei} importieren", eltern)
+        form = QFormLayout(self)
+        self.einheit = _einheitswahl()
+        hinweis = "Die Zeichnung nennt keine Einheit. Mit der falschen wird der Saal zu groß oder "
+        hinweis += "zu klein; die Maße stehen nach dem Import unten im Fenster."
+        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow("Eine Einheit ist ein", self.einheit)
+        form.addRow(self.knoepfe)
+
+
+def _einheitswahl() -> Auswahl:
+    wahl = Auswahl()
+    for text, wert in EINHEITEN.items():
+        wahl.addItem(text, wert)
+    return wahl
 
 
 class Boxangaben(_Dialog):
