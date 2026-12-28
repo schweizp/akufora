@@ -32,7 +32,7 @@ def _dunkle_mitte(bild) -> tuple[float, float]:
 
 
 @pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")
-def test_tasten_von_vtk_aendern_das_bild_nicht():
+def test_tasten_von_vtk_aendern_blick_und_darstellung_nicht():
     app = QApplication.instance() or QApplication([])
     ansicht = Ansicht3D(ueber_bild=True)
     ansicht.szene.zeige(beispielprojekt())
@@ -40,13 +40,28 @@ def test_tasten_von_vtk_aendern_das_bild_nicht():
     ansicht.resize(400, 300)
     ansicht.show()
     app.processEvents()
+    bild = ansicht.szene.bild
+
+    def zustand():  # keine Bildpunkte: Nicht jeder Rechner zeichnet zweimal genau gleich
+        kamera = bild.GetActiveCamera()
+        blick = kamera.GetPosition(), kamera.GetFocalPoint(), kamera.GetViewUp()
+        teile = bild.GetActors()
+        arten = [teile.GetItemAsObject(i).GetProperty().GetRepresentation()
+                 for i in range(teile.GetNumberOfItems())]  # fmt: skip
+        return blick, arten
+
+    bekommen = []
+    for ereignis in ("KeyPressEvent", "CharEvent"):
+        ansicht.GetRenderWindow().GetInteractor().AddObserver(
+            ereignis, lambda *_: bekommen.append(1)
+        )
     ansicht.setFocus()
-    vorher = ansicht.grab().toImage()
+    vorher = zustand()
+    assert vorher[1]
     for taste in "wsrflpjeq3":
         QTest.keyClicks(ansicht, taste)
-        ansicht.aktualisiere()
         app.processEvents()
-        assert ansicht.grab().toImage() == vorher, taste
+        assert zustand() == vorher and not bekommen, taste
     assert not ansicht.focusPolicy() & Qt.FocusPolicy.TabFocus  # Tabulator haelt hier nicht an
     ansicht.schliesse()
 
