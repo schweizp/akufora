@@ -76,6 +76,7 @@ from akufora.oberflaeche import (
     merkliste,
     nachfuehrung,
     sicherung,
+    vorschlagdialog,
 )
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
 from akufora.oberflaeche.beispiel import beispielprojekt
@@ -325,6 +326,8 @@ class Fenster(QMainWindow):
             None,
             ("&Nur diesen Lautsprecher einschalten (Solo)", None, self._schalte_solo),
             ("&Alle Lautsprecher einschalten", None, self._schalte_alle_an),
+            ("&Delays vorschlagen …", None, self._schlage_delays_vor),
+            ("Ausrichtun&g vorschlagen …", None, self._schlage_ausrichtung_vor),
             None,
             ("&Sprache und Störgeräusch …", None, self._stelle_sprache_ein),
             ("&Temperatur und Feuchte …", None, self._stelle_luft_ein),
@@ -336,7 +339,8 @@ class Fenster(QMainWindow):
         self.zurueck, self.vor, *aktionen = aktionen
         self.ausschneiden, self.kopieren, self.einfuegen_kopie, *aktionen = aktionen
         self.verdoppeln, self.umbenennen, self.loeschen, *aktionen = aktionen
-        self.umgruppieren, self.solo, self.alle_an, _, self.luft, *_ = aktionen
+        self.umgruppieren, self.solo, self.alle_an, *aktionen = aktionen
+        self.delays, self.ausrichten, _, self.luft, *_ = aktionen
         self.neu_gezeigtes, self.neu_veraltete, self.neu_alle = aktionen[-3:]
         box, array, subs, platz, flaeche, waagrecht, senkrecht = self._menue(
             "&Einfügen",
@@ -900,6 +904,10 @@ class Fenster(QMainWindow):
     def _zeige_auswahl(self):
         self.solo.setEnabled(bool(self.auswahl) and self.auswahl[0] in {"quelle", "gruppe"})
         self.alle_an.setEnabled(bool(self.projekt.stumm))
+        orte = bool(self.projekt.publikum or self.projekt.punkte_m)
+        klingende = vorschlagdialog.klingende(self.projekt)
+        self.delays.setEnabled(orte and len(klingende) > 1)
+        self.ausrichten.setEnabled(orte and any(n in self.projekt.quellen for n in klingende))
         self.umgruppieren.setEnabled(self.projekt.raum is not None)
         self._schalte_bearbeiten()
         self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
@@ -1150,6 +1158,7 @@ class Fenster(QMainWindow):
         ]
         if titel == "Lautsprecher":
             gruppen.append([self.solo, self.alle_an])
+            gruppen.append([self.delays, self.ausrichten])
         if titel == "Hörplätze":
             gruppen.append([self.platzblick])
         return gruppen
@@ -1163,6 +1172,7 @@ class Fenster(QMainWindow):
             gruppen.append([self.umgruppieren])
         elif titel == "Lautsprecher":
             gruppen.append([self.alle_an])
+            gruppen.append([self.delays, self.ausrichten])
         if self._kopie and self._zweig_der_art(self._kopie[0]) == titel:
             gruppen.insert(1, [self.einfuegen_kopie])
         return gruppen
@@ -1227,6 +1237,22 @@ class Fenster(QMainWindow):
     def _schalte_alle_an(self):
         with self._aenderung():
             self.projekt.schalte_stumm()
+
+    def _schlage_delays_vor(self):
+        self._uebernimm(vorschlagdialog.Delays(self.projekt, self))
+
+    def _schlage_ausrichtung_vor(self):
+        self._uebernimm(vorschlagdialog.Ausrichtung(self.projekt, self))
+
+    def _uebernimm(self, dialog):
+        """Alle Vorschlaege auf einmal, damit ein Rueckgaengig genuegt."""
+        if dialog.exec() and dialog.neue:
+            with self._aenderung():
+                for name, objekt in dialog.neue.items():
+                    ziel = self.projekt.quellen
+                    if name in self.projekt.gruppen:
+                        ziel = self.projekt.gruppen
+                    ziel[name] = objekt
 
     def _waehle_im_baum(self):
         for eintrag in self.baum.selectedItems():

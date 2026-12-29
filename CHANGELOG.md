@@ -14,6 +14,11 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
   Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Grundriss und Längsschnitt zeigen
   jede Eingabe sofort, und der Saal lässt sich später ändern.
 
+- **Delays vorschlagen:** *Bearbeiten → Delays vorschlagen* berechnet, wie viel Verzögerung Stützlautsprecher und Line-Arrays
+  gegenüber der Hauptanlage brauchen, und zeigt, wie viel später sie auf ihren Plätzen ankommen.
+- **Ausrichtung vorschlagen:** *Bearbeiten → Ausrichtung vorschlagen* sucht Azimut und Neigung für möglichst gleichmäßigen
+  Direktschall und zeigt den Unterschied zu vorher.
+
 ### Behoben
 
 - Um die Erklärung unter *Verfahren* und die Texte unter *Karte* blieb unnötig viel Leerraum, vor allem auf dem Mac.

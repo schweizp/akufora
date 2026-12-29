@@ -27,6 +27,12 @@ import h5py
 import numpy as np
 
 from akufora.abstrahlung import BEREICH_DB
+from akufora.anlagenhilfe import (
+    Ausrichtvorschlag,
+    Delayvorschlag,
+    schlage_ausrichtung_vor,
+    schlage_delays_vor,
+)
 from akufora.ansicht import zeichne_ansicht
 from akufora.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
 from akufora.benutzerdatenbank import Benutzerdatenbank, _ersetze
@@ -732,6 +738,66 @@ class Projekt:
             return erste_ankunft_s(ankunftszeiten_s(aktive, punkte, self.raum, self.luft)) * 1e3
 
         return erste(quellen) - (erste(bezug) if bezug is not None else 0.0)
+
+    def _alle_plaetze(self, flaechen: Sequence[str] | None) -> np.ndarray:
+        """Plaetze der Publikumsflaechen; ohne Angabe alle, bei leerer Liste die Hoerplaetze."""
+        namen = list(self.publikum) if flaechen is None else flaechen
+        orte = [self._ort(n, None).punkte_m for n in namen] or [list(self.punkte_m.values())]
+        punkte = np.concatenate(orte)
+        if not len(punkte):
+            raise ValueError("Es braucht mindestens eine Publikumsfläche oder einen Hörplatz")
+        return punkte
+
+    def schlage_delays_vor(
+        self,
+        bezug: str | Sequence[str],
+        andere: Sequence[str],
+        flaechen: Sequence[str] | None = None,
+        nach_ms: float = 0.0,
+    ) -> dict[str, Delayvorschlag]:
+        """Delays fuer andere, damit sie nach_ms nach dem Bezug ankommen; aendert nichts.
+
+        Namen von Quellen und Gruppen, bei Gruppen gilt der Vorschlag fuer die ganze Gruppe.
+        flaechen: ohne Angabe alle Publikumsflaechen, bei leerer Liste die Hoerplaetze.
+        """
+        objekte = {**self.quellen, **self.gruppen}
+        self._pruefe_namen(andere)
+        return schlage_delays_vor(
+            list(self._gewaehlte(bezug).values()),
+            {n: self._klingende(n) for n in andere},
+            self._alle_plaetze(flaechen),
+            self.raum,
+            self.luft,
+            nach_ms / 1e3,
+            {n: objekte[n].verzoegerung_s for n in andere},
+        )
+
+    def schlage_ausrichtung_vor(
+        self, quellen: Sequence[str] | None = None, flaechen: Sequence[str] | None = None
+    ) -> Ausrichtvorschlag:
+        """Azimut und Neigung einzelner Quellen fuer gleichmaessigen Direktschall; aendert nichts.
+
+        Die uebrigen aktiven Quellen und alle Gruppen bleiben, wie sie sind, und zaehlen mit.
+        """
+        aktive = self.aktive_quellen()
+        namen = [n for n in self.quellen if n in aktive] if quellen is None else list(quellen)
+        if falsch := [n for n in namen if n not in self.quellen or n not in aktive]:
+            raise ValueError(f"Nicht einzeln auszurichten oder stumm: {', '.join(falsch)}")
+        return schlage_ausrichtung_vor(
+            {n: self.quellen[n] for n in namen},
+            [q for n, q in aktive.items() if n not in namen],
+            self._alle_plaetze(flaechen),
+            self.raum,
+            self.luft,
+        )
+
+    def _klingende(self, name: str) -> list[Quelle]:
+        """Aktive Quellen eines Lautsprechers oder einer Gruppe."""
+        aktive = self.aktive_quellen()
+        namen = self._elemente(name) if name in self.gruppen else [name]
+        if not (da := [aktive[n] for n in namen if n in aktive]):
+            raise ValueError(f"Quellen sind stumm: {name}")
+        return da
 
     def zeichne_ankunftszeit(
         self,

@@ -173,7 +173,28 @@ Raster steht 2 s nach dem Loslassen.
 **Einen Lautsprecher allein hören:** links auswählen, dann *Bearbeiten → Nur diesen Lautsprecher einschalten (Solo)* oder
 dasselbe mit der rechten Maustaste. *Alle Lautsprecher einschalten* hebt es auf, auch einzeln gesetzte Häkchen.
 
-**Delays abgleichen:** *Ausgabe → Diagramme und Bilder*, Bild *Ankunftszeit (Delays)*. Mit einem Lautsprecher und einem
+**Delays vorschlagen lassen:** *Bearbeiten → Delays vorschlagen* oder Rechtsklick auf einen Lautsprecher.
+
+1. Der Hauptanlage die Aufgabe *Bezug* geben, den Stützen *Delay anpassen*. Was sich nicht ändern soll und auch nicht
+   zählt, bleibt *unverändert*.
+2. *Später als der Bezug um* einstellen, üblich sind 5 bis 20 ms: Dann bleibt der Schall für die Zuhörer vorne. Bei 0 ms
+   treffen alle gleichzeitig ein.
+3. Die Tabelle zeigt das Delay und wie viel später die Stütze auf ihren Plätzen ankommt. *Übernehmen* trägt es ein.
+
+Es zählen nur Plätze, auf denen die Stütze höchstens 6 dB leiser ist als der Bezug, und dort der mittlere Wert (Median). Ein
+Line-Array oder eine Gruppe bekommt ein gemeinsames Delay. Laufzeiten von Filtern und Weichen sind nicht enthalten,
+Subwoofer lassen sich so nicht einstellen.
+
+**Ausrichtung vorschlagen lassen:** *Bearbeiten → Ausrichtung vorschlagen* sucht für die angehakten Lautsprecher Azimut und
+Neigung, bei denen der Direktschall auf allen Plätzen möglichst gleich laut und dabei hoch ist. Darunter steht der Unterschied
+zwischen lauten und leisen Plätzen, bisher und mit dem Vorschlag; die je 5 % lautesten und leisesten Plätze zählen dafür nicht.
+
+- Die Achse zeigt immer ins Publikum. Ort und Pegel bleiben, ebenso Line-Arrays und Gruppen, die aber mitzählen.
+- Beide Vorschläge rechnen mit dem Direktschall von 1 bis 4 kHz, ohne Reflexionen, und beachten Hindernisse im Saal. Sie sind ein
+  Anfang und ersetzen das Einmessen und Hören nicht. *Rückgängig* nimmt sie in einem Schritt zurück.
+- Mehrere Lautsprecher zählen mit ihrer Energie; Auslöschungen zwischen ihnen zeigt erst die Karte.
+
+**Delays selbst abgleichen:** *Ausgabe → Diagramme und Bilder*, Bild *Ankunftszeit (Delays)*. Mit einem Lautsprecher und einem
 unter *Verglichen mit* zeigt die Karte, um wie viel der Direktschall des ersten später kommt; negativ heißt früher. An der
 Linie bei 0 ms treffen beide gleichzeitig ein.
 
@@ -483,6 +504,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `vorschlagdialog.py` | Vorschläge für Delays und Ausrichtung zeigen und übernehmen |
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |

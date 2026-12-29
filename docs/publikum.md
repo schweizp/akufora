@@ -230,6 +230,16 @@ bei 0 ms trennt beide Bereiche.
 Beispiel: Steht am Platz −30 ms und soll die Delay-Box 10 ms nach der Hauptanlage ankommen, muss ihre
 Verzögerung um 40 ms größer werden (`verzoegerung_s`).
 
+Das rechnet Akufora auch selbst, ebenso eine Ausrichtung für gleichmäßigen Direktschall. Beides ändert am Projekt nichts:
+
+```python
+v = projekt.schlage_delays_vor(["Links", "Rechts"], ["Delay"], nach_ms=10)["Delay"]
+print(v.delay_s, v.plaetze, v.von_s, v.bis_s)
+a = projekt.schlage_ausrichtung_vor(["Links", "Rechts"])
+print(a.vorher, a.nachher)
+projekt.quellen.update(a.quellen)                                       # übernehmen
+```
+
 - Die Karte rechnet sofort, ohne `berechne`, und berücksichtigt die eingestellte Verzögerung.
 - Graue Plätze haben keinen Direktschall, etwa hinter einer Säule.
 - Der Pegel zählt nicht mit. Wo die Delay-Box kaum zu hören ist, etwa hinter ihr, sind die Werte ohne

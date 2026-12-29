@@ -148,7 +148,11 @@ def test_rechtsklick_auf_ueberschrift_fuegt_ein(f):
         return texte(f._baummenue(zweig(f, titel)))
 
     assert bietet("Lautsprecher")[:3] == ["Lautsprecher", "Line-Array …", "Sub-Array …"]
-    assert bietet("Lautsprecher")[-1] == "Alle Lautsprecher einschalten"
+    assert bietet("Lautsprecher")[-3:] == [
+        "Alle Lautsprecher einschalten",
+        "Delays vorschlagen …",
+        "Ausrichtung vorschlagen …",
+    ]
     assert bietet("Hörplätze") == ["Hörplatz"] and bietet("Publikumsflächen")
     assert len(bietet("Schnittebenen")) == 2
     assert bietet("Raum")[-2:] == ["Flächen umgruppieren …", "Temperatur und Feuchte …"]
