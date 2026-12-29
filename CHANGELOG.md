@@ -6,7 +6,11 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ## 0.1.2 (in Arbeit)
 
-Noch keine Änderungen gegenüber 0.1.1.
+Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
+
+### Behoben
+
+- Um die Erklärung unter *Verfahren* und die Texte unter *Karte* blieb unnötig viel Leerraum, vor allem auf dem Mac.
 
 ## 0.1.1 (Alpha), 28.12.2026
 

@@ -12,11 +12,12 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
 from akufora import Projekt, Quelle, Schnittebene, lade_projekt  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.farben import Textfeld  # noqa: E402
 from akufora.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
 from akufora.oberflaeche.karte import karte, tabelle  # noqa: E402
 from akufora.oberflaeche.rechnung import Rechnung, empfangsradius_m  # noqa: E402
@@ -200,3 +201,13 @@ def test_erklaerung_des_verfahrens_ist_in_einem_vollen_feld_ganz_zu_lesen(app, f
         fenster.verfahren.setCurrentIndex(nr)
         app.processEvents()
         assert text.height() >= text.heightForWidth(text.width()), text.text()
+
+
+def test_textfeld_gibt_platz_wieder_frei(app):
+    feld, massstab = Textfeld(), QLabel(wordWrap=True)
+    lang = "Verfolgt den Schall mit seinen Reflexionen durch den Saal. " * 6
+    for breite, text in ((100, lang), (300, lang), (300, "kurz"), (300, lang)):
+        feld.resize(breite, 1000)
+        feld.setText(text)
+        massstab.setText(text)
+        assert feld.minimumHeight() == massstab.heightForWidth(breite), (breite, text)

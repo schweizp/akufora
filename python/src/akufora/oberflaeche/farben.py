@@ -62,6 +62,7 @@ class Textfeld(QLabel):
         self._halte_hoehe()
 
     def _halte_hoehe(self):
+        self.setMinimumHeight(0)  # heightForWidth rechnet sie mit ein, das Feld wuechse nur
         self.setMinimumHeight(max(self.heightForWidth(self.width()), 0))
 
 
