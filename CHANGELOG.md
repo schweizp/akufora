@@ -14,6 +14,9 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
   Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Der Saal lässt sich später ändern.
 - **Freier Grundriss:** Der Saal muss nicht mehr rechteckig sein. Ecken lassen sich einfügen, löschen, mit der Maus ziehen oder als
   Zahlen eingeben, etwa für L-förmige oder schräge Säle. Ränge und Wandfelder liegen an jeder Wand, Ränge auch nur an einem Teil.
+- **Nullpunkt auf der Mittellinie:** Bei gebauten Sälen liegt er in der Mitte der Stirnwand, ein Lautsprecherpaar steht also bei
+  gleich großen Werten links (−) und rechts (+). Er lässt sich mit der Maus oder unter *Eigenschaften* verschieben, auch bei
+  importierten Modellen. Dabei bleibt alles an seinem Platz, und Ergebnisse bleiben gültig.
 - **Baumodus im Hauptfenster:** Gebaut wird mit der Maus im 3D-Bild, im Grundriss und im Längsschnitt oder mit Zahlen unter
   *Eigenschaften*. Ein Raster mit einstellbarer Weite (0,10 m) lässt die Maße einrasten. Die Teile stehen im Projektbaum, mit
   Rechtsklick zum Kopieren, Verdoppeln, Umbenennen und Löschen.

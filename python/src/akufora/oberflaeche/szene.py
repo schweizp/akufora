@@ -17,6 +17,7 @@ from vtkmodules.vtkRenderingCore import (
     vtkBillboardTextActor3D,
     vtkPolyDataMapper,
     vtkRenderer,
+    vtkTextActor,
 )
 
 from akufora.ansicht import ANSICHTEN
@@ -25,7 +26,7 @@ from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.ausrichtung import achsen, kegel
-from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG
+from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG, NULLPUNKT
 from akufora.projekt import Projekt
 from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
@@ -34,6 +35,8 @@ RASTER = "#8f9aa7"
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
 GEWAEHLT = "#d1395a"
 GEWAEHLTE_WAND = "#f3b6c3"
+NULLFARBE = "#2b4a7a"
+NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
@@ -114,7 +117,8 @@ class Szene:
         self._nur_drehen = False  # er laesst sich nicht neigen
         #: Im Baumodus: Dann sind die Teile des Saals waehlbar statt der Objekte darin
         self.bau: bauen.Bauplatz | None = None
-        self.griffe: dict[str, bauen.Griff] = {}  # des Gewaehlten im Baumodus
+        self.griffe: dict[str, bauen.Griff] = {}  # des Gewaehlten im Baumodus, Orte im Projekt
+        self.nullzug_m = np.zeros(2)  # wohin der Nullpunkt gerade gezogen wird, sonst 0
 
     @property
     def groesse_m(self) -> float:
@@ -155,8 +159,16 @@ class Szene:
             farbe = self._farbe("flaeche", name, UMRISS)
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
         self._zeichne_schnitte(projekt)
+        self._zeichne_nullpunkt(projekt)
         self._zeichne_bauplatz()
         self._zeichne_messung()
+
+    def verschiebe(self, weg_m):
+        """Nullpunkt um weg_m verschoben: Kamera und Messpunkte gehen mit, das Bild bleibt."""
+        weg, kamera = np.array([*weg_m, 0.0]), self.bild.GetActiveCamera()
+        kamera.SetPosition(*(np.array(kamera.GetPosition()) - weg))
+        kamera.SetFocalPoint(*(np.array(kamera.GetFocalPoint()) - weg))
+        self.messpunkte = [(ziel, ort - weg) for ziel, ort in self.messpunkte]
 
     def zeige_karte(
         self,
@@ -271,13 +283,16 @@ class Szene:
 
         Ist die Publikumsflaeche schon gewaehlt, gilt der Treffer der Schicht darunter.
         Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel". Im Baumodus sind es nur
-        "griff", "teil" und "saal".
+        "griff", "teil", "saal" und "nullpunkt".
         """
         if self.bau is not None:
             namen = [n for n in self.griffe if n != "lage"]
             orte = [self.griffe[n].ort_m for n in namen]
             if (nr := self._fang(orte, x, y, seitenverhaeltnis)) is not None:
                 return "griff", namen[nr]
+            null = [self._ziele[NULLPUNKT]] if NULLPUNKT in self._ziele else []
+            if self._fang(null, x, y, seitenverhaeltnis) is not None:
+                return NULLPUNKT
             nr, _ = self._wand(x, y, seitenverhaeltnis)
             return None if nr is None else bauen.auswahl_an(self.bau.plan, self._schicht[nr])
         if (nr := self._fang(list(self._ziele.values()), x, y, seitenverhaeltnis)) is not None:
@@ -722,24 +737,64 @@ class Szene:
         self.griffe = {}
         if self.bau is None:
             return
+        null = np.array([*self.bau.null_m, 0.0])
         if self.bau.raster_m:
             linien = bauen.rasterlinien(self.bau.plan, self.bau.raster_m)
-            linien = np.dstack([linien, np.full(linien.shape[:2], ANHEBEN_M)])
+            linien = np.dstack([linien, np.full(linien.shape[:2], ANHEBEN_M)]) - null
             koerper = _koerper(_netz(linien, 2), RASTER, 1)
             koerper.GetProperty().SetOpacity(0.6)
             self._lege("projekt", koerper)
-        self.griffe = bauen.griffe(self.bau.plan, self.auswahl)
+        griffe = bauen.griffe(self.bau.plan, self.auswahl, self.bau.null_m)
+        self.griffe = {n: replace(g, ort_m=g.ort_m - null) for n, g in griffe.items()}
         halb = max(0.12, 0.005 * self.groesse_m)
         for name, griff in self.griffe.items():
-            if name != "lage":
-                wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + griff.ort_m
-                koerper = _koerper(_netz(wuerfel, 3), GEWAEHLT)
-                abbildung = koerper.GetMapper()  # vor allem anderen, auch hinter einer Wand
-                abbildung.SetResolveCoincidentTopologyToPolygonOffset()
-                abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(0, -66_000)
-                koerper.GetProperty().SetAmbient(0.7)
-                koerper.GetProperty().SetDiffuse(0.4)
-                self._lege("projekt", koerper)
+            if name not in ("lage", "nullpunkt"):  # den zeichnet `_zeichne_nullpunkt`
+                self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
+
+    def _lege_vorn(self, ort_m, kante_m: float, farbe: str):
+        """Wuerfel vor allem anderen, auch hinter einer Wand."""
+        wuerfel = _quader(_WUERFEL * kante_m, _SEITEN)[0].reshape(-1, 3) + ort_m
+        koerper = _koerper(_netz(wuerfel, 3), farbe)
+        abbildung = koerper.GetMapper()
+        abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+        abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(0, -66_000)
+        koerper.GetProperty().SetAmbient(0.7)
+        koerper.GetProperty().SetDiffuse(0.4)
+        self._lege("projekt", koerper)
+
+    def _zeichne_nullpunkt(self, projekt: Projekt):
+        """Wuerfel mit den Achsen x und y am Boden.
+
+        Nicht, wenn er weit weg vom Raum liegt, und nicht beim Blick vom Hoerplatz.
+        """
+        ort, weit = np.array([*self.nullzug_m, 0.0]), self.groesse_m
+        if (
+            projekt.raum is None
+            or self.platzblick is not None
+            or ((ort < self._unten - weit).any() or (ort > self._oben + weit).any())
+        ):
+            return
+        self._ziele[NULLPUNKT] = ort
+        farbe, halb = self._farbe(*NULLPUNKT, NULLFARBE), max(0.1, 0.004 * weit)
+        self._lege_vorn(ort, 2 * halb, farbe)
+        enden = ort + NULLPFEIL * weit * np.eye(3)[:2]
+        striche = [(ort, ende) for ende in enden]
+        linien = _koerper(_netz(striche, 2), farbe, 3)
+        abbildung = linien.GetMapper()
+        abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+        abbildung.SetRelativeCoincidentTopologyLineOffsetParameters(0, -66_000)
+        self._lege("projekt", linien)
+        for name, ende in zip("xy", ort + 1.4 * (enden - ort), strict=True):
+            schild = vtkTextActor()  # liegt im Bild immer vorn
+            schild.SetInput(name)
+            schild.GetPositionCoordinate().SetCoordinateSystemToWorld()
+            schild.GetPositionCoordinate().SetValue(*ende)
+            art = schild.GetTextProperty()
+            art.SetFontSize(14)
+            art.SetColor(*_rgb(farbe))
+            art.SetJustificationToCentered()
+            art.SetVerticalJustificationToCentered()
+            self._lege("projekt", schild)
 
     def _zeichne_messung(self):
         self._ersetze("messung", [])

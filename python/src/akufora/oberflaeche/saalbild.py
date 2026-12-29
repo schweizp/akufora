@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QPolygonF
 from PySide6.QtWidgets import QMenu, QWidget
 
 from akufora.oberflaeche import bauen
+from akufora.oberflaeche.bearbeiten import NULLPUNKT
 from akufora.oberflaeche.felder import nebenfarbe, px
 from akufora.saalplan import Saalplan
 from akufora.texte import zahlentext
@@ -32,6 +33,7 @@ class Saalbild(QWidget):
         super().__init__()
         self.plan, self.auswahl = Saalplan(), None
         self.raster_m: float | None = None
+        self.null_m = (0.0, 0.0)  # Nullpunkt des Projekts im Plan
         self._zug: tuple | None = None  # Griff, sein Name, Raumachsen des Bilds, Ort der Maus
         self._zieht = False
         self.setMinimumSize(px(self, 320), px(self, 300))
@@ -41,9 +43,19 @@ class Saalbild(QWidget):
     def sizeHint(self) -> QSize:
         return QSize(px(self, 460), px(self, 520))
 
-    def zeige(self, plan: Saalplan, auswahl: tuple[str, str] | None, raster_m: float | None):
+    def zeige(
+        self,
+        plan: Saalplan,
+        auswahl: tuple[str, str] | None,
+        raster_m: float | None,
+        null_m=(0.0, 0.0),
+    ):
         self.plan, self.auswahl, self.raster_m = plan, auswahl, raster_m
+        self.null_m = tuple(null_m)
         self.update()
+
+    def _alle_griffe(self) -> dict[str, bauen.Griff]:
+        return bauen.griffe(self.plan, self.auswahl, self.null_m)
 
     # Abbildung
 
@@ -99,7 +111,7 @@ class Saalbild(QWidget):
         """Im Grundriss alle, die waagrecht gehen, im Schnitt die fuer Hoehen."""
         return {
             name: griff
-            for name, griff in bauen.griffe(self.plan, self.auswahl).items()
+            for name, griff in self._alle_griffe().items()
             if name != "lage"
             and any((abs(a.richtung[2]) > 0.5) == (achsen == RISS) for a in griff.achsen)
         }
@@ -153,6 +165,7 @@ class Saalbild(QWidget):
                 rechts = self.width() - feld.width() - 4
                 feld.moveLeft(max(4, min(feld.left(), rechts)))  # am Rand nicht abschneiden
                 maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
+        self._zeichne_nullpunkt(maler, betont if self.auswahl == NULLPUNKT else text)
         maler.setPen(QPen(palette.color(QPalette.ColorRole.Base), 1))
         maler.setBrush(betont)
         for achsen in (GRUND, RISS):
@@ -163,6 +176,23 @@ class Saalbild(QWidget):
 
         if saal_gewaehlt and plan.ecken_m:
             self._nummeriere(maler, text)
+
+    def _zeichne_nullpunkt(self, maler: QPainter, farbe: QColor):
+        """Kreis mit den Achsen x nach hinten und y nach rechts, gesehen vom Publikum."""
+        ort, lang = self._punkt(GRUND, self.null_m), 1.5 * self.fontMetrics().height()
+        spitze = lang / 4
+        maler.setPen(QPen(farbe, 2))
+        maler.setBrush(Qt.BrushStyle.NoBrush)
+        maler.drawEllipse(ort, spitze, spitze)
+        for name, weg, quer in (("x", QPointF(1, 0), QPointF(0, 1)),
+                                ("y", QPointF(0, -1), QPointF(1, 0))):  # fmt: skip
+            ende = ort + lang * weg
+            maler.drawLine(ort + spitze * weg, ende)
+            for seite in (-1, 1):
+                maler.drawLine(ende, ende - spitze * weg + seite * spitze * quer)
+            mitte = ende + 2 * spitze * (quer if name == "x" else -quer)  # neben der Spitze
+            feld = QRectF(mitte.x() - lang / 2, mitte.y() - lang / 2, lang, lang)
+            maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
 
     def _nummeriere(self, maler: QPainter, farbe: QColor):
         """Nummern der Ecken, innen neben dem Griff."""
@@ -244,7 +274,7 @@ class Saalbild(QWidget):
         return name, self._griffe(achsen)[name]
 
     def _treffer(self, ort: QPointF) -> tuple[str, str]:
-        """Das gewaehlte Teil zuerst, sonst das kleinste unter der Maus, sonst der Saal."""
+        """Das gewaehlte Teil zuerst, dann Nullpunkt, kleinstes Teil unter der Maus und Saal."""
         achsen, gefunden = self._bild_an(ort), {}
         for name, *formen in self._umrisse():
             punkte = formen[0 if achsen == GRUND else 1]
@@ -252,6 +282,9 @@ class Saalbild(QWidget):
                 gefunden[name] = np.prod(np.ptp(punkte, axis=0))
         if self.auswahl and self.auswahl[0] == "teil" and self.auswahl[1] in gefunden:
             return self.auswahl
+        weg = self._punkt(GRUND, self.null_m) - ort
+        if achsen == GRUND and np.hypot(weg.x(), weg.y()) <= FANG_PX:
+            return NULLPUNKT
         if gefunden:
             return "teil", min(gefunden, key=gefunden.get)
         saal = self.plan.grundriss_m if achsen == GRUND else self._schnitt_m()
@@ -268,8 +301,8 @@ class Saalbild(QWidget):
             wahl = self._treffer(ort)
             if wahl != (self.auswahl or ("", "")):
                 self.angeklickt.emit(*wahl)  # danach kennt `zeige` die neue Auswahl
-            name = "lage"
-            griff = bauen.griffe(self.plan, self.auswahl).get(name) if wahl[0] == "teil" else None
+            name = "nullpunkt" if wahl == NULLPUNKT else "lage"
+            griff = self._alle_griffe().get(name) if wahl[0] in ("teil", "nullpunkt") else None
         if griff is not None:
             self._zug = griff, name, self._bild_an(ort), ort
 

@@ -157,6 +157,8 @@ def test_zug_endet_an_waenden_und_grenzen():
 def test_saal_ziehen():
     dach = replace(PLAN, dach="sattel", first_m=8, breite_hinten_m=10)
     assert zieh(PLAN, "laenge", [2.04], auswahl=bauen.SAAL).laenge_m == 22
+    # Breiten wachsen nach beiden Seiten, die Mittellinie bleibt
+    assert zieh(PLAN, "breite", [1], auswahl=bauen.SAAL).breite_m == 14
     assert zieh(dach, "hinten", [1], auswahl=bauen.SAAL).breite_hinten_m == 12
     assert zieh(dach, "hoehe", [9], auswahl=bauen.SAAL).hoehe_m == 7.9  # bleibt unter dem First
     assert zieh(dach, "first", [-9], auswahl=bauen.SAAL).first_m == 6.1
@@ -169,7 +171,7 @@ def test_rasterlinien_bleiben_im_saal():
         plan = replace(PLAN, breite_hinten_m=hinten)
         linien = bauen.rasterlinien(plan, 1.0)
         halb = 6 + (hinten / 2 - 6) * linien[..., 0] / 20
-        assert (np.abs(linien[..., 1] - 6) <= halb + 1e-9).all()
+        assert (np.abs(linien[..., 1]) <= halb + 1e-9).all()
         assert (linien[..., 0] >= 0).all() and (linien[..., 0] <= 20).all()
 
 

@@ -39,13 +39,13 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
 - **Freier Grundriss:** *frei, mit einzelnen Ecken* unter *Eigenschaften*, für L-förmige, schräge oder verwinkelte Säle. Er
   beginnt mit dem jetzigen Grundriss. Die Ecken stehen als Tabelle da, mit **+** kommt eine dazu, mit **−** fällt sie weg. Im
   *Grundriss* lassen sich Ecken und ganze Wände ziehen; ein Doppelklick auf eine Wand fügt eine Ecke ein, ein Rechtsklick auf
-  eine Ecke löscht sie. Die Stirnwand bleibt gerade und bei 0 m, ihre beiden Enden lassen sich seitlich schieben. Ohne den Haken
-  gelten wieder Länge und Breite von vorher. Bogen lassen sich mit mehreren Ecken annähern.
+  eine Ecke löscht sie. Die Stirnwand bleibt gerade, ihre beiden Enden lassen sich seitlich schieben. Die Zahlen zählen ab
+  dem [Nullpunkt](#nullpunkt). Ohne den Haken gelten wieder Länge und Breite von vorher. Bogen lassen sich mit mehreren Ecken annähern.
 - **Teil hinzufügen** (Werkzeugleiste oder Rechtsklick auf *Raum*): Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand
   oder Seite, ansteigende Tribüne, Stütze. Felder auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster
   oder Bestuhlung.
 - **Mit der Maus:** Ein Teil anklicken, dann ziehen. Die Würfel (im Grundriss Kästchen) ändern Größe und Höhe, auch die des
-  Saals. Im Grundriss geht beides in einem Zug, im 3D-Bild dreht Ziehen sonst den Blick. An
+  Saals. Die Breite wächst dabei nach beiden Seiten, die Mittellinie bleibt. Im Grundriss geht beides in einem Zug, im 3D-Bild dreht Ziehen sonst den Blick. An
   Wänden bleibt ein Teil stehen.
 - **Raster:** *Raster* in der Werkzeugleiste lässt die Maße beim Ziehen einrasten, voreingestellt auf 0,10 m. Die Weite daneben
   geht von 0,01 bis 5 m. Bei feinem Raster ist im Bild nur jede zweite, fünfte oder zehnte Linie gezeichnet. Ohne Raster
@@ -65,6 +65,21 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
 
 Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für Raumteile mit verschiedenen Höhen oder Grundrisse
 aus einem DXF-Plan gibt es den [Baukasten in Python](baukasten.md) oder ein 3D-Programm.
+
+### Nullpunkt
+
+Alle Koordinaten zählen ab dem Nullpunkt: **x** nach hinten in den Saal, **y** nach rechts (vom Publikum aus mit Blick nach
+vorn), **z** nach oben. Bei einem gebauten Saal liegt er an der Stirnwand auf der Mittellinie, meist also in Bühnenmitte. Ein
+Lautsprecherpaar steht damit bei y = −4 und y = 4. Im 3D-Bild und im Grundriss zeigt ihn eine Marke mit den Achsen x und y.
+
+- **Mit der Maus:** Marke anklicken, dann ziehen, in beiden Modi. Beim Bauen gilt das Raster, sonst 10 cm.
+- **Mit Zahlen:** links unter *Raum* den Nullpunkt anklicken, unter *Eigenschaften* den Abstand zur Stirnwand und zur Mitte
+  eintragen. *Auf die Mittellinie* bringt ihn quer zurück, der Abstand zur Stirnwand bleibt.
+- **Es ändern sich nur die Zahlen:** Saal, Lautsprecher, Hörplätze und Flächen bleiben, wo sie sind, auch in den Varianten.
+  Ergebnisse bleiben gültig. Während einer Rechnung lässt er sich nicht verschieben.
+- **Importierte Modelle** behalten zuerst den Nullpunkt ihrer Datei, damit eine Anlage aus derselben Planung dazu passt. Die
+  Marke fehlt im Bild, wenn er weit weg liegt, etwa bei Landeskoordinaten. Die Angaben unter *Eigenschaften* gehen auch dann. Wird
+  das Modell noch einmal importiert, kommt es an denselben Ort.
 
 **Kopieren und bearbeiten:** Ein Rechtsklick auf einen Lautsprecher, Hörplatz, eine Publikumsfläche oder Schnittebene bietet
 an, was damit geht; dasselbe steht im Menü *Bearbeiten*.
@@ -357,7 +372,7 @@ rückgängig machen.
 3. **Line-Arrays:** Die Datei nennt nur einen Eintrag je Array. Zahl und Höhe der Elemente im Dialog eintragen, die
    Winkel danach in den Eigenschaften. Steht ein passendes Array schon im Projekt, übernimmt *wie „…“* seinen Aufbau
    samt Winkeln.
-4. **Lage:** Angeben, welcher Punkt der Datei der Nullpunkt des Raums wird und wie die Anlage gedreht ist. Darunter
+4. **Lage:** Angeben, welcher Punkt der Datei der [Nullpunkt](#nullpunkt) des Projekts wird und wie die Anlage gedreht ist. Darunter
    steht laufend, wie weit Anlage und Raum reichen und welche Lautsprecher außerhalb liegen.
 
 Achsen, Bezugspunkte und Grenzen des Formats stehen in

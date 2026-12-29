@@ -5,6 +5,7 @@ Als Teil von `Fenster`, damit dessen Datei nicht weiter waechst. Ein weiterer Mo
 Eintrag in `MODI` und in `BEREICHE` und, was in ihm anders ist als beim Rechnen.
 """
 
+import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QPalette
 from PySide6.QtWidgets import (
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.geometrie import Material
+from akufora.nullpunkt import raum_ab
 from akufora.oberflaeche import bauen, bearbeiten, merkliste
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
@@ -268,6 +270,10 @@ class Baumodus:
         auswahl: was danach gewaehlt ist. umbenannt: alter und neuer Name eines Teils.
         """
         with self._aenderung(schluessel):
+            alt = self.projekt.saalplan
+            if alt.ecken_m and not plan.ecken_m:  # um die Mittellinie, damit der Saal bleibt
+                x, y = self.projekt.nullpunkt_m
+                self.projekt.nullpunkt_m = x, y - alt.mitte_m
             self.projekt.raum = self._raum_zu(plan, umbenannt)
             self.projekt.saalplan = plan
             self.auswahl = auswahl or self.auswahl
@@ -283,7 +289,7 @@ class Baumodus:
                     stoffe[neu] = bearbeiten.umbenannt(stoffe[alt], neu)
         raum, hinweise = bauen.baue(plan, stoffe)
         self._gebaut = plan, hinweise
-        return raum
+        return raum_ab(raum, self.projekt.nullpunkt_m)
 
     def _hinweise(self) -> list[str]:
         """Was am Saal auffaellt; nach Rueckgaengig oder beim Wechsel wird dafuer neu gebaut."""
@@ -338,6 +344,12 @@ class Baumodus:
 
     def _ziehe_im_bau(self, griff: str, weg_m):
         """Ein Schritt mit gedrueckter Maustaste; gerechnet wird immer ab dem Beginn des Zugs."""
+        if self.auswahl == bearbeiten.NULLPUNKT:
+            p = self.projekt
+            self._ziehe_nullpunkt(
+                bauen.ziehe_nullpunkt(p.saalplan, p.nullpunkt_m, weg_m, self.raster_m)
+            )
+            return
         if self._zugplan is None:
             self._zugplan = self.projekt.saalplan
         try:
@@ -351,7 +363,9 @@ class Baumodus:
         self.verlauf.merke(self.projekt, ("bauen", self.auswahl, griff))
         self.projekt.raum, self.projekt.saalplan = raum, plan
         self.geaendert = True
-        self.statusBar().showMessage(bauen.masstext(plan, self.auswahl, self._zugplan))
+        self.statusBar().showMessage(
+            bauen.masstext(plan, self.auswahl, self._zugplan, self.projekt.nullpunkt_m)
+        )
         self._zeige_bauplatz()
 
     def _stelle_raster_um(self, *_):
@@ -369,10 +383,11 @@ class Baumodus:
         if self._ansicht is not None:
             szene = self._ansicht.szene
             szene.auswahl = self.auswahl
-            szene.bau = bauen.Bauplatz(plan, self.raster_m)
+            szene.bau = bauen.Bauplatz(plan, self.raster_m, self.projekt.nullpunkt_m)
             szene.zeige(self.projekt)
             self._ansicht.aktualisiere()
-        self.saalbild.zeige(plan, self.auswahl, self.raster_m)
+        null = np.add(self.projekt.nullpunkt_m, self._nullzug_m)
+        self.saalbild.zeige(plan, self.auswahl, self.raster_m, null)
         self.bauhinweis.setText(ECKENHINWEIS if plan.ecken_m else BAUHINWEIS)
         hinweise = self._hinweise()
         palette = self.palette()
@@ -404,7 +419,9 @@ class Baumodus:
             zweig = self.baum.topLevelItem(i)
             kinder = [zweig.child(j) for j in range(zweig.childCount())]
             if zweig.text(0) == "Raum":
-                grau = [k for k in kinder if k.data(0, self.GRUPPE) not in {"saal", "teil"}]
+                grau = [
+                    k for k in kinder if k.data(0, self.GRUPPE) not in {"saal", "teil", "nullpunkt"}
+                ]
             else:
                 grau = [zweig, *kinder]
             for eintrag in grau:
@@ -418,6 +435,8 @@ class Baumodus:
         if eintrag.isDisabled() or zweig.text(0) != "Raum":
             return []
         self._schalte_bearbeiten()
+        if eintrag.data(0, self.GRUPPE) == "nullpunkt":
+            return [[self.mittig]]
         if eintrag.data(0, self.GRUPPE) == "teil":
             return [
                 [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],

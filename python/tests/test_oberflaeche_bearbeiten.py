@@ -196,7 +196,7 @@ def test_lautsprecherdaten(app, f, meldungen, tmp_path):
     f.importiere_box(pfad, "Links")
     assert "Der Lautsprecher ist importiert" in meldungen[0] and "grob" in meldungen[0]
     q = f.projekt.quellen["Links"]
-    assert q.lautsprecher.name == "Testbox" and tuple(q.position_m) == (5, 2, 4.5)
+    assert q.lautsprecher.name == "Testbox" and tuple(q.position_m) == (5, -6, 4.5)
     f.waehle("quelle", "Rechts")
     typ = f.eigenschaften.felder["typ"]
     typ.setCurrentIndex(typ.findText("Test Testbox"))

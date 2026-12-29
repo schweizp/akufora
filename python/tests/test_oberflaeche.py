@@ -131,9 +131,9 @@ def test_abgestuerzter_prozess():
 def test_empfangsradius():
     p = beispielprojekt()
     assert empfangsradius_m(p) == 1.0
-    p.punkte_m["Wand"] = (12, 0.5, 1.2)
+    p.punkte_m["Wand"] = (12, -7.5, 1.2)
     assert empfangsradius_m(p) == pytest.approx(0.495)
-    p.punkte_m["Wand"] = (12, 0.1, 1.2)
+    p.punkte_m["Wand"] = (12, -7.9, 1.2)
     with pytest.raises(ValueError, match="0,10 m"):
         empfangsradius_m(p)
 
@@ -184,7 +184,7 @@ def test_szene():
     grafik.AddRenderer(szene.bild)  # ohne Bild: Die CI hat keine Grafikkarte
     szene.zeige(p)
     grenzen = np.reshape(szene._teile["raum"][0].GetBounds(), (3, 2))
-    np.testing.assert_allclose(grenzen, [[0, 24], [0, 16], [0, 9]], atol=1e-9)
+    np.testing.assert_allclose(grenzen, [[0, 24], [-8, 8], [0, 9]], atol=1e-9)
     zellen = p.publikum["Parkett"].zellen_m
     szene.zeige_karte(zellen, np.ones((len(zellen), 3)))
     netz = szene._teile["karte"][0].GetMapper().GetInput()

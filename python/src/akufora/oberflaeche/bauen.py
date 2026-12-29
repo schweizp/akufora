@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Saal aus Massen bearbeiten, ohne Qt: Griffe zum Ziehen, Raster, Teile einfuegen und aendern.
 
-Gewaehlt ist wie im Fenster Art und Name: ("saal", "Saal") oder ("teil", Name).
+Gewaehlt ist wie im Fenster Art und Name: ("saal", "Saal"), ("teil", Name) oder `NULLPUNKT`. Alle
+Orte sind die des Saalplans; im Projekt zaehlen sie ab dessen Nullpunkt.
 """
 
 import warnings
@@ -12,7 +13,7 @@ import numpy as np
 
 from akufora.geometrie import Material, Raum
 from akufora.kalibrierung import mit_materialien
-from akufora.oberflaeche.bearbeiten import platzhalter, schichten
+from akufora.oberflaeche.bearbeiten import NULLPUNKT, platzhalter, schichten
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.saalplan import DACHFORMEN, PORTALWAND_M, Saalplan, Teil, im_vieleck
 from akufora.texte import zahlentext
@@ -92,13 +93,21 @@ class Bauplatz:
 
     plan: Saalplan
     raster_m: float | None = None
+    null_m: tuple[float, float] = (0.0, 0.0)  # Nullpunkt des Projekts im Plan
 
 
 # Griffe
 
 
-def griffe(plan: Saalplan, auswahl: tuple[str, str] | None) -> dict[str, Griff]:
+def griffe(plan: Saalplan, auswahl: tuple[str, str] | None, null_m=(0.0, 0.0)) -> dict[str, Griff]:
     """Woran sich das Gewaehlte ziehen laesst; "lage" verschiebt es als Ganzes."""
+    if auswahl == NULLPUNKT:  # quer rastet er ab der Mitte ein, laengs ab der Stirnwand
+        (x, y), weit = null_m, GROESSTE_LAGE_M
+        return {
+            "nullpunkt": _griff(
+                (x, y, 0), Achse(X, x, {}, -weit, weit), Achse(Y, y - plan.mitte_m, {}, -weit, weit)
+            )
+        }
     if auswahl == SAAL:
         return _saalgriffe(plan)
     teil = finde(plan, auswahl[1]) if auswahl and auswahl[0] == "teil" else None
@@ -135,18 +144,20 @@ def _saalgriffe(p: Saalplan) -> dict[str, Griff]:
 
 
 def _rechteckgriffe(p: Saalplan) -> dict[str, Griff]:
-    x, y, z = p.laenge_m, p.breite_m, p.hoehe_m
+    """Breiten aendern sich nach beiden Seiten, damit die Mittellinie bleibt, wo sie ist."""
+    x, z, trapez = p.laenge_m, p.hoehe_m, p.breite_hinten_m is not None
     klein, gross = SAALMASS_M
-    trapez = p.breite_hinten_m is not None
-    seite = (0 if trapez else x / 2, y, z / 2)
+
+    def breite(ort_x, feld):
+        halb = getattr(p, feld) / 2
+        return _griff((ort_x, halb, z / 2), Achse(Y, halb, {feld: 2}, klein / 2, gross / 2))
+
     gefunden = {
-        "laenge": _griff((x, y / 2, z / 2), Achse(X, x, {"laenge_m": 1}, klein, gross)),
-        "breite": _griff(seite, Achse(Y, y, {"breite_m": 1}, klein, gross)),
+        "laenge": _griff((x, 0, z / 2), Achse(X, x, {"laenge_m": 1}, klein, gross)),
+        "breite": breite(0 if trapez else x / 2, "breite_m"),
     }
     if trapez:
-        halb = p.breite_hinten_m / 2
-        achse = Achse(Y, halb, {"breite_hinten_m": 2}, klein / 2, gross / 2)
-        gefunden["hinten"] = _griff((x, y / 2 + halb, z / 2), achse)
+        gefunden["hinten"] = breite(x, "breite_hinten_m")
     return gefunden
 
 
@@ -348,14 +359,11 @@ def ziehe(
     """
     saal = auswahl == SAAL
     masse = _saalmasse(plan) if saal else finde(plan, auswahl[1]).masse
-    schritt, neu = raster_m or OHNE_RASTER_M, {}
+    neu = {}
     for achse, weg in zip(griffe(plan, auswahl)[griff].achsen, weg_m, strict=True):
-        if abs(weg) < 1e-9:  # diese Richtung bleibt, auch neben dem Raster
+        weite = _raste_ein(achse, weg, raster_m)
+        if not weite:
             continue
-        ziel = round((achse.wert + weg) / schritt) * schritt
-        # Liegt das Mass schon jenseits der Grenze, soll es nicht springen
-        ziel = np.clip(ziel, min(achse.von, achse.wert), max(achse.bis, achse.wert))
-        weite = ziel - achse.wert
         for feld, faktor in achse.felder.items():
             if saal and feld[0] in "xy":  # Ecke eines freien Grundrisses
                 grenzen = (0 if feld[0] == "x" else -GROESSTE_LAGE_M, GROESSTE_LAGE_M)
@@ -372,6 +380,23 @@ def ziehe(
     if saal:
         return replace(plan, **neu)
     return setze_teil(plan, auswahl[1], masse={**masse, **neu})
+
+
+def _raste_ein(achse: Achse, weg: float, raster_m: float | None) -> float:
+    """Weg, nach dem das Mass auf dem Raster und in seinen Grenzen liegt."""
+    if abs(weg) < 1e-9:  # diese Richtung bleibt, auch neben dem Raster
+        return 0.0
+    schritt = raster_m or OHNE_RASTER_M
+    ziel = round((achse.wert + weg) / schritt) * schritt
+    # Liegt das Mass schon jenseits der Grenze, soll es nicht springen
+    ziel = np.clip(ziel, min(achse.von, achse.wert), max(achse.bis, achse.wert))
+    return float(ziel - achse.wert)
+
+
+def ziehe_nullpunkt(plan: Saalplan, null_m, weg_m, raster_m: float | None) -> np.ndarray:
+    """Weg (2,) des Nullpunkts, wenn die Maus um weg_m weiter ist; Raster wie bei `ziehe`."""
+    achsen = griffe(plan, NULLPUNKT, null_m)["nullpunkt"].achsen
+    return np.array([_raste_ein(a, w, raster_m) for a, w in zip(achsen, weg_m, strict=True)])
 
 
 def _saalmasse(plan: Saalplan) -> dict:
@@ -519,17 +544,19 @@ def wandname(plan: Saalplan, seite: str) -> str:
     return f"Wand {seite} (Ecke {seite} bis {int(seite) + 1})"
 
 
-def masstext(plan: Saalplan, auswahl: tuple[str, str], vorher: Saalplan) -> str:
+def masstext(plan: Saalplan, auswahl: tuple[str, str], vorher: Saalplan, null_m=(0.0, 0.0)) -> str:
     """Was sich gegenueber vorher geaendert hat, fuer die Statuszeile beim Ziehen."""
+    null = {}
     if auswahl == SAAL:
         namen = {"laenge_m": "Länge", "breite_m": "Breite", "breite_hinten_m": "Breite hinten",
                  "hoehe_m": "Höhe", "first_m": "Höchste Stelle"}  # fmt: skip
         for nr in range(1, len(plan.ecken_m) + 1):
-            namen |= {f"x{nr}": f"Ecke {nr} ab Stirnwand", f"y{nr}": f"Ecke {nr} quer"}
+            namen |= {f"{achse}{nr}": f"Ecke {nr} {achse}" for achse in "xy"}
+            null |= {f"{achse}{nr}": w for achse, w in zip("xy", null_m, strict=True)}
         neu, alt = _saalmasse(plan), _saalmasse(vorher)
     else:
         namen = {feld: text for feld, (text, *_) in MASSE.items()}
         neu, alt = (finde(p, auswahl[1]).masse for p in (plan, vorher))
-    texte = [f"{namen[f]} {zahlentext(f'{w:.2f}')} m" for f, w in neu.items()
+    texte = [f"{namen[f]} {zahlentext(f'{w - null.get(f, 0.0):.2f}')} m" for f, w in neu.items()
              if f in namen and w != alt[f]]  # fmt: skip
     return f"{auswahl[1]}: {', '.join(texte)}" if texte else auswahl[1]

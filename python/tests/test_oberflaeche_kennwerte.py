@@ -80,13 +80,13 @@ def test_klick_auf_parkett_und_rang():
     def klick(ort):
         return s.treffer(*s.bildlage([ort], 1.5)[0], 1.5)
 
-    auf_dem_rang = (20.5, 8, 3.8 + 2.5 / 6)
-    assert klick((8, 4.5, 0)) == ("flaeche", "Parkett")
+    auf_dem_rang = (20.5, 0, 3.8 + 2.5 / 6)
+    assert klick((8, -3.5, 0)) == ("flaeche", "Parkett")
     assert klick(auf_dem_rang) == ("flaeche", "Rang")
     s.auswahl = ("flaeche", "Rang")
     assert klick(auf_dem_rang) == ("schicht", "Publikum")
-    assert klick((8, 4.5, 0)) == ("flaeche", "Parkett")
-    assert klick((6, 1, 0)) == ("schicht", "Parkett")  # neben dem Publikum
+    assert klick((8, -3.5, 0)) == ("flaeche", "Parkett")
+    assert klick((6, -7, 0)) == ("schicht", "Parkett")  # neben dem Publikum
 
 
 def test_im_fenster(monkeypatch):

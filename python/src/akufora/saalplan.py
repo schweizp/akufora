@@ -4,8 +4,9 @@
 Er beschreibt, was sich im Fenster unter "Saal bauen" eingeben laesst, und wird mit dem `baukasten`
 zum Raum. Fuer alles darueber hinaus gibt es den Baukasten selbst.
 
-Lage: x laeuft von der Stirnwand (x = 0) nach hinten, y von der rechten zur linken Wand, gesehen vom
-Publikum mit Blick nach vorn ist links y = 0. Versatz zaehlt ab der Mitte der Stirnwand.
+Lage: x laeuft von der Stirnwand (x = 0) nach hinten, y quer dazu. y = 0 ist die Mittellinie, fuer
+das Publikum mit Blick nach vorn ist rechts positiv. Versatz zaehlt ab der Mitte der Stirnwand; das
+ist nur bei einem freien Grundriss nicht immer y = 0.
 """
 
 from collections.abc import Callable
@@ -93,12 +94,9 @@ class Saalplan:
         """Ecken (E, 2); beim Rechteck und Trapez Wand 1 bis 4: links, hinten, rechts, vorn."""
         if self.ecken_m:
             return np.array(self.ecken_m)
-        mitte, vorn = self.breite_m / 2, self.breite_m / 2
+        x, vorn = self.laenge_m, self.breite_m / 2
         hinten = (self.breite_hinten_m or self.breite_m) / 2
-        x = self.laenge_m
-        return np.array(
-            [(0, mitte - vorn), (x, mitte - hinten), (x, mitte + hinten), (0, mitte + vorn)]
-        )
+        return np.array([(0, -vorn), (x, -hinten), (x, hinten), (0, vorn)])
 
     @property
     def kasten_m(self) -> np.ndarray:
@@ -306,7 +304,7 @@ class Saalplan:
         )
 
     def ohne_ecken(self) -> "Saalplan":
-        """Rechteck mit der bisherigen Laenge und Breite; Teile ruecken an die passende Wand."""
+        """Rechteck um y = 0, Laenge und Breite wie zuvor; Teile ruecken an die passende Wand."""
         neu = replace(self, ecken_m=(), teile=())
 
         def lege_um(teil: Teil) -> Teil:

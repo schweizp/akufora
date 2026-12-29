@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QDockWidget, QMessageBox  #
 
 from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
+from akufora.nullpunkt import raum_ab  # noqa: E402
 from akufora.oberflaeche import bearbeiten, hilfe, merkliste  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.dialoge import Materialwahl  # noqa: E402
@@ -103,7 +104,8 @@ def test_zahl_ausserhalb():
 def test_ausserhalb_des_raums(f, monkeypatch):
     f.setze_projekt(beispielprojekt())
     assert not rote(f) and "außerhalb" not in f._erklaerung.text()
-    f._setze_raum(bearbeiten.rechtecksaal(20, 12, 6))
+    f.verschiebe_nullpunkt((0, -8))  # rechtecksaal beginnt bei y = 0
+    f._setze_raum(raum_ab(bearbeiten.rechtecksaal(20, 12, 6), (0, 8)))
     # Parkett: 14 x 12 Plaetze ab (7,5; 2,5), davon liegen 13 x 10 im Raum
     assert "Parkett (38 von 168 Plätzen)" in f._erklaerung.text()
     assert {t.split(" (")[0] for t in rote(f)} == {"Rechts", "Parkett", "Rang"}

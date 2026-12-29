@@ -16,6 +16,7 @@ from vtkmodules.util.numpy_support import vtk_to_numpy  # noqa: E402
 from vtkmodules.vtkCommonCore import vtkUnsignedCharArray  # noqa: E402
 from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTerrain  # noqa: E402
 
+from akufora.oberflaeche.bearbeiten import NULLPUNKT  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
@@ -132,7 +133,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 return
             if (
                 auswahl
-                and auswahl[0] in {"quelle", "gruppe", "platz", "schnitt"}
+                and auswahl[0] in {"quelle", "gruppe", "platz", "schnitt", "nullpunkt"}
                 and treffer == auswahl
             ):
                 self._griff = self.szene.griff(*self._bildort(ereignis))
@@ -168,6 +169,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 self.gezeigt.emit(nr, ereignis.globalPosition().toPoint())
         elif self._weit_genug(ereignis):
             senkrecht = bool(ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            senkrecht = senkrecht and self.szene.auswahl != NULLPUNKT  # er bleibt am Boden
             anfang, punkt = self._griff
             if (achse := self.szene.zug_achse()) is not None:
                 ort = self.szene.zieh_laengs(punkt, achse, *self._bildort(ereignis))

@@ -73,6 +73,7 @@ from akufora.laufzeit import ankunftszeiten_s, erste_ankunft_s
 from akufora.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from akufora.luft import Luft
 from akufora.materialien import eintrag_als_json, eintrag_aus_json
+from akufora.nullpunkt import lage_ab
 from akufora.ohren import Kopf, ohrantworten
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
@@ -184,6 +185,9 @@ class Projekt:
     varianten: weitere Staende, die mit in dieselbe Projektdatei gehoeren, siehe `variante`.
     saalplan: Masse, aus denen der Raum im Fenster gebaut ist, um ihn dort zu aendern; gerechnet
         wird immer mit `raum`.
+    nullpunkt_m: wo der Nullpunkt des Projekts (x, y) im Saalplan liegt, ohne ihn in der Datei des
+        Raummodells; (0, 0) ist beim Saalplan die Mitte der Stirnwand. Nur zur Auskunft, verschoben
+        wird er mit `verschiebe_nullpunkt`.
     """
 
     name: str
@@ -203,6 +207,42 @@ class Projekt:
     varianten: list["Projekt"] = field(default_factory=list)
     darstellung: dict[str, Darstellung] = field(default_factory=dict)
     saalplan: Saalplan | None = None
+    nullpunkt_m: tuple[float, float] = (0.0, 0.0)
+
+    def verschiebe_nullpunkt(self, x_m: float, y_m: float):
+        """Der Ort (x_m, y_m) wird zum Nullpunkt, auch in allen Varianten.
+
+        Raum, Lautsprecher und Plaetze behalten ihre Lage zueinander, es aendern sich nur die
+        Koordinaten. Aktuelle Ergebnisse bleiben deshalb gueltig.
+        """
+        for p in (self, *self.varianten):
+            p._verschiebe((x_m, y_m))
+
+    def _verschiebe(self, ort_m: Sequence[float]):
+        """`verschiebe_nullpunkt` nur fuer diesen Stand."""
+        aktuelle = self._aktuelle()
+        vars(self).update(lage_ab(vars(self), ort_m))
+        self._behalte_ergebnisse(aktuelle, ort_m)
+
+    def _aktuelle(self) -> dict[str, int]:
+        """Namen aktueller Ergebnisse und die Zahl ihrer Plaetze."""
+        return {n: self._platzzahl(e) for n, e in self.ergebnisse.items() if self.ist_aktuell(n)}
+
+    def _platzzahl(self, e: Ergebnis) -> int:
+        if not (e.flaeche or e.schnitt):
+            return len(self.punkte_m)
+        return len(self._ort(e.flaeche or None, e.schnitt or None).punkte_m)
+
+    def _behalte_ergebnisse(self, aktuelle: Mapping[str, int], ort_m: Sequence[float]):
+        """Nach einem Wechsel des Nullpunkts um ort_m: Was vorher aktuell war, ist es weiter."""
+        for name, e in self.ergebnisse.items():
+            angaben, eingabe = dict(e.angaben), e.eingabe
+            if angaben.get("blick_m") is not None:  # ein Ort im Raum
+                x, y, z = angaben["blick_m"]
+                angaben["blick_m"] = [x - ort_m[0], y - ort_m[1], z]
+            if name in aktuelle and self._platzzahl(e) == aktuelle[name]:
+                eingabe = self.pruefsumme(e.flaeche or None, e.schnitt or None)
+            self.ergebnisse[name] = replace(e, angaben=angaben, eingabe=eingabe)
 
     def alle_quellen(self) -> dict[str, Quelle]:
         """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
@@ -1354,6 +1394,8 @@ class Projekt:
             kopf["sprache"] = asdict(self.sprache)
         if self.saalplan is not None:
             kopf["saalplan"] = self.saalplan.als_json()
+        if self.saalplan is not None or any(self.nullpunkt_m):
+            kopf["nullpunkt_m"] = _zahlen(self.nullpunkt_m)
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1519,6 +1561,10 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         with zipfile.ZipFile(inhalt) as inneres:
             varianten.append(_lies_projekt(inneres, mit_varianten=False))
         nr += 1
+    saalplan = saalplan_aus_json(daten["saalplan"]) if daten.get("saalplan") else None
+    nullpunkt = (0.0, 0.0)
+    if saalplan and not saalplan.ecken_m:  # frueher lag er am linken Ende der Stirnwand
+        nullpunkt = (0.0, -saalplan.breite_m / 2)
     return Projekt(
         name=daten["name"],
         raum=Raum(flaechen) if flaechen else None,
@@ -1536,7 +1582,8 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
         varianten=varianten,
         darstellung={n: darstellung_aus_json(d) for n, d in daten.get("darstellung", {}).items()},
-        saalplan=saalplan_aus_json(daten["saalplan"]) if daten.get("saalplan") else None,
+        saalplan=saalplan,
+        nullpunkt_m=tuple(daten.get("nullpunkt_m", nullpunkt)),
     )
 
 

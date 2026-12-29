@@ -26,6 +26,7 @@ from akufora.kalibrierung import mit_materialien
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.materialien import Eintrag
+from akufora.nullpunkt import lage_ab
 from akufora.projekt import Projekt
 from akufora.publikum import HOEHE_SITZEND_M, MAX_NEIGUNG_GRAD, Publikumsflaeche
 from akufora.schnitt import Schnittebene
@@ -49,6 +50,7 @@ FELDER = {
     "quelle": "quellen", "gruppe": "gruppen", "platz": "punkte_m", "flaeche": "publikum",
     "schnitt": "schnitte",
 }  # fmt: skip
+NULLPUNKT = ("nullpunkt", "Nullpunkt")  # Art und Name, wie fuer Objekte
 
 
 #: Lautsprecher ohne Messdaten
@@ -618,18 +620,45 @@ def xld_vorlage(typ, pegel_db: float, anzahl: int, hoehe_m: float) -> Quelle | L
     return box if anzahl == 1 else LineArray(box, (0, 0, 0), hoehe_m, [0.0] * (anzahl - 1))
 
 
+def nullpunktbezug_m(projekt: Projekt) -> np.ndarray:
+    """Von wo der Abstand des Nullpunkts zaehlt (x, y): Mitte der Stirnwand.
+
+    Bei einem importierten Modell steht nicht fest, wo die ist; dort gilt der Rand mit dem
+    kleinsten x und die Mitte seiner Breite.
+    """
+    if projekt.saalplan is not None:
+        return np.array([0.0, projekt.saalplan.mitte_m]) - projekt.nullpunkt_m
+    ecken = np.concatenate([f.ecken_m for f in projekt.raum.flaechen])
+    return np.array([ecken[:, 0].min(), (ecken[:, 1].min() + ecken[:, 1].max()) / 2])
+
+
+def nullpunkttext(ort_m) -> str:
+    """Lage des Nullpunkts ab seinem Bezug in Worten."""
+    laengs, quer = (round(float(w), 2) + 0.0 for w in ort_m)
+    seite = "links" if quer < 0 else "rechts"
+    mitte = "Mittellinie" if not quer else f"{zahlentext(f'{abs(quer):g}')} m {seite}"
+    return f"{mitte}, {zahlentext(f'{laengs:g}')} m ab vorn" if laengs else mitte
+
+
 class Verlauf:
-    """Fruehere Staende eines Projekts zum Zuruecknehmen; Ergebnisse gehoeren nicht dazu."""
+    """Fruehere Staende eines Projekts zum Zuruecknehmen; Ergebnisse gehoeren nicht dazu.
+
+    Den Nullpunkt haben alle Varianten gemeinsam. Deshalb merkt sich jeder Stand, wie weit er zu
+    seiner Zeit insgesamt verschoben war, und rueckt beim Zurueckholen dorthin, wo er jetzt ist.
+    weg_m: diese Summe (2,), dasselbe Feld fuer die Verlaeufe aller Varianten.
+    """
 
     FELDER = (
         "name", "raum", "quellen", "gruppen", "punkte_m", "publikum", "schnitte", "stumm", "luft",
-        "saalplan",
+        "saalplan", "nullpunkt_m",
     )  # fmt: skip
     LAENGE = 100
 
-    def __init__(self):
-        self._zurueck: list[dict] = []
-        self._vor: list[dict] = []
+    def __init__(self, weg_m: np.ndarray | None = None):
+        self.weg_m = np.zeros(2) if weg_m is None else weg_m
+        # Stand, weg_m dabei, und um wie viel ihn zu holen den Nullpunkt verschiebt
+        self._zurueck: list[tuple[dict, np.ndarray, np.ndarray]] = []
+        self._vor: list[tuple[dict, np.ndarray, np.ndarray]] = []
         self._schluessel = None
 
     @property
@@ -648,9 +677,16 @@ class Verlauf:
         if schluessel is not None and schluessel == self._schluessel:
             return False
         self._schluessel = schluessel
-        self._zurueck = [*self._zurueck[1 - self.LAENGE :], self.stand(projekt)]
+        eintrag = self.stand(projekt), self.weg_m.copy(), np.zeros(2)
+        self._zurueck = [*self._zurueck[1 - self.LAENGE :], eintrag]
         self._vor = []
         return True
+
+    def verschiebe(self, weg_m):
+        """Nach `merke`: Der Schritt verschiebt den Nullpunkt aller Varianten um weg_m."""
+        stand, summe, zurueck = self._zurueck[-1]
+        self._zurueck[-1] = stand, summe, zurueck - weg_m
+        self.weg_m += weg_m
 
     def schliesse_schritt(self):
         """Die naechste Aenderung ist ein neuer Schritt, auch mit demselben schluessel."""
@@ -661,13 +697,22 @@ class Verlauf:
         self._zurueck.pop()
         self._schluessel = None
 
-    def zurueck(self, projekt: Projekt):
-        self._vor.append(self.stand(projekt))
-        self.stelle_her(projekt, self._zurueck.pop())
+    def zurueck(self, projekt: Projekt) -> np.ndarray:
+        """Rueckgabe: um wie viel sich der Nullpunkt verschob; die Varianten muessen mit."""
+        return self._hole(projekt, self._zurueck, self._vor)
 
-    def vor(self, projekt: Projekt):
-        self._zurueck.append(self.stand(projekt))
-        self.stelle_her(projekt, self._vor.pop())
+    def vor(self, projekt: Projekt) -> np.ndarray:
+        return self._hole(projekt, self._vor, self._zurueck)
+
+    def _hole(self, projekt: Projekt, von: list, nach: list) -> np.ndarray:
+        stand, summe, weg_m = von.pop()
+        nach.append((self.stand(projekt), self.weg_m.copy(), -weg_m))
+        self.weg_m += weg_m
+        inzwischen = (self.weg_m - summe).round(9)
+        if inzwischen.any():  # von einer anderen Variante aus verschoben
+            stand = {**stand, **lage_ab(stand, inzwischen)}
+        self.stelle_her(projekt, stand)
+        return weg_m
 
     def stand(self, projekt: Projekt) -> dict:
         werte = {feld: getattr(projekt, feld) for feld in self.FELDER}

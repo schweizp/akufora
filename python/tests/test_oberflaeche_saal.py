@@ -150,13 +150,13 @@ def test_neues_projekt_verlaesst_den_baumodus(bau):
 
 
 def test_teile_stehen_im_projektbaum_der_rest_ist_grau(f):
-    f.projekt.quellen["PA"] = Quelle((1, 6, 4), 100)
+    f.projekt.quellen["PA"] = Quelle((1, 0, 4), 100)
     f.setze_modus("bauen")
     f._neues_teil("buehne")
     raum, kinder = zeilen(f, "Raum")
     assert [k.text(0) for k in kinder[:2]] == ["Saal, 20 × 12 × 6 m", "Bühne"]
     assert not any(k.isDisabled() for k in (raum, *kinder[:2]))
-    assert all(k.isDisabled() for k in kinder[2:])
+    assert [k.text(0) for k in kinder[2:] if not k.isDisabled()] == ["Nullpunkt: Mittellinie"]
     for titel in ("Materialien", "Lautsprecher", "Hörplätze", "Ergebnisse"):
         zweig, unten = zeilen(f, titel)
         assert zweig.isDisabled() and all(k.isDisabled() for k in unten)
@@ -233,11 +233,11 @@ def test_freier_grundriss_im_fenster(bau, meldungen):
     bau.eigenschaften.felder["+2"].click()
     bau.eigenschaften.erledige()
     setze(bau, "x3", 15)
-    assert bau.projekt.saalplan.ecken_m == ((0, 0), (20, 0), (15, 6), (20, 12), (0, 12))
+    assert bau.projekt.saalplan.ecken_m == ((0, -6), (20, -6), (15, 0), (20, 6), (0, 6))
     assert bau.projekt.raum.volumen_m3 == pytest.approx((240 - 30) * 6, rel=0.05)
     assert not bau.saalbild.grab().isNull() and not meldungen
     setze(bau, "x3", 0)  # Ecke auf der Stirnwand trennt den Saal
-    assert meldungen and bau.projekt.saalplan.ecken_m[2] == (15, 6)
+    assert meldungen and bau.projekt.saalplan.ecken_m[2] == (15, 0)
     bau.waehle("teil", "Rang")
     seite = bau.eigenschaften.felder["seite"]
     assert [seite.itemData(i) for i in range(seite.count())] == ["1", "2", "3", "4"]
@@ -258,30 +258,30 @@ def test_ecken_mit_der_maus(bau):
     bild = bau.saalbild
     bild.resize(600, 600)
     bild._passe_ein()
-    ort = bild._punkt(GRUND, (5, 0))
+    ort = bild._punkt(GRUND, (5, -6))
     links, keine = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
     bild.mouseDoubleClickEvent(
         QMouseEvent(QEvent.Type.MouseButtonDblClick, ort, ort, links, links, keine)
     )
     ecken = bau.projekt.saalplan.ecken_m
-    assert len(ecken) == 5 and ecken[1] == pytest.approx((5, 0), abs=0.1)
+    assert len(ecken) == 5 and ecken[1] == pytest.approx((5, -6), abs=0.1)
     bild._passe_ein()
-    ort, ziel = bild._punkt(GRUND, ecken[1]), bild._punkt(GRUND, (5, 3))
+    ort, ziel = bild._punkt(GRUND, ecken[1]), bild._punkt(GRUND, (5, -3))
     maus(bild, [ort, ziel])
-    assert bau.projekt.saalplan.ecken_m[1] == pytest.approx((5, 3), abs=0.051)
+    assert bau.projekt.saalplan.ecken_m[1] == pytest.approx((5, -3), abs=0.051)
     bild._passe_ein()
     menue = bild.eckenmenue(bild._punkt(GRUND, bau.projekt.saalplan.ecken_m[1]))
     assert [a.text() for a in menue.actions()] == ["Ecke 2 löschen"]
     menue.actions()[0].trigger()
     assert len(bau.projekt.saalplan.ecken_m) == 4
-    assert not bild.eckenmenue(bild._punkt(GRUND, (0, 0))).actions()[0].isEnabled()
-    assert bild.eckenmenue(bild._punkt(GRUND, (10, 6))) is None
+    assert not bild.eckenmenue(bild._punkt(GRUND, (0, -6))).actions()[0].isEnabled()
+    assert bild.eckenmenue(bild._punkt(GRUND, (10, 0))) is None
     # Im 3D-Bild an der Wand ziehen, die Nachbarn bleiben rechtwinklig
     griff = bau._ansicht.szene.griffe["wand 2"].ort_m
     maus(bau._ansicht, bildorte(bau, [griff, griff + [2, 0, 0]]))
-    assert bau.projekt.saalplan.ecken_m == ((0, 0), (22, 0), (22, 12), (0, 12))
+    assert bau.projekt.saalplan.ecken_m == ((0, -6), (22, -6), (22, 6), (0, 6))
     bau.zurueck.trigger()
-    assert bau.projekt.saalplan.ecken_m[1] == (20, 0)
+    assert bau.projekt.saalplan.ecken_m[1] == (20, -6)
 
 
 def test_seite_eines_rangs(bau):
@@ -328,7 +328,7 @@ def test_materialien_bleiben(bau):
 def test_im_bild_waehlen_ziehen_und_zuruecknehmen(bau):
     bau._neues_teil("buehne")
     bau.waehle()
-    ort = [2.5, 4.0, 0.8]  # auf der Buehne, neben ihren Griffen
+    ort = [2.5, -2.0, 0.8]  # auf der Buehne, neben ihren Griffen
     orte = bildorte(bau, [ort, np.add(ort, [2, 1, 0])])
     maus(bau._ansicht, orte[:1])
     assert bau.auswahl == ("teil", "Bühne")
@@ -365,7 +365,7 @@ def test_grundriss_und_schnitt_bearbeiten(bau):
     bild.resize(600, 600)
     bild._passe_ein()
     s = bild._massstab
-    ort = bild._punkt(GRUND, (2.5, 6))
+    ort = bild._punkt(GRUND, (2.5, 0))
     maus(bild, [ort, ort + QPointF(2 * s, -1 * s)])  # waehlt und zieht; oben im Bild ist +y
     assert bau.auswahl == ("teil", "Bühne")
     assert (teil(bau)["abstand_m"], teil(bau)["versatz_m"]) == (2, 1)
@@ -373,17 +373,17 @@ def test_grundriss_und_schnitt_bearbeiten(bau):
     maus(bild, [oben, oben + QPointF(0, -0.5 * s)])
     assert teil(bau)["hoehe_m"] == pytest.approx(1.3)
     bild._passe_ein()
-    maus(bild, [bild._punkt(GRUND, (15, 6))])
+    maus(bild, [bild._punkt(GRUND, (15, 0))])
     assert bau.auswahl == bauen.SAAL
     maus(bild, [QPointF(2, 2)])
     assert bau.auswahl is None
 
 
 def test_lautsprecher_sind_beim_bauen_nicht_waehlbar(f):
-    f.projekt.quellen["PA"] = Quelle((10, 6, 0.5), 100)
+    f.projekt.quellen["PA"] = Quelle((10, 0, 0.5), 100)
     f.setze_modus("bauen")
     f._ansicht.szene.blicke("schraeg")
-    maus(f._ansicht, bildorte(f, [(10, 6, 0.5)]))
+    maus(f._ansicht, bildorte(f, [(10, 0, 0.5)]))
     assert f.auswahl == bauen.SAAL
     assert not any(a.isEnabled() for a in f.einfuegen["Lautsprecher"])
 
@@ -397,3 +397,132 @@ def test_plan_ueberlebt_speichern(bau, tmp_path):
     bau.setze_modus("bauen")
     assert bau.projekt.saalplan == plan and not bau.geaendert
     assert plan.teile == (Teil("rang", "Rang", plan.teile[0].masse),)
+
+
+# Nullpunkt
+
+
+def spanne(f):
+    """Kleinstes und groesstes x und y des Raums."""
+    ecken = np.concatenate([w.ecken_m for w in f.projekt.raum.flaechen])[:, :2]
+    return [*ecken.min(axis=0), *ecken.max(axis=0)]
+
+
+def marke(f):
+    return next(k for k in zeilen(f, "Raum")[1] if k.text(0).startswith("Nullpunkt"))
+
+
+def test_nullpunkt_liegt_auf_der_mittellinie_und_bleibt_dort(bau):
+    assert spanne(bau) == pytest.approx([0, -6, 20, 6])
+    setze(bau, "breite", 16)
+    assert spanne(bau) == pytest.approx([0, -8, 20, 8])
+    bau.waehle(*bearbeiten.NULLPUNKT)
+    assert marke(bau).text(0) == "Nullpunkt: Mittellinie"
+    assert not bau.eigenschaften.felder["mittig"].isEnabled() and not bau.mittig.isEnabled()
+    assert not bau.loeschen.isEnabled() and not bau.umbenennen.isEnabled()
+
+
+@pytest.mark.parametrize("modus", ["bauen", "rechnen"])
+def test_nullpunkt_in_den_eigenschaften(bau, modus):
+    bau.projekt.punkte_m["A"] = (5, 1, 1.2)
+    bau.setze_modus(modus)
+    bau.waehle(*bearbeiten.NULLPUNKT)
+    setze(bau, "laengs", 3)
+    setze(bau, "quer", -2)
+    assert spanne(bau) == pytest.approx([-3, -4, 17, 8])
+    assert bau.projekt.punkte_m["A"] == (2, 3, 1.2)
+    assert marke(bau).text(0) == "Nullpunkt: 2 m links, 3 m ab vorn"
+    bau.eigenschaften.felder["mittig"].click()
+    bau.eigenschaften.erledige()
+    assert spanne(bau) == pytest.approx([-3, -6, 17, 6])
+    for _ in range(3):  # je Angabe ein Schritt
+        bau.zurueck.trigger()
+    assert spanne(bau) == pytest.approx([0, -6, 20, 6])
+    assert bau.projekt.punkte_m["A"] == (5, 1, 1.2)
+
+
+@pytest.mark.parametrize("modus", ["bauen", "rechnen"])
+def test_nullpunkt_im_3d_bild_ziehen(bau, modus):
+    bau.setze_modus(modus)
+    szene = bau._ansicht.szene
+    szene.blicke("schraeg")
+    orte = bildorte(bau, [(0, 0, 0), (2, 1.5, 0)])
+    maus(bau._ansicht, orte[:1])
+    assert bau.auswahl == bearbeiten.NULLPUNKT
+    maus(bau._ansicht, orte)
+    assert spanne(bau) == pytest.approx([-2, -7.5, 18, 4.5])
+    assert not szene.nullzug_m.any()
+    # Die Kamera geht mit: Die Marke steht jetzt dort, wo die Maus losliess
+    (ort,) = bildorte(bau, [(0, 0, 0)])
+    assert (ort - orte[1]).manhattanLength() < 2
+    bau.zurueck.trigger()
+    assert spanne(bau) == pytest.approx([0, -6, 20, 6]) and bau.projekt.nullpunkt_m == (0, 0)
+    (ort,) = bildorte(bau, [(0, 0, 0)])
+    assert (ort - orte[0]).manhattanLength() < 2
+
+
+def test_nullpunkt_im_grundriss_ziehen_und_weiterbauen(bau):
+    bau._neues_teil("buehne")
+    bild = bau.saalbild
+    bild.resize(600, 600)
+    bau.waehle("saal", "Saal")
+    bild._passe_ein()
+    ziel = bild._punkt(GRUND, (5.04, -2.02))
+    maus(bild, [bild._punkt(GRUND, (0, 0)), ziel])
+    assert bau.auswahl == bearbeiten.NULLPUNKT
+    assert bau.projekt.nullpunkt_m == pytest.approx((5, -2))  # auf dem Raster
+    assert spanne(bau) == pytest.approx([-5, -4, 15, 8])
+    # Griffe und neue Masse zaehlen richtig weiter
+    bau.waehle("teil", "Bühne")
+    griff = bau._ansicht.szene.griffe["hinten"].ort_m
+    assert griff == pytest.approx((0, 2, 0.4))
+    maus(bau._ansicht, bildorte(bau, [griff, griff + [2, 0, 0]]))
+    assert teil(bau)["laenge_m"] == 7 and spanne(bau) == pytest.approx([-5, -4, 15, 8])
+    bau.waehle("saal", "Saal")
+    bau.eigenschaften.felder["frei"].setChecked(True)
+    bau.eigenschaften.erledige()
+    felder = bau.eigenschaften.felder
+    assert [felder[n].value() for n in ("x1", "y1", "x2")] == pytest.approx([-5, -4, 15])
+    setze(bau, "y1", -6)
+    assert spanne(bau) == pytest.approx([-5, -6, 15, 8])
+    # Zurueck zum Rechteck bleibt der Saal um seine jetzige Mitte
+    bau.eigenschaften.felder["frei"].setChecked(False)
+    bau.eigenschaften.erledige()
+    assert spanne(bau) == pytest.approx([-5, -5, 15, 7])
+
+
+def test_nullpunkt_gilt_fuer_alle_varianten(bau):
+    bau.setze_modus("rechnen")
+    p = bau.projekt
+    p.quellen["PA"], p.punkte_m["A"] = Quelle((1, 0, 4), 100), (9, 1, 1.2)
+    p.varianten.append(p.variante("Zwei"))
+    p.varianten.append(p.variante("Drei"))
+    for stand in (p, *p.varianten):
+        stand.berechne("Direkt", "direktschall")
+    bau.waehle_variante(p.varianten[0])
+    bau.verschiebe_nullpunkt((1, 2))
+    staende = [p, *p.varianten]
+    assert [s.punkte_m["A"] for s in staende] == [(8, -1, 1.2)] * 3
+    bau.zurueck.trigger()
+    assert [s.punkte_m["A"] for s in staende] == [(9, 1, 1.2)] * 3
+    bau.vor.trigger()
+    assert [s.punkte_m["A"] for s in staende] == [(8, -1, 1.2)] * 3
+    assert [s.nullpunkt_m for s in staende] == [(1, 2)] * 3
+    assert all(s.ist_aktuell("Direkt") for s in staende)
+
+
+def test_nullpunkt_eines_importierten_modells(f):
+    f._setze_raum(bearbeiten.rechtecksaal(9, 6, 3), "Modell")
+    assert marke(f).text(0) == "Nullpunkt: 3 m links"
+    f._baummenue(marke(f))[0][0].trigger()
+    assert spanne(f) == pytest.approx([0, -3, 9, 3])
+    # Dieselbe Datei noch einmal importiert liegt wieder dort
+    f._setze_raum(bearbeiten.rechtecksaal(9, 6, 3), "Modell")
+    assert spanne(f) == pytest.approx([0, -3, 9, 3])
+
+
+def test_nullpunkt_wartet_auf_die_rechnung(bau, meldungen, monkeypatch):
+    monkeypatch.setattr(bau, "rechnung", object())
+    bau.verschiebe_nullpunkt((1, 0))
+    monkeypatch.undo()
+    assert "Rechnung fertig" in meldungen[0] and spanne(bau) == pytest.approx([0, -6, 20, 6])

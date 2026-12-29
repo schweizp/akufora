@@ -44,17 +44,17 @@ def test_dach(dach):
     raum = Saalplan(20, 12, 6, dach=dach, first_m=9).baue(stoff)
     assert raum.volumen_m3 == pytest.approx(20 * 12 * 7.5)
     hoch = {
-        "sattel": (10, 6),
-        "sattel_quer": (10, 6),
-        "pult_hinten": (19.9, 6),
-        "pult_vorn": (0.1, 6),
+        "sattel": (10, 0),
+        "sattel_quer": (10, 0),
+        "pult_hinten": (19.9, 0),
+        "pult_vorn": (0.1, 0),
     }
     assert raum.enthaelt(np.array([[*hoch[dach], 8.9]]))[0]
     niedrig = {
-        "sattel": (10, 1),
-        "sattel_quer": (1, 6),
-        "pult_hinten": (1, 6),
-        "pult_vorn": (19, 6),
+        "sattel": (10, -5),
+        "sattel_quer": (1, 0),
+        "pult_hinten": (1, 0),
+        "pult_vorn": (19, 0),
     }
     assert not raum.enthaelt(np.array([[*niedrig[dach], 8.0]]))[0]
 
@@ -81,8 +81,8 @@ def test_volumen_der_teile(art, masse, verdraengt_m3):
     assert raum.volumen_m3 == pytest.approx(20 * 12 * 6 - verdraengt_m3, abs=0.05)
 
 
-@pytest.mark.parametrize("seite, ort", [("links", (6, 0, 1)), ("rechts", (6, 12, 1)),
-                                        ("vorn", (0, 6, 1)), ("hinten", (20, 6, 1))])  # fmt: skip
+@pytest.mark.parametrize("seite, ort", [("links", (6, -6, 1)), ("rechts", (6, 6, 1)),
+                                        ("vorn", (0, 0, 1)), ("hinten", (20, 0, 1))])  # fmt: skip
 def test_wandfeld_liegt_wo_es_soll(seite, ort):
     """5 bis 8 m ab der Stirnwand, bei Stirn- und Rueckwand ab links."""
     feld = Teil(
@@ -92,7 +92,8 @@ def test_wandfeld_liegt_wo_es_soll(seite, ort):
     assert flaeche(raum, "Vorhang") == pytest.approx(3 * 2)
     ecken = np.concatenate([f.ecken_m for f in raum.flaechen if f.material.name == "Vorhang"])
     laengs = 0 if seite in ("links", "rechts") else 1
-    assert (ecken[:, laengs].min(), ecken[:, laengs].max()) == pytest.approx((5, 8))
+    ab = 6 * laengs  # y = 0 liegt in der Mitte
+    assert (ecken[:, laengs].min(), ecken[:, laengs].max()) == pytest.approx((5 - ab, 8 - ab))
     assert np.allclose(ecken[:, 1 - laengs], ort[1 - laengs])
 
 

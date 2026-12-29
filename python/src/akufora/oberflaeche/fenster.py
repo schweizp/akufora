@@ -66,6 +66,7 @@ from akufora.impulsantwort import Impulsantwort
 from akufora.kalibrierung import mit_materialien
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
+from akufora.nullpunkt import raum_ab
 from akufora.oberflaeche import (
     aufraeumen,
     ausgabe,
@@ -223,6 +224,7 @@ class Fenster(Baumodus, QMainWindow):
         self._lauftakt.timeout.connect(self._rechne_nach)
         self.auswahl: tuple[str, str] | None = None  # Art und Name, siehe `bearbeiten.FELDER`
         self.verlauf = bearbeiten.Verlauf()
+        self._nullzug_m = np.zeros(2)  # so weit ist der Nullpunkt gerade mit der Maus gezogen
         self._verlaeufe: dict[int, bearbeiten.Verlauf] = {}
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, nur im Bild
         self._geprueft: list[tuple[Raum, list[str]]] = []
@@ -373,6 +375,8 @@ class Fenster(Baumodus, QMainWindow):
         )
         self._einfuegemenue = self._menues["&Einfügen"]
         # Nur per Rechtsklick; im Fenster stehen sie unter Eigenschaften
+        self.mittig = QAction("Nullpunkt auf die Mittellinie", self)
+        self.mittig.triggered.connect(lambda _=False: self._lege_nullpunkt_mittig())
         self.materialwahl = QAction("Material zuweisen …", self)
         self.materialwahl.triggered.connect(lambda _=False: self._waehle_material(self.auswahl[1]))
         self.ausblenden = QAction("Im Bild ausblenden", self)
@@ -972,6 +976,8 @@ class Fenster(Baumodus, QMainWindow):
     def _namen(self, art: str):
         if art == "schicht":
             return bearbeiten.schichten(self.projekt.raum)
+        if art == "nullpunkt":
+            return {} if self.projekt.raum is None else {bearbeiten.NULLPUNKT[1]: None}
         if art in {"saal", "teil"}:
             plan = self.projekt.saalplan if self.baut else None
             if art == "saal":
@@ -1127,6 +1133,10 @@ class Fenster(Baumodus, QMainWindow):
                 eintrag.setToolTip(0, hinweis)
                 if text.startswith("Luft:"):
                     eintrag.setIcon(0, symbol("luft"))
+            eintrag = self._eintrag(zweig, bearbeiten.NULLPUNKT[1], "nullpunkt")
+            wo = bearbeiten.nullpunkttext(-bearbeiten.nullpunktbezug_m(p))
+            eintrag.setText(0, f"Nullpunkt: {wo}")
+            eintrag.setIcon(0, symbol("nullpunkt"))
         zweig = self._zweig("Materialien")
         for name, schicht in bearbeiten.schichten(p.raum).items():
             eintrag = self._eintrag(zweig, name, "schicht")
@@ -1205,6 +1215,9 @@ class Fenster(Baumodus, QMainWindow):
             return self._zweigmenue(titel)
         if titel == "Raum":
             text = eintrag.text(0)
+            if eintrag.data(0, GRUPPE) == "nullpunkt":
+                self._schalte_bearbeiten()
+                return [[self.mittig]]
             if text.startswith("Luft:"):
                 return [[self.luft]]
             if text.startswith("Nachhall"):
@@ -1439,12 +1452,17 @@ class Fenster(Baumodus, QMainWindow):
             self.gegen = self.projekt  # derselbe Vergleich, anders herum
         self.verlauf.schliesse_schritt()
         self.projekt = projekt
-        self.verlauf = self._verlaeufe.setdefault(id(projekt), bearbeiten.Verlauf())
+        self.verlauf = self._verlauf_von(projekt)
         if self._ergebnis is None and projekt.ergebnisse:
             self._ergebnis = next(reversed(projekt.ergebnisse))
         self._zeige_projekt()
         if self._ergebnis in projekt.ergebnisse:
             self.zeige_ergebnis(self._ergebnis)
+
+    def _verlauf_von(self, projekt: Projekt) -> bearbeiten.Verlauf:
+        """Rueckgaengig gibt es je Stand, der Nullpunkt gilt fuer alle."""
+        neu = bearbeiten.Verlauf(self.verlauf.weg_m)
+        return self._verlaeufe.setdefault(id(projekt), neu)
 
     def _vergleiche(self):
         nr = self.vergleich.currentData()
@@ -1577,12 +1595,66 @@ class Fenster(Baumodus, QMainWindow):
         self._gehe(self.verlauf.vor)
 
     def _gehe(self, schritt):
-        schritt(self.projekt)
+        aktuelle = self.projekt._aktuelle()
+        weg_m = schritt(self.projekt)
+        if weg_m.any():  # der Nullpunkt gilt fuer alle Varianten
+            self.projekt._behalte_ergebnisse(aktuelle, weg_m)
+            for p in self.staende():
+                if p is not self.projekt:
+                    p._verschiebe(weg_m)
+            self._rueckte_nullpunkt(weg_m)
         self.projekt.name = self._freier_name(self.projekt.name, self.projekt)
         self.geaendert = True
         self._zeige_projekt()
 
+    # Nullpunkt
+
+    def verschiebe_nullpunkt(self, weg_m, schluessel=None):
+        """Verschiebt ihn um weg_m (2,); alles andere bleibt, wo es ist, auch in den Varianten."""
+        weg_m = np.asarray(weg_m, dtype=float).round(9)
+        if weg_m.any() and self.rechnung is not None:
+            self._melde("Der Nullpunkt lässt sich erst verschieben, wenn die Rechnung fertig ist.")
+        elif weg_m.any():
+            self.verlauf.merke(self.projekt, schluessel)
+            self.verlauf.verschiebe(weg_m)
+            self.grund.verschiebe_nullpunkt(*weg_m)
+            self._rueckte_nullpunkt(weg_m)
+            self.geaendert = True
+        self._zeige_projekt()
+
+    def _rueckte_nullpunkt(self, weg_m):
+        """Zieht nach, was sich das Fenster an Orten merkt."""
+        if self._ansicht is not None:
+            self._ansicht.szene.verschiebe(weg_m)
+        if self._kopie and self._kopie[0] in bearbeiten.FELDER:
+            art, name, objekt = self._kopie
+            leer = Projekt("", **{bearbeiten.FELDER[art]: {name: objekt}})
+            leer.verschiebe_nullpunkt(*weg_m)
+            self._kopie = art, name, getattr(leer, bearbeiten.FELDER[art])[name]
+
+    def _lege_nullpunkt_mittig(self):
+        self.verschiebe_nullpunkt((0, bearbeiten.nullpunktbezug_m(self.projekt)[1]))
+
+    def _ziehe_nullpunkt(self, weg_m):
+        """Beim Ziehen wandert nur die Marke; umgerechnet wird beim Loslassen."""
+        if np.array_equal(weg_m, self._nullzug_m):
+            return
+        self._nullzug_m = np.array(weg_m, dtype=float)
+        wo = bearbeiten.nullpunkttext(self._nullzug_m - bearbeiten.nullpunktbezug_m(self.projekt))
+        self.statusBar().showMessage(f"Nullpunkt: {wo}")
+        if self._ansicht is not None:
+            self._ansicht.szene.nullzug_m = self._nullzug_m
+        if self.baut:
+            self._zeige_bauplatz()
+        elif self._ansicht is not None:
+            self._ansicht.szene.zeige(self.projekt, mit_karte=True)
+            self._ansicht.aktualisiere()
+
     def _setze_objekt(self, art: str, name: str, neu, eigenschaft: str):
+        if art == "nullpunkt":  # neu: Lage ab dem Bezug
+            weg_m = neu + bearbeiten.nullpunktbezug_m(self.projekt)
+            self.verschiebe_nullpunkt(weg_m, (art, eigenschaft))
+            return
         if art in {"saal", "teil"}:
             if self.baut and name in self._namen(art):  # sonst inzwischen geloescht
                 if art == "teil":
@@ -1663,6 +1735,9 @@ class Fenster(Baumodus, QMainWindow):
 
     def _ziehe(self, art: str, name: str, ort_m):
         """Waehrend des Ziehens nur Bild und Direktschall, der Rest folgt beim Loslassen."""
+        if art == "nullpunkt":
+            self._ziehe_nullpunkt(ort_m[:2])
+            return
         alt = self._namen(art)[name]
         if np.allclose(bearbeiten.lage_m(art, alt), ort_m):
             return  # noch im selben 10-cm-Schritt
@@ -1705,7 +1780,10 @@ class Fenster(Baumodus, QMainWindow):
     def _losgelassen(self):
         self._zugplan = None
         self.verlauf.schliesse_schritt()
-        self._zeige_projekt()
+        weg_m, self._nullzug_m = self._nullzug_m, np.zeros(2)
+        if self._ansicht is not None:
+            self._ansicht.szene.nullzug_m = self._nullzug_m
+        self.verschiebe_nullpunkt(weg_m)  # zeigt auch ohne ihn das Projekt neu
 
     def _fuege_ein(self, art: str, stamm: str, objekt, name: str | None = None):
         vorhanden = self._namen(art)
@@ -1814,7 +1892,11 @@ class Fenster(Baumodus, QMainWindow):
         objekt = art == "teil" or art in bearbeiten.FELDER
         for aktion in (self.ausschneiden, self.kopieren, self.verdoppeln):
             aktion.setEnabled(objekt)
-        self.umbenennen.setEnabled(art not in {None, "saal"})
+        self.umbenennen.setEnabled(art not in {None, "saal", "nullpunkt"})
+        raum = self.projekt.raum is not None
+        self.mittig.setEnabled(
+            raum and bool(abs(bearbeiten.nullpunktbezug_m(self.projekt)[1]) > 5e-5)
+        )
         ergebnis = art is None and not self.baut and self._ergebnis in self.projekt.ergebnisse
         self.loeschen.setEnabled(objekt or ergebnis)
         self.einfuegen_kopie.setEnabled(self._kopie_passt())
@@ -1890,7 +1972,7 @@ class Fenster(Baumodus, QMainWindow):
         if art == "schicht":
             self.statusBar().showMessage("Raumflächen lassen sich hier nicht löschen", 5000)
             return
-        if art in {"saal", "teil"}:
+        if art in {"saal", "teil", "nullpunkt"}:
             if art == "teil":
                 self._loesche_teil(name)
             return
@@ -1981,6 +2063,10 @@ class Fenster(Baumodus, QMainWindow):
 
     def _setze_raum(self, raum: Raum, name: str = "", plan: Saalplan | None = None):
         with self._aenderung():
+            if plan is None and self.projekt.raum is not None and self.projekt.saalplan is None:
+                raum = raum_ab(raum, self.projekt.nullpunkt_m)  # wie beim bisherigen Modell
+            else:
+                self.projekt.nullpunkt_m = (0.0, 0.0)
             self.projekt.raum, self.projekt.saalplan = raum, plan
             if name and self.projekt.name == OHNE_NAMEN:
                 self.projekt.name = self._freier_name(name, self.projekt)
@@ -2432,7 +2518,7 @@ class Fenster(Baumodus, QMainWindow):
         """Jede Variante nimmt die Aenderung fuer sich zurueck."""
         andere = [p for p in self.staende() if p is not self.projekt and p.luft != luft]
         for p in andere if alle_varianten else ():
-            self._verlaeufe.setdefault(id(p), bearbeiten.Verlauf()).merke(p)
+            self._verlauf_von(p).merke(p)
             p.luft = luft
             self.geaendert = True
         if self.projekt.luft == luft:

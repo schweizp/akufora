@@ -78,6 +78,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
 | `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` oder Liste von Werten), `ziel_von`, `ziel_bis`, `histogramm`; darf fehlen |
 | `saalplan` | Maße des Saals, wenn er im Fenster [aus Maßen gebaut](oberflaeche.md#einen-saal-ohne-3d-modell-bauen) ist (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` mit `art`, `name` und `masse`, bei freiem Grundriss `ecken_m`); gerechnet wird mit `flaechen`; darf fehlen |
+| `nullpunkt_m` | wo der Nullpunkt (x, y) im Saalplan bzw. im importierten Modell liegt; beim Saalplan ist (0, 0) die Mitte der Stirnwand. Alle Orte der Datei zählen schon ab dem Nullpunkt. Darf fehlen, dann (0, 0); bei einem rechteckigen `saalplan` aus frühen Testversionen von 0.1.2 das linke Ende der Stirnwand |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |
@@ -87,4 +88,4 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `energie_zeit_kurve` | `energie_pa2` (Punkte × Zeit × 28), `aufloesung_s`, `beginn_s` (Punkte), `verlorener_anteil` |
 | `impulsantwort` | `druck_pa` (Punkte × Zeit), `abtastrate_hz`, `f_max_wellen_hz` |
 
-Alle Einheiten SI, Koordinaten in m mit z nach oben. Kurven haben einfache Genauigkeit (32 Bit).
+Alle Einheiten SI, Koordinaten in m mit z nach oben. Den Nullpunkt verschiebt `projekt.verschiebe_nullpunkt(x_m, y_m)`, auch in den Varianten; Ergebnisse bleiben dabei aktuell. Kurven haben einfache Genauigkeit (32 Bit).

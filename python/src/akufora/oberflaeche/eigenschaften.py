@@ -33,6 +33,7 @@ from akufora.oberflaeche.bearbeiten import (
     boden_unter,
     lies_zahl,
     mittelwert,
+    nullpunktbezug_m,
     schichten,
 )
 from akufora.oberflaeche.dialoge import OKTAVEN, Typwahl, kurzliste, zahlenfeld
@@ -47,6 +48,7 @@ from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
 
 GRENZE_M = 1e5
+NULL_WEIT_M = 1e7  # Modelle in Landeskoordinaten liegen weit weg von ihrem Nullpunkt
 SICHTBARKEIT = {"sichtbar": 1.0, "durchsichtig": DURCHSICHTIG, "ausgeblendet": 0.0}
 TAFELN = {
     "boxen": "Boxen der Gruppe", "elemente": "Elemente des Line-Arrays", "ecken": "Eckpunkte",
@@ -109,6 +111,8 @@ class Eigenschaften(QScrollArea):
             self._objekt(projekt, art, name)
         elif art in {"saal", "teil"}:
             self._bauteil(projekt.saalplan, art, name)
+        elif art == "nullpunkt":
+            self._nullpunkt(projekt, art, name)
         else:
             text = "Links oder im 3D-Bild ein Objekt wählen, um es zu ändern."
             self._form.addRow(QLabel(text, wordWrap=True))
@@ -504,6 +508,27 @@ class Eigenschaften(QScrollArea):
         hinweis = QLabel("Verschieben auch im 3D-Bild: am Würfel der Ebene ziehen.", wordWrap=True)
         self._form.addRow(hinweis)
 
+    def _nullpunkt(self, projekt: Projekt, art: str, name: str):
+        """Lage ab der Mitte der Stirnwand; gemeldet wird sie als neues Objekt (x, y)."""
+        self._art, self._name = art, name
+        x, y = (-nullpunktbezug_m(projekt)).tolist()
+        plan = projekt.saalplan
+        self._zahl("laengs", "Ab der Stirnwand" if plan else "Ab vorderem Rand", x,
+                   lambda w: (w, y), -NULL_WEIT_M, NULL_WEIT_M, schritt=0.5,
+                   einheit="m")  # fmt: skip
+        self._zahl("quer", "Rechts der Mitte", y, lambda w: (x, w),
+                   -NULL_WEIT_M, NULL_WEIT_M, schritt=0.5, einheit="m")  # fmt: skip
+        knopf = self._knopf(
+            "mittig", "Auf die Mittellinie", lambda: self._aendere("mittig", lambda: (x, 0.0))
+        )
+        knopf.setEnabled(abs(y) > 5e-5)
+        text = "Ab hier zählen alle Koordinaten: x nach hinten, y nach rechts, z nach oben. "
+        text += "Beim Verschieben bleibt alles an seinem Platz, nur die Zahlen ändern sich, auch "
+        text += "in den Varianten. Ergebnisse bleiben gültig."
+        if not plan:
+            text += " Der vordere Rand ist der mit dem kleinsten x."
+        self._form.addRow(QLabel(text, wordWrap=True))
+
     # Baumodus
 
     def _bauteil(self, plan: Saalplan, art: str, name: str):
@@ -552,29 +577,31 @@ class Eigenschaften(QScrollArea):
         self._decke(plan, mass)
 
     def _saalecken(self, plan: Saalplan):
-        """Tabelle der Ecken; die beiden an der Stirnwand bleiben bei 0 m."""
+        """Tabelle der Ecken ab dem Nullpunkt; die beiden an der Stirnwand bleiben an ihr."""
         weit, letzte = bauen.GROESSTE_LAGE_M, len(plan.ecken_m)
+        null = self._projekt.nullpunkt_m
         inhalt = QWidget()
         gitter = QGridLayout(inhalt)
         gitter.setContentsMargins(0, 0, 0, 0)
         gitter.setHorizontalSpacing(px(self, 4))
         gitter.setColumnStretch(5, 1)
-        gitter.addWidget(QLabel("ab Stirn, m"), 0, 1)
-        gitter.addWidget(QLabel("rechts, m"), 0, 2)
+        gitter.addWidget(QLabel("x, m"), 0, 1)
+        gitter.addWidget(QLabel("y, m"), 0, 2)
         for nr, ort in enumerate(plan.ecken_m, 1):
             gitter.addWidget(QLabel(str(nr)), nr, 0)
-            for i, (achse, wort) in enumerate((("x", "ab Stirnwand"), ("y", "nach rechts"))):
-                feld = zahlenfeld(ort[i], -weit * i, weit, schritt=0.5)
+            for i, achse in enumerate("xy"):
+                von, bis = -weit * i - null[i], weit - null[i]
+                feld = zahlenfeld(ort[i] - null[i], von, bis, schritt=0.5)
                 feld.setMinimumWidth(px(self, 74))
                 feld.setMaximumWidth(px(self, 90))
-                feld.setAccessibleName(f"Ecke {nr} {wort} in m")
+                feld.setAccessibleName(f"Ecke {nr} {achse} in m")
                 feld.setEnabled(i == 1 or 1 < nr < letzte)
                 schluessel = f"{achse}{nr}"
                 feld.valueChanged.connect(
                     lambda wert, nr=nr, i=i, ort=ort, schluessel=schluessel: self._aendere(
                         schluessel,
                         lambda: plan.setze_ecke(
-                            nr, *((wert, ort[1]) if i == 0 else (ort[0], wert))
+                            nr, *(round(wert + null[j], 4) if j == i else ort[j] for j in (0, 1))
                         ),
                     )
                 )
@@ -588,8 +615,10 @@ class Eigenschaften(QScrollArea):
                                      lambda nr=nr: plan.loesche_ecke(nr))  # fmt: skip
                 weg.setEnabled(letzte > 3)
         self._form.addRow(inhalt)
-        text = "Ecke 1 ist das linke Ende der Stirnwand, die letzte das rechte. Beide liegen fest "
-        text += "bei 0 m und lassen sich seitlich schieben."
+        text = "x zählt nach hinten, y nach rechts, beide ab dem Nullpunkt. Ecke 1 ist das linke "
+        text += (
+            "Ende der Stirnwand, die letzte das rechte; beide lassen sich nur seitlich schieben."
+        )
         self._form.addRow(QLabel(text, wordWrap=True))
 
     def _eckknopf(self, plan, gitter, zeile: int, spalte: int, zeichen: str, text: str, baue):
