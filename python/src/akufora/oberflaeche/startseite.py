@@ -11,7 +11,10 @@ from akufora.oberflaeche.symbole import symbol
 
 SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "beispiel": ("Beispielsaal laden", "Fertiger Saal zum Ausprobieren"),
-    "modell": ("Raummodell importieren …", "OBJ, glTF, DXF, IFC oder SKP aus dem 3D-Programm"),
+    "modell": (
+        "Raummodell importieren …",
+        "OBJ, glTF, DXF, IFC oder SKP, auch 2D-Pläne als DXF",
+    ),
     "saal": ("Saal bauen", "Aus Maßen, mit Dach, Bühne, Rang und Stützen"),
     "projekt": ("Projekt öffnen …", "Eine gespeicherte Projektdatei"),
 }

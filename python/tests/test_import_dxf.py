@@ -4,7 +4,7 @@ import sys
 import numpy as np
 import pytest
 
-from akufora import Material, Saal, dxf_grundrisse, lade_dxf, quader
+from akufora import Material, Saal, dxf_grundrisse, lade_dxf, lies_plan, quader
 
 ezdxf = pytest.importorskip("ezdxf")
 
@@ -132,3 +132,25 @@ def test_fehler(tmp_path, neu, monkeypatch):
     monkeypatch.setitem(sys.modules, "ezdxf", None)
     with pytest.raises(ImportError, match=r"akufora\[dxf\]"):
         lade_dxf(pfad, STOFFE)
+
+
+def test_plan_mit_allen_linien(tmp_path, neu):
+    msp = neu.modelspace()
+    for a, b in (((0, 0), (9000, 0)), ((9000, 7000), (9000, 0)), ((9000, 7000), (0, 7000)),
+                 ((0, 7000), (0, 0))):  # fmt: skip
+        msp.add_line(a, b, dxfattribs={"layer": "Waende"})
+    msp.add_arc((0, 0), 1000, 0, 90, dxfattribs={"layer": "Tueren"})
+    msp.add_line((5, 5), (5, 5), dxfattribs={"layer": "Boden"})  # ohne Laenge
+    pfad = speichere(neu, tmp_path / "p.dxf")
+    plan = lies_plan(pfad)
+    assert plan.einheit_m == pytest.approx(0.001)
+    assert {n: len(z) for n, z in plan.linien.items()} == {"Waende": 4, "Tueren": 1}
+    radien = np.linalg.norm(plan.linien["Tueren"][0], axis=1)
+    assert len(radien) > 10 and radien == pytest.approx(1000, abs=1)
+    (saal,) = plan.grundrisse(0.001)["Waende"]
+    assert np.ptp(saal, axis=0) == pytest.approx([9000, 7000])
+    assert np.ptp(dxf_grundrisse(pfad)["Waende"][0], axis=0) == pytest.approx([9, 7])
+    neu.units = 0
+    assert lies_plan(speichere(neu, pfad)).einheit_m is None
+    with pytest.raises(ValueError, match=r"leer.dxf enthält keine Linien"):
+        lies_plan(speichere(ezdxf.new(), tmp_path / "leer.dxf"))

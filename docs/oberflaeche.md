@@ -63,8 +63,28 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
   Lautsprecher bleiben, wo sie sind. Umgruppierte Flächen und umbenannte Schichten fallen dabei weg, Akufora fragt vorher.
 - **Importierte Modelle** lassen sich hier nicht umbauen. Akufora fragt, ob ein neuer Saal das Modell ersetzen soll.
 
-Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für Raumteile mit verschiedenen Höhen oder Grundrisse
-aus einem DXF-Plan gibt es den [Baukasten in Python](baukasten.md) oder ein 3D-Programm.
+Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für Raumteile mit verschiedenen Höhen
+gibt es den [Baukasten in Python](baukasten.md) oder ein 3D-Programm.
+
+### Grundriss aus einem DXF-Plan
+
+*Datei → Grundriss aus DXF-Plan* macht aus einem 2D-Plan einen Saal mit freiem Grundriss. Der Befehl steht im Baumodus auch
+beim Rechtsklick auf *Raum*, und *Raummodell importieren* bietet ihn an, wenn eine DXF-Datei keine 3D-Flächen enthält.
+DWG-Dateien vorher im CAD-Programm als DXF speichern.
+
+1. **Umriss wählen:** in den Saal klicken. Liegen mehrere Umrisse übereinander, gilt der kleinste unter der Maus; die übrigen
+   stehen in der Liste *Umriss*. Das Mausrad vergrößert, Ziehen verschiebt den Plan. Unter *Layer im Bild* lässt sich
+   ausblenden, was stört, etwa die Bestuhlung.
+2. **Umriss nachzeichnen**, wenn es keinen passenden gibt, etwa weil Türen die Wände unterbrechen: die Ecken der Reihe nach
+   anklicken, sie rasten an Linienenden ein. Die erste Ecke noch einmal anklicken schließt den Umriss.
+3. **Stirnwand wählen:** die Wand anklicken, an der die Bühne liegt. Sie muss außen liegen, der ganze Saal dahinter. Der Saal wird
+   passend gedreht, der [Nullpunkt](#nullpunkt) liegt in ihrer Mitte.
+4. **Maße prüfen:** *Einheit* kommt aus der Datei; fehlt sie dort, ist sie geschätzt. Unten rechts stehen Größe und Volumen.
+   Die *Höhe des Saals* steht nicht im Plan und ist einzugeben.
+
+*Vereinfachen bis* lässt Vorsprünge und Nischen weg, die kleiner sind, und macht aus Bogen gerade Stücke (voreingestellt
+0,05 m). Weniger Ecken lassen sich danach leichter ändern. Der neue Saal ersetzt den bisherigen mit seinen Teilen, *Rückgängig*
+holt ihn zurück. Bühne, Ränge und Stützen kommen nicht aus dem Plan, sondern mit *Teil hinzufügen*.
 
 ### Nullpunkt
 

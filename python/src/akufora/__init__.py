@@ -30,7 +30,7 @@ from akufora.flatterecho import Flatterecho, flatterechos
 from akufora.geometrie import Material, Polygon, Raum, extrusion, quader
 from akufora.groessen import staerkemass_db
 from akufora.gruppe import Gruppe, LineArray, fernfeld
-from akufora.import_dxf import dxf_grundrisse, lade_dxf
+from akufora.import_dxf import Planzeichnung, dxf_grundrisse, lade_dxf, lies_plan
 from akufora.import_gltf import lade_gltf
 from akufora.import_ifc import IfcRaum, ifc_materialien, ifc_raeume, lade_ifc
 from akufora.import_lautsprecher_csv import lade_lautsprecher_csv
@@ -139,6 +139,8 @@ __all__ = [
     "ifc_materialien",
     "ifc_raeume",
     "dxf_grundrisse",
+    "lies_plan",
+    "Planzeichnung",
     "lade_dxf",
     "lade_gltf",
     "lade_ifc",

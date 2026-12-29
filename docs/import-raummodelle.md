@@ -149,9 +149,13 @@ for nr, ecken in enumerate(plaene["STUETZEN"]):
     saal.koerper(f"Stütze {nr}", ecken, 0, 7, beton)
 ```
 
+Im Fenster geht das mit *Datei → Grundriss aus DXF-Plan*, dort lässt sich der Umriss auch
+[nachzeichnen](oberflaeche.md#grundriss-aus-einem-dxf-plan).
+
 Je Layer kommt der größte Linienzug zuerst. Bögen werden zu geraden Stücken (`abweichung_m`, voreingestellt
-5 cm). Wände aus einzelnen Linien ergeben keinen Grundriss: Im CAD-Programm vorher die Innenkontur als
-geschlossene Polylinie nachzeichnen.
+5 cm). Einzelne Linien desselben Layers zählen als geschlossener Zug, wenn an jedem Ende genau eine weitere
+anfängt (auf 1 cm genau). Mit Lücken oder abzweigenden Wänden ergeben sie keinen Grundriss: dann im Fenster oder
+im CAD-Programm die Innenkontur nachzeichnen. `lies_plan` liefert alle Linien einer Zeichnung.
 
 Geprüft: Die BRAS-Räume CR2 bis CR4, mit unserem Export bzw. ezdxf als glTF und DXF geschrieben und wieder
 gelesen, haben dieselben Materialflächen wie über OBJ (Abweichung höchstens 0,05 m²). Dazu kommen kleine

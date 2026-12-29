@@ -22,6 +22,7 @@ GROESSEN_PX = (16, 20, 24, 28, 32, 40, 48, 64)
 BEFEHLE = {
     "Neu": "neu", "Öffnen": "oeffnen", "Speichern": "speichern",
     "Raummodell importieren": "importieren",
+    "Grundriss aus DXF-Plan": "importieren",
     "Anlage aus EASE Focus importieren (XLD)": "importieren",
     "Rückgängig": "rueckgaengig", "Wiederholen": "wiederholen", "Ausschneiden": "ausschneiden",
     "Kopieren": "kopieren", "Einfügen": "einfuegen", "Verdoppeln": "verdoppeln",

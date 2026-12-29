@@ -60,6 +60,7 @@ def _importe():
     import ifcopenshell.geom
     import openskp.scene  # noqa: F401
 
+    from akufora.import_dxf import lies_plan
     from akufora.oberflaeche.bearbeiten import lies_modell
 
     ecken = [(x, y, z) for z in (0, 3) for x, y in ((0, 0), (5, 0), (5, 4), (0, 4))]
@@ -71,6 +72,12 @@ def _importe():
             zeichnung.modelspace().add_3dface([ecken[i] for i in f], dxfattribs={"layer": "Wand"})
         zeichnung.saveas(pfad)
         volumen = lies_modell(pfad).volumen_m3
+        zeichnung = ezdxf.new(units=6)
+        for a, b in zip(ecken[:4], ecken[1:4] + ecken[:1], strict=True):
+            zeichnung.modelspace().add_line(a, b)
+        zeichnung.saveas(pfad)
+        if not lies_plan(pfad).grundrisse(1.0):
+            raise RuntimeError("DXF: Der Grundriss fehlt")
     if abs(volumen - 60) > 1e-6:
         raise RuntimeError(f"DXF: {volumen} statt 60 m3")
     modell = ifcopenshell.file(schema="IFC4")

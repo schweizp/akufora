@@ -160,7 +160,7 @@ Akustische Modelle sind bewusst grob: einige hundert bis wenige tausend ebene Fl
 | Rhino (3DM) | openNURBS frei | Akustikberater | Kann |
 | Punktwolke (E57, LAS) | offen | Laserscan, Photogrammetrie | Kann: nur als Referenz zum Nachmodellieren |
 
-**Datenquellen für Bestandssäle:** BIM- oder CAD-Pläne vom Betreiber oder Architekten, Grundriss plus Schnitt mit manueller Extrusion, Laserscan bzw. Smartphone-LiDAR als Vorlage. Ein einfacher integrierter Modellierer (Quader, Extrusion von freien Grundrissen mit einzeln verschiebbaren Ecken, Rang/Balkon als Vorlage) ist deshalb sinnvoll, auch wenn er kein vollwertiges CAD ersetzt. Der Nullpunkt liegt auf der Mittellinie des Hauptsaals an der Stirnwand, im Normalfall also in Bühnenmitte, und lässt sich mit der Maus und in den Eigenschaften verschieben.
+**Datenquellen für Bestandssäle:** BIM- oder CAD-Pläne vom Betreiber oder Architekten, Grundriss plus Schnitt mit manueller Extrusion, Laserscan bzw. Smartphone-LiDAR als Vorlage. Ein einfacher integrierter Modellierer (Quader, Extrusion von freien Grundrissen mit einzeln verschiebbaren Ecken, Rang/Balkon als Vorlage) ist deshalb sinnvoll, auch wenn er kein vollwertiges CAD ersetzt. Der Grundriss lässt sich aus einem 2D-Plan im Format DXF übernehmen oder darin nachzeichnen. Der Nullpunkt liegt auf der Mittellinie des Hauptsaals an der Stirnwand, im Normalfall also in Bühnenmitte, und lässt sich mit der Maus und in den Eigenschaften verschieben.
 
 ## Inputdaten: Lautsprecher
 

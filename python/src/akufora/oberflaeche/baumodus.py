@@ -5,10 +5,13 @@ Als Teil von `Fenster`, damit dessen Datei nicht weiter waechst. Ein weiterer Mo
 Eintrag in `MODI` und in `BEREICHE` und, was in ihm anders ist als beim Rechnen.
 """
 
+from pathlib import Path
+
 import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QPalette
 from PySide6.QtWidgets import (
+    QFileDialog,
     QLabel,
     QMenu,
     QMessageBox,
@@ -20,14 +23,18 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.geometrie import Material
+from akufora.import_dxf import lies_plan
+from akufora.kalibrierung import mit_materialien
 from akufora.nullpunkt import raum_ab
 from akufora.oberflaeche import bauen, bearbeiten, merkliste
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
+from akufora.oberflaeche.plandialog import Plandialog
 from akufora.oberflaeche.saalbild import Saalbild
 from akufora.oberflaeche.symbole import BEFEHLE, symbol
+from akufora.oberflaeche.warten import warte_auf
 from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
 
@@ -262,6 +269,45 @@ class Baumodus:
         self._setze_raum(self._mit_materialien(raum), plan=plan)
         return True
 
+    # Grundriss aus einer Zeichnung
+
+    def _waehle_plan(self):
+        pfad, _ = QFileDialog.getOpenFileName(
+            self, "Grundriss aus DXF-Plan", "", "CAD-Zeichnungen (*.dxf)"
+        )
+        if pfad:
+            self.lade_plan(pfad)
+
+    def lade_plan(self, pfad: str | Path, einheit_m: float | None = None):
+        """Neuer Saal mit einem Umriss aus einem 2D-Plan; ein Schritt fuer Rueckgaengig."""
+        self.eigenschaften.uebernimm_eingabe()
+        name = Path(pfad).name
+        try:
+            zeichnung = warte_auf(self, f"Plan wird eingelesen: {name}", lies_plan, pfad)
+        except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
+            self._melde_datei("Der Plan lässt sich nicht lesen", pfad, fehler)
+            return
+        alt, ersetzt = self.projekt.saalplan, ""
+        if self.projekt.raum is not None:
+            ersetzt = "Der Grundriss ersetzt "
+            ersetzt += "das 3D-Modell" if alt is None else "den jetzigen Saal mit seinen Teilen"
+            ersetzt += ". Rückgängig holt alles zurück."
+        dialog = Plandialog(zeichnung, name, alt.hoehe_m if alt else 6.0, einheit_m, ersetzt, self)
+        if not dialog.exec():
+            return
+        raum = dialog.raum
+        if alt:  # Boden, Waende und Decke behalten ihr Material
+            raum = mit_materialien(raum, bearbeiten.gleichnamige(raum, self.projekt.raum))
+        else:
+            raum = self._mit_materialien(raum)
+        self._stoffe = {}
+        self._setze_raum(raum, Path(pfad).stem, dialog.plan)
+        if self.baut:
+            self.waehle(*bauen.SAAL)
+        else:
+            self.setze_modus("bauen")
+        self.statusBar().showMessage(f"Übernommen: {bauen.saaltext(dialog.plan)}")
+
     # Aendern
 
     def _setze_plan(self, plan: Saalplan, schluessel=None, auswahl=None, umbenannt=None):
@@ -443,7 +489,8 @@ class Baumodus:
                 [self.umbenennen, self.loeschen],
             ]
         einfuegen = [self.einfuegen_kopie] if self.einfuegen_kopie.isEnabled() else []
-        return [g for g in (self.teilaktionen, einfuegen, [self.neu_beginnen]) if g]
+        saal = [self.neu_beginnen, self.grundriss_dxf]
+        return [g for g in (self.teilaktionen, einfuegen, saal) if g]
 
 
 def _menueknopf(text: str, menue: QMenu) -> QToolButton:

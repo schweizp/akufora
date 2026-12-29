@@ -59,7 +59,7 @@ from akufora.farbskala import STANDARD
 from akufora.geometrie import Material, Raum
 from akufora.groessen import GROESSEN, beschrifte_sti
 from akufora.gruppe import LineArray
-from akufora.import_dxf import OhneEinheit
+from akufora.import_dxf import NurPlan, OhneEinheit
 from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
@@ -326,11 +326,12 @@ class Fenster(Baumodus, QMainWindow):
             None,
             ("Raummodell &importieren …", None, self._importiere_modell),
             ("Saa&l bauen", None, lambda: self.setze_modus("bauen")),
+            ("&Grundriss aus DXF-Plan …", None, self._waehle_plan),
             ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
             None,
             ("B&eenden", taste.Quit, self.close),
         )
-        *_, modell, self.saal, anlage, _ = rest
+        *_, modell, self.saal, self.grundriss_dxf, anlage, _ = rest
         aktionen = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
@@ -2036,6 +2037,14 @@ class Fenster(Baumodus, QMainWindow):
                         return
                     angaben = {"einheit_m": dialog.einheit.currentData()}
                     raum = warte_auf(self, liest, bearbeiten.lies_modell, pfad, **angaben)
+        except NurPlan:
+            frage = (
+                f"{Path(pfad).name} ist ein 2D-Plan ohne 3D-Flächen.\n\n"
+                "Daraus den Grundriss für einen Saal übernehmen?"
+            )
+            if QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes:
+                self.lade_plan(pfad, **angaben)
+            return
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
             self._melde_datei("Das Modell lässt sich nicht importieren", pfad, fehler)
             return

@@ -14,6 +14,9 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
   Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Der Saal lässt sich später ändern.
 - **Freier Grundriss:** Der Saal muss nicht mehr rechteckig sein. Ecken lassen sich einfügen, löschen, mit der Maus ziehen oder als
   Zahlen eingeben, etwa für L-förmige oder schräge Säle. Ränge und Wandfelder liegen an jeder Wand, Ränge auch nur an einem Teil.
+- **Grundriss aus einem DXF-Plan:** *Datei → Grundriss aus DXF-Plan* liest einen 2D-Plan aus dem CAD-Programm. Umriss und
+  Stirnwand anklicken, Höhe eingeben, fertig ist der Saal. Ergeben die Wände im Plan keinen geschlossenen Umriss, lässt er
+  sich mit der Maus nachzeichnen. Danach geht es im Baumodus weiter.
 - **Nullpunkt auf der Mittellinie:** Bei gebauten Sälen liegt er in der Mitte der Stirnwand, ein Lautsprecherpaar steht also bei
   gleich großen Werten links (−) und rechts (+). Er lässt sich mit der Maus oder unter *Eigenschaften* verschieben, auch bei
   importierten Modellen. Dabei bleibt alles an seinem Platz, und Ergebnisse bleiben gültig.
