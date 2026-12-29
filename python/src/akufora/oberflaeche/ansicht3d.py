@@ -41,6 +41,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     gebaut = Signal(str, object)  # Griff im Baumodus und Weg in m je Achse
     losgelassen = Signal()
     flaeche_angeklickt = Signal(object)  # Nummer der Raumflaeche oder None, wenn `waehlt_flaechen`
+    stelle_gezeigt = Signal(object)  # `bauen.Stelle` unter der Maus oder None, mit `platziert`
+    stelle_gewaehlt = Signal(object)  # dasselbe beim Klick
     gemessen = Signal(bool)  # ob an der angeklickten Stelle etwas zum Messen ist
     gezeigt = Signal(object, object)  # Nummer der Rasterzelle oder None, Ort auf dem Bildschirm
 
@@ -61,6 +63,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.SetInteractorStyle(vtkInteractorStyleTerrain())  # die z-Achse bleibt senkrecht
         self.misst = False  # Klicks setzen Messpunkte, statt etwas zu waehlen
         self.waehlt_flaechen = False  # Klicks melden einzelne Raumflaechen
+        self.platziert: str | None = None  # Art des Teils, fuer das Klicks eine Flaeche waehlen
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
         self._zielt = False  # der Zielpunkt ist angefasst
@@ -122,7 +125,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._gedrueckt = ereignis.position()
         if ereignis.button() == Qt.MouseButton.LeftButton and not (
-            self.misst or self.waehlt_flaechen
+            self.misst or self.waehlt_flaechen or self.platziert
         ):
             auswahl, treffer = self.szene.auswahl, self.szene.treffer(*self._bildort(ereignis))
             if self.szene.bau is not None:
@@ -164,7 +167,11 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                     self.gerichtet.emit(*self.szene.auswahl, ziel)
         elif self._griff is None:
             super().mouseMoveEvent(ereignis)
-            if not ereignis.buttons():
+            if self.platziert:
+                if not ereignis.buttons():
+                    ort = self._bildort(ereignis)
+                    self.stelle_gezeigt.emit(self.szene.stelle(*ort, self.platziert))
+            elif not ereignis.buttons():
                 nr = self.szene.zelle(*self._bildort(ereignis))
                 self.gezeigt.emit(nr, ereignis.globalPosition().toPoint())
         elif self._weit_genug(ereignis):
@@ -188,6 +195,9 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 pass
             elif self.misst:
                 self.gemessen.emit(self.szene.miss(*self._bildort(ereignis)))
+            elif self.platziert:
+                ort = self._bildort(ereignis)
+                self.stelle_gewaehlt.emit(self.szene.stelle(*ort, self.platziert))
             elif self.waehlt_flaechen:
                 self.flaeche_angeklickt.emit(self.szene.flaeche(*self._bildort(ereignis)))
             else:

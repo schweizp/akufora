@@ -217,7 +217,7 @@ class Saalplan:
             m["laenge_m"] = min(m["laenge_m"], round(tiefe / 2, 1))
             m["abstand_m"] = min(m["abstand_m"], round(tiefe - m["laenge_m"], 1))
         teil = Teil(art, name, m)
-        return self._in_den_saal(teil) if self.ecken_m else teil
+        return self.in_den_saal(teil) if self.ecken_m else teil
 
     def _hinterste_wand(self) -> str:
         if not self.ecken_m:
@@ -230,7 +230,7 @@ class Saalplan:
 
         return max(self.waende[1:], key=wert)
 
-    def _in_den_saal(self, teil: Teil) -> Teil:
+    def in_den_saal(self, teil: Teil) -> Teil:
         """Schiebt ein neues Teil auf dem Boden ganz in den freien Grundriss, notfalls kleiner."""
         if teil.art not in ("buehne", "tribuene", "stuetze", "bodenfeld"):
             return teil
@@ -315,7 +315,7 @@ class Saalplan:
             seite = ("links" if y > 0 else "rechts") if abs(y) > abs(x) else "hinten"
             if seite == "rechts":
                 m = self._andersherum(teil.art, m)
-            return neu._passe_an_wand(replace(teil, masse={**m, "seite": seite}))
+            return neu.passe_an_wand(replace(teil, masse={**m, "seite": seite}))
 
         return replace(neu, teile=tuple(map(lege_um, self.teile)))
 
@@ -340,9 +340,9 @@ class Saalplan:
                 if (m["abstand_m"] + bis) / 2 <= stueck:
                     if teil.art == "rang":
                         m["ende_m"] = max(0.0, m["ende_m"] - (ganz - stueck))
-                    return neu._passe_an_wand(replace(teil, masse=m))
+                    return neu.passe_an_wand(replace(teil, masse=m))
                 m["abstand_m"] = max(0.0, m["abstand_m"] - stueck)
-            return neu._passe_an_wand(replace(teil, masse={**m, "seite": str(nr + 1)}))
+            return neu.passe_an_wand(replace(teil, masse={**m, "seite": str(nr + 1)}))
 
         return replace(neu, teile=tuple(map(lege_um, self.teile)))
 
@@ -366,7 +366,7 @@ class Saalplan:
                 m["ende_m"] += danach
             if nr >= ecke:
                 m["seite"] = str(nr - 1)
-            return neu._passe_an_wand(replace(teil, masse=m))
+            return neu.passe_an_wand(replace(teil, masse=m))
 
         return replace(neu, teile=tuple(map(lege_um, self.teile)))
 
@@ -382,7 +382,7 @@ class Saalplan:
         if teil.masse.get("seite", "vorn") in self.waende:
             return teil
         seite = self._hinterste_wand() if teil.art == "rang" else "vorn"
-        return self._passe_an_wand(replace(teil, masse={**teil.masse, "seite": seite}))
+        return self.passe_an_wand(replace(teil, masse={**teil.masse, "seite": seite}))
 
     def _pruefe_ecke(self, nr: int, von: int, bis: int):
         if not self.ecken_m:
@@ -398,7 +398,7 @@ class Saalplan:
         rest = float(np.linalg.norm(b - a)) - m["abstand_m"] - m["laenge_m"]
         return {**m, "abstand_m": round(rest, 4)}
 
-    def _passe_an_wand(self, teil: Teil) -> Teil:
+    def passe_an_wand(self, teil: Teil) -> Teil:
         """Kuerzt und schiebt ein Teil, bis es auf seine Wand passt."""
         m, (a, b) = dict(teil.masse), self.wand_m(teil.masse["seite"])
         weite = float(np.linalg.norm(b - a))

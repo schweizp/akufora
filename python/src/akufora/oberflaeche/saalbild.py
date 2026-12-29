@@ -9,10 +9,11 @@ from PySide6.QtWidgets import QMenu, QWidget
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.bearbeiten import NULLPUNKT
 from akufora.oberflaeche.felder import nebenfarbe, px
-from akufora.saalplan import Saalplan
+from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
 
 GRIFF_PX, FANG_PX, ZUG_PX = 9, 11, 4
+WANDFANG_PX = 25  # so nah an einer Wand gilt sie beim Waehlen einer Flaeche
 GRUND, RISS = [0, 1], [0, 2]  # Raumachsen, die ein Bild nach rechts und nach oben zeigt
 
 
@@ -28,12 +29,16 @@ class Saalbild(QWidget):
     losgelassen = Signal()
     ecke_gewuenscht = Signal(int, float)  # neue Ecke auf einer Wand, bei diesem Anteil
     ecke_weg = Signal(int)
+    stelle_gezeigt = Signal(object)  # `bauen.Stelle` unter der Maus oder None, mit `platziert`
+    stelle_gewaehlt = Signal(object)  # dasselbe beim Klick
 
     def __init__(self):
         super().__init__()
         self.plan, self.auswahl = Saalplan(), None
         self.raster_m: float | None = None
         self.null_m = (0.0, 0.0)  # Nullpunkt des Projekts im Plan
+        self.platziert: str | None = None  # Art des Teils, fuer das Klicks eine Flaeche waehlen
+        self.vorschau: tuple[str | None, Teil] | None = None  # Wand und Teil unter der Maus
         self._zug: tuple | None = None  # Griff, sein Name, Raumachsen des Bilds, Ort der Maus
         self._zieht = False
         self.setMinimumSize(px(self, 320), px(self, 300))
@@ -109,6 +114,8 @@ class Saalbild(QWidget):
 
     def _griffe(self, achsen: list[int]) -> dict[str, bauen.Griff]:
         """Im Grundriss alle, die waagrecht gehen, im Schnitt die fuer Hoehen."""
+        if self.platziert:  # Klicks waehlen gerade eine Flaeche
+            return {}
         return {
             name: griff
             for name, griff in self._alle_griffe().items()
@@ -144,6 +151,7 @@ class Saalbild(QWidget):
         maler.setPen(QPen(betont if saal_gewaehlt else text, 3 if saal_gewaehlt else 2))
         maler.drawPolygon(self._form(GRUND, plan.grundriss_m))
         maler.drawPolygon(self._form(RISS, self._schnitt_m()))
+        self._zeichne_wand(maler, betont)
         gewaehlt = self.auswahl[1] if self.auswahl and self.auswahl[0] == "teil" else None
         for name, umriss, aufriss in sorted(self._umrisse(), key=lambda u: u[0] == gewaehlt):
             farbe = QColor(betont if name == gewaehlt else grau)
@@ -165,6 +173,7 @@ class Saalbild(QWidget):
                 rechts = self.width() - feld.width() - 4
                 feld.moveLeft(max(4, min(feld.left(), rechts)))  # am Rand nicht abschneiden
                 maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
+        self._zeichne_vorschau(maler, betont, text)
         self._zeichne_nullpunkt(maler, betont if self.auswahl == NULLPUNKT else text)
         maler.setPen(QPen(palette.color(QPalette.ColorRole.Base), 1))
         maler.setBrush(betont)
@@ -176,6 +185,82 @@ class Saalbild(QWidget):
 
         if saal_gewaehlt and plan.ecken_m:
             self._nummeriere(maler, text)
+
+    def _wand(self) -> str | None:
+        """Wand unter der Maus, sonst die, an der das Gewaehlte liegt."""
+        if self.platziert:  # die bisherige steht dann nicht zur Wahl
+            return self.vorschau[0] if self.vorschau else None
+        return bauen.wand_des_gewaehlten(self.plan, self.auswahl)
+
+    def _zeichne_wand(self, maler: QPainter, betont: QColor):
+        """Hebt `_wand` hervor, heller als das Teil daran."""
+        plan, seite, hell = self.plan, self._wand(), QColor(betont)
+        maler.save()
+        if seite:
+            a, b = plan.wand_m(seite)
+            hell.setAlpha(130)
+            strich = QPen(hell, 9, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap)
+            maler.setPen(strich)
+            maler.drawLine(self._punkt(GRUND, a), self._punkt(GRUND, b))
+            quer, x = bauen.steht_quer(plan, seite), sorted((a[0], b[0]))
+            if quer:
+                hoch = self._decke_m(np.mean(x))
+                x = [np.mean(x)] * 2
+                maler.drawLine(self._punkt(RISS, (x[0], 0)), self._punkt(RISS, (x[0], hoch)))
+            else:
+                flaeche = [(x[0], 0), (x[1], 0), (x[1], plan.hoechste_m), (x[0], plan.hoechste_m)]
+                hell.setAlpha(60)
+                maler.setPen(QPen(betont, 1))
+                maler.setBrush(hell)
+                maler.drawPolygon(
+                    self._form(RISS, flaeche).intersected(self._form(RISS, self._schnitt_m()))
+                )
+        maler.restore()
+
+    def _zeichne_vorschau(self, maler: QPainter, betont: QColor, text: QColor):
+        """Teil, wie es nach einem Klick laege, und die Namen der Waende."""
+        plan, seite, hell = self.plan, self._wand(), QColor(betont)
+        if self.vorschau is not None:
+            teil = self.vorschau[1]
+            hell.setAlpha(60)
+            maler.setPen(QPen(betont, 3, Qt.PenStyle.DashLine))
+            maler.setBrush(hell)
+            maler.drawPolygon(self._form(GRUND, plan.umriss_m(teil)))
+            maler.drawPolygon(self._form(RISS, plan.aufriss_m(teil)))
+        namen = bauen.waende_fuer(plan, self.platziert) if self.platziert else ()
+        for name in {*namen, seite} - {None}:
+            self._benenne_wand(maler, name, name == seite, text)
+
+    def _decke_m(self, x: float) -> float:
+        """Hoehe der Decke im Schnitt durch die Mitte."""
+        decke = self._schnitt_m()[1:-1]
+        return float(np.interp(x, decke[:, 0], decke[:, 1]))
+
+    def _benenne_wand(self, maler: QPainter, seite: str, fett: bool, farbe: QColor):
+        """Name innen neben der Wand; an kurzen Waenden nur, wenn sie hervorgehoben ist."""
+        a, b = self.plan.wand_m(seite)
+        name = bauen.SEITEN.get(seite, f"Wand {seite}")
+        schrift = maler.font()
+        maler.save()
+        schrift.setBold(fett)
+        maler.setFont(schrift)
+        masse = maler.fontMetrics()
+        b_px, h_px = masse.horizontalAdvance(name) + 4, masse.height()
+        innen = self.plan.innen(seite)
+        platz = h_px if abs(innen[0]) > 0.7 else b_px
+        if fett or self._massstab * np.linalg.norm(b - a) > platz:
+            weg = abs(innen[0]) * b_px / 2 + abs(innen[1]) * h_px / 2 + 7
+            if not self.platziert:  # neben dem Namen des Teils
+                weg += h_px / 2
+            anteil = 0.1 if seite == "vorn" else 0.5  # in der Mitte liegen Nullpunkt und Buehne
+            ort = self._punkt(GRUND, a + anteil * (b - a)) + QPointF(innen[0], -innen[1]) * weg
+            feld = QRectF(ort.x() - b_px / 2, ort.y() - h_px / 2, b_px, h_px)
+            grund = QColor(self.palette().color(QPalette.ColorRole.Base))
+            grund.setAlpha(200)
+            maler.fillRect(feld, grund)
+            maler.setPen(farbe)
+            maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
+        maler.restore()
 
     def _zeichne_nullpunkt(self, maler: QPainter, farbe: QColor):
         """Kreis mit den Achsen x nach hinten und y nach rechts, gesehen vom Publikum."""
@@ -240,7 +325,7 @@ class Saalbild(QWidget):
     def eckenmenue(self, ort: QPointF) -> QMenu | None:
         """Was sich an einer Ecke oder Wand aendern laesst."""
         self._passe_ein()
-        if self.auswahl != bauen.SAAL or not self.plan.ecken_m:
+        if self.platziert or self.auswahl != bauen.SAAL or not self.plan.ecken_m:
             return None
         menue, treffer = QMenu(self), self._griff_an(ort)
         if treffer and treffer[0].startswith("ecke"):
@@ -290,11 +375,28 @@ class Saalbild(QWidget):
         saal = self.plan.grundriss_m if achsen == GRUND else self._schnitt_m()
         return bauen.SAAL if _liegt_an(self._form(achsen, saal), ort) else ("", "")
 
+    def stelle(self, ort: QPointF) -> bauen.Stelle | None:
+        """Wohin das Teil kaeme, fuer das gerade eine Flaeche gewaehlt wird."""
+        achsen = self._bild_an(ort)
+        null, s = self._null[tuple(achsen)], self._massstab
+        ort_m, weite = ((ort.x() - null[0]) / s, (null[1] - ort.y()) / s), WANDFANG_PX / s
+        if achsen == GRUND:
+            return bauen.stelle_im_grundriss(self.plan, self.platziert, ort_m, weite)
+        return bauen.stelle_im_schnitt(self.plan, self.platziert, *ort_m, weite)
+
+    def leaveEvent(self, ereignis):
+        super().leaveEvent(ereignis)
+        if self.platziert:
+            self.stelle_gezeigt.emit(None)
+
     def mousePressEvent(self, ereignis):
         if ereignis.button() != Qt.MouseButton.LeftButton:
             return
         self._passe_ein()
         ort = ereignis.position()
+        if self.platziert:
+            self.stelle_gewaehlt.emit(self.stelle(ort))
+            return
         if treffer := self._griff_an(ort):
             name, griff = treffer
         else:
@@ -308,6 +410,10 @@ class Saalbild(QWidget):
 
     def mouseMoveEvent(self, ereignis):
         ort = ereignis.position()
+        if self.platziert:
+            self._passe_ein()
+            self.stelle_gezeigt.emit(self.stelle(ort))
+            return
         if self._zug is None:
             if not ereignis.buttons() and hasattr(self, "_null"):
                 an = self._griff_an(ort) is not None

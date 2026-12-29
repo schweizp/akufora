@@ -74,6 +74,7 @@ class Eigenschaften(QScrollArea):
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
     filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
+    wand_gewuenscht = Signal(str)  # Teil, dessen Wand im Bild gewaehlt werden soll
     fehler = Signal(str)
 
     def __init__(self, eltern=None):
@@ -670,9 +671,16 @@ class Eigenschaften(QScrollArea):
                     feld.addItem(bauen.wandname(plan, kennung), kennung)
             feld.setCurrentIndex(feld.findData(wert))
             feld.currentIndexChanged.connect(
-                lambda _: self._aendere(schluessel, lambda: setze(feld.currentData()))
+                lambda _: self._aendere(
+                    schluessel, lambda: plan.passe_an_wand(setze(feld.currentData()))
+                )
             )
             self._zeile(schluessel, "Wand", feld)
+            self._knopf(
+                "wand_im_bild",
+                "Wand im Bild wählen",
+                lambda: self._spaeter(self.wand_gewuenscht, teil.name),
+            ).setToolTip("Dann im Grundriss, im Längsschnitt oder im 3D-Bild auf die Wand klicken")
         elif schluessel == "rund":
             feld = QCheckBox("rund", checked=wert)
             feld.toggled.connect(lambda an: self._aendere(schluessel, lambda: setze(an)))

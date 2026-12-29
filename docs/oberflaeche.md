@@ -44,6 +44,10 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
 - **Teil hinzufügen** (Werkzeugleiste oder Rechtsklick auf *Raum*): Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand
   oder Seite, ansteigende Tribüne, Stütze. Felder auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster
   oder Bestuhlung.
+- **Fläche anklicken:** Bei Rang und Wandfeld fragt Akufora nach der Wand, bei Tribüne, Stütze und Bodenfeld nach der Stelle auf
+  dem Boden. Das geht im Grundriss, im Längsschnitt und im 3D-Bild; die Wand unter der Maus und das Teil daran sind in allen drei
+  hervorgehoben. Der Längsschnitt zeigt den Saal von der Mitte nach rechts gesehen, linke Wände also im Grundriss oder 3D-Bild
+  wählen. *Ohne Anklicken einfügen* nimmt einen üblichen Ort, Esc bricht ab. Bühne und Bühnenhaus kommen gleich an die Stirnwand.
 - **Mit der Maus:** Ein Teil anklicken, dann ziehen. Die Würfel (im Grundriss Kästchen) ändern Größe und Höhe, auch die des
   Saals. Die Breite wächst dabei nach beiden Seiten, die Mittellinie bleibt. Im Grundriss geht beides in einem Zug, im 3D-Bild dreht Ziehen sonst den Blick. An
   Wänden bleibt ein Teil stehen.
@@ -52,7 +56,9 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
   gilt 1 cm. Eingetippte Zahlen gelten immer genau.
 - **Rechtsklick auf ein Teil:** ausschneiden, kopieren, einfügen, verdoppeln, umbenennen, löschen. Ausgegraute Einträge
   im Projektbaum lassen sich erst unter *Akustik rechnen* wieder ändern.
-- **Teile an Wänden:** Rang und Wandfeld liegen an einer Wand nach Wahl, beim freien Grundriss mit der Nummer ihrer Ecken. Ein
+- **Teile an Wänden:** Rang und Wandfeld liegen an einer Wand nach Wahl, beim freien Grundriss mit der Nummer ihrer Ecken. Ändern lässt
+  sie sich unter *Eigenschaften* in der Liste oder mit *Wand im Bild wählen*. Die Wand des gewählten Teils ist in allen drei
+  Bildern hervorgehoben. Ist ein Feld breiter als die neue Wand, wird es schmaler. Ein
   Rang muss nicht über die ganze Wand gehen. Kommt eine Ecke dazu, bleibt ein Teil auf dem Stück, auf dem es überwiegend liegt;
   ein Rang endet dann dort, für das andere Stück braucht es einen zweiten.
 - **Links und rechts** gelten vom Publikum aus mit Blick zur Stirnwand. Eine negative Zahl bei *Aus der Mitte nach rechts*

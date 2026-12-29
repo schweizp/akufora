@@ -293,6 +293,97 @@ def test_seite_eines_rangs(bau):
     assert "abstand_m" in bau.eigenschaften.felder and teil(bau, "Rang")["seite"] == "links"
 
 
+def aktion(f, art):
+    return f.teilaktionen[list(bauen.ARTEN).index(art)]
+
+
+def fahre(feld, ort):
+    """Bewegt die Maus ohne gedrueckte Taste."""
+    keine = Qt.MouseButton.NoButton
+    art, ohne = QEvent.Type.MouseMove, Qt.KeyboardModifier.NoModifier
+    feld.mouseMoveEvent(QMouseEvent(art, ort, ort, keine, keine, ohne))
+
+
+def test_flaeche_im_grundriss_und_im_schnitt_waehlen(bau):
+    bild = bau.saalbild
+    bild.resize(600, 600)
+    aktion(bau, "wandfeld").trigger()
+    assert not bau.projekt.saalplan.teile and "Wand anklicken" in bau.bauhinweis.text()
+    bild._passe_ein()
+    fahre(bild, bild._punkt(GRUND, (8, 5.9)))
+    assert bild.vorschau[0] == "rechts" and bau._ansicht.szene.vorschau == bild.vorschau
+    assert not bild.grab().isNull()
+    maus(bild, [bild._punkt(GRUND, (8, 1))])  # mitten im Saal ist keine Wand
+    assert not bau.projekt.saalplan.teile and "keine passende Wand" in (
+        bau.statusBar().currentMessage()
+    )
+    maus(bild, [bild._punkt(GRUND, (8, 5.9))])
+    feld = teil(bau, "Vorhang")
+    assert (feld["seite"], feld["abstand_m"]) == ("rechts", pytest.approx(6, abs=0.11))
+    assert bau.auswahl == ("teil", "Vorhang") and bild.platziert is None
+    # Eine andere Wand fuer dasselbe Teil, diesmal im Laengsschnitt
+    bau.eigenschaften.felder["wand_im_bild"].click()
+    bau.eigenschaften.erledige()
+    bild._passe_ein()
+    maus(bild, [bild._punkt(RISS, (19.9, 1.5))])
+    assert teil(bau, "Vorhang")["seite"] == "hinten" and len(bau.projekt.saalplan.teile) == 1
+    bau.zurueck.trigger()
+    assert teil(bau, "Vorhang")["seite"] == "rechts"
+    bau.zurueck.trigger()
+    assert not bau.projekt.saalplan.teile
+
+
+def test_flaeche_im_3d_bild_waehlen(bau):
+    ansicht = bau._ansicht
+    aktion(bau, "bodenfeld").trigger()
+    (ort,) = bildorte(bau, [[12, 1, 0]])
+    fahre(ansicht, ort)
+    assert ansicht.szene.vorschau[0] is None and ansicht.szene._teile["wahl"]
+    maus(ansicht, [ort])
+    m = teil(bau, "Bestuhlung")
+    assert (m["abstand_m"] + m["laenge_m"] / 2, m["versatz_m"]) == pytest.approx((12, 1), abs=0.06)
+    assert not ansicht.szene._teile["wahl"]  # ein Feld auf dem Boden liegt an keiner Wand
+    aktion(bau, "wandfeld").trigger()
+    maus(ansicht, bildorte(bau, [[0, 1, 3]]))
+    m = teil(bau, "Vorhang")
+    assert m["seite"] == "vorn" and m["unten_m"] == pytest.approx(1.5, abs=0.06)
+    assert ansicht.szene._teile["wahl"]  # die Wand bleibt hervorgehoben
+
+
+def test_flaechenwahl_abbrechen_oder_vorgabe_nehmen(bau):
+    aktion(bau, "rang").trigger()
+    bau._esc.trigger()
+    assert bau.saalbild.platziert is None and not bau.projekt.saalplan.teile
+    assert bau.wahlknoepfe.isHidden() and not bau._esc.isEnabled()
+    aktion(bau, "rang").trigger()
+    bau.ohne_wahl.click()
+    assert teil(bau, "Rang")["seite"] == "hinten"
+    for beende in (
+        bau.zurueck.trigger,
+        lambda: bau.waehle(*bauen.SAAL),
+        lambda: bau.messen.setChecked(True),
+        lambda: bau.setze_modus("rechnen"),
+    ):
+        aktion(bau, "stuetze").trigger()
+        beende()
+        assert bau._zu_legen is None and bau._ansicht.platziert is None
+    bau.setze_modus("bauen")
+    aktion(bau, "buehne").trigger()  # hat ihren Platz an der Stirnwand
+    assert teil(bau)["abstand_m"] == 0
+
+
+def test_wand_aus_der_liste_ist_hervorgehoben(bau):
+    bau._setze_plan(bau.projekt.saalplan.mit_ecken().setze_ecke(3, 20, -4), auswahl=bauen.SAAL)
+    bau._neues_teil("wandfeld")
+    feld = bau.eigenschaften.felder["seite"]
+    feld.setCurrentIndex(feld.findData("2"))  # nur 2 m breit, das Feld wird schmaler
+    bau.eigenschaften.erledige()
+    assert teil(bau, "Vorhang")["laenge_m"] == 2
+    assert bauen.wand_des_gewaehlten(bau.projekt.saalplan, bau.auswahl) == "2"
+    grenzen = np.array(bau._ansicht.szene._teile["wahl"][0].GetBounds()).reshape(3, 2)
+    assert grenzen == pytest.approx(np.array([[20, 20], [-6, -4], [0, 6]]), abs=1e-6)
+
+
 def test_teil_ausserhalb_wird_gemeldet(bau):
     bau._neues_teil("buehne")
     setze(bau, "abstand_m", 50)

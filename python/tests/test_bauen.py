@@ -8,6 +8,7 @@ import pytest
 
 pytest.importorskip("manifold3d")
 
+from akufora.export_gltf import dreiecke  # noqa: E402
 from akufora.oberflaeche import bauen  # noqa: E402
 from akufora.saalplan import DACHFORMEN, TEILE, Saalplan, Teil  # noqa: E402
 
@@ -196,3 +197,89 @@ def test_schicht_gehoert_zu_teil_oder_saal():
     plan = mit("rang")
     assert bauen.auswahl_an(plan, "T") == bauen.auswahl_an(plan, "T Oberseite") == ("teil", "T")
     assert bauen.auswahl_an(plan, "Decke") == bauen.SAAL
+
+
+# Flaeche fuer ein Teil waehlen
+
+ECKIG = Saalplan(ecken_m=((0, -6), (20, -6), (20, 0), (12, 0), (12, 6), (0, 6)))  # L-foermig
+
+
+def test_wand_im_grundriss():
+    def seite(ort, art="wandfeld", weite=0.5):
+        stelle = bauen.stelle_im_grundriss(ECKIG, art, ort, weite)
+        return stelle and stelle.seite
+
+    assert [seite(o) for o in [(10, -5.8), (19.7, -3), (16, -0.2), (12.1, 3), (0.1, 0)]] == [
+        "1", "2", "3", "4", "vorn"
+    ]  # fmt: skip
+    assert seite((0.1, 0), "rang") is None  # vor der Stirnwand haengt kein Rang
+    assert seite((6, 0)) is None
+    assert bauen.stelle_im_grundriss(ECKIG, "wandfeld", (16, -0.2), 1).ort_m == (16, 0)
+    assert bauen.stelle_im_grundriss(ECKIG, "bodenfeld", (15, 3), 1) is None  # in der Aussparung
+    assert bauen.stelle_im_grundriss(ECKIG, "bodenfeld", (5, 3), 1).seite is None
+
+
+def test_wand_im_schnitt():
+    def seite(x, z=2, art="wandfeld"):
+        stelle = bauen.stelle_im_schnitt(ECKIG, art, x, z, 0.5)
+        return stelle and stelle.seite
+
+    # Von der Mitte nach rechts gesehen: Laengswand 5, dahinter kuerzer 3; quer Striche
+    assert [seite(x) for x in (0.1, 5, 12.2, 16, 19.9)] == ["vorn", "5", "4", "3", "2"]
+    assert seite(5, z=9) is None and seite(-3) is None
+    assert bauen.stelle_im_schnitt(ECKIG, "stuetze", 7, 1, 0.5) == bauen.Stelle(None, (7, 0))
+
+
+def test_wand_im_raum():
+    f = bauen.stelle_im_raum
+    assert f(ECKIG, "wandfeld", (12, 3, 2), (-1, 0, 0)) == bauen.Stelle("4", (12, 3), 2)
+    assert f(ECKIG, "wandfeld", (5, 3, 0), (0, 0, 1)) is None
+    assert f(ECKIG, "wandfeld", (5, 3, 2), (-1, 0, 0)) is None  # eine Buehne, keine Wand
+    assert f(ECKIG, "stuetze", (5, 3, 0), (0, 0, 1)) == bauen.Stelle(None, (5, 3))
+
+
+def test_teil_kommt_auf_die_stelle():
+    feld = Teil("wandfeld", "V", {"laenge_m": 4, "hoehe_m": 3})
+    m = bauen.lege_an(ECKIG, feld, bauen.Stelle("3", (15.03, 0), 4), 0.1).masse
+    # Wand 3 laeuft von x = 20 nach 12; die Mitte des Felds liegt auf dem Raster bei 15,0
+    assert (m["seite"], m["abstand_m"], m["unten_m"]) == ("3", 3.0, 2.5)
+    assert bauen.lege_an(ECKIG, feld, bauen.Stelle("3", (12, 0), 0), 0.1).masse["abstand_m"] == 4
+    kurz = Saalplan(ecken_m=((0, -6), (20, -6), (20, -4), (0, 6)))
+    m = bauen.lege_an(kurz, feld, bauen.Stelle("2", (20, -5)), 0.1).masse
+    assert (m["laenge_m"], m["abstand_m"], m["unten_m"]) == (2, 0, 0)
+    rang = Teil("rang", "R", {"seite": "1", "abstand_m": 3, "ende_m": 2})
+    m = bauen.lege_an(ECKIG, rang, bauen.Stelle("4", (12, 3)), 0.1).masse
+    assert (m["seite"], m["abstand_m"], m["ende_m"]) == ("4", 0, 0)
+    saal = Saalplan()
+    stuetze = bauen.lege_an(saal, Teil("stuetze", "S"), bauen.Stelle(None, (7.26, -2.04)), 0.1)
+    assert (stuetze.masse["abstand_m"], stuetze.masse["versatz_m"]) == (7.3, -2.0)
+    sitze = bauen.lege_an(saal, Teil("bodenfeld", "B"), bauen.Stelle(None, (19, 5)), 0.1).masse
+    assert (sitze["abstand_m"], sitze["versatz_m"]) == (10, 2)  # bleibt ganz im Saal
+
+
+@pytest.mark.parametrize("plan", [Saalplan(), ECKIG])
+@pytest.mark.parametrize("art", [*bauen.AN_WAND, *bauen.AM_BODEN])
+def test_ueberall_hingelegt_passt_es(plan, art):
+    teil = plan.neues_teil(art, "T")
+    stellen = [bauen.Stelle(None, (x, y)) for x in (1, 11) for y in (-5, 5)]
+    if art in bauen.AN_WAND:
+        stellen = [
+            bauen.Stelle(s, tuple(np.mean(plan.wand_m(s), axis=0)), z)
+            for s in bauen.waende_fuer(plan, art)
+            for z in (0.0, 5.9)
+        ]
+    for stelle in stellen:
+        neu = bauen.lege_an(plan, teil, stelle, 0.1)
+        voll = replace(plan, teile=(neu,))
+        assert bauen.baue(voll, {})[1] == [], stelle
+        assert np.isfinite(bauen.kanten_m(plan, neu)).all()
+
+
+def test_dreiecke_einer_wand():
+    raum, _ = bauen.baue(ECKIG, {})
+    netze = np.concatenate([f.ecken_m[dreiecke(f)] for f in raum.flaechen])
+    for seite in ECKIG.waende:
+        a, b, c = np.moveaxis(netze[bauen.auf_wand(ECKIG, seite, netze)], 1, 0)
+        flaeche = np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2
+        laenge = np.linalg.norm(np.subtract(*ECKIG.wand_m(seite)))
+        assert flaeche == pytest.approx(laenge * ECKIG.hoehe_m), seite

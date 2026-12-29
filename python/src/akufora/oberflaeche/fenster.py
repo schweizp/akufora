@@ -536,6 +536,7 @@ class Fenster(Baumodus, QMainWindow):
         self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
+        self.eigenschaften.wand_gewuenscht.connect(self._waehle_wand)
         self.eigenschaften.fehler.connect(self._lehne_ab)
         seite = Qt.DockWidgetArea.LeftDockWidgetArea
         self._eigenschaftendock = self._dock("Eigenschaften", self.eigenschaften, seite)
@@ -932,6 +933,7 @@ class Fenster(Baumodus, QMainWindow):
         return p.raum is None and not any(inhalt) and len(self.staende()) == 1
 
     def _zeige_projekt(self):
+        self._beende_wahl()
         if self.baut and self.projekt.saalplan is None:  # Rueckgaengig, andere Variante, Import
             self._wechsle("rechnen")
         self.saal.setText("Saa&l ändern" if self.projekt.saalplan else "Saa&l bauen")
@@ -1352,6 +1354,7 @@ class Fenster(Baumodus, QMainWindow):
                     ziel[name] = objekt
 
     def _waehle_im_baum(self):
+        self._beende_wahl()
         for eintrag in self.baum.selectedItems():
             art, name = eintrag.data(0, GRUPPE), eintrag.data(0, NAME)
             if art == "ergebnis":
@@ -1367,6 +1370,7 @@ class Fenster(Baumodus, QMainWindow):
 
     def waehle(self, art: str | None = None, name: str = ""):
         """Waehlt ein Objekt im Baum, im Bild und in den Eigenschaften; ohne Angabe keines."""
+        self._beende_wahl()
         self.auswahl = (art, name) if art else None
         self._fuelle_baum()
         self._zeige_auswahl()
@@ -1400,6 +1404,8 @@ class Fenster(Baumodus, QMainWindow):
 
     def _messe(self, an: bool):
         """Schaltet das Messen ein oder aus."""
+        if an:
+            self._beende_wahl()
         if an and self.flaechenwahl is not None:
             self.flaechenwahl.close()  # Klicks koennen nur eines bedeuten
         if self._ansicht is not None:

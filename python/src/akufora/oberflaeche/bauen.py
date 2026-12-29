@@ -33,6 +33,7 @@ ARTEN = {
     "wandfeld": ("Feld auf einer Wand", "Anderes Material: Vorhang, Fenster, Tür"),
     "bodenfeld": ("Feld auf dem Boden", "Anderes Material: Bestuhlung, Teppich"),
 }
+AN_WAND, AM_BODEN = ("rang", "wandfeld"), ("tribuene", "stuetze", "bodenfeld")
 KURZNAMEN = {"wandfeld": "Vorhang", "bodenfeld": "Bestuhlung"}
 DAECHER = {
     "": "Eben",
@@ -94,6 +95,154 @@ class Bauplatz:
     plan: Saalplan
     raster_m: float | None = None
     null_m: tuple[float, float] = (0.0, 0.0)  # Nullpunkt des Projekts im Plan
+
+
+@dataclass(frozen=True)
+class Stelle:
+    """Wohin ein Teil soll: seite nennt die Wand, None steht fuer den Boden.
+
+    ort_m: x und y im Plan, bei einer Wand auf ihr. hoehe_m: None, wenn das Bild keine zeigt.
+    """
+
+    seite: str | None
+    ort_m: tuple[float, float]
+    hoehe_m: float | None = None
+
+
+# Flaechen, auf die ein Teil kommt
+
+
+def waende_fuer(plan: Saalplan, art: str) -> tuple[str, ...]:
+    """Waende, an denen ein Teil dieser Art liegen kann."""
+    return {"wandfeld": plan.waende, "rang": plan.waende[1:]}.get(art, ())
+
+
+def stelle_im_grundriss(plan: Saalplan, art: str, ort_m, weite_m: float) -> Stelle | None:
+    """Naechste Wand, hoechstens weite_m entfernt, oder der Boden an diesem Ort."""
+    ort = np.asarray(ort_m, dtype=float)
+    if art in AM_BODEN:
+        return Stelle(None, _paar(ort)) if im_vieleck(plan.grundriss_m, ort) else None
+    nahe = []
+    for seite in waende_fuer(plan, art):
+        a, b = plan.wand_m(seite)
+        anteil = np.clip((ort - a) @ (b - a) / max((b - a) @ (b - a), 1e-9), 0, 1)
+        fuss = a + anteil * (b - a)
+        nahe.append((float(np.linalg.norm(ort - fuss)), seite, _paar(fuss)))
+    weite, seite, fuss = min(nahe, default=(np.inf, "", (0.0, 0.0)))
+    return Stelle(seite, fuss) if weite <= weite_m else None
+
+
+def stelle_im_schnitt(plan: Saalplan, art: str, x_m, z_m, weite_m: float) -> Stelle | None:
+    """Wie im Grundriss. Der Schnitt zeigt den Saal von der Mitte aus nach rechts gesehen.
+
+    Waende quer zum Bild sind darin nur Striche; sie gelten bis weite_m daneben.
+    """
+    if not (-weite_m <= x_m <= plan.tiefe_m + weite_m and -weite_m <= z_m <= plan.hoechste_m):
+        return None
+    if art in AM_BODEN:
+        return Stelle(None, (float(np.clip(x_m, 0, plan.tiefe_m)), plan.mitte_m))
+    quer, laengs = [], []
+    for seite in waende_fuer(plan, art):
+        a, b = plan.wand_m(seite)
+        if steht_quer(plan, seite):
+            if (weite := abs((a + b)[0] / 2 - x_m)) <= weite_m:
+                quer.append((float(weite), Stelle(seite, _paar((a + b) / 2), max(z_m, 0.0))))
+        elif plan.innen(seite)[1] < 0 and min(a[0], b[0]) <= x_m <= max(a[0], b[0]):
+            y = a[1] + (x_m - a[0]) / (b - a)[0] * (b - a)[1]
+            # Die erste Wand rechts der Mitte; liegt dort keine, die letzte links davon
+            weite = y - plan.mitte_m if y >= plan.mitte_m else 1e6 - y
+            laengs.append((float(weite), Stelle(seite, _paar((x_m, y)), max(z_m, 0.0))))
+    return min(quer or laengs, key=lambda s: s[0], default=(0.0, None))[1]
+
+
+def stelle_im_raum(plan: Saalplan, art: str, ort_m, normale) -> Stelle | None:
+    """Zu einem Punkt (3,) einer Raumflaeche, dessen Normale in den Saal zeigt."""
+    x, y, z = map(float, ort_m)
+    if art in AM_BODEN:
+        oben = normale[2] > 0.5 and im_vieleck(plan.grundriss_m, np.array([x, y]))
+        return Stelle(None, (x, y)) if oben else None
+    stelle = stelle_im_grundriss(plan, art, (x, y), 0.05)
+    if stelle and plan.innen(stelle.seite) @ normale[:2] > 0.9:
+        return replace(stelle, hoehe_m=z)
+    return None
+
+
+def wand_des_gewaehlten(plan: Saalplan, auswahl: tuple[str, str] | None) -> str | None:
+    """Wand, an der das gewaehlte Teil liegt; None, wenn es frei steht."""
+    teil = finde(plan, auswahl[1]) if auswahl and auswahl[0] == "teil" else None
+    seite = teil.masse.get("seite") if teil else None
+    return seite if seite in plan.waende else None
+
+
+def steht_quer(plan: Saalplan, seite: str) -> bool:
+    """Ob eine Wand im Laengsschnitt von der Kante zu sehen ist."""
+    return bool(abs(plan.innen(seite)[0]) > 0.95)
+
+
+def auf_wand(plan: Saalplan, seite: str, dreiecke_m: np.ndarray) -> np.ndarray:
+    """Welche der Dreiecke (D, 3, 3) des Raums auf einer Wand liegen."""
+    a, b = plan.wand_m(seite)
+    laenge = np.linalg.norm(b - a)
+    zu = dreiecke_m[..., :2] - a
+    laengs = zu @ (b - a) / laenge
+    quer = zu @ plan.innen(seite)
+    return ((abs(quer) < 1e-3) & (laengs > -1e-3) & (laengs < laenge + 1e-3)).all(axis=1)
+
+
+def lege_an(plan: Saalplan, teil: Teil, stelle: Stelle, raster_m: float | None) -> Teil:
+    """Teil mitten auf der Stelle, auf dem Raster und ganz auf der Wand oder im Saal.
+
+    Ein Rang reicht danach ueber die ganze Wand. Ist die Wand kuerzer als ein Feld, wird es kuerzer.
+    """
+    schritt, m = raster_m or OHNE_RASTER_M, dict(teil.masse)
+
+    def raste(wert, von, bis):
+        return round(float(np.clip(round(wert / schritt) * schritt, von, max(von, bis))), 4)
+
+    if stelle.seite is None:
+        x, versatz = stelle.ort_m[0], stelle.ort_m[1] - plan.mitte_m
+        links, rechts = plan.kasten_m[:, 1] - plan.mitte_m
+        lang, halb = m.get("laenge_m", 0.0), m.get("breite_m", 0.0) / 2
+        m["abstand_m"] = raste(x - lang / 2, 0, plan.tiefe_m - lang)
+        m["versatz_m"] = raste(versatz, links + halb, rechts - halb)
+        neu = replace(teil, masse=m)
+        return plan.in_den_saal(neu) if plan.ecken_m else neu
+    m |= {"seite": stelle.seite, "abstand_m": 0.0}
+    if teil.art == "rang":
+        return replace(teil, masse={**m, "ende_m": 0.0})
+    m = plan.passe_an_wand(replace(teil, masse=m)).masse
+    a, b = plan.wand_m(stelle.seite)
+    weite = float(np.linalg.norm(b - a))
+    laengs = float((np.asarray(stelle.ort_m) - a) @ (b - a)) / weite
+    m = {**m, "abstand_m": raste(laengs - m["laenge_m"] / 2, 0, weite - m["laenge_m"])}
+    if stelle.hoehe_m is not None:
+        hoch = m["hoehe_m"]
+        m["unten_m"] = raste(stelle.hoehe_m - hoch / 2, 0, plan.hoehe_m - hoch)
+    return replace(teil, masse=m)
+
+
+def kanten_m(plan: Saalplan, teil: Teil) -> np.ndarray:
+    """Strecken (N, 2, 3) um ein Teil aus `AN_WAND` oder `AM_BODEN`."""
+    m, u = teil.masse, plan.umriss_m(teil)
+    if teil.art == "wandfeld":
+        z0, z1 = m["unten_m"], m["unten_m"] + m["hoehe_m"]
+        ring = np.array([_raum(u[0], z0), _raum(u[1], z0), _raum(u[1], z1), _raum(u[0], z1)])
+        return np.stack([ring, np.roll(ring, -1, axis=0)], axis=1)
+    unten, oben = np.zeros(len(u)), np.zeros(len(u))
+    if teil.art == "rang":  # die ersten beiden Ecken liegen an der Wand
+        oben = np.array([m["hinten_m"], m["hinten_m"], m["vorn_m"], m["vorn_m"]])
+        unten = oben - m["dicke_m"]
+    elif teil.art == "tribuene":
+        oben = np.where(u[:, 0] > u[:, 0].mean(), m["hinten_m"], m["vorn_m"])
+    elif teil.art == "stuetze":
+        oben = oben + plan.hoehe_m
+    unten, oben = np.column_stack([u, unten]), np.column_stack([u, oben])
+    ringe = [np.stack([r, np.roll(r, -1, axis=0)], axis=1) for r in (unten, oben)]
+    return np.concatenate([*ringe, np.stack([unten, oben], axis=1)])
+
+
+def _paar(ort) -> tuple[float, float]:
+    return float(ort[0]), float(ort[1])
 
 
 # Griffe

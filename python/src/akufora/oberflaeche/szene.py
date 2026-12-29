@@ -28,6 +28,7 @@ from akufora.oberflaeche import bauen
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG, NULLPUNKT
 from akufora.projekt import Projekt
+from akufora.saalplan import Teil
 from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
 
@@ -35,6 +36,7 @@ RASTER = "#8f9aa7"
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
 GEWAEHLT = "#d1395a"
 GEWAEHLTE_WAND = "#f3b6c3"
+BAUWAND = "#e58ba0"  # die ganze Wand, an der das gewaehlte Teil liegt
 NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
@@ -83,6 +85,15 @@ def _koerper(netz, farbe: str, linie: float | None = None) -> vtkActor:
     return koerper
 
 
+def _nach_vorn(koerper: vtkActor, versatz: float) -> vtkActor:
+    """Zeichnet Flaechen und Linien vor dem, was am selben Ort liegt."""
+    abbildung = koerper.GetMapper()
+    abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+    abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(versatz, versatz)
+    abbildung.SetRelativeCoincidentTopologyLineOffsetParameters(versatz, versatz)
+    return koerper
+
+
 class Szene:
     """Raum, Lautsprecher, Plaetze und eine Karte im vtkRenderer `bild`.
 
@@ -93,7 +104,13 @@ class Szene:
         self.bild = vtkRenderer()
         self.bild.SetBackground(*_rgb(HINTERGRUND))
         self._raum: Raum | None = None
-        self._teile: dict[str, list] = {"raum": [], "projekt": [], "karte": [], "messung": []}
+        self._teile: dict[str, list] = {
+            "raum": [],
+            "projekt": [],
+            "karte": [],
+            "messung": [],
+            "wahl": [],
+        }
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
@@ -117,6 +134,8 @@ class Szene:
         self._nur_drehen = False  # er laesst sich nicht neigen
         #: Im Baumodus: Dann sind die Teile des Saals waehlbar statt der Objekte darin
         self.bau: bauen.Bauplatz | None = None
+        #: Wand und Teil, die beim Waehlen einer Flaeche unter der Maus liegen
+        self.vorschau: tuple[str | None, Teil] | None = None
         self.griffe: dict[str, bauen.Griff] = {}  # des Gewaehlten im Baumodus, Orte im Projekt
         self.nullzug_m = np.zeros(2)  # wohin der Nullpunkt gerade gezogen wird, sonst 0
 
@@ -308,6 +327,20 @@ class Szene:
         """Nummer der Raumflaeche an einem Bildpunkt, durchsichtige Schichten zaehlen nicht."""
         nr, _ = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
         return None if nr is None else int(self._flaeche[nr])
+
+    def stelle(self, x: float, y: float, seitenverhaeltnis: float, art: str):
+        """Im Baumodus: `bauen.Stelle` an einem Bildpunkt fuer ein Teil dieser Art oder None."""
+        nr, ort = self._wand(x, y, seitenverhaeltnis)
+        if nr is None:
+            return None
+        plan, (a, b, c) = self.bau.plan, self._dreiecke[nr]
+        gewaehlt = bauen.auswahl_an(plan, self._schicht[nr])
+        if art in bauen.AM_BODEN and gewaehlt != bauen.SAAL:
+            if bauen.finde(plan, gewaehlt[1]).art == "rang":  # darunter liegt anderer Boden
+                return None
+        normale = np.cross(b - a, c - a)
+        ort = ort + [*self.bau.null_m, 0.0]
+        return bauen.stelle_im_raum(plan, art, ort, normale / np.linalg.norm(normale))
 
     def _publikum_an(self, x, y, seitenverhaeltnis: float, wand) -> str | None:
         """Vorderste Publikumsflaeche an einem Bildpunkt; wand: Ort davor oder dahinter."""
@@ -735,6 +768,7 @@ class Szene:
     def _zeichne_bauplatz(self):
         """Raster auf dem Boden und Griffe am Gewaehlten."""
         self.griffe = {}
+        self.zeichne_wahl()
         if self.bau is None:
             return
         null = np.array([*self.bau.null_m, 0.0])
@@ -750,6 +784,31 @@ class Szene:
         for name, griff in self.griffe.items():
             if name not in ("lage", "nullpunkt"):  # den zeichnet `_zeichne_nullpunkt`
                 self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
+
+    def zeichne_wahl(self):
+        """Wand, an der das Gewaehlte liegt, und die `vorschau` beim Waehlen einer Flaeche."""
+        self._ersetze("wahl", [])
+        if self.bau is None:
+            return
+        plan, null = self.bau.plan, np.array([*self.bau.null_m, 0.0])
+        seite, teil = self.vorschau or (bauen.wand_des_gewaehlten(plan, self.auswahl), None)
+        if seite and len(self._dreiecke):
+            wand = self._dreiecke[bauen.auf_wand(plan, seite, self._dreiecke + null)]
+            if len(wand):  # von beiden Seiten zu sehen, auch wenn der Blick durch sie hindurchgeht
+                netz = _netz(wand, 3)
+                flaeche = _koerper(netz, BAUWAND)
+                flaeche.GetProperty().LightingOff()
+                flaeche.GetProperty().SetOpacity(0.35)
+                self._lege("wahl", _nach_vorn(flaeche, -1))
+                verbunden, rand = vtkCleanPolyData(), vtkFeatureEdges()
+                verbunden.SetInputData(netz)
+                rand.SetInputConnection(verbunden.GetOutputPort())
+                rand.FeatureEdgesOff()
+                rand.ColoringOff()
+                self._lege("wahl", _nach_vorn(_koerper(rand, GEWAEHLT, 2), -1))
+        if teil is not None:
+            kanten = bauen.kanten_m(plan, teil) - null
+            self._lege("wahl", _nach_vorn(_koerper(_netz(kanten, 2), GEWAEHLT, 3), -66_000))
 
     def _lege_vorn(self, ort_m, kante_m: float, farbe: str):
         """Wuerfel vor allem anderen, auch hinter einer Wand."""

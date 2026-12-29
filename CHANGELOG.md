@@ -23,6 +23,9 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - **Baumodus im Hauptfenster:** Gebaut wird mit der Maus im 3D-Bild, im Grundriss und im Längsschnitt oder mit Zahlen unter
   *Eigenschaften*. Ein Raster mit einstellbarer Weite (0,10 m) lässt die Maße einrasten. Die Teile stehen im Projektbaum, mit
   Rechtsklick zum Kopieren, Verdoppeln, Umbenennen und Löschen.
+- **Fläche für ein Teil anklicken:** Wandfelder, Ränge, Bodenfelder, Tribünen und Stützen kommen dorthin, wo man klickt, im
+  Grundriss, im Längsschnitt oder im 3D-Bild. Schon vorher zeigt Akufora, welche Wand es ist und wo das Teil liegen wird. Die
+  Wand des gewählten Teils ist in allen drei Bildern hervorgehoben, auch wenn sie aus der Liste kommt.
 - **Werkzeugleiste** mit den häufigsten Befehlen und dem Wechsel zwischen *Saal bauen* und *Akustik rechnen*.
 - **Eigene Symbole** in Werkzeugleiste, Menüs und Projektbaum, passend zum hellen und dunklen Farbschema. Was fehlt, außerhalb
   des Raums liegt oder veraltet ist, erkennt man im Projektbaum jetzt auch am Symbol.

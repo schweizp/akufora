@@ -38,6 +38,7 @@ class Ansicht(QWidget):
     gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
     gerichtet, gemessen = Signal(str, str, object), Signal(bool)
     gebaut = Signal(str, object)
+    stelle_gezeigt, stelle_gewaehlt = Signal(object), Signal(object)
 
     def __init__(self):
         super().__init__()

@@ -5,6 +5,7 @@ Als Teil von `Fenster`, damit dessen Datei nicht weiter waechst. Ein weiterer Mo
 Eintrag in `MODI` und in `BEREICHE` und, was in ihm anders ist als beim Rechnen.
 """
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -12,9 +13,11 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QPalette
 from PySide6.QtWidgets import (
     QFileDialog,
+    QHBoxLayout,
     QLabel,
     QMenu,
     QMessageBox,
+    QPushButton,
     QToolBar,
     QToolButton,
     QTreeWidgetItem,
@@ -62,6 +65,7 @@ class Baumodus:
         self._stoffe: dict[str, Material] = {}  # Materialien der Schichten, auch verdeckter
         self._gebaut: tuple[Saalplan | None, list[str]] = (None, [])  # Plan und Hinweise dazu
         self._zugplan: Saalplan | None = None  # Plan zu Beginn des Ziehens
+        self._zu_legen: tuple[Teil, bool] | None = None  # sucht eine Flaeche; ob es neu ist
         self._bereich_offen: dict[str, bool] = {}
         self._bereich_gross = {"Grundriss": (440, 700)}  # Breite und Hoehe
         self.leiste = QToolBar("Werkzeugleiste", self)
@@ -90,7 +94,7 @@ class Baumodus:
         self.teilaktionen = []
         for art, (text, erklaerung) in bauen.ARTEN.items():
             aktion = QAction(text, self, toolTip=erklaerung)
-            aktion.triggered.connect(lambda _=False, a=art: self._neues_teil(a))
+            aktion.triggered.connect(lambda _=False, a=art: self._fuege_teil_hinzu(a))
             self.teilaktionen.append(aktion)
         self.teilmenue.addActions(self.teilaktionen)
         self.teilmenue.setToolTipsVisible(True)
@@ -165,6 +169,25 @@ class Baumodus:
         spalte.addWidget(self.saalstand)
         self.bauhinweis = QLabel(wordWrap=True)
         spalte.addWidget(self.bauhinweis)
+        self.wahlknoepfe = QWidget(visible=False)
+        zeile = QHBoxLayout(self.wahlknoepfe)
+        zeile.setContentsMargins(0, 0, 0, 0)
+        self.ohne_wahl = QPushButton("Ohne Anklicken einfügen")
+        self.ohne_wahl.setToolTip("An einen üblichen Ort, danach verschiebbar")
+        self.ohne_wahl.clicked.connect(lambda: self._nimm_stelle(None, vorgabe=True))
+        self.wahl_abbrechen = QPushButton("Abbrechen", toolTip="Taste Esc")
+        self.wahl_abbrechen.clicked.connect(lambda: self._beende_wahl())
+        zeile.addWidget(self.ohne_wahl)
+        zeile.addWidget(self.wahl_abbrechen)
+        zeile.addStretch()
+        spalte.addWidget(self.wahlknoepfe)
+        self._esc = QAction(self, shortcut="Esc", enabled=False)
+        self._esc.triggered.connect(lambda _=False: self._beende_wahl())
+        self.addAction(self._esc)
+        for bild in (self.saalbild, self._ansicht):
+            if bild is not None:
+                bild.stelle_gezeigt.connect(self._zeige_stelle)
+                bild.stelle_gewaehlt.connect(self._nimm_stelle)
         self._dock("Grundriss", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
 
     @property
@@ -200,6 +223,7 @@ class Baumodus:
 
     def _wechsle(self, modus: str):
         """Nur der Zustand des Fensters; danach gehoert `_zeige_projekt` aufgerufen."""
+        self._beende_wahl()
         self._zeige_bereiche(modus)
         self.modus, self._stoffe, self._zugplan = modus, {}, None
         self.modi[modus].setChecked(True)
@@ -315,6 +339,7 @@ class Baumodus:
 
         auswahl: was danach gewaehlt ist. umbenannt: alter und neuer Name eines Teils.
         """
+        self._beende_wahl()
         with self._aenderung(schluessel):
             alt = self.projekt.saalplan
             if alt.ecken_m and not plan.ecken_m:  # um die Mittellinie, damit der Saal bleibt
@@ -357,6 +382,103 @@ class Baumodus:
             self._melde(str(fehler))
             return
         self._setze_plan(plan, auswahl=bauen.SAAL)
+
+    # Flaeche fuer ein Teil waehlen
+
+    def _fuege_teil_hinzu(self, art: str):
+        """Fragt nach der Flaeche, wo es mehrere Orte gibt; Buehnen haben ihren festen Platz."""
+        if art not in (*bauen.AN_WAND, *bauen.AM_BODEN):
+            self._neues_teil(art)
+            return
+        self.eigenschaften.uebernimm_eingabe()
+        plan, name = bauen.fuege_ein(self.projekt.saalplan, art)
+        self._beginne_wahl(bauen.finde(plan, name), neu=True)
+
+    def _waehle_wand(self, name: str):
+        self._beginne_wahl(bauen.finde(self.projekt.saalplan, name), neu=False)
+
+    def _beginne_wahl(self, teil: Teil, neu: bool):
+        self.messen.setChecked(False)  # Klicks koennen nur eines bedeuten
+        self._zu_legen = teil, neu
+        self.ohne_wahl.setVisible(neu)
+        self._schalte_wahl(teil.art)
+        self.statusBar().showMessage(f"{self._wahltext()} Esc bricht ab.")
+        self._zeige_stelle(None)
+
+    def _beende_wahl(self):
+        if self._zu_legen is None:
+            return
+        self._zu_legen = None
+        self._schalte_wahl(None)
+        self.statusBar().clearMessage()
+        self._zeige_vorschau(None)
+
+    def _schalte_wahl(self, art: str | None):
+        self._esc.setEnabled(art is not None)
+        self.wahlknoepfe.setVisible(art is not None)
+        for bild in (self.saalbild, self._ansicht):
+            if bild is not None:
+                bild.platziert = art
+                if art:
+                    bild.setCursor(Qt.CursorShape.CrossCursor)
+                else:
+                    bild.unsetCursor()
+        self._zeige_bauhinweis()
+
+    def _wahltext(self) -> str:
+        teil, neu = self._zu_legen
+        ziel = "die Wand" if teil.art in bauen.AN_WAND else "die Stelle auf dem Boden"
+        return f"{bauen.ARTEN[teil.art][0] if neu else f'„{teil.name}“'}: {ziel} anklicken."
+
+    def _zeige_bauhinweis(self):
+        schrift = self.bauhinweis.font()
+        schrift.setBold(self._zu_legen is not None)
+        self.bauhinweis.setFont(schrift)
+        if self._zu_legen:
+            text = f"{self._wahltext()} Das geht im Grundriss, im Längsschnitt und im 3D-Bild."
+        else:
+            text = ECKENHINWEIS if self.projekt.saalplan.ecken_m else BAUHINWEIS
+        self.bauhinweis.setText(text)
+
+    def _zeige_stelle(self, stelle: bauen.Stelle | None):
+        """Hebt hervor, wohin das Teil bei einem Klick kaeme."""
+        if self._zu_legen is None:
+            return
+        if stelle is None:
+            self._zeige_vorschau(None)
+            return
+        plan = self.projekt.saalplan
+        teil = bauen.lege_an(plan, self._zu_legen[0], stelle, self.raster_m)
+        self._zeige_vorschau((stelle.seite, teil))
+
+    def _zeige_vorschau(self, vorschau: tuple[str | None, Teil] | None):
+        if vorschau == self.saalbild.vorschau:
+            return
+        self.saalbild.vorschau = vorschau
+        self.saalbild.update()
+        if self._ansicht is not None:
+            self._ansicht.szene.vorschau = vorschau
+            self._ansicht.szene.zeichne_wahl()
+            self._ansicht.aktualisiere()
+
+    def _nimm_stelle(self, stelle: bauen.Stelle | None, vorgabe: bool = False):
+        """Legt das Teil an die angeklickte Stelle, mit vorgabe an den Ort aus dem Plan."""
+        if self._zu_legen is None:
+            return
+        teil, neu = self._zu_legen
+        if stelle is None and not vorgabe:
+            was = "keine passende Wand" if teil.art in bauen.AN_WAND else "kein Boden"
+            self.statusBar().showMessage(f"Dort ist {was}. {self._wahltext()} Esc bricht ab.")
+            return
+        plan = self.projekt.saalplan
+        if stelle is not None:
+            teil = bauen.lege_an(plan, teil, stelle, self.raster_m)
+        if neu:
+            self._vergiss_stoffe(teil.name)
+            plan = replace(plan, teile=(*plan.teile, teil))
+        else:
+            plan = bauen.setze_teil(plan, teil.name, masse=teil.masse)
+        self._setze_plan(plan, auswahl=("teil", teil.name))
 
     def _neues_teil(self, art: str):
         plan, name = bauen.fuege_ein(self.projekt.saalplan, art)
@@ -434,7 +556,7 @@ class Baumodus:
             self._ansicht.aktualisiere()
         null = np.add(self.projekt.nullpunkt_m, self._nullzug_m)
         self.saalbild.zeige(plan, self.auswahl, self.raster_m, null)
-        self.bauhinweis.setText(ECKENHINWEIS if plan.ecken_m else BAUHINWEIS)
+        self._zeige_bauhinweis()
         hinweise = self._hinweise()
         palette = self.palette()
         if hinweise:
