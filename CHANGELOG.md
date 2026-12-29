@@ -29,6 +29,8 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - **Publikumsflächen als Rechteck zeichnen:** *Einfügen → Publikumsfläche als Rechteck*, zwei Ecken auf dem Boden anklicken,
   fertig. So lassen sich auch in verwinkelten Sälen einzelne Bereiche rechnen. Jede Publikumsfläche lässt sich danach im
   3D-Bild an Würfeln verschieben und in der Größe ändern, Rechtecke auch über Länge, Breite und Drehung.
+- **Einstellungen** an einem Ort: *Datei → Einstellungen* mit Sprache für Report und Tabellen (Deutsch oder Englisch), hellem oder
+  dunklem Farbschema und der Grafikkarte, samt Knopf zum Prüfen der Karte. Die Oberfläche selbst bleibt vorerst deutsch.
 - **Werkzeugleiste** mit den häufigsten Befehlen und dem Wechsel zwischen *Saal bauen* und *Akustik rechnen*.
 - **Eigene Symbole** in Werkzeugleiste, Menüs und Projektbaum, passend zum hellen und dunklen Farbschema. Was fehlt, außerhalb
   des Raums liegt oder veraltet ist, erkennt man im Projektbaum jetzt auch am Symbol.
@@ -48,7 +50,7 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
   über eine Stunde. Dazu braucht sie deutlich weniger Arbeitsspeicher.
 - **Rechnen auf der Grafikkarte:** Den Nachhall (Ray Tracing) rechnet ab 300 Plätzen die Grafikkarte, wenn der Rechner eine
   eigene hat. Der Saal mit 2.576 Plätzen von oben braucht damit gut 2 statt 5 Minuten. Vorher prüft Akufora die Karte kurz;
-  passt etwas nicht, rechnet wie bisher der Prozessor. Getestet ist bisher nur eine Karte von NVIDIA, Rückmeldungen zu AMD
+  passt etwas nicht, rechnet wie bisher der Prozessor. Abschalten geht unter *Einstellungen*. Getestet ist bisher nur eine Karte von NVIDIA, Rückmeldungen zu AMD
   und Apple sind willkommen.
 - **Speichern zeigt, dass es läuft:** Dauert es länger, erscheint ein Fenster mit der verstrichenen Zeit. Große Projekte
   speichern außerdem deutlich schneller.

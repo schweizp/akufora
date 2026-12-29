@@ -556,6 +556,20 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswege, Ankunftszeit und Abstrahlung brauchen keines.
 
+## Einstellungen
+
+*Datei → Einstellungen* (Strg+Komma, auf dem Mac im Programmmenü). Was dort steht, gilt für alle Projekte und bleibt bis zum
+nächsten Start:
+
+- **Sprache:** Deutsch oder Englisch für Report und Tabellen (CSV). Im Reportdialog lässt sie sich noch einmal ändern. Die
+  Oberfläche selbst gibt es bisher nur auf Deutsch.
+- **Farbschema:** hell, dunkel oder wie das Betriebssystem.
+- **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
+  *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
+  ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.
+
+Einstellungen, die zu einer Ansicht gehören, bleiben dort, etwa das Bearbeitungsraster unter *Saal bauen*.
+
 ## Hilfe
 
 **Was bedeutet der Wert?** Unter *Verfahren* steht, was das Ergebnis aussagt, unter *Größe*, was die Kenngröße bedeutet und
@@ -610,6 +624,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
 | `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
+| `einstellungen.py`, `merkliste.py` | Dialog Einstellungen und was sich das Programm merkt |
 | `publikumsbau.py`, `publikumsmodus.py` | Publikumsflächen als Rechteck zeichnen und an Griffen ziehen, ohne und mit Fenster |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |

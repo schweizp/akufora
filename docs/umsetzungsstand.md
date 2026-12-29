@@ -84,7 +84,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 
 | Vorgabe | Priorität | 0.1.0 | 0.1.1 | Hinweis |
 | --- | --- | --- | --- | --- |
-| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Oberfläche nur deutsch, Report auch englisch |
+| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 Sprache für Report und Tabellen, Farbschema und Grafikkarte unter *Datei → Einstellungen* |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
 | Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
@@ -105,6 +105,6 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Karte folgt beim Ziehen | unter 1 s | fertig | fertig | 17 ms im Beispielsaal, rund 0,1 s als Vorschau bei zwei großen Arrays |
 | Ganzer Saal mit 2.000 Flächen | unter 10 min | fertig | fertig | rund 37 s mit einem Lautsprecher und 100 Hörplätzen |
 | Windows, macOS, Linux | alle drei | fertig | fertig | Pakete für alle drei, noch nicht signiert: Beim ersten Start erscheint eine Warnung |
-| Grafikkarte zum Rechnen | optional | offen | offen | Ab 0.1.2 teilweise: Nachhall (Ray Tracing) ab 300 Plätzen, geprüft auf einer NVIDIA-Karte unter Windows. Karten von AMD und Apple sind noch zu testen, der Bassbereich rechnet auf dem Prozessor |
+| Grafikkarte zum Rechnen | optional | offen | offen | Ab 0.1.2 teilweise: Nachhall (Ray Tracing) ab 300 Plätzen, geprüft auf einer NVIDIA-Karte unter Windows. Karten von AMD und Apple sind noch zu testen (*Datei → Einstellungen → Grafikkarte prüfen*), der Bassbereich rechnet auf dem Prozessor |
 
 Einzelheiten zur Genauigkeit stehen unter [Validierung](validierung.md).

@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Dialog Einstellungen: merken, anwenden und wo die Werte wirken."""
+
+import os
+
+import pytest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
+    pytest.importorskip(paket, exc_type=ImportError)
+
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog  # noqa: E402
+
+from akufora import gpu  # noqa: E402
+from akufora.oberflaeche import einstellungen, fenster, merkliste  # noqa: E402
+from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setattr(einstellungen, "_VON_AUSSEN", False)
+    monkeypatch.setenv(einstellungen.UMGEBUNG, "auto")  # stellt den alten Wert wieder her
+    app = QApplication.instance() or QApplication([])
+    yield app
+    merkliste.merke_einstellungen({"farbschema": "system"})
+    einstellungen.wende_an()
+
+
+def waehle(dialog, **werte):
+    for name, wert in werte.items():
+        feld = dialog.felder[name]
+        feld.setCurrentIndex(feld.findData(wert))
+
+
+def test_merkt_und_wendet_an(app):
+    assert [einstellungen.lies(n) for n in einstellungen.MOEGLICH] == ["de", "system", "auto"]
+    dialog = einstellungen.Einstellungen()
+    waehle(dialog, ausgabesprache="en", grafikkarte="aus", farbschema="dunkel")
+    dialog.reject()
+    assert einstellungen.lies("ausgabesprache") == "de" and gpu.wahl() == "auto"
+    dialog.accept()
+    assert gpu.wahl() == "aus" and not gpu.lohnt_sich(10_000, 1_000_000)
+    dialog = einstellungen.Einstellungen()
+    assert [f.currentData() for f in dialog.felder.values()] == ["en", "dunkel", "aus"]
+    merkliste.merke("projekt.akufora")  # anderes in derselben Datei laesst sie stehen
+    assert einstellungen.lies("grafikkarte") == "aus"
+
+
+def test_unbekannte_werte_in_der_datei(app):
+    merkliste.merke_einstellungen({"grafikkarte": "turbo", "farbschema": 3})
+    assert (
+        einstellungen.lies("grafikkarte") == "auto" and einstellungen.lies("farbschema") == "system"
+    )
+    merkliste._schreibe(einstellungen=[1])
+    assert einstellungen.lies("ausgabesprache") == "de"
+
+
+def test_variable_von_aussen_geht_vor(app, monkeypatch):
+    monkeypatch.setattr(einstellungen, "_VON_AUSSEN", True)
+    monkeypatch.setenv(einstellungen.UMGEBUNG, "aus")
+    dialog = einstellungen.Einstellungen()
+    feld = dialog.felder["grafikkarte"]
+    assert not feld.isEnabled() and feld.currentData() == "aus"
+    dialog.accept()
+    assert gpu.wahl() == "aus" and "grafikkarte" not in merkliste.einstellungen()
+
+
+def test_grafikkarte_pruefen(app, monkeypatch):
+    dialog = einstellungen.Einstellungen()
+    monkeypatch.setattr(gpu, "pruefe", lambda alle: f"Karte {alle}")
+    dialog._pruefe()
+    assert "„Karte False“ rechnet richtig" in dialog.befund.text()
+
+    def ohne(alle):
+        raise gpu.Fehlt("Keine passende Grafikkarte gefunden")
+
+    monkeypatch.setattr(gpu, "pruefe", ohne)
+    dialog._pruefe()
+    assert "Prozessor. Keine passende" in dialog.befund.text()
+
+
+def test_sprache_gilt_fuer_tabellen_und_report(app, monkeypatch, tmp_path):
+    projekt = beispielprojekt()
+    projekt.berechne("D", "direktschall")
+    f = fenster.Fenster(projekt)
+    merkliste.merke_einstellungen({"ausgabesprache": "en"})
+    pfad = tmp_path / "tabelle.csv"
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *a: (a[3][0], True))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a: (str(pfad), a[-1]))
+    f._exportiere_csv()
+    kopf = pfad.read_text(encoding="utf-8-sig").splitlines()[0]
+    assert "Position" in kopf and "Platz" not in kopf
+    gezeigt = []
+    monkeypatch.setattr(
+        fenster.Reportangaben, "exec", lambda self: gezeigt.append(self.sprache.currentData())
+    )
+    f._erstelle_report()
+    assert gezeigt == ["en"]
+    f.geaendert = False
+    f.close()

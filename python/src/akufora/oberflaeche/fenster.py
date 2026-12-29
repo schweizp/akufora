@@ -73,6 +73,7 @@ from akufora.oberflaeche import (
     ausrichtung,
     bauen,
     bearbeiten,
+    einstellungen,
     erklaerungen,
     hilfe,
     merkliste,
@@ -336,9 +337,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             ("&Grundriss aus DXF-Plan …", None, self._waehle_plan),
             ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
             None,
+            ("Eins&tellungen …", "Ctrl+,", self._stelle_ein),
+            None,
             ("B&eenden", taste.Quit, self.close),
         )
-        *_, modell, self.saal, self.grundriss_dxf, anlage, _ = rest
+        *_, modell, self.saal, self.grundriss_dxf, anlage, einstellen, _ = rest
+        einstellen.setMenuRole(QAction.MenuRole.PreferencesRole)  # auf dem Mac im Programmmenue
         aktionen = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
@@ -1585,7 +1589,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             )
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
-                self._schreibe(pfad, staende[0].exportiere_vergleich, name, staende[1:], pfad)
+                sprache = einstellungen.lies("ausgabesprache")
+                self._schreibe(
+                    pfad, staende[0].exportiere_vergleich, name, staende[1:], pfad, sprache
+                )
 
     # Bearbeiten
 
@@ -2606,13 +2613,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if self.bilder is not None and self.bilder.isVisible():
             self.bilder.zeige_projekt(self.projekt, staende=self.staende())
 
+    def _stelle_ein(self):
+        einstellungen.Einstellungen(self).exec()
+
     def _erstelle_report(self):
         if self.rechnung is not None:
             self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
             return
         p = self.projekt
         titel = p.name if p is self.grund else f"{self.grund.name}, {p.name}"
-        dialog = Reportangaben(titel, {n: p.ist_aktuell(n) for n in p.ergebnisse}, self)
+        aktuell = {n: p.ist_aktuell(n) for n in p.ergebnisse}
+        dialog = Reportangaben(titel, aktuell, self, einstellungen.lies("ausgabesprache"))
         if not dialog.exec():
             return
         pfad = self._frage_ziel("Report speichern", f"{titel} - Report", ".pdf", "PDF (*.pdf)")
@@ -2635,7 +2646,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             pfad = self._frage_ziel(
                 "Tabelle speichern", f"{name} - {art}", ".csv", "Tabelle für Excel (*.csv)"
             )
-            self._schreibe(pfad, self.projekt.exportiere_csv, name, pfad, art)
+            sprache = einstellungen.lies("ausgabesprache")
+            self._schreibe(pfad, self.projekt.exportiere_csv, name, pfad, art, sprache=sprache)
 
     def _exportiere_wav(self):
         name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
@@ -2649,7 +2661,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             frage = f"Diesen Ordner gibt es schon, gleichnamige Dateien darin ersetzen?\n{ordner}"
             if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
                 return
-        self._schreibe(ordner, self.projekt.exportiere_wav, name, ordner)
+        sprache = einstellungen.lies("ausgabesprache")
+        self._schreibe(ordner, self.projekt.exportiere_wav, name, ordner, sprache=sprache)
 
     def _exportiere_sofa(self):
         name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
@@ -3214,6 +3227,7 @@ def fuehre_aus(argumente: list[str]) -> int:
     app = Programm(argumente)
     app.setApplicationName(PROGRAMM)
     uebersetze_qt(app)
+    einstellungen.wende_an()
     sys.excepthook = _melde_fehler
     if (symbol := Path(getattr(sys, "_MEIPASS", "")) / "akufora.ico").is_file():
         app.setWindowIcon(QIcon(str(symbol)))

@@ -137,6 +137,7 @@ Kopieren, ausfüllen und an die Person schicken, von der ihr das Paket habt. Lü
 Name, Datum:
 Betriebssystem und Version:
 Prozessor, Grafikkarte:
+Grafikkarte prüfen meldet (ab 0.1.2, Datei -> Einstellungen):
 Paket (Dateiname):
 
 INSTALLATION UND BEISPIELSAAL

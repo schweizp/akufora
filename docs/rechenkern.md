@@ -57,6 +57,7 @@ gehört zu den Extras `gpu`, `desktop` und `dev`. Spiegelquellen, Beugung und FD
 - **Von selbst** rechnet die Karte ab 300 Plätzen und 10 Mio. Paaren aus Platz und Strahl. Bei weniger Plätzen
   lohnt es sich kaum. Eingebaute Grafik nutzt Akufora dabei nicht, außer bei Apple.
 - `AKUFORA_GPU=aus` schaltet die Karte ab, `AKUFORA_GPU=an` nutzt sie auch für kleine Rechnungen und eingebaute Grafik.
+  Im Fenster steht dasselbe unter *Datei → Einstellungen*, dort lässt sich die Karte auch prüfen.
 - **Probe:** Vor jeder Rechnung verfolgen Karte und C++-Kern dieselben Strahlen in einem kleinen Quader. Weichen sie um
   mehr als 1 % ab, fehlt eine Karte oder scheitert sie unterwegs, übernimmt der Prozessor. Ohne gebauten Kern entfällt
   die Probe.

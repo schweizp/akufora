@@ -360,7 +360,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
 | Reproduzierbarkeit | Gleicher Seed und gleiche Eingabe liefern gleiche Ergebnisse; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
-| Bedienung | Deutsch und Englisch; Einheiten metrisch; Vorgaben siehe Bedienung und Zugänglichkeit |
+| Bedienung | Deutsch und Englisch; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
 | Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, regelmäßige Backups der Projektdateien und Datenbank |
 

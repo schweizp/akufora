@@ -52,8 +52,8 @@ def lohnt_sich(plaetze: int, strahlen: int) -> bool:
     return plaetze >= MINDESTENS_PLAETZE and plaetze * strahlen >= MINDESTENS_AUFWAND
 
 
-@lru_cache(maxsize=1)
-def _adapter():
+@lru_cache
+def _adapter(auch_eingebaute: bool):
     try:
         import wgpu
     except ImportError as fehler:
@@ -62,8 +62,11 @@ def _adapter():
             for a in wgpu.gpu.enumerate_adapters_sync()]  # fmt: skip
     alle = [eintrag for eintrag in alle if eintrag[1] in ("Vulkan", "Metal")]
     eigene = [a for a, weg, art in alle if art == "DiscreteGPU" or weg == "Metal"]
-    if wahl() == "an":
-        eigene += [a for a, _, art in alle if art == "IntegratedGPU"]
+    eingebaut = [a for a, _, art in alle if art == "IntegratedGPU"]
+    if auch_eingebaute:
+        eigene += eingebaut
+    elif eingebaut and not eigene:
+        raise Fehlt("Es gibt nur eingebaute Grafik")
     if not eigene:
         raise Fehlt("Keine passende Grafikkarte gefunden")
     return eigene[0]
@@ -72,11 +75,27 @@ def _adapter():
 def karte() -> str:
     """Name der Grafikkarte, mit der gerechnet wuerde; `Fehlt` mit dem Grund, wenn keine da ist."""
     try:
-        return _adapter().info["device"]
+        return _adapter(wahl() == "an").info["device"]
     except Fehlt:
         raise
     except Exception as fehler:  # Treiber koennen auf jede Art scheitern
         raise Fehlt(str(fehler)) from fehler
+
+
+def pruefe(auch_eingebaute: bool = False) -> str:
+    """Name der Grafikkarte, nachdem sie wie vor jeder Rechnung geprueft ist; sonst `Fehlt`."""
+    from akufora import kern
+
+    try:
+        adapter = _adapter(auch_eingebaute)
+        if not kern.modul:
+            raise Fehlt("Zum Vergleich fehlt der Rechenkern in C++")
+        _probe(_Geraet(adapter=adapter))
+        return adapter.info["device"]
+    except Fehlt:
+        raise
+    except Exception as fehler:  # Treiber koennen auf jede Art scheitern
+        raise Fehlt(f"{type(fehler).__name__}: {fehler}") from fehler
 
 
 @dataclass(frozen=True, eq=False)
@@ -201,11 +220,11 @@ def _hat_adapter() -> bool:
 class _Geraet:
     """Verbindung zur Karte und die uebersetzten Programme."""
 
-    def __init__(self, ohne_kommazahlen: bool = False):
+    def __init__(self, ohne_kommazahlen: bool = False, adapter=None):
         """ohne_kommazahlen: Ersatzweg fuer Karten, die nur ganze Zahlen unteilbar addieren."""
         import wgpu
 
-        adapter = _adapter()
+        adapter = adapter or _adapter(wahl() == "an")
         self.wgpu, eigenschaft = wgpu, "shader-float32-atomic"
         self.direkt = eigenschaft in adapter.features and not ohne_kommazahlen
         grenzen = ("max-buffer-size", "max-storage-buffer-binding-size",

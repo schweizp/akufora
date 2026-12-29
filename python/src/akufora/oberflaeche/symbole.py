@@ -44,7 +44,7 @@ BEFEHLE = {
     "Impulsantworten als SOFA": "exportieren", "3D-Modell (glTF)": "exportieren",
     "Saal bauen": "baumodus", "Akustik rechnen": "akustikmodus", "Raster": "raster",
     "Nullpunkt auf die Mittellinie": "nullpunkt", "Abstand messen": "messen",
-    "Anleitung (im Browser)": "hilfe",
+    "Anleitung (im Browser)": "hilfe", "Einstellungen": "einstellungen",
 }  # fmt: skip
 #: Arten der Teile des Saals (`bauen.ARTEN`) heissen wie ihre Symbole
 ZWEIGE = {

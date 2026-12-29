@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Was sich das Fenster ueber den Neustart merkt: zuletzt geoeffnete Projekte, Aufteilung.
+"""Was sich das Fenster ueber den Neustart merkt: zuletzt geoeffnete Projekte, Aufteilung,
+Einstellungen.
 
 Nichts davon ist wichtig genug fuer eine Fehlermeldung: Geht das Lesen oder Schreiben nicht, faengt
 die Liste leer an.
@@ -62,6 +63,16 @@ def bauraster() -> tuple[bool, float] | None:
 
 def merke_bauraster(an: bool, weite_m: float):
     _schreibe(bauraster=[an, weite_m])
+
+
+def einstellungen() -> dict:
+    """Was der Nutzer unter Einstellungen gewaehlt hat, siehe `einstellungen.MOEGLICH`."""
+    werte = _lies().get("einstellungen", {})
+    return werte if isinstance(werte, dict) else {}
+
+
+def merke_einstellungen(neu: dict):
+    _schreibe(einstellungen=einstellungen() | neu)
 
 
 def aufteilung() -> tuple[bytes, bytes] | None:

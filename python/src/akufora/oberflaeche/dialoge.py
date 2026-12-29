@@ -239,13 +239,14 @@ def frage_box(eltern: QWidget, suchtext: str = "") -> str | None:
 class Reportangaben(_Dialog):
     """Was im Report steht. ergebnisse: Name und ob es noch zum Projekt passt."""
 
-    def __init__(self, titel: str, ergebnisse: dict[str, bool], eltern=None):
+    def __init__(self, titel: str, ergebnisse: dict[str, bool], eltern=None, sprache="de"):
         super().__init__("Report erstellen", eltern)
         form = QFormLayout(self)
         self.titel, self.bearbeiter = QLineEdit(titel), QLineEdit()
         self.sprache = Auswahl()
         self.sprache.addItem("Deutsch", "de")
         self.sprache.addItem("Englisch", "en")
+        self.sprache.setCurrentIndex(self.sprache.findData(sprache))
         self.liste = QListWidget()
         for name, aktuell in ergebnisse.items():
             eintrag = QListWidgetItem(name if aktuell else f"{name} (veraltet)", self.liste)
