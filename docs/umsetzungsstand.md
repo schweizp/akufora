@@ -68,7 +68,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften* |
-| Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften* |
+| Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften*. Ab 0.1.2 mit einstellbarem Abstand zu Wänden und Einbauten, damit auch Nachhall und Kennwerte gehen |
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal |
 | Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
@@ -92,7 +92,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |
 | Ausschneiden, Kopieren, Einfügen, Verdoppeln, Umbenennen und Löschen im Menü und per Rechtsklick | Soll | teilweise | fertig | In 0.1.0 im Menü *Bearbeiten* nur Verdoppeln (Lautsprecher und Hörplätze) und Löschen; umbenennen unter *Eigenschaften* |
 | Temperatur und Luftfeuchte | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Temperatur und Feuchte*. 0.1.0 rechnet immer mit 20 °C und 50 % |
-| Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | Im Fenster nur Rechtecksaal. Ab 0.1.2 *Datei → Saal bauen* mit Dächern, Bühne, Rängen, Tribünen und Stützen; freie Grundrisse nur in Python |
+| Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | Im Fenster nur Rechtecksaal. Ab 0.1.2 Baumodus *Saal bauen* mit Dächern, Bühne, Rängen, Tribünen und Stützen, mit der Maus auf einem Raster zu bearbeiten; freie Grundrisse nur in Python |
 
 ## Genauigkeit und Technik
 

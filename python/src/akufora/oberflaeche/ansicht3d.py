@@ -25,7 +25,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
     gleicher Hoehe, mit der Umschalttaste nur nach oben und unten, Schnittebenen am Griff nur
     senkrecht zu sich selbst. Am Zielpunkt des gewaehlten
-    Lautsprechers dreht Ziehen ihn dorthin. Ohne gedrueckte Taste meldet
+    Lautsprechers dreht Ziehen ihn dorthin. Im Baumodus (`Szene.bau`) verschiebt Ziehen das
+    gewaehlte Teil des Saals und aendert an den Griffen seine Masse. Ohne gedrueckte Taste meldet
     `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
 
     Unter Windows und Linux zeichnet VTK direkt in das Fenster. Unter macOS loest das endlos neues
@@ -36,6 +37,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     angeklickt = Signal(str, str)  # Art und Name, beide leer neben allen Objekten
     gezogen = Signal(str, str, object)  # Art, Name, neuer Ort
     gerichtet = Signal(str, str, object)  # Art, Name, neuer Zielpunkt
+    gebaut = Signal(str, object)  # Griff im Baumodus und Weg in m je Achse
     losgelassen = Signal()
     flaeche_angeklickt = Signal(object)  # Nummer der Raumflaeche oder None, wenn `waehlt_flaechen`
     gemessen = Signal(bool)  # ob an der angeklickten Stelle etwas zum Messen ist
@@ -61,6 +63,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self._bereit = False
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
         self._zielt = False  # der Zielpunkt ist angefasst
+        self._bauzug = None  # im Baumodus: Name des Griffs, Griff und angefasster Punkt
         self._griff = None  # beim Ziehen: Ort des Objekts am Anfang und angefasster Punkt
 
     def showEvent(self, ereignis):
@@ -121,7 +124,10 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             self.misst or self.waehlt_flaechen
         ):
             auswahl, treffer = self.szene.auswahl, self.szene.treffer(*self._bildort(ereignis))
-            if treffer and treffer[0] == "ziel":
+            if self.szene.bau is not None:
+                if self._fasse_an(treffer, self._bildort(ereignis)):
+                    return
+            elif treffer and treffer[0] == "ziel":
                 self._zielt = True
                 return
             if (
@@ -133,8 +139,24 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 return  # Ziehen dreht dann nicht zugleich das Bild
         super().mousePressEvent(ereignis)
 
+    def _fasse_an(self, treffer, bildort) -> bool:
+        """Beginnt im Baumodus einen Zug; False, wenn hier nichts Gewaehltes ist."""
+        griffe = self.szene.griffe
+        if treffer and treffer[0] == "griff":
+            self._bauzug = treffer[1], griffe[treffer[1]], griffe[treffer[1]].ort_m
+        elif treffer and treffer == self.szene.auswahl and "lage" in griffe:
+            self._bauzug = "lage", griffe["lage"], self.szene.wandort(*bildort)
+        return self._bauzug is not None
+
     def mouseMoveEvent(self, ereignis):
-        if self._zielt:
+        if self._bauzug:
+            if self._weit_genug(ereignis):
+                name, griff, punkt = self._bauzug
+                achsen = [a.richtung for a in griff.achsen]
+                weg = self.szene.zieh_weg(punkt, achsen, *self._bildort(ereignis))
+                if weg is not None:
+                    self.gebaut.emit(name, weg)
+        elif self._zielt:
             if self._weit_genug(ereignis):
                 ziel = self.szene.zielort(*self._bildort(ereignis))
                 if ziel is not None:
@@ -158,7 +180,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 self.gezogen.emit(*self.szene.auswahl, ort)
 
     def mouseReleaseEvent(self, ereignis):
-        if self._griff is None and not self._zielt:
+        if self._griff is None and not self._zielt and not self._bauzug:
             super().mouseReleaseEvent(ereignis)
             if self._gedrueckt is None or self._weit_genug(ereignis):
                 pass
@@ -170,7 +192,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 treffer = self.szene.treffer(*self._bildort(ereignis))
                 self.angeklickt.emit(*(treffer or ("", "")))
         else:
-            self._griff, self._zielt = None, False
+            self._griff, self._zielt, self._bauzug = None, False, None
             self.losgelassen.emit()
         self._gedrueckt = None
 

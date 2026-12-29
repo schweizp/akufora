@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 from akufora.direktschall import Quelle
 from akufora.gruppe import Gruppe, LineArray
 from akufora.materialien import aus_oktaven
-from akufora.oberflaeche import bearbeiten
+from akufora.oberflaeche import bauen, bearbeiten
 from akufora.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
     FELDER,
@@ -41,6 +41,7 @@ from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.projekt import Projekt
 from akufora.publikum import Publikumsflaeche
+from akufora.saalplan import Saalplan, Teil
 from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
 
@@ -49,6 +50,11 @@ SICHTBARKEIT = {"sichtbar": 1.0, "durchsichtig": DURCHSICHTIG, "ausgeblendet": 0
 TAFELN = {
     "boxen": "Boxen der Gruppe", "elemente": "Elemente des Line-Arrays", "ecken": "Eckpunkte",
 }  # fmt: skip
+ABSTANDHINWEIS = (
+    "So weit bleiben die Plätze von Wänden, Boden, Decke und Einbauten weg.\n"
+    "Nachhall und Kennwerte brauchen mindestens 0,2 m. Mehr Abstand, bis 1 m, gibt ruhigere "
+    "Werte."
+)
 ALLE = -1  # statt der Nummer eines Elements
 
 
@@ -100,6 +106,8 @@ class Eigenschaften(QScrollArea):
             self._schicht(projekt, name)
         elif art in FELDER:
             self._objekt(projekt, art, name)
+        elif art in {"saal", "teil"}:
+            self._bauteil(projekt.saalplan, art, name)
         else:
             text = "Links oder im 3D-Bild ein Objekt wählen, um es zu ändern."
             self._form.addRow(QLabel(text, wordWrap=True))
@@ -486,8 +494,97 @@ class Eigenschaften(QScrollArea):
                     )  # fmt: skip
         self._zahl("raster", "Raster", s.raster_m, lambda x: replace(s, raster_m=x), 0.05, 20,
                    einheit="m")  # fmt: skip
+        self._zahl("abstand", "Abstand zu Flächen", s.abstand_m,
+                   lambda x: replace(s, abstand_m=x), 0, 5, einheit="m")  # fmt: skip
+        self.felder["abstand"].setToolTip(ABSTANDHINWEIS)
+        if s.abstand_m < bearbeiten.KLEINSTER_RADIUS_M:
+            text = "Unter 0,2 m Abstand lassen sich Nachhall und Kennwerte nicht rechnen."
+            self._form.addRow(QLabel(text, wordWrap=True))
         hinweis = QLabel("Verschieben auch im 3D-Bild: am Würfel der Ebene ziehen.", wordWrap=True)
         self._form.addRow(hinweis)
+
+    # Baumodus
+
+    def _bauteil(self, plan: Saalplan, art: str, name: str):
+        self._art, self._name = art, name
+        if art == "saal":
+            self._wert = plan
+            self._saal(plan)
+            return
+        teil = self._wert = bauen.finde(plan, name)
+        feld = QLineEdit(name)
+        feld.setToolTip("So heißt später die Schicht, der ein Material zugewiesen wird")
+        feld.editingFinished.connect(
+            lambda: (
+                feld.text().strip() != name
+                and self._spaeter(self.umbenannt, art, name, feld.text())
+            )
+        )
+        self._zeile("name", "Name", feld)
+        self._form.addRow("Art", QLabel(bauen.ARTEN[teil.art][0]))
+        for schluessel, wert in teil.masse.items():
+            self._teilmass(teil, schluessel, wert)
+
+    def _saal(self, plan: Saalplan):
+        von, bis = bauen.SAALMASS_M
+
+        def mass(schluessel, text, wert, feld):
+            self._zahl(schluessel, text, wert, lambda x: bauen.setze_masse(plan, **{feld: x}),
+                       von, bis, schritt=0.5, einheit="m")  # fmt: skip
+
+        mass("laenge", "Länge", plan.laenge_m, "laenge_m")
+        mass("breite", "Breite", plan.breite_m, "breite_m")
+        trapez = plan.breite_hinten_m is not None
+        haken = QCheckBox("anders breit als vorn", checked=trapez)
+        haken.toggled.connect(
+            lambda an: self._aendere(
+                "trapez", lambda: replace(plan, breite_hinten_m=plan.breite_m if an else None)
+            )
+        )
+        self._zeile("trapez", "Hinten", haken)
+        if trapez:
+            mass("hinten", "Breite hinten", plan.breite_hinten_m, "breite_hinten_m")
+        dach = Auswahl()
+        for kennung, text in bauen.DAECHER.items():
+            dach.addItem(text, kennung)
+        dach.setCurrentIndex(dach.findData(plan.dach))
+        dach.currentIndexChanged.connect(
+            lambda _: self._aendere(
+                "dach", lambda: bauen.setze_masse(plan, dach=dach.currentData())
+            )
+        )
+        self._zeile("dach", "Decke", dach)
+        mass("hoehe", "Niedrigste Stelle" if plan.dach else "Höhe", plan.hoehe_m, "hoehe_m")
+        if plan.dach:
+            mass("first", "Höchste Stelle", plan.first_m, "first_m")
+
+    def _teilmass(self, teil: Teil, schluessel: str, wert):
+        def setze(neu):
+            return replace(teil, masse={**teil.masse, schluessel: neu})
+
+        seite = teil.masse.get("seite")
+        if schluessel == "seite":
+            feld = Auswahl()
+            for kennung, text in bauen.SEITEN.items():
+                if teil.art == "wandfeld" or kennung != "vorn":
+                    feld.addItem(text, kennung)
+            feld.setCurrentIndex(feld.findData(wert))
+            feld.currentIndexChanged.connect(
+                lambda _: self._aendere(schluessel, lambda: setze(feld.currentData()))
+            )
+            self._zeile(schluessel, "Wand", feld)
+        elif schluessel == "rund":
+            feld = QCheckBox("rund", checked=wert)
+            feld.toggled.connect(lambda an: self._aendere(schluessel, lambda: setze(an)))
+            self._zeile(schluessel, "Form", feld)
+        elif not (teil.art == "rang" and schluessel == "abstand_m" and seite == "hinten"):
+            text, von, bis = bauen.MASSE[schluessel]
+            if teil.art == "wandfeld":  # was ein Feld bedeutet, haengt an Art und Wand
+                if schluessel == "abstand_m" and seite in ("vorn", "hinten"):
+                    text = "Abstand von links"
+                text = "Breite" if schluessel == "laenge_m" else text
+            self._zahl(schluessel, text, wert, setze, von, bis,
+                       schritt=0.5 if bis > 60 else 0.1, einheit="m")  # fmt: skip
 
     def _schicht(self, projekt: Projekt, name: str):
         s = schichten(projekt.raum)[name]

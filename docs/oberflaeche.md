@@ -29,19 +29,31 @@ unter *Karte* die Größe wechseln.
 
 ### Einen Saal ohne 3D-Modell bauen
 
-*Datei → Saal bauen* macht aus Maßen vom Grundriss oder vom Laser einen geschlossenen Raum. Grundriss und Längsschnitt
-daneben zeigen jede Eingabe sofort, das gewählte Teil ist hervorgehoben. Darunter stehen das Volumen und, was nicht passt.
+*Saal bauen* in der Werkzeugleiste, *Datei → Saal bauen* oder Strg+1 wechselt in den **Baumodus**. Er macht aus Maßen vom
+Grundriss oder vom Laser einen geschlossenen Raum. Zurück geht es mit *Akustik rechnen* oder Strg+2. Alles steht im
+Hauptfenster: der Saal in 3D, seine Teile links im Projektbaum, ihre Maße unter *Eigenschaften*, rechts *Grundriss* und
+Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sich mit *Rückgängig* zurücknehmen.
 
 - **Saal:** Länge, Breite und Höhe, auf Wunsch hinten breiter oder schmaler als vorn. Die Decke ist eben, schräg oder ein
   Satteldach mit niedrigster und höchster Stelle.
-- **Teil hinzufügen:** Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand oder Seite, ansteigende Tribüne, Stütze. Felder
-  auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster oder Bestuhlung.
+- **Teil hinzufügen** (Werkzeugleiste oder Rechtsklick auf *Raum*): Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand
+  oder Seite, ansteigende Tribüne, Stütze. Felder auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster
+  oder Bestuhlung.
+- **Mit der Maus:** Ein Teil anklicken, dann ziehen. Die Würfel (im Grundriss Kästchen) ändern Größe und Höhe, auch die des
+  Saals. Im Grundriss geht beides in einem Zug, im 3D-Bild dreht Ziehen sonst den Blick. An
+  Wänden bleibt ein Teil stehen.
+- **Raster:** *Raster* in der Werkzeugleiste lässt die Maße beim Ziehen einrasten, voreingestellt auf 0,10 m. Die Weite daneben
+  geht von 0,01 bis 5 m. Bei feinem Raster ist im Bild nur jede zweite, fünfte oder zehnte Linie gezeichnet. Ohne Raster
+  gilt 1 cm. Eingetippte Zahlen gelten immer genau.
+- **Rechtsklick auf ein Teil:** ausschneiden, kopieren, einfügen, verdoppeln, umbenennen, löschen. Ausgegraute Einträge
+  im Projektbaum lassen sich erst unter *Akustik rechnen* wieder ändern.
 - **Links und rechts** gelten vom Publikum aus mit Blick zur Stirnwand. Eine negative Zahl bei *Aus der Mitte nach rechts*
   schiebt nach links.
 - **Materialien:** Jedes Teil wird eine Schicht mit seinem Namen. Bei Rang und Tribüne ist die Oberseite eine eigene
-  Schicht, damit dort das Publikum liegen kann.
-- **Später ändern:** *Datei → Saal ändern*. Zugewiesene Materialien bleiben, Ergebnisse sind danach veraltet. Hörplätze und
+  Schicht, damit dort das Publikum liegen kann. Zugewiesen werden sie unter *Akustik rechnen*.
+- **Später ändern:** wieder *Saal bauen*. Zugewiesene Materialien bleiben, Ergebnisse sind danach veraltet. Hörplätze und
   Lautsprecher bleiben, wo sie sind. Umgruppierte Flächen und umbenannte Schichten fallen dabei weg, Akufora fragt vorher.
+- **Importierte Modelle** lassen sich hier nicht umbauen. Akufora fragt, ob ein neuer Saal das Modell ersetzen soll.
 
 Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für freie Grundrisse gibt es den
 [Baukasten in Python](baukasten.md) oder ein 3D-Programm.
@@ -257,6 +269,9 @@ sofort im 3D-Bild: als Linie dort, wo sie Wände, Boden und Einbauten schneidet,
   sich eine waagrechte Ebene nicht ziehen, dafür die Ansicht schräg stellen.
 - **Genau eingeben oder drehen:** unter *Eigenschaften* die Höhe oder die Punkte *Von* und *Bis* ändern. Beide sind bei der
   gewählten Ebene im Bild beschriftet, sie läuft durch beide Punkte und darüber hinaus bis zu den Wänden.
+- **Abstand zu Flächen:** Die Plätze einer neuen Ebene bleiben 0,2 m von Wänden, Boden, Decke und Einbauten weg. So viel
+  brauchen *Nachhall und Kennwerte*. Unter *Eigenschaften* geht mehr, bis 1 m macht das die Werte ruhiger, oder weniger, etwa
+  0 m für Bassbereich und Direktschall. Ebenen aus älteren Projekten haben 0 m, dort bei Bedarf eintragen.
 - Trifft eine Ebene den Raum nicht, erscheint sie als Rahmen mit dem Zusatz *außerhalb des Raums*.
 
 ## Raster der Karte
@@ -489,6 +504,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | --- | --- |
 | Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
+| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen* und das, was im jeweiligen Modus oft gebraucht wird |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |

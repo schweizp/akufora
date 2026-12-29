@@ -10,6 +10,7 @@ from akufora import kern
 from akufora.benutzerdatenbank import benutzerordner
 from akufora.projekt import _programmversion
 
+PROGRAMM = "Akufora"
 QUELLTEXT = "https://github.com/schweizp/akufora"
 ANLEITUNG = f"{QUELLTEXT}/blob/main/docs/oberflaeche.md"
 PRAXISTEST = f"{QUELLTEXT}/blob/main/docs/praxistest.md"

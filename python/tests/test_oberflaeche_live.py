@@ -33,6 +33,7 @@ class Ansicht(QWidget):
     angeklickt, losgelassen = Signal(str, str), Signal()
     gezogen, gezeigt = Signal(str, str, object), Signal(object, object)
     gerichtet, gemessen = Signal(str, str, object), Signal(bool)
+    gebaut = Signal(str, object)
 
     def __init__(self):
         super().__init__()

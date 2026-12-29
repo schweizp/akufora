@@ -23,12 +23,14 @@ from akufora.ansicht import ANSICHTEN
 from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
+from akufora.oberflaeche import bauen
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG
 from akufora.projekt import Projekt
 from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
 
+RASTER = "#8f9aa7"
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
 GEWAEHLT = "#d1395a"
 GEWAEHLTE_WAND = "#f3b6c3"
@@ -110,6 +112,9 @@ class Szene:
         self.ohne_kegel: list[str] = []  # Lautsprecher, die dort keinen haben
         self._ziel: np.ndarray | None = None  # Zielpunkt des gewaehlten Lautsprechers
         self._nur_drehen = False  # er laesst sich nicht neigen
+        #: Im Baumodus: Dann sind die Teile des Saals waehlbar statt der Objekte darin
+        self.bau: bauen.Bauplatz | None = None
+        self.griffe: dict[str, bauen.Griff] = {}  # des Gewaehlten im Baumodus
 
     @property
     def groesse_m(self) -> float:
@@ -150,6 +155,7 @@ class Szene:
             farbe = self._farbe("flaeche", name, UMRISS)
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
         self._zeichne_schnitte(projekt)
+        self._zeichne_bauplatz()
         self._zeichne_messung()
 
     def zeige_karte(
@@ -264,8 +270,16 @@ class Szene:
         Publikumsflaeche, Schicht.
 
         Ist die Publikumsflaeche schon gewaehlt, gilt der Treffer der Schicht darunter.
-        Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel".
+        Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel". Im Baumodus sind es nur
+        "griff", "teil" und "saal".
         """
+        if self.bau is not None:
+            namen = [n for n in self.griffe if n != "lage"]
+            orte = [self.griffe[n].ort_m for n in namen]
+            if (nr := self._fang(orte, x, y, seitenverhaeltnis)) is not None:
+                return "griff", namen[nr]
+            nr, _ = self._wand(x, y, seitenverhaeltnis)
+            return None if nr is None else bauen.auswahl_an(self.bau.plan, self._schicht[nr])
         if (nr := self._fang(list(self._ziele.values()), x, y, seitenverhaeltnis)) is not None:
             art, name = list(self._ziele)[nr]
             return art, name.split("\0")[0]
@@ -395,18 +409,45 @@ class Szene:
         Er bleibt im Quader um den Raum. None, wenn der Blick fast laengs der Achse geht.
         """
         ort_m, achse = np.asarray(ort_m, dtype=float), np.asarray(achse, dtype=float)
-        anfang, richtung = self.strahl(x, y, seitenverhaeltnis)
-        cosinus = richtung @ achse
-        if abs(cosinus) > 0.98:
+        if (weite := self._weite_laengs(ort_m, achse, x, y, seitenverhaeltnis)) is None:
             return None
-        ab = anfang - ort_m
-        weite = (ab @ achse - cosinus * (ab @ richtung)) / (1 - cosinus**2)
         quer = np.abs(achse) > 1e-9
         grenzen = np.stack([self._unten - ort_m, self._oben - ort_m])[:, quer] / achse[quer]
         kleinste, groesste = grenzen.min(axis=0).max(), grenzen.max(axis=0).min()
         if kleinste <= 0 <= groesste:  # nicht, wenn sie schon ausserhalb liegt
             weite = np.clip(weite, kleinste, groesste)
         return ort_m + weite * achse
+
+    def _weite_laengs(self, ort_m, achse, x, y, seitenverhaeltnis: float) -> float | None:
+        """Wie weit ab ort_m laengs achse der Sehstrahl am naechsten vorbeigeht."""
+        anfang, richtung = self.strahl(x, y, seitenverhaeltnis)
+        cosinus = richtung @ achse
+        if abs(cosinus) > 0.98:
+            return None
+        ab = anfang - ort_m
+        return float((ab @ achse - cosinus * (ab @ richtung)) / (1 - cosinus**2))
+
+    def zieh_weg(
+        self, punkt_m, achsen, x: float, y: float, seitenverhaeltnis: float
+    ) -> list[float] | None:
+        """Weg ab punkt_m je Achse (eine oder zwei Richtungen), wenn die Maus am Bildpunkt steht.
+
+        None, wenn der Blick dafuer zu flach ist.
+        """
+        if len(achsen) == 1:
+            weite = self._weite_laengs(punkt_m, achsen[0], x, y, seitenverhaeltnis)
+            return None if weite is None else [weite]
+        anfang, richtung = self.strahl(x, y, seitenverhaeltnis)
+        normale = np.cross(*achsen)
+        if abs(richtung @ normale) < 0.05:
+            return None
+        weite = (punkt_m - anfang) @ normale / (richtung @ normale)
+        weg = anfang + weite * richtung - punkt_m
+        return [float(a @ weg) for a in achsen]
+
+    def wandort(self, x: float, y: float, seitenverhaeltnis: float) -> np.ndarray | None:
+        """Ort der Raumflaeche an einem Bildpunkt."""
+        return self._wand(x, y, seitenverhaeltnis)[1]
 
     def zug_achse(self) -> np.ndarray | None:
         """Laengs welcher Achse sich das Gewaehlte nur verschieben laesst; None: frei."""
@@ -450,6 +491,8 @@ class Szene:
             self._faerbe_waende(np.isin(self._flaeche, list(self.markiert)), 1.0)
         elif art == "schicht":
             self._faerbe_waende(self._schicht == name, self.sichtbarkeit.get(name, 1.0))
+        elif art == "teil":
+            self._faerbe_waende(np.isin(self._schicht, [name, name + bauen.OBERSEITE]), 1.0)
 
     def _faerbe_waende(self, wahl: np.ndarray, deckkraft: float):
         if len(gewaehlt := self._dreiecke[wahl]):
@@ -673,6 +716,30 @@ class Szene:
         flaeche.GetProperty().LightingOff()
         self._lege("projekt", flaeche)
         self._lege("projekt", _koerper(_netz(np.stack([rand, naechster], axis=1), 2), KEGEL, 2))
+
+    def _zeichne_bauplatz(self):
+        """Raster auf dem Boden und Griffe am Gewaehlten."""
+        self.griffe = {}
+        if self.bau is None:
+            return
+        if self.bau.raster_m:
+            linien = bauen.rasterlinien(self.bau.plan, self.bau.raster_m)
+            linien = np.dstack([linien, np.full(linien.shape[:2], ANHEBEN_M)])
+            koerper = _koerper(_netz(linien, 2), RASTER, 1)
+            koerper.GetProperty().SetOpacity(0.6)
+            self._lege("projekt", koerper)
+        self.griffe = bauen.griffe(self.bau.plan, self.auswahl)
+        halb = max(0.12, 0.005 * self.groesse_m)
+        for name, griff in self.griffe.items():
+            if name != "lage":
+                wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + griff.ort_m
+                koerper = _koerper(_netz(wuerfel, 3), GEWAEHLT)
+                abbildung = koerper.GetMapper()  # vor allem anderen, auch hinter einer Wand
+                abbildung.SetResolveCoincidentTopologyToPolygonOffset()
+                abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(0, -66_000)
+                koerper.GetProperty().SetAmbient(0.7)
+                koerper.GetProperty().SetDiffuse(0.4)
+                self._lege("projekt", koerper)
 
     def _zeichne_messung(self):
         self._ersetze("messung", [])

@@ -142,7 +142,7 @@ def test_rechtsklick_und_doppelklick_auf_die_luft(f, monkeypatch):
     f.baum.itemDoubleClicked.emit(eintrag(f, "Raum", "Luft:"), 0)
     f.baum.itemDoubleClicked.emit(eintrag(f, "Hörplätze", "Platz"), 0)
     assert len(offen) == 2
-    assert "Saal bauen …" in befehle(f, "Raum", "6 Fl")
+    assert "Saal bauen" in befehle(f, "Raum", "6 Fl")
 
 
 def test_rechtsklick_auf_ein_material(f):

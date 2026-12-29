@@ -10,13 +10,12 @@ from pathlib import Path
 import numpy as np
 
 from akufora import fortschritt
-from akufora.oberflaeche.bearbeiten import sabine_s
+from akufora.oberflaeche.bearbeiten import KLEINSTER_RADIUS_M, RADIUS_M, sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.projekt import Ergebnis, Projekt
 from akufora.sammelimport import Sammelergebnis, importiere_sammlung
 from akufora.texte import zahlentext
 
-RADIUS_M, KLEINSTER_RADIUS_M = 1.0, 0.2  # Empfangskugeln beim Ray Tracing
 ENDE_S = 5.0  # so lange darf der Prozess nach seinem Ergebnis noch aufraeumen
 
 
@@ -32,8 +31,14 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
     else:
         punkte = np.array(list(projekt.punkte_m.values()), dtype=float)
     abstand = min(f.entfernung_m(punkte).min() for f in projekt.raum.flaechen)
-    if abstand < KLEINSTER_RADIUS_M:
+    if abstand < KLEINSTER_RADIUS_M - 1e-9:
         text = zahlentext(f"{abstand:.2f}")
+        if schnitt:
+            raise ValueError(
+                f"Die Schnittebene „{schnitt}“ reicht bis {text} m an eine Wand, den Boden oder "
+                "einen Einbau heran. Für dieses Verfahren braucht es mindestens 0,2 m: Ebene "
+                "links anklicken und unter Eigenschaften „Abstand zu Flächen“ eintragen."
+            )
         raise ValueError(
             f"Ein Hörplatz liegt nur {text} m von einer Wand, dem Boden oder einem Einbau "
             "entfernt. Für dieses Verfahren braucht es mindestens 0,2 m."

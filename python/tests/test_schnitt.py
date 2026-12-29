@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import json
+import zipfile
+
 import numpy as np
 import pytest
 
@@ -282,3 +285,44 @@ def test_raster_wird_wiederverwendet():
     assert schraeg.raster(raum).achsennamen[0] == "Strecke ab (0,5 m; 0 m) in m"
     with textsprache("en"):
         assert "0.5 m" in schraeg.raster(raum).achsennamen[0]
+
+
+def test_abstand_zu_waenden_und_einbauten():
+    """Quader 10 x 8 x 4 m mit einem Podest: kein Platz naeher als verlangt, keiner fehlt."""
+    from akufora.baukasten import Saal, rechteck
+
+    pytest.importorskip("manifold3d")
+    stoff = Material("w", 0.1)
+    saal = Saal(rechteck(0, 0, 10, 8), 4, stoff, stoff, stoff)
+    saal.buehne(rechteck(0, 0, 3, 8), 1.0, stoff, "Podest")
+    raum = saal.raum()
+    laengs = Schnittebene(von_m=(0, 4), bis_m=(1, 4), raster_m=0.1, abstand_m=0.3)
+    punkte = laengs.raster(raum).punkte_m
+    abstand = np.min([f.entfernung_m(punkte) for f in raum.flaechen], axis=0)
+    assert abstand.min() >= 0.3 - 1e-9 and abstand.min() < 0.36
+    # Flaeche des L: (10 - 0,6) x (4 - 0,6) ohne die Ecke am Podest
+    x, z = punkte[:, 0], punkte[:, 2]
+    ecke = (x < 3.3) & (z < 1.3)
+    assert len(punkte) * 0.01 == pytest.approx(9.4 * 3.4 - 3 * 1, rel=0.02)
+    assert (np.hypot(x[ecke] - 3, z[ecke] - 1) >= 0.3 - 1e-9).all()
+    with pytest.raises(ValueError, match="0,2 m Abstand|0.2 m Abstand"):
+        Schnittebene(hoehe_m=0.1, abstand_m=0.2).raster(raum)
+    with pytest.raises(ValueError, match="negativ"):
+        Schnittebene(hoehe_m=1, abstand_m=-1)
+
+
+def test_abstand_in_der_projektdatei(tmp_path):
+    """Ohne Abstand bleibt die Datei, wie sie war, auch fuer fruehere Versionen lesbar."""
+    raum = quader(10, 8, 4, [Material("w", 0.1)] * 6)
+    p = Projekt("P", raum=raum, schnitte={"S": Schnittebene(hoehe_m=1)})
+    pfad = tmp_path / "p.akufora"
+
+    def kopf():
+        p.speichere(pfad)
+        with zipfile.ZipFile(pfad) as archiv:
+            return json.loads(archiv.read("projekt.json"))
+
+    daten = kopf()
+    assert daten["version"] == 1 and daten["schnitte"]["S"] == {"hoehe_m": 1, "raster_m": 0.25}
+    p.schnitte["S"] = Schnittebene(hoehe_m=1, abstand_m=0.2)
+    assert kopf()["version"] == 6 and lade_projekt(pfad).schnitte == p.schnitte

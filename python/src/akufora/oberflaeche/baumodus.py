@@ -1,0 +1,395 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Modi des Fensters: im einen wird gerechnet, im anderen der Saal gebaut.
+
+Als Teil von `Fenster`, damit dessen Datei nicht weiter waechst. Ein weiterer Modus braucht einen
+Eintrag in `MODI` und in `BEREICHE` und, was in ihm anders ist als beim Rechnen.
+"""
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QPalette
+from PySide6.QtWidgets import (
+    QLabel,
+    QMenu,
+    QMessageBox,
+    QToolBar,
+    QToolButton,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from akufora.geometrie import Material
+from akufora.oberflaeche import bauen, bearbeiten, merkliste
+from akufora.oberflaeche.dialoge import zahlenfeld
+from akufora.oberflaeche.farben import Textfeld
+from akufora.oberflaeche.felder import warnfarbe
+from akufora.oberflaeche.hilfe import PROGRAMM
+from akufora.oberflaeche.saalbild import Saalbild
+from akufora.saalplan import Saalplan, Teil
+from akufora.texte import zahlentext
+
+#: Modus -> Beschriftung, Erklaerung und Tastenkuerzel
+MODI = {
+    "bauen": ("Saal bauen", "Saal aus Maßen bauen und ändern", "Ctrl+1"),
+    "rechnen": ("Akustik rechnen", "Materialien, Lautsprecher, Plätze und Ergebnisse", "Ctrl+2"),
+}
+#: Modus -> Bereiche des Fensters, die es nur in ihm gibt
+BEREICHE = {"bauen": ("Grundriss",), "rechnen": ("Rechnen", "Karte", "Hörplätze")}
+NUR_BEIM_RECHNEN = "Zum Ändern oben „Akustik rechnen“ wählen"
+
+
+class Baumodus:
+    """Erwartet, was `Fenster` hat; `modus` ist einer aus `MODI`."""
+
+    def _baue_werkzeuge(self):
+        """Werkzeugleiste mit den Modi und dem, was man in jedem oft braucht."""
+        self.modus = "rechnen"
+        self._stoffe: dict[str, Material] = {}  # Materialien der Schichten, auch verdeckter
+        self._gebaut: tuple[Saalplan | None, list[str]] = (None, [])  # Plan und Hinweise dazu
+        self._zugplan: Saalplan | None = None  # Plan zu Beginn des Ziehens
+        self._bereich_offen: dict[str, bool] = {}
+        self._bereich_gross = {"Grundriss": (440, 700)}  # Breite und Hoehe
+        self.leiste = QToolBar("Werkzeugleiste", self)
+        self.leiste.setObjectName("Werkzeugleiste")
+        self.leiste.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.addToolBar(self.leiste)
+        bild = QIcon.ThemeIcon
+        for aktion, symbol, text in (
+            (self.oeffnen, bild.DocumentOpen, "Öffnen"),
+            (self.speichern, bild.DocumentSave, "Speichern"),
+            (self.zurueck, bild.EditUndo, "Rückgängig"),
+            (self.vor, bild.EditRedo, "Wiederholen"),
+        ):
+            aktion.setIcon(QIcon.fromTheme(symbol))
+            aktion.setIconText(text)
+            self.leiste.addAction(aktion)
+        self.leiste.addSeparator()
+        gruppe, self.modi = QActionGroup(self), {}
+        for name, (text, erklaerung, taste) in MODI.items():
+            aktion = QAction(text, self, checkable=True, shortcut=taste, toolTip=erklaerung)
+            aktion.setChecked(name == self.modus)
+            aktion.triggered.connect(lambda _=False, n=name: self.setze_modus(n))
+            gruppe.addAction(aktion)
+            self.modi[name] = aktion
+            self.leiste.addAction(aktion)
+            fett = self.leiste.widgetForAction(aktion).font()
+            fett.setBold(True)
+            self.leiste.widgetForAction(aktion).setFont(fett)
+        erste = self._ansichtsmenue.actions()[0]
+        self._ansichtsmenue.insertActions(erste, list(self.modi.values()))
+        self._ansichtsmenue.insertSeparator(erste)
+        self.leiste.addSeparator()
+
+        self.teilmenue = QMenu("&Teil des Saals", self)
+        self.teilaktionen = []
+        for art, (text, erklaerung) in bauen.ARTEN.items():
+            aktion = QAction(text, self, toolTip=erklaerung)
+            aktion.triggered.connect(lambda _=False, a=art: self._neues_teil(a))
+            self.teilaktionen.append(aktion)
+        self.teilmenue.addActions(self.teilaktionen)
+        self.teilmenue.setToolTipsVisible(True)
+        self._einfuegemenue.addSeparator()
+        self._einfuegemenue.addMenu(self.teilmenue)
+        self.neu_beginnen = QAction("Saal &neu beginnen", self)
+        self.neu_beginnen.setToolTip("Setzt alle Maße zurück und entfernt alle Teile")
+        self.neu_beginnen.triggered.connect(lambda _=False: self._beginne_neu())
+
+        self.mit_raster = QAction("Raster", self, checkable=True)
+        self.mit_raster.setToolTip("Beim Ziehen mit der Maus rasten die Maße ein")
+        an, weite = merkliste.bauraster() or (True, bauen.RASTER_M)
+        self.mit_raster.setChecked(an)
+        self.rasterweite = zahlenfeld(weite, 0.01, 5, schritt=0.05, einheit="m")
+        self.rasterweite.setAccessibleName("Weite des Bearbeitungsrasters")
+        self.rasterweite.setToolTip("Schrittweite beim Ziehen mit der Maus")
+        self.mit_raster.toggled.connect(self._stelle_raster_um)
+        self.rasterweite.valueChanged.connect(self._stelle_raster_um)
+        blicke = QMenu("Blick", self)
+        blicke.addActions(self._blickaktionen)
+        self._leistenteile = {
+            "bauen": [
+                self.leiste.addWidget(_menueknopf("Teil hinzufügen", self.teilmenue)),
+                self.mit_raster,
+                self.leiste.addWidget(self.rasterweite),
+            ],
+            "rechnen": [
+                self.leiste.addWidget(_menueknopf("Einfügen", self._einfuegemenue)),
+            ],
+        }
+        self.leiste.insertAction(self._leistenteile["bauen"][2], self.mit_raster)
+        self.leiste.addSeparator()
+        self.leiste.addWidget(_menueknopf("Blick", blicke))
+        self.leiste.addAction(self.messen)
+
+    def _baue_grundriss(self):
+        self.saalbild, self.saalstand = Saalbild(), Textfeld()
+        self.saalbild.angeklickt.connect(self._waehle_im_bild)
+        self.saalbild.gezogen.connect(self._ziehe_im_bau)
+        self.saalbild.losgelassen.connect(self._losgelassen)
+        inhalt = QWidget()
+        spalte = QVBoxLayout(inhalt)
+        spalte.addWidget(self.saalbild, 1)
+        spalte.addWidget(self.saalstand)
+        hinweis = QLabel("Anklicken und ziehen, an den Kästchen die Größe ändern.", wordWrap=True)
+        spalte.addWidget(hinweis)
+        self._dock("Grundriss", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
+
+    @property
+    def baut(self) -> bool:
+        return self.modus == "bauen"
+
+    @property
+    def raster_m(self) -> float | None:
+        """Weite des Bearbeitungsrasters; None, wenn es aus ist."""
+        return self.rasterweite.value() if self.mit_raster.isChecked() else None
+
+    # Wechsel
+
+    def setze_modus(self, modus: str):
+        """Wechselt den Modus. Zum Bauen braucht es einen Saal aus Massen, sonst entsteht einer."""
+        self.eigenschaften.uebernimm_eingabe()
+        vorher = self.projekt.raum
+        if modus == self.modus or (modus == "bauen" and not self._bereite_saal_vor()):
+            self.modi[self.modus].setChecked(True)
+            return
+        neu = modus == "bauen" and self._ansicht is not None and vorher is not self.projekt.raum
+        self._wechsle(modus)
+        self.auswahl = bauen.SAAL if self.baut else None
+        self._zeige_projekt()
+        if self.baut:
+            self.statusBar().showMessage(
+                "Teil anklicken, dann ziehen. Die Würfel ändern Größe und Höhe. Weiter mit "
+                "„Akustik rechnen“ in der Werkzeugleiste",
+                15_000,
+            )
+        if neu:  # erst danach hat das Bild seine neue Groesse
+            QTimer.singleShot(0, self, lambda: self._blicke("schraeg"))
+
+    def _wechsle(self, modus: str):
+        """Nur der Zustand des Fensters; danach gehoert `_zeige_projekt` aufgerufen."""
+        self._zeige_bereiche(modus)
+        self.modus, self._stoffe, self._zugplan = modus, {}, None
+        self.modi[modus].setChecked(True)
+        if self.baut:
+            if self.flaechenwahl is not None:
+                self.flaechenwahl.close()
+            self.messen.setChecked(False)
+
+    def _zeige_bereiche(self, modus: str):
+        """Tauscht die Bereiche aus; was der Nutzer geschlossen hat, bleibt zu."""
+        # Erst schliessen, dann oeffnen: Alle zusammen draengten das Fenster groesser
+        for name in sorted(BEREICHE, key=lambda n: n == modus):
+            for t in BEREICHE[name]:
+                dock = self._docks[t]
+                if name == self.modus != modus:
+                    self._bereich_offen[t] = not dock.isHidden()
+                    if dock.isVisible():
+                        self._bereich_gross[t] = dock.width(), dock.height()
+                dock.toggleViewAction().setVisible(name == modus)
+                if name != modus:
+                    dock.hide()
+                elif modus != self.modus:
+                    dock.setVisible(self._bereich_offen.get(t, True))
+        if modus != self.modus:  # sonst verteilt Qt den Platz neu
+            gross = {t: self._bereich_gross[t] for t in BEREICHE[modus] if t in self._bereich_gross}
+            docks = [self._docks[t] for t in gross]
+            waagrecht, senkrecht = Qt.Orientation.Horizontal, Qt.Orientation.Vertical
+            if gross:
+                self.resizeDocks(docks[:1], [next(iter(gross.values()))[0]], waagrecht)
+                self.resizeDocks(docks, [hoehe for _, hoehe in gross.values()], senkrecht)
+        for name, teile in self._leistenteile.items():
+            for aktion in teile:
+                aktion.setVisible(name == modus)
+        if modus == "bauen" and self.rechnung is not None:
+            self._rechendock.show()  # dort laesst sie sich abbrechen
+
+    def _bereite_saal_vor(self) -> bool:
+        """Sorgt fuer einen Raum aus einem Bauplan; False, wenn der Nutzer es sich anders ueberlegt.
+
+        Ein neuer Saal ist ein Schritt, den Rueckgaengig zuruecknimmt.
+        """
+        plan, alt = self.projekt.saalplan, self.projekt.raum
+        ja = QMessageBox.StandardButton.Yes
+        if plan and alt:
+            if not (weg := bauen.nur_im_raum(plan, alt)):
+                return True
+            namen = "\n".join(weg[:8] + (["…"] if len(weg) > 8 else []))
+            frage = (
+                "Diese Schichten sind durch Umgruppieren oder Umbenennen entstanden und fallen "
+                f"bei der ersten Änderung am Saal weg:\n\n{namen}\n\nTrotzdem den Saal ändern?"
+            )
+            return QMessageBox.question(self, PROGRAMM, frage) == ja
+        if alt is not None:
+            frage = (
+                "Der Raum kommt aus einem 3D-Modell, seine Form lässt sich hier nicht ändern.\n\n"
+                "Stattdessen einen neuen Saal aus Maßen beginnen? Er ersetzt das Modell; "
+                "Rückgängig holt es zurück."
+            )
+            if QMessageBox.question(self, PROGRAMM, frage) != ja:
+                return False
+        plan = Saalplan()
+        try:
+            raum, _ = bauen.baue(plan, {})
+        except ValueError as fehler:  # manifold3d fehlt
+            self._melde(str(fehler))
+            return False
+        self._setze_raum(self._mit_materialien(raum), plan=plan)
+        return True
+
+    # Aendern
+
+    def _setze_plan(self, plan: Saalplan, schluessel=None, auswahl=None, umbenannt=None):
+        """Baut den Raum neu; passt etwas nicht, steht es in einer Meldung und alles bleibt.
+
+        auswahl: was danach gewaehlt ist. umbenannt: alter und neuer Name eines Teils.
+        """
+        with self._aenderung(schluessel):
+            self.projekt.raum = self._raum_zu(plan, umbenannt)
+            self.projekt.saalplan = plan
+            self.auswahl = auswahl or self.auswahl
+
+    def _raum_zu(self, plan: Saalplan, umbenannt: tuple[str, str] | None = None):
+        # Auch Teile, die gerade verdeckt oder ausserhalb sind, behalten so ihr Material
+        self._stoffe |= {n: s.material for n, s in bearbeiten.schichten(self.projekt.raum).items()}
+        stoffe = dict(self._stoffe)
+        if umbenannt:
+            for zusatz in ("", bauen.OBERSEITE):
+                alt, neu = (name + zusatz for name in umbenannt)
+                if alt in stoffe:
+                    stoffe[neu] = bearbeiten.umbenannt(stoffe[alt], neu)
+        raum, hinweise = bauen.baue(plan, stoffe)
+        self._gebaut = plan, hinweise
+        return raum
+
+    def _hinweise(self) -> list[str]:
+        """Was am Saal auffaellt; nach Rueckgaengig oder beim Wechsel wird dafuer neu gebaut."""
+        plan = self.projekt.saalplan
+        if self._gebaut[0] is not plan:
+            try:
+                self._gebaut = plan, bauen.baue(plan, {})[1]
+            except ValueError as fehler:  # Datei von Hand geaendert
+                self._gebaut = plan, [str(fehler)]
+        return self._gebaut[1]
+
+    def _neues_teil(self, art: str):
+        plan, name = bauen.fuege_ein(self.projekt.saalplan, art)
+        self._vergiss_stoffe(name)
+        self._setze_plan(plan, auswahl=("teil", name))
+
+    def _lege_teil_daneben(self, teil: Teil):
+        plan, name = bauen.lege_daneben(self.projekt.saalplan, teil)
+        for zusatz in ("", bauen.OBERSEITE):  # die Kopie bekommt das Material des Vorbilds
+            schicht = bearbeiten.schichten(self.projekt.raum).get(teil.name + zusatz)
+            if schicht and name != teil.name:
+                self._stoffe[name + zusatz] = bearbeiten.umbenannt(schicht.material, name + zusatz)
+        self._setze_plan(plan, auswahl=("teil", name))
+
+    def _loesche_teil(self, name: str):
+        self._setze_plan(bauen.loesche(self.projekt.saalplan, name), auswahl=bauen.SAAL)
+
+    def _vergiss_stoffe(self, name: str):
+        """Ein neues Teil soll nicht das Material eines geloeschten erben."""
+        for zusatz in ("", bauen.OBERSEITE):
+            self._stoffe.pop(name + zusatz, None)
+
+    def _benenne_teil_um(self, alt: str, neu: str):
+        neu = neu.strip()
+        plan = bauen.setze_teil(self.projekt.saalplan, alt, name=neu)
+        self._setze_plan(plan, auswahl=("teil", neu), umbenannt=(alt, neu))
+
+    def _beginne_neu(self):
+        self._stoffe = {}
+        self._setze_plan(Saalplan(), auswahl=bauen.SAAL)
+
+    def _ziehe_im_bau(self, griff: str, weg_m):
+        """Ein Schritt mit gedrueckter Maustaste; gerechnet wird immer ab dem Beginn des Zugs."""
+        if self._zugplan is None:
+            self._zugplan = self.projekt.saalplan
+        try:
+            plan = bauen.ziehe(self._zugplan, self.auswahl, griff, weg_m, self.raster_m)
+            if plan == self.projekt.saalplan:
+                return  # noch im selben Rasterschritt
+            raum = self._raum_zu(plan)
+        except ValueError as fehler:  # so geht es nicht, der letzte gueltige Stand bleibt
+            self.statusBar().showMessage(str(fehler))
+            return
+        self.verlauf.merke(self.projekt, ("bauen", self.auswahl, griff))
+        self.projekt.raum, self.projekt.saalplan = raum, plan
+        self.geaendert = True
+        self.statusBar().showMessage(bauen.masstext(plan, self.auswahl, self._zugplan))
+        self._zeige_bauplatz()
+
+    def _stelle_raster_um(self, *_):
+        self.rasterweite.setEnabled(self.mit_raster.isChecked())
+        if self._merkt_aufteilung:
+            merkliste.merke_bauraster(self.mit_raster.isChecked(), self.rasterweite.value())
+        if self.baut:
+            self._zeige_bauplatz()
+
+    # Anzeige
+
+    def _zeige_bauplatz(self):
+        """3D-Bild, Grundriss und was am Saal auffaellt."""
+        plan = self.projekt.saalplan
+        if self._ansicht is not None:
+            szene = self._ansicht.szene
+            szene.auswahl = self.auswahl
+            szene.bau = bauen.Bauplatz(plan, self.raster_m)
+            szene.zeige(self.projekt)
+            self._ansicht.aktualisiere()
+        self.saalbild.zeige(plan, self.auswahl, self.raster_m)
+        hinweise = self._hinweise()
+        palette = self.palette()
+        if hinweise:
+            palette.setColor(QPalette.ColorRole.WindowText, warnfarbe(palette))
+        self.saalstand.setPalette(palette)
+        volumen = f"Volumen {zahlentext(f'{self.projekt.raum.volumen_m3:,.0f}')} m³"
+        self.saalstand.setText("\n".join([volumen, *hinweise]))
+
+    def _fuelle_bauteile(self, zweig: QTreeWidgetItem):
+        """Saal und Teile zum Bearbeiten, vor den uebrigen Angaben zum Raum."""
+        plan = self.projekt.saalplan
+        eintrag = self._eintrag(zweig, "Saal", "saal")
+        eintrag.setText(0, bauen.saaltext(plan))
+        fehlt = bauen.verdeckte(plan, self.projekt.raum)
+        for teil in plan.teile:
+            eintrag = self._eintrag(zweig, teil.name, "teil")
+            eintrag.setToolTip(0, bauen.ARTEN[teil.art][0])
+            if teil.name in fehlt:
+                eintrag.setText(0, f"{teil.name} (außerhalb oder verdeckt)")
+                eintrag.setForeground(0, warnfarbe(self.palette()))
+
+    def _graue_aus(self):
+        """Was sich im Baumodus nicht bearbeiten laesst, bleibt sichtbar, aber ausgegraut."""
+        for i in range(self.baum.topLevelItemCount()):
+            zweig = self.baum.topLevelItem(i)
+            kinder = [zweig.child(j) for j in range(zweig.childCount())]
+            if zweig.text(0) == "Raum":
+                grau = [k for k in kinder if k.data(0, self.GRUPPE) not in {"saal", "teil"}]
+            else:
+                grau = [zweig, *kinder]
+            for eintrag in grau:
+                eintrag.setDisabled(True)
+                eintrag.setData(0, Qt.ItemDataRole.ForegroundRole, None)  # auch Warnungen grau
+                eintrag.setToolTip(0, f"{eintrag.text(0)}\n{NUR_BEIM_RECHNEN}")
+
+    def _bauplatzmenue(self, eintrag: QTreeWidgetItem) -> list[list[QAction]]:
+        """Rechtsklick im Projektbaum, solange gebaut wird."""
+        zweig = eintrag.parent() or eintrag
+        if eintrag.isDisabled() or zweig.text(0) != "Raum":
+            return []
+        self._schalte_bearbeiten()
+        if eintrag.data(0, self.GRUPPE) == "teil":
+            return [
+                [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],
+                [self.umbenennen, self.loeschen],
+            ]
+        einfuegen = [self.einfuegen_kopie] if self.einfuegen_kopie.isEnabled() else []
+        return [g for g in (self.teilaktionen, einfuegen, [self.neu_beginnen]) if g]
+
+
+def _menueknopf(text: str, menue: QMenu) -> QToolButton:
+    knopf = QToolButton()
+    knopf.setText(text)
+    knopf.setMenu(menue)
+    knopf.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    return knopf

@@ -52,6 +52,18 @@ def vergiss(pfad: str | Path | None = None):
     _schreibe(zuletzt=[str(p) for p in _ohne(Path(pfad).absolute())] if pfad else [])
 
 
+def bauraster() -> tuple[bool, float] | None:
+    """Ob das Bearbeitungsraster beim Bauen an ist und seine Weite in m."""
+    with contextlib.suppress(KeyError, TypeError, ValueError):
+        an, weite = _lies()["bauraster"]
+        return bool(an), float(weite)
+    return None
+
+
+def merke_bauraster(an: bool, weite_m: float):
+    _schreibe(bauraster=[an, weite_m])
+
+
 def aufteilung() -> tuple[bytes, bytes] | None:
     """Lage des Fensters und Aufteilung seiner Bereiche."""
     with contextlib.suppress(KeyError, TypeError, ValueError):

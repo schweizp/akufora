@@ -247,7 +247,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 | 3D-Raummodell mit überlagertem Mapping | Kennwert als Farbe direkt auf den Publikumsflächen im Raummodell, dazu Lautsprecher mit Ausrichtung | Überblick, Abstimmung mit Technikern und Betreibern | Muss |
 | 2D-Mapping je Publikumsfläche | Draufsicht bzw. abgewickelte Ansicht von Parkett, Rängen und Balkonen, maßstäblich mit Raster und Bemaßung | Genaues Ablesen, Report | Muss |
 | Diagramme je Hörplatz | Frequenzgang, Impulsantwort, Energie-Zeit-Kurve, Reflektogramm, Nachhallzeit über Terzband | Detailanalyse einzelner Plätze | Muss |
-| Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz). Schon beim Anlegen ist im 3D-Bild zu sehen, wo sie den Raum schneidet | Bassplanung, Moden sichtbar machen | Muss |
+| Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz). Schon beim Anlegen ist im 3D-Bild zu sehen, wo sie den Raum schneidet. Sie hält einen einstellbaren Abstand zu allen Flächen, voreingestellt so viel, wie Nachhall und Kennwerte brauchen | Bassplanung, Moden sichtbar machen | Muss |
 | Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel | Ursachen von Echos und Klangverfärbung finden | Soll |
 | Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband | Auswahl und Ausrichtung prüfen | Soll |
 | Animation der Wellenausbreitung | Schalldruck des wellenbasierten Teils über die Zeit in einer Schnittebene, als Video exportierbar | Erklären und Präsentieren | Kann |
@@ -296,6 +296,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
 | Beim gewählten Verfahren steht, was sein Ergebnis aussagt und wann es sich eignet; bei der gewählten Kenngröße, was sie bedeutet und welche Werte üblich sind. Zielgruppe sind Techniker, die nicht täglich mit Raumakustik zu tun haben | Soll |
 | Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind | Soll |
+| Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich | Soll |
 | Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
 
 ### Eingaben und Import
@@ -306,6 +307,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Zahlenfelder nehmen Komma und Punkt als Dezimalzeichen an, unabhängig von der Systemsprache | Muss |
 | Das Mausrad ändert nur Felder, die der Nutzer vorher angeklickt hat | Muss |
 | Nennt eine Modelldatei keine Längeneinheit, fragt der Import danach. Nach jedem Import stehen die Maße des Saals da, damit eine falsche Einheit auffällt | Muss |
+| Einfache Säle lassen sich ohne 3D-Modell aus Maßen und Teilen bauen, mit Zahlen oder mit der Maus. Dabei rasten die Maße auf einem abschaltbaren Raster mit einstellbarer Weite ein, voreingestellt 0,1 m | Soll |
 | Beim erneuten Import eines Modells lassen sich die Materialien gleichnamiger Schichten übernehmen | Soll |
 | Material- und Lautsprecherlisten sind durchsuchbar, nach Hersteller oder Kategorie geordnet und bleiben mit über 1.000 Einträgen übersichtlich. Findet die Suche nichts, steht das da | Soll |
 | Ein Sammelimport zeigt den Fortschritt, lässt sich abbrechen und nennt am Ende, was aufgenommen, übergangen oder fehlerhaft war | Soll |

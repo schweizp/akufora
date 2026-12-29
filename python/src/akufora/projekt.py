@@ -88,9 +88,9 @@ from akufora.wege import Weg, waehle_wege
 FORMAT = "akufora-projekt"
 _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 # 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`,
-# 5: mit eigener Stufenzahl dort;
+# 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen;
 # geschrieben wird die niedrigste, die reicht
-VERSION = 5
+VERSION = 6
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -1337,6 +1337,8 @@ class Projekt:
             version = 4
         if any(d.stufenzahl for d in self.darstellung.values()):
             version = 5
+        if any(s.abstand_m for s in self.schnitte.values()):
+            version = 6
         kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}
@@ -1403,7 +1405,12 @@ class Projekt:
                 for name, p in self.publikum.items()
             },
             "schnitte": {
-                name: {k: _zahlen(w) for k, w in asdict(s).items() if w is not None}
+                # Ohne Abstand bleibt die Angabe weg, damit fruehere Ergebnisse aktuell sind
+                name: {
+                    k: _zahlen(w)
+                    for k, w in asdict(s).items()
+                    if w is not None and (k != "abstand_m" or w)
+                }
                 for name, s in self.schnitte.items()
             },
         }

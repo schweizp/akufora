@@ -39,6 +39,7 @@ PLATZHALTER = Eintrag(
 OHNE_NAMEN = "ohne Material"  # Flaechen, die im 3D-Programm kein Material haben
 MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
 DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
+RADIUS_M, KLEINSTER_RADIUS_M = 1.0, 0.2  # Empfangskugeln beim Ray Tracing
 ABSTAND_NEU_M = 1.0  # so weit liegen neue Objekte neben den vorhandenen
 BODEN_NAHE_M = 0.05  # so weit darf eine Publikumsflaeche von ihrem Boden abweichen
 RAND_M = 1e-3  # so nah aneinander gelten Flaechen einer Ebene als verbunden
@@ -215,6 +216,11 @@ def ordne_zu(raum: Raum, nummern: Iterable[int], ziel: str) -> Raum:
     )
 
 
+def umbenannt(material: Material, schicht: str) -> Material:
+    """Dasselbe Material fuer eine andere Schicht; ohne Zuweisung bleibt es dabei."""
+    return replace(material, name=schicht)
+
+
 def benenne_schicht_um(raum: Raum, alt: str, neu: str) -> Raum:
     if not (neu := neu.strip()):
         raise ValueError("Die Schicht braucht einen Namen.")
@@ -376,11 +382,14 @@ def lage_m(art: str, objekt) -> tuple[float, ...]:
 
 
 def neuer_schnitt(raum: Raum, waagrecht: bool) -> Schnittebene:
-    """Waagrecht in Ohrhoehe oder senkrecht laengs durch die Raummitte, von Wand zu Wand."""
+    """Waagrecht in Ohrhoehe oder senkrecht laengs durch die Raummitte.
+
+    Die Plaetze halten den Abstand, den Nachhall und Kennwerte brauchen.
+    """
     x, y, z = freier_ort(raum, HOEHE_SITZEND_M)
     if waagrecht:
-        return Schnittebene(hoehe_m=z, raster_m=0.5)
-    ebene = Schnittebene(von_m=(x, y), bis_m=(x + 1, y), raster_m=0.5)
+        return Schnittebene(hoehe_m=z, raster_m=0.5, abstand_m=KLEINSTER_RADIUS_M)
+    ebene = Schnittebene(von_m=(x, y), bis_m=(x + 1, y), raster_m=0.5, abstand_m=KLEINSTER_RADIUS_M)
     orte = ebene.kanten_m(raum)[..., 0].round(1)
     if orte.size and np.ptp(orte) > 0:
         ebene = replace(ebene, von_m=(orte.min(), y), bis_m=(orte.max(), y))

@@ -24,6 +24,8 @@ projekt.zeichne_karte("Bass", "ton.png", bass.daten.einzelpegel_db[:, 1], "Mitte
 - `von_m` und `bis_m` sind zwei Punkte im Grundriss. Die Ebene läuft durch beide und reicht immer von
   Wand zu Wand.
 - `raster_m`: größte Zellengröße, voreingestellt 0,25 m. Das reicht bis 250 Hz.
+- `abstand_m`: so weit bleiben die Plätze von allen Raumflächen weg, voreingestellt 0. `"energie_zeit_kurve"` und
+  `"impulsantwort"` brauchen einen `radius_m`, der kleiner ist als dieser Abstand; im Fenster sind 0,2 m voreingestellt.
 - Verschieben heißt neu rechnen: Mit einer neuen Ebene ist das alte Ergebnis veraltet.
 - Alle Verfahren sind möglich, zum Beispiel `"direktschall"`, um die Abdeckung im Längsschnitt zu
   sehen.

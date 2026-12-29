@@ -52,7 +52,7 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5, mit `abstand_m` bei einer Schnittebene Version 6. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
@@ -71,7 +71,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `quellen` | je Name: Ort, Pegel, Ausrichtung, Verstärkung, Verzögerung, `invertiert`, wahlweise `filter` (Liste, siehe [EQ](eq.md)) und entweder `lautsprecher` (Nummer der Datei) oder `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | je Name der Ort des Hörplatzes |
 | `publikum` | je Name `ecken_m`, `hoehe_m` und `raster_m` der Publikumsfläche; darf fehlen |
-| `schnitte` | je Name `raster_m` und entweder `hoehe_m` oder `von_m` und `bis_m` der Schnittebene; darf fehlen |
+| `schnitte` | je Name `raster_m` und entweder `hoehe_m` oder `von_m` und `bis_m` der Schnittebene, wahlweise `abstand_m` zu den Raumflächen; darf fehlen |
 | `sprache` | `stoerpegel_db` (7 Oktavwerte oder `null`) und `sprachpegel_1m_dba` (Zahl oder `null`) für den [STI](publikum.md#sprachverständlichkeit-mit-störgeräusch); darf fehlen |
 | `gruppen` | je Name `art` (`line_array` oder `gruppe`) und die Angaben wie in [Line-Arrays](line-arrays.md); `element` bzw. `quellen` sind aufgebaut wie `quellen`; darf fehlen |
 | `stumm` | Namen der ausgeschalteten Quellen und Gruppen; darf fehlen |

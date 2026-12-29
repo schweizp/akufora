@@ -19,6 +19,7 @@ from akufora import Projekt, Quelle, Raum, Schnittebene  # noqa: E402
 from akufora.oberflaeche import bearbeiten  # noqa: E402
 from akufora.oberflaeche.ansicht3d import Ansicht3D  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora.oberflaeche.rechnung import empfangsradius_m  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 RAUM = bearbeiten.rechtecksaal(20, 12, 6)
@@ -160,3 +161,19 @@ def test_verschieben_macht_nur_eigene_ergebnisse_alt(f):
         p.berechne(n, "direktschall", schnitt=n)
     p.schnitte["A"] = replace(p.schnitte["A"], hoehe_m=1.1)
     assert not p.ist_aktuell("A") and p.ist_aktuell("B")
+
+
+def test_neue_ebene_haelt_abstand_und_laesst_kennwerte_rechnen(f):
+    f._neuer_schnitt(True)
+    ebene = f.projekt.schnitte["Schnitt 1"]
+    assert ebene.abstand_m == 0.2
+    zellen = ebene.raster(RAUM).zellen_m
+    np.testing.assert_allclose(zellen.min(axis=(0, 1))[:2], 0.2)
+    np.testing.assert_allclose(zellen.max(axis=(0, 1))[:2], (19.8, 11.8))
+    assert empfangsradius_m(f.projekt, schnitt="Schnitt 1") >= 0.2 * 0.99
+    f.eigenschaften.felder["abstand"].setValue(0.5)
+    f.eigenschaften.erledige()
+    assert f.projekt.schnitte["Schnitt 1"].abstand_m == 0.5
+    f.projekt.schnitte["Alt"] = Schnittebene(hoehe_m=1.2, raster_m=0.25)
+    with pytest.raises(ValueError, match="Abstand zu Flächen"):
+        empfangsradius_m(f.projekt, schnitt="Alt")

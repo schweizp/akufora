@@ -10,15 +10,24 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 
 ### Neu
 
-- **Säle ohne 3D-Modell bauen:** *Datei → Saal bauen* ersetzt *Rechtecksaal anlegen*. Mit Satteldach oder schräger Decke, Bühne,
-  Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Grundriss und Längsschnitt zeigen
-  jede Eingabe sofort, und der Saal lässt sich später ändern.
+- **Säle ohne 3D-Modell bauen:** *Saal bauen* ersetzt *Rechtecksaal anlegen*. Mit Satteldach oder schräger Decke, Bühne,
+  Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Der Saal lässt sich später ändern.
+- **Baumodus im Hauptfenster:** Gebaut wird mit der Maus im 3D-Bild, im Grundriss und im Längsschnitt oder mit Zahlen unter
+  *Eigenschaften*. Ein Raster mit einstellbarer Weite (0,10 m) lässt die Maße einrasten. Die Teile stehen im Projektbaum, mit
+  Rechtsklick zum Kopieren, Verdoppeln, Umbenennen und Löschen.
+- **Werkzeugleiste** mit den häufigsten Befehlen und dem Wechsel zwischen *Saal bauen* und *Akustik rechnen*.
 - **Delays vorschlagen:** *Bearbeiten → Delays vorschlagen* berechnet, wie viel Verzögerung Stützlautsprecher und Line-Arrays
   gegenüber der Hauptanlage brauchen, und zeigt, wie viel später sie auf ihren Plätzen ankommen.
 - **Ausrichtung vorschlagen:** *Bearbeiten → Ausrichtung vorschlagen* sucht Azimut und Neigung für möglichst gleichmäßigen
   Direktschall und zeigt den Unterschied zu vorher.
 - **Am Hörplatz anhören:** *Ausgabe → Am Hörplatz anhören* spielt Klatschen, eine Tonfolge oder eine eigene Aufnahme so ab, wie
   sie am Hörplatz mit Kopfhörer klingt, auf Wunsch mit gemessener Kopf-Übertragungsfunktion (HRTF) aus einer SOFA-Datei.
+
+### Verbessert
+
+- **Schnittebenen** halten beim Anlegen 0,2 m Abstand zu Wänden, Boden, Decke und Einbauten. Damit gehen auf ihnen auch Nachhall
+  und Kennwerte. Der Abstand steht unter *Eigenschaften*. Solche Projekte lassen sich in 0.1.1 und älter nicht öffnen.
+- Die Aufteilung des Fensters beginnt wegen der neuen Bereiche einmal von vorn.
 
 ### Behoben
 

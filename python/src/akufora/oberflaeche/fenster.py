@@ -70,6 +70,7 @@ from akufora.oberflaeche import (
     aufraeumen,
     ausgabe,
     ausrichtung,
+    bauen,
     bearbeiten,
     erklaerungen,
     hilfe,
@@ -79,6 +80,7 @@ from akufora.oberflaeche import (
     vorschlagdialog,
 )
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
+from akufora.oberflaeche.baumodus import Baumodus
 from akufora.oberflaeche.beispiel import beispielprojekt
 from akufora.oberflaeche.bilder import Bilder
 from akufora.oberflaeche.datenbankdialog import (
@@ -124,7 +126,6 @@ from akufora.oberflaeche.rechnung import (
     empfangsradius_m,
     pruefe_abstand,
 )
-from akufora.oberflaeche.saaldialog import Saaldialog, nur_im_raum
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
 from akufora.oberflaeche.wachhalten import Wachhalter
@@ -135,7 +136,7 @@ from akufora.saalplan import Saalplan
 from akufora.sprache import Sprachsituation
 from akufora.texte import zahlentext
 
-PROGRAMM = "Akufora"
+PROGRAMM = hilfe.PROGRAMM
 KARTE_NACH_MS = 30  # so lange hat das Fenster, um die neue Auswahl erst einmal zu zeigen
 DATEIEN = "Projekt (*.akufora)"
 ALLE_DATEIEN = "Projekt (*.akufora *.raumakustik)"  # auch aus der Zeit vor der Umbenennung
@@ -167,13 +168,15 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
-AUFTEILUNG = 1  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
+AUFTEILUNG = 2  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
 
-class Fenster(QMainWindow):
+class Fenster(Baumodus, QMainWindow):
     """ansicht: 3D-Ansicht mit `szene`, `aktualisiere` und `schliesse`; None ohne 3D."""
+
+    GRUPPE = GRUPPE
 
     def __init__(self, projekt: Projekt | None = None, ansicht: QWidget | None = None):
         super().__init__()
@@ -234,11 +237,14 @@ class Fenster(QMainWindow):
         self._mitte.addWidget(self.startseite)
         self._mitte.addWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
         self.setCentralWidget(self._mitte)
+        self._docks: dict[str, QDockWidget] = {}
         self._baue_menue()
+        self._baue_werkzeuge()
         self._baue_projektbaum()
         self._baue_eigenschaften()
         self._baue_rechnen()
         self._baue_ergebnis()
+        self._baue_grundriss()
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
         if ansicht is not None:
             ansicht.szene.sichtbarkeit = self.sichtbarkeit
@@ -246,10 +252,12 @@ class Fenster(QMainWindow):
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
             ansicht.gerichtet.connect(self._richte)
+            ansicht.gebaut.connect(self._ziehe_im_bau)
             ansicht.losgelassen.connect(self._losgelassen)
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self._zeige_bereiche(self.modus)
         self._teile_auf()
         self._grundaufteilung = self.saveState(AUFTEILUNG)
         # Erst spaeter angelegt, spraenge das Bild beim ersten Ziehen
@@ -273,7 +281,7 @@ class Fenster(QMainWindow):
             self._fuelle_baum()
 
     def _teile_auf(self):
-        docks = {d.windowTitle(): d for d in self.findChildren(QDockWidget)}
+        docks = self._docks
         senkrecht = Qt.Orientation.Vertical
         self.resizeDocks([docks["Projekt"], docks["Eigenschaften"]], [400, 400], senkrecht)
         self.resizeDocks([docks["Rechnen"], docks["Karte"]], [240, 620], senkrecht)
@@ -288,14 +296,19 @@ class Fenster(QMainWindow):
             self.restoreState(bereiche, AUFTEILUNG)
 
     def _setze_aufteilung_zurueck(self):
-        self.restoreState(self._grundaufteilung, AUFTEILUNG)
+        modus = self.modus
+        self.restoreState(self._grundaufteilung, AUFTEILUNG)  # gilt fuers Rechnen
+        self.modus, self._bereich_offen = "rechnen", {}
+        self._zeige_bereiche(modus)
+        self.modus = modus
         self._teile_auf()
 
     def _baue_menue(self):
         taste = QKeySequence.StandardKey
+        self._menues: dict[str, QMenu] = {}
         self.zuletzt = QMenu("&Zuletzt geöffnet", self)
         self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
-        *_, modell, self.saal, anlage, _ = self._menue(
+        _, self.oeffnen, _, self.speichern, *rest = self._menue(
             "&Datei",
             ("&Neu", taste.New, self._neu),
             ("&Öffnen …", taste.Open, self._oeffne),
@@ -306,11 +319,12 @@ class Fenster(QMainWindow):
             ("Kopie zum &Weitergeben …", None, self._gib_weiter),
             None,
             ("Raummodell &importieren …", None, self._importiere_modell),
-            ("Saa&l bauen …", None, self._baue_saal),
+            ("Saa&l bauen", None, lambda: self.setze_modus("bauen")),
             ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
             None,
             ("B&eenden", taste.Quit, self.close),
         )
+        *_, modell, self.saal, anlage, _ = rest
         aktionen = self._menue(
             "&Bearbeiten",
             ("&Rückgängig", taste.Undo, self._zurueck),
@@ -353,6 +367,7 @@ class Fenster(QMainWindow):
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
             ("Schnittebene, sen&krecht", None, lambda: self._neuer_schnitt(False)),
         )
+        self._einfuegemenue = self._menues["&Einfügen"]
         # Nur per Rechtsklick; im Fenster stehen sie unter Eigenschaften
         self.materialwahl = QAction("Material zuweisen …", self)
         self.materialwahl.triggered.connect(lambda _=False: self._waehle_material(self.auswahl[1]))
@@ -402,10 +417,12 @@ class Fenster(QMainWindow):
             ("&3D-Modell (glTF) …", None, self._exportiere_gltf),
         )
         self._ansichtsmenue = self.menuBar().addMenu("&Ansicht")
+        self._blickaktionen = []
         for name, text in ANSICHTEN.items():
             aktion = QAction(text, self)
             aktion.triggered.connect(lambda _=False, n=name: self._blicke(n))
             self._ansichtsmenue.addAction(aktion)
+            self._blickaktionen.append(aktion)
         self._ansichtsmenue.addSeparator()
         menue, self.kegel = (
             self._ansichtsmenue.addMenu("Abstrahl&kegel (−6 dB)"),
@@ -446,6 +463,7 @@ class Fenster(QMainWindow):
         Menue unter macOS einmal schon geloescht, und das Programm startete nicht.
         """
         menue, aktionen = self.menuBar().addMenu(titel), []
+        self._menues[titel] = menue
         for eintrag in eintraege:
             if eintrag is None:
                 menue.addSeparator()
@@ -468,6 +486,7 @@ class Fenster(QMainWindow):
         dock.setWidget(inhalt)
         self.addDockWidget(seite, dock)
         self._ansichtsmenue.addAction(dock.toggleViewAction())
+        self._docks[titel] = dock
         return dock
 
     def _baue_projektbaum(self):
@@ -602,6 +621,8 @@ class Fenster(QMainWindow):
         self.auswahl, self.verlauf = None, bearbeiten.Verlauf()
         self.sichtbarkeit.clear()
         self.messen.setChecked(False)
+        if self.baut:
+            self._wechsle("rechnen")
         self._verlaeufe = {id(projekt): self.verlauf}
         self._zeige_projekt()
         self._blicke("schraeg")
@@ -856,6 +877,8 @@ class Fenster(QMainWindow):
         self._lauftakt.stop()
         self._sicherungstakt.stop()
         self.sicherung.loesche()
+        if self.baut:  # die gemerkte Aufteilung gilt fuers Rechnen
+            self._wechsle("rechnen")
         if self._merkt_aufteilung:
             merkliste.merke_aufteilung(
                 self.saveGeometry().data(), self.saveState(AUFTEILUNG).data()
@@ -878,7 +901,7 @@ class Fenster(QMainWindow):
     def _beginne_mit(self, schritt: str):
         {
             "beispiel": self._lade_beispiel, "modell": self._importiere_modell,
-            "saal": self._baue_saal, "projekt": self._oeffne,
+            "saal": lambda: self.setze_modus("bauen"), "projekt": self._oeffne,
         }[schritt]()  # fmt: skip
 
     def _ist_leer(self) -> bool:
@@ -887,7 +910,9 @@ class Fenster(QMainWindow):
         return p.raum is None and not any(inhalt) and len(self.staende()) == 1
 
     def _zeige_projekt(self):
-        self.saal.setText("Saa&l ändern …" if self.projekt.saalplan else "Saa&l bauen …")
+        if self.baut and self.projekt.saalplan is None:  # Rueckgaengig, andere Variante, Import
+            self._wechsle("rechnen")
+        self.saal.setText("Saa&l ändern" if self.projekt.saalplan else "Saa&l bauen")
         if self.flaechenwahl is not None:  # nach Rueckgaengig, anderer Variante oder neuem Raum
             self.flaechenwahl.setze_raum(self.projekt.raum)
         self._mitte.setCurrentIndex(0 if self._ist_leer() else 1)
@@ -906,17 +931,27 @@ class Fenster(QMainWindow):
         self._frische_bilder_auf()
 
     def _zeige_auswahl(self):
+        rechnet = not self.baut
         self.solo.setEnabled(bool(self.auswahl) and self.auswahl[0] in {"quelle", "gruppe"})
-        self.alle_an.setEnabled(bool(self.projekt.stumm))
-        orte = bool(self.projekt.publikum or self.projekt.punkte_m)
+        self.alle_an.setEnabled(rechnet and bool(self.projekt.stumm))
+        orte = rechnet and bool(self.projekt.publikum or self.projekt.punkte_m)
         klingende = vorschlagdialog.klingende(self.projekt)
         self.delays.setEnabled(orte and len(klingende) > 1)
         self.ausrichten.setEnabled(orte and any(n in self.projekt.quellen for n in klingende))
-        self.umgruppieren.setEnabled(self.projekt.raum is not None)
+        self.umgruppieren.setEnabled(rechnet and self.projekt.raum is not None)
+        self.luft.setEnabled(rechnet)
+        self.teilmenue.setEnabled(self.baut)
+        for titel, aktionen in self.einfuegen.items():
+            for aktion in aktionen if titel != "Raum" else ():
+                aktion.setEnabled(rechnet)
         self._schalte_bearbeiten()
         self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
+        if self.baut:
+            self._zeige_bauplatz()
+            return
         if self._ansicht is not None:
             szene = self._ansicht.szene
+            szene.bau = None
             szene.auswahl = self.auswahl
             szene.zeige(self.projekt)
             if szene.ohne_kegel:
@@ -935,6 +970,11 @@ class Fenster(QMainWindow):
     def _namen(self, art: str):
         if art == "schicht":
             return bearbeiten.schichten(self.projekt.raum)
+        if art in {"saal", "teil"}:
+            plan = self.projekt.saalplan if self.baut else None
+            if art == "saal":
+                return {"Saal": plan} if plan else {}
+            return {t.name: t for t in plan.teile} if plan else {}
         return getattr(self.projekt, bearbeiten.FELDER[art])
 
     def _raumfehler(self, raum: Raum | None) -> list[str]:
@@ -1061,6 +1101,8 @@ class Fenster(QMainWindow):
         self.baum.blockSignals(True)
         self.baum.clear()
         zweig = self._zweig("Raum")
+        if self.baut:
+            self._fuelle_bauteile(zweig)
         if p.raum is not None:
             fehler = self._raumfehler(p.raum)
             texte = [
@@ -1118,6 +1160,8 @@ class Fenster(QMainWindow):
             for eintrag in (zweig.child(j) for j in range(zweig.childCount())):
                 hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
                 eintrag.setToolTip(0, "\n".join(filter(None, (eintrag.text(0), hinweis))))
+        if self.baut:
+            self._graue_aus()
         self.baum.expandAll()
         self.baum.blockSignals(False)
         self._schalte_neurechnen()
@@ -1126,7 +1170,7 @@ class Fenster(QMainWindow):
         return [name for name in self.projekt.ergebnisse if not self.projekt.ist_aktuell(name)]
 
     def _schalte_neurechnen(self):
-        frei, da = self.rechnung is None, self.projekt.ergebnisse
+        frei, da = self.rechnung is None and not self.baut, self.projekt.ergebnisse
         self.neu_gezeigtes.setEnabled(frei and self._ergebnis in da)
         self.neu_veraltete.setEnabled(frei and bool(self._veraltete()))
         self.neu_alle.setEnabled(frei and bool(da))
@@ -1135,6 +1179,8 @@ class Fenster(QMainWindow):
         """Was ein Rechtsklick auf diesen Eintrag anbietet, in Gruppen mit Trennstrich."""
         if eintrag is None:
             return []
+        if self.baut:
+            return self._bauplatzmenue(eintrag)
         zweig = eintrag.parent() or eintrag
         titel, ist_zweig = zweig.text(0), zweig is eintrag
         if titel == "Ergebnisse":
@@ -1186,7 +1232,7 @@ class Fenster(QMainWindow):
         return {
             "quelle": "Lautsprecher", "gruppe": "Lautsprecher", "platz": "Hörplätze",
             "flaeche": "Publikumsflächen", "schnitt": "Schnittebenen",
-        }[art]  # fmt: skip
+        }.get(art, "")  # fmt: skip
 
     def _zeige_baummenue(self, ort):
         eintrag = self.baum.itemAt(ort)
@@ -1201,6 +1247,8 @@ class Fenster(QMainWindow):
 
     def _bearbeite_im_baum(self, eintrag: QTreeWidgetItem, _spalte: int = 0):
         """Doppelklick auf die Luft oeffnet ihre Werte."""
+        if self.baut:
+            return
         if eintrag.parent() is not None and eintrag.text(0).startswith("Luft:"):
             self._stelle_luft_ein()
 
@@ -1519,6 +1567,12 @@ class Fenster(QMainWindow):
         self._zeige_projekt()
 
     def _setze_objekt(self, art: str, name: str, neu, eigenschaft: str):
+        if art in {"saal", "teil"}:
+            if self.baut and name in self._namen(art):  # sonst inzwischen geloescht
+                if art == "teil":
+                    neu = bauen.setze_teil(self.projekt.saalplan, name, masse=neu.masse)
+                self._setze_plan(neu, (art, name, eigenschaft))
+            return
         with self._aenderung((art, name, eigenschaft)):
             getattr(self.projekt, bearbeiten.FELDER[art])[name] = neu
 
@@ -1527,6 +1581,9 @@ class Fenster(QMainWindow):
             return
         if art == "schicht":
             self._benenne_schicht_um(alt, neu)
+            return
+        if art == "teil":
+            self._benenne_teil_um(alt, neu)
             return
         with self._aenderung():
             bearbeiten.benenne_um(self.projekt, art, alt, neu)
@@ -1630,6 +1687,7 @@ class Fenster(QMainWindow):
         self._fuelle_tabelle()
 
     def _losgelassen(self):
+        self._zugplan = None
         self.verlauf.schliesse_schritt()
         self._zeige_projekt()
 
@@ -1737,15 +1795,19 @@ class Fenster(QMainWindow):
     def _schalte_bearbeiten(self):
         """Was im Menue Bearbeiten mit der jetzigen Auswahl geht."""
         art = self.auswahl[0] if self.auswahl else None
-        objekt = art in bearbeiten.FELDER
+        objekt = art == "teil" or art in bearbeiten.FELDER
         for aktion in (self.ausschneiden, self.kopieren, self.verdoppeln):
             aktion.setEnabled(objekt)
-        self.umbenennen.setEnabled(art is not None)
-        ergebnis = art is None and self._ergebnis in self.projekt.ergebnisse
+        self.umbenennen.setEnabled(art not in {None, "saal"})
+        ergebnis = art is None and not self.baut and self._ergebnis in self.projekt.ergebnisse
         self.loeschen.setEnabled(objekt or ergebnis)
-        self.einfuegen_kopie.setEnabled(self._kopie is not None)
+        self.einfuegen_kopie.setEnabled(self._kopie_passt())
         zusatz = f" ({_menuetext(self._kopie[1])})" if self._kopie else ""
         self.einfuegen_kopie.setText("E&infügen" + zusatz)
+
+    def _kopie_passt(self) -> bool:
+        """Teile des Saals gehoeren in den Baumodus, alles andere nicht."""
+        return self._kopie is not None and (self._kopie[0] == "teil") == self.baut
 
     def _im_textfeld(self, befehl: str) -> bool:
         """Fuehrt befehl im Eingabefeld aus, wenn gerade eines bedient wird; ob das so war."""
@@ -1761,7 +1823,7 @@ class Fenster(QMainWindow):
         if self._im_textfeld("copy"):
             return False
         art, name = self.auswahl or ("", "")
-        if art not in bearbeiten.FELDER:
+        if art != "teil" and art not in bearbeiten.FELDER:
             return False
         self._kopie = (art, name, self._namen(art)[name])
         self._schalte_bearbeiten()
@@ -1774,16 +1836,19 @@ class Fenster(QMainWindow):
 
     def _fuege_kopie_ein(self):
         """Am alten Ort und mit altem Namen, wenn beide frei sind, sonst daneben."""
-        if self._kopie is not None and not self._im_textfeld("paste"):
+        if not self._im_textfeld("paste") and self._kopie_passt():
             self._lege_daneben(*self._kopie)
 
     def _lege_daneben(self, art: str, name: str, objekt):
+        if art == "teil":
+            self._lege_teil_daneben(objekt)
+            return
         neu = bearbeiten.daneben(self.projekt, art, objekt)
         self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu, name)
 
     def _verdoppele(self):
         art, name = self.auswahl or ("", "")
-        if art in bearbeiten.FELDER:
+        if art == "teil" or art in bearbeiten.FELDER:
             self._lege_daneben(art, name, self._namen(art)[name])
 
     def _beginne_umbenennen(self):
@@ -1808,6 +1873,10 @@ class Fenster(QMainWindow):
         art, name = self.auswahl
         if art == "schicht":
             self.statusBar().showMessage("Raumflächen lassen sich hier nicht löschen", 5000)
+            return
+        if art in {"saal", "teil"}:
+            if art == "teil":
+                self._loesche_teil(name)
             return
         with self._aenderung():
             bearbeiten.loesche(self.projekt, art, name)
@@ -1879,25 +1948,6 @@ class Fenster(QMainWindow):
         texte = [*self._raumfehler(raum), *(str(h.message) for h in hinweise)]
         if texte:
             self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
-
-    def _baue_saal(self):
-        """Neuer Saal aus Massen; einer, der so entstand, laesst sich hier auch aendern."""
-        plan, alt = self.projekt.saalplan, self.projekt.raum
-        if plan and alt and (weg := nur_im_raum(plan, alt)):
-            frage = (
-                "Diese Schichten sind durch Umgruppieren oder Umbenennen entstanden und fallen "
-                f"weg, wenn der Saal neu gebaut wird:\n\n{_kurz(weg)}\n\nTrotzdem den Saal ändern?"
-            )
-            if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
-                return
-        dialog = Saaldialog(plan, self)
-        if not dialog.exec() or (plan and dialog.plan == plan):
-            return
-        if plan:  # derselbe Saal, seine Materialien bleiben
-            raum = mit_materialien(dialog.raum, bearbeiten.gleichnamige(dialog.raum, alt))
-        else:
-            raum = self._mit_materialien(dialog.raum)
-        self._setze_raum(raum, plan=dialog.plan)
 
     def _mit_materialien(self, raum: Raum) -> Raum:
         """Bietet an, die Materialien gleichnamiger Schichten vom bisherigen Raum zu uebernehmen."""
@@ -2060,7 +2110,7 @@ class Fenster(QMainWindow):
         """
         self._lauftakt.stop()
         self._laeufe, self._vorschau = {}, None
-        if not self.live.isChecked():
+        if self.baut or not self.live.isChecked():
             return
         p, laeufe, karten = self.projekt, {}, {}
         namen = [self._ergebnis]
@@ -2201,6 +2251,8 @@ class Fenster(QMainWindow):
     def _zeichne_karte(self):
         if self._kartentakt.isActive():
             self._kartentakt.stop()
+        if self.baut:  # Karte und Tabelle sind dort nicht zu sehen
+            return
         try:
             with wartezeiger():
                 self._zeichne_karte_neu()
