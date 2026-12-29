@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from akufora import kern
 from akufora.raytracing import EnergieZeitKurve, restenergie
 
 
@@ -51,6 +52,8 @@ def kennwerte(kurve: EnergieZeitKurve) -> Kennwerte:
     """T20, T30, EDT, C50, C80, D50 und Schwerpunktzeit Ts je Punkt und Terzband."""
     punkte, schritte, baender = kurve.energie_pa2.shape
     dt = kurve.aufloesung_s
+    if kern.modul:
+        return Kennwerte(*kern.modul.kennwerte(kurve.energie_pa2, kurve.beginn_s, dt))
     werte = np.full((7, punkte, baender), np.nan)
     mitten = (np.arange(schritte) + 0.5) * dt
     for p, beginn in enumerate(kurve.beginn_s):

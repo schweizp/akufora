@@ -114,6 +114,8 @@ from akufora.oberflaeche.karte import (
     gemeinsame_stufe,
     hat_kurve,
     karte,
+    ohne_auswertung,
+    pruefe_karte,
     pruefe_vergleich,
     tabelle,
     zugehoerige,
@@ -140,6 +142,8 @@ from akufora.texte import zahlentext
 
 PROGRAMM = hilfe.PROGRAMM
 KARTE_NACH_MS = 30  # so lange hat das Fenster, um die neue Auswahl erst einmal zu zeigen
+#: Meldung "wird berechnet": eigener Grund und eigene Schrift, im hellen wie im dunklen Schema
+RECHNET = "background: #ffd54f; color: #1a1a1a; font-weight: bold; padding: 4px;"
 DATEIEN = "Projekt (*.akufora)"
 ALLE_DATEIEN = "Projekt (*.akufora *.raumakustik)"  # auch aus der Zeit vor der Umbenennung
 OHNE_NAMEN = "Neues Projekt"
@@ -2348,7 +2352,15 @@ class Fenster(Baumodus, QMainWindow):
         Mehrere Schritte rasch hintereinander (Mausrad, Pfeiltasten) ergeben nur eine Karte.
         """
         if self.groesse.isEnabled():
+            projekt, gegen = self._vorschau or (self.projekt, self.gegen)
+            try:
+                wahl = self.groesse.currentData(), self._band_hz()
+                pruefe_karte(projekt, self._ergebnis, *wahl, gegen)
+            except (KeyError, ValueError):
+                self._zeichne_karte()  # zeigt den Grund, zu rechnen gibt es nichts
+                return
             text = f"{self.groesse.currentText()} wird berechnet …"
+            self.beschriftung.setStyleSheet(RECHNET)
             QLabel.setText(self.beschriftung, text)  # Hoehe bleibt, sonst springt das Feld
             self.statusBar().showMessage(text)
             self._kartenform.setRowVisible(self._groessentext, True)
@@ -2368,6 +2380,7 @@ class Fenster(Baumodus, QMainWindow):
             with wartezeiger():
                 self._zeichne_karte_neu()
         finally:
+            self.beschriftung.setStyleSheet("")
             if self.statusBar().currentMessage().endswith(" wird berechnet …"):
                 self.statusBar().clearMessage()
 
@@ -2395,6 +2408,8 @@ class Fenster(Baumodus, QMainWindow):
             try:
                 namen = zugehoerige(projekt, self._ergebnis)
                 flaechen = [projekt.ergebnisse[n].flaeche for n in namen[1:]]
+                pruefe_karte(projekt, self._ergebnis, groesse, band_hz, gegen)
+                self._werte_aus(ohne_auswertung(projekt, namen, groesse, gegen))
                 bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:])
                 text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
                 if self._vorschau:
@@ -2430,6 +2445,18 @@ class Fenster(Baumodus, QMainWindow):
                 *((bild.zellen_m, bild.farben, bild.verfehlt, bild.linien) if bild else (None,))
             )
             self._ansicht.aktualisiere()
+
+    def _werte_aus(self, fehlende: list[tuple[Projekt, str]]):
+        """Holt fuer Ergebnisse aelterer Projektdateien nach, was die Rechnung jetzt mitbringt."""
+        for projekt, name in fehlende:
+            warte_auf(
+                self,
+                f"„{name}“ stammt aus einer älteren Version. Akufora bestimmt einmal alle "
+                "Größen, danach wechselt die Karte sofort. Speichere das Projekt, damit das "
+                "so bleibt.",
+                projekt.werte_aus,
+                name,
+            )
 
     def _zeige_wert(self, nr: int | None, bildschirmort):
         """Wert und Ort neben der Maus, solange sie ueber einer Zelle der Karte steht."""

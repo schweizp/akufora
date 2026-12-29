@@ -21,11 +21,10 @@ from akufora.karte import (
     _dezimal,
     _male_karte,
 )
-from akufora.projekt import Projekt, _energiekurve, _mit_stellen, _summenpegel
+from akufora.projekt import Projekt, _auswertung, _mit_stellen, _summenpegel
 from akufora.publikum import flaechenstatistik
 from akufora.raytracing import EnergieZeitKurve
 from akufora.schnitt import Schnittraster
-from akufora.sprache import einzahlwerte
 from akufora.texte import textsprache
 from akufora.texte import uebersetze as _t
 
@@ -65,8 +64,8 @@ def _kennwerte(projekt: Projekt, e) -> dict[str, np.ndarray]:
     """Werte je Platz, Schluessel wie _STELLEN; ohne Nachhall nur der Pegel."""
     werte = {"Pegel": _summenpegel(e)[0]}
     if isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
-        kurve = _energiekurve(e.daten, slice(None))
-        werte |= einzahlwerte(kurve, projekt.sprache, list(projekt.aktive_quellen().values()))
+        quellen = list(projekt.aktive_quellen().values())
+        werte |= _auswertung(e).einzahlwerte(projekt.sprache, quellen)
     return werte
 
 

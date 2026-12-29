@@ -89,6 +89,31 @@ def pruefe_vergleich(projekt: Projekt, gegen: Projekt, ergebnis: str, gleiche_pl
         raise ValueError(f"„{gegen.name}“ hat andere Plätze, deshalb gibt es keinen Unterschied.")
 
 
+def pruefe_karte(
+    projekt: Projekt, ergebnis: str, groesse: str, band_hz: Frequenzwahl | None,
+    gegen: Projekt | None = None,
+):  # fmt: skip
+    """ValueError mit dem Grund, wenn es die Karte nicht geben kann; rechnet nichts."""
+    projekt.pruefe_groesse(ergebnis, groesse, band_hz)
+    if gegen is not None:
+        pruefe_vergleich(projekt, gegen, ergebnis)
+        gegen.pruefe_groesse(ergebnis, groesse, band_hz)
+
+
+def ohne_auswertung(
+    projekt: Projekt, ergebnisse: Sequence[str], groesse: str, gegen: Projekt | None = None
+) -> list[tuple[Projekt, str]]:
+    """Ergebnisse aus aelteren Projektdateien, deren Groessen fuer die Karte noch fehlen."""
+    if groesse == "pegel":
+        return []
+    return [
+        (p, name)
+        for p in filter(None, (projekt, gegen))
+        for name in ergebnisse
+        if name in p.ergebnisse and hat_kurve(p, name) and p.ergebnisse[name].auswertung is None
+    ]
+
+
 def zugehoerige(projekt: Projekt, ergebnis: str, auch_veraltete: bool = False) -> list[str]:
     """Dieses Ergebnis und die gleich gerechneten auf den uebrigen Publikumsflaechen."""
 
@@ -127,6 +152,7 @@ def karte(
     gegen: Variante, deren Werte abgezogen werden.
     ValueError, wenn ein Ergebnis fehlt, veraltet oder an keinem Platz auswertbar ist.
     """
+    pruefe_karte(projekt, ergebnis, groesse, band_hz, gegen)
     e = projekt._kartenergebnis(ergebnis)
     zahl = _dezimal
 

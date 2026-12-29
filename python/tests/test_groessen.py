@@ -82,7 +82,7 @@ def test_staerkemass_im_hallfeld(saal):
 
 def test_mittel_ist_oktavweise():
     """Verschiedene Terzpegel: Verhaeltnis je Oktave, dann Mittel in dB."""
-    from akufora.groessen import kurvenwerte
+    from akufora.auswertung import kurvenwerte
 
     terzen = np.zeros(28)
     terzen[13:19] = [0, 3, 6, 10, 0, 0]
@@ -145,7 +145,7 @@ def test_fehler(saal):
     zwei = saal.variante("Zwei")
     zwei.quellen["R"] = Quelle((3, 7, 2), 90)
     zwei.berechne("Platz", strahlen=500, radius_m=1.0)
-    with pytest.raises(ValueError, match="einzelne Quelle"):
+    with pytest.raises(ValueError, match="einzelnen Lautsprecher"):
         zwei.kartenwerte("Platz", "g")
     zwei.solo("Q")
     with pytest.raises(ValueError, match="veraltet"):
@@ -216,30 +216,105 @@ def test_karte_ankunftszeit(anlage, bilder):
         anlage.ankunftszeiten_ms("Delay", "L")
 
 
-def test_kartenwerte_bleiben_beim_umschalten_gespeichert(saal, monkeypatch):
-    """Zweimal dieselbe Karte rechnet nur einmal und ergibt dieselben Werte wie `kurvenwerte`."""
-    from akufora import projekt as modul
+def test_groessen_kommen_mit_der_rechnung_und_kosten_dann_nichts_mehr(saal, monkeypatch):
+    """`berechne` bestimmt alle Groessen; die Karte liest sie nur noch, auch nach dem Speichern."""
+    from akufora import auswertung, projekt
 
-    name = next(iter(saal.ergebnisse))
-    daten = saal.ergebnisse[name].daten
-    modul._kurvenspeicher.clear()
-    faelle = [
-        ("t30", None),
-        ("c80", None),
-        ("edt", 1000.0),
-        ("c80", (500.0, 1000.0)),
-        ("sti", None),
-    ]
-    quellen = list(saal.aktive_quellen().values())
-    soll = [modul.kurvenwerte(daten, g, b, quellen, saal.sprache) for g, b in faelle]
-    ist = [saal._kurvenwerte(saal.ergebnisse[name], g, b) for g, b in faelle]
-    for a, b in zip(soll, ist, strict=True):
-        np.testing.assert_allclose(b, a, rtol=1e-9)
-
-    def verboten(*_):
+    def verboten(*_, **__):
         raise AssertionError("noch einmal gerechnet")
 
-    for funktion in ("kennwerte", "mittelwerte", "kurvenwerte"):
-        monkeypatch.setattr(modul, funktion, verboten)
-    for (g, b), a in zip(faelle, ist, strict=True):
-        np.testing.assert_array_equal(saal._kurvenwerte(saal.ergebnisse[name], g, b), a)
+    monkeypatch.setattr(projekt, "werte_aus", verboten)
+    monkeypatch.setattr(auswertung, "kennwerte", verboten)
+    monkeypatch.setattr(EnergieZeitKurve, "terzpegel_db", verboten)
+    for name in ("t30", "c80", "sti", "sprachpegel", "g", "echo_sprache", "pegel"):
+        assert np.isfinite(saal.kartenwerte("Hall", name)).any(), name
+
+
+def test_auswertung_in_der_projektdatei(saal, tmp_path):
+    import h5py
+
+    from akufora import lade_projekt
+
+    pfad = tmp_path / "p.akufora"
+    saal.speichere(pfad)
+    neu = lade_projekt(pfad)
+    alt, gelesen = saal.ergebnisse["Hall"].auswertung, neu.ergebnisse["Hall"].auswertung
+    np.testing.assert_allclose(gelesen.spektrum, alt.spektrum, rtol=1e-6)
+    assert gelesen.seitlich is None
+    for name in ("t30", "c80", "sti", "g", "echo_musik"):
+        soll = saal.kartenwerte("Hall", name)
+        np.testing.assert_allclose(neu.kartenwerte("Hall", name), soll, rtol=1e-4, atol=1e-4)
+
+    # Datei einer aelteren Version: ohne die Gruppen, beim ersten Bedarf nachgeholt
+    import zipfile
+
+    aelter = tmp_path / "alt.akufora"
+    with zipfile.ZipFile(pfad) as quelle, zipfile.ZipFile(aelter, "w") as ziel:
+        for teil in quelle.namelist():
+            inhalt = quelle.read(teil)
+            if teil.endswith(".h5"):
+                (tmp_path / "e.h5").write_bytes(inhalt)
+                with h5py.File(tmp_path / "e.h5", "a") as datei:
+                    gruppen = [g for g in datei if g.startswith("auswertung ")]
+                    assert len(gruppen) == 2
+                    for g in gruppen:
+                        del datei[g]
+                inhalt = (tmp_path / "e.h5").read_bytes()
+            ziel.writestr(teil, inhalt)
+    p = lade_projekt(aelter)
+    assert p.ergebnisse["Hall"].auswertung is None
+    np.testing.assert_allclose(p.kartenwerte("Hall", "c80"), saal.kartenwerte("Hall", "c80"), 1e-4)
+    assert p.ergebnisse["Hall"].auswertung is not None
+
+
+def test_fehler_kommen_vor_der_rechnung(saal, monkeypatch):
+    from dataclasses import replace
+
+    from akufora import projekt
+
+    p = saal.variante("Zwei")
+    p.quellen["R"] = Quelle((3, 7, 2), 90)
+    p.berechne("Platz", strahlen=500, radius_m=1.0)
+    p.ergebnisse["Platz"] = replace(p.ergebnisse["Platz"], auswertung=None)
+
+    def verboten(*_):
+        raise AssertionError("vor der Pruefung gerechnet")
+
+    monkeypatch.setattr(projekt, "werte_aus", verboten)
+    for name, band, grund in (
+        ("g", None, "eingeschaltet sind 2"),
+        ("lf", None, "blick_m"),
+        ("sti", 1000, "alle Oktaven"),
+        ("echo_musik", 1000, "festes Frequenzband"),
+    ):
+        with pytest.raises(ValueError, match=grund):
+            p.kartenwerte("Platz", name, band)
+        with pytest.raises(ValueError, match=grund):
+            p._pruefe_groesse(p.ergebnisse["Platz"], name, band)
+
+
+def test_auswertung_in_teilen(monkeypatch):
+    """Viele Teile ergeben dasselbe wie die Funktionen je Groesse, auch bei Impulsantworten."""
+    from akufora import auswertung
+    from akufora.echo import echo_kriterium
+    from akufora.impulsantwort import Impulsantwort
+    from akufora.sprache import Sprachsituation, sti_am_platz
+
+    fs, rng = 24000, np.random.default_rng(1)
+    t = np.arange(int(0.6 * fs)) / fs
+    druck = rng.normal(size=(5, len(t))) * 10 ** (-3 * t / np.array([[0.3, 0.5, 0.7, 0.9, 1.1]]).T)
+    ir = Impulsantwort(druck, fs, 250.0)
+    monkeypatch.setattr(auswertung, "TEILWERTE", 1)
+    a = auswertung.werte_aus(ir)
+    kurve = ir.energie_zeit_kurve()
+    k = kennwerte(kurve)
+    np.testing.assert_allclose(a.kennwerte[:, 4], k.c80_db, equal_nan=True)
+    np.testing.assert_allclose(a.kennwerte[:, 1], k.t30_s, equal_nan=True)
+    np.testing.assert_allclose(a.terzpegel_db, ir.terzpegel_db())
+    laut = Sprachsituation(sprachpegel_1m_dba=65.0, stoerpegel_db=(45.0,) * 7)
+    for situation in (None, laut):
+        soll = sti_am_platz(kurve, situation, [Quelle((0, 0, 0))])
+        ist = a.groesse("sti", None, [Quelle((0, 0, 0))], situation)
+        np.testing.assert_allclose(ist, soll, atol=1e-9)
+    for nr, art in enumerate(("sprache", "musik")):
+        np.testing.assert_allclose(a.echos[:, nr].T, echo_kriterium(ir, art))

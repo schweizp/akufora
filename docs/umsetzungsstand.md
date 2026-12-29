@@ -72,7 +72,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal |
 | Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
-| Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist |
+| Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist; ab 0.1.2 steht das sofort da, nicht erst nach langer Rechnung |
 | Seitenschallgrad LF und IACC | Kann | teilweise | teilweise | LF als Karte, IACC fehlt |
 | Animation der Wellenausbreitung | Kann | offen | offen | |
 | Export als PDF, PNG, SVG, CSV, WAV, SOFA, glTF | ohne Angabe | fertig | fertig | Menü *Ausgabe* |
@@ -86,7 +86,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | --- | --- | --- | --- | --- |
 | Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Oberfläche nur deutsch, Report auch englisch |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
-| Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten |
+| Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
 | Alle Orte und alle Verfahren auf einmal rechnen | Soll | teilweise | fertig | Ab 0.1.1 *Alle Orte* und *Alle Verfahren* unter *Rechnen*. In 0.1.0 nur alle Publikumsflächen und Varianten |
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |

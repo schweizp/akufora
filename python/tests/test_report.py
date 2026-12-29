@@ -22,8 +22,8 @@ from akufora import (
 from akufora import report as modul
 from akufora.geometrie import Raum
 from akufora.projekt import Ergebnis
-from akufora.report import NUTZBREITE_PT, einzahlwerte, umbruch
-from akufora.sprache import MODULATIONSFREQUENZEN_HZ, sti_aus_modulation
+from akufora.report import NUTZBREITE_PT, umbruch
+from akufora.sprache import MODULATIONSFREQUENZEN_HZ, einzahlwerte, sti_aus_modulation
 
 pytest.importorskip("matplotlib")
 

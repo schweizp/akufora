@@ -320,9 +320,9 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Lautsprecher, Hörplätze und Flächen, die nicht ganz im Raum liegen, sind markiert; vor dem Rechnen fragt die Applikation nach | Muss |
 | Lange Rechnungen laufen im Hintergrund, lassen sich abbrechen und zeigen den laufenden Schritt, bei Strahlen und Wellen mit Prozentangabe | Muss |
 | Alle Orte und alle Verfahren lassen sich auf einmal rechnen, etwa über Nacht. Fragen kommen vor dem Start, ein Fehler hält die übrigen Rechnungen nicht auf und steht am Ende, der Rechner bleibt solange wach | Soll |
-| Fehlermeldungen sagen in der Sprache des Nutzers, was los ist, welches Objekt betroffen ist und wie es weitergeht | Muss |
+| Fehlermeldungen sagen in der Sprache des Nutzers, was los ist, welches Objekt betroffen ist und wie es weitergeht. Was eine Rechnung oder Karte unmöglich macht, etwa das Stärkemaß G bei mehreren Lautsprechern, melden sie vor deren Beginn | Muss |
 | Jede Eingabe zeigt sofort eine Wirkung. Dauert die Arbeit länger, etwa beim Wechsel der Karte, beim Import oder beim Öffnen, steht da, was gerade geschieht | Muss |
-| Beim Wechsel zwischen Kenngrößen und Terzen einer schon gerechneten Karte bleibt das Warten kurz: höchstens 2 s beim ersten Mal, danach unter 0,2 s | Soll |
+| Beim Wechsel zwischen Kenngrößen und Terzen einer schon gerechneten Karte bleibt das Warten kurz: unter 0,2 s, denn alle Kenngrößen entstehen gleich bei der Rechnung | Soll |
 | Bei veralteten Ergebnissen steht, wie sie sich erneuern lassen. Ein Ergebnis, alle veralteten oder alle lassen sich mit ihren bisherigen Einstellungen direkt neu berechnen | Soll |
 
 ### Speichern und Sicherung

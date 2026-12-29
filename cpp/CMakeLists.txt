@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 add_library(akufora_kern STATIC
+  src/auswertung.cpp
   src/beugung.cpp
   src/beugungsformel.cpp
   src/fdtd.cpp

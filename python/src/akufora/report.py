@@ -38,9 +38,8 @@ from akufora.karte import (
 )
 from akufora.kennwerte import kennwerte
 from akufora.materialien import aus_oktaven
-from akufora.projekt import Ergebnis, Projekt, _programmversion, _summenpegel
+from akufora.projekt import Ergebnis, Projekt, _auswertung, _programmversion, _summenpegel
 from akufora.raytracing import EnergieZeitKurve
-from akufora.sprache import einzahlwerte
 from akufora.texte import textsprache, zahlentext
 from akufora.texte import uebersetze as _t
 
@@ -234,6 +233,10 @@ def _gemeinsame_grenzen(wahl, werte: dict[str, np.ndarray], angaben: dict) -> np
     band = angaben.get("toleranzband")
     band = () if band is None else band.grenzen
     return automatische_grenzen(alle, angaben["stufe"], oben, zahl, band)
+
+
+def _mit_nachhall(e: Ergebnis) -> bool:
+    return isinstance(e.daten, EnergieZeitKurve | Impulsantwort)
 
 
 def _kurve(e: Ergebnis) -> EnergieZeitKurve | None:
@@ -545,9 +548,11 @@ def _flaechen(seiten, projekt, wahl, karten):
     if isinstance(skala, Farbskala) and skala.werte is not None:
         skala = STANDARD  # feste Werte der eigenen Skala meinen Pegel
     pegel = {n: _summenpegel(e)[0] for n, e in wahl.items()}
-    kurven = {n: _kurve(e) for n, e in wahl.items()}
     sprache = projekt.sprache, list(projekt.aktive_quellen().values())
-    werte = {n: {} if k is None else einzahlwerte(k, *sprache) for n, k in kurven.items()}
+    werte = {
+        n: _auswertung(e).einzahlwerte(*sprache) if _mit_nachhall(e) else {}
+        for n, e in wahl.items()
+    }
     # Gleiche Farbe heisst gleicher Wert: gemeinsame Grenzen je Groesse. Reiner Direktschall,
     # Gesamtpegel und unbewertete Pegel sind verschiedene Groessen.
     pegelart = {n: _pegelart(e) for n, e in wahl.items()}
@@ -613,7 +618,7 @@ def _hoerplaetze(seiten, projekt, wahl):
         seiten.ueberschrift(name, ebene=2)
         kurve = _kurve(e)
         sprache = projekt.sprache, list(projekt.aktive_quellen().values())
-        werte = einzahlwerte(kurve, *sprache) if kurve is not None else {}
+        werte = _auswertung(e).einzahlwerte(*sprache) if kurve is not None else {}
         pegel, was = _summenpegel(e)
         zeilen = [
             [

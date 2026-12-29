@@ -10,6 +10,7 @@
 #include <optional>
 #include <utility>
 
+#include "akufora/auswertung.hpp"
 #include "akufora/beugung.hpp"
 #include "akufora/beugungsformel.hpp"
 #include "akufora/fdtd.hpp"
@@ -66,6 +67,72 @@ py::array_t<T> tabelle(std::size_t n, py::ssize_t spalten, const Aufgabe& schrei
         schreibe(i, ziel);
     }
     return f;
+}
+
+/// Filterbank aus den Feldern (Teilfilter, Band, 5) und (Teilfilter, Band, 2).
+akufora::Filterbank filterbank(const Felder& koeffizienten, const Felder& anfang,
+                               std::size_t rand) {
+    if (koeffizienten.ndim() != 3 || koeffizienten.shape(2) != 5) {
+        throw py::value_error("koeffizienten brauchen die Form (Teilfilter, Band, 5)");
+    }
+    return {static_cast<std::size_t>(koeffizienten.shape(0)),
+            static_cast<std::size_t>(koeffizienten.shape(1)), feld(koeffizienten), feld(anfang),
+            rand};
+}
+
+void binde_auswertung(py::module_& m) {
+    m.def(
+        "bandenergie_je_schritt",
+        [](const Felder& druck, const Felder& koeffizienten, const Felder& anfang,
+           std::size_t rand, const Nummern& grenzen) {
+            const auto bank = filterbank(koeffizienten, anfang, rand);
+            if (druck.ndim() != 2 || grenzen.size() < 1) {
+                throw py::value_error("druck braucht die Form (P, T), grenzen mindestens einen");
+            }
+            Ziel energie({druck.shape(0), grenzen.size() - 1, koeffizienten.shape(1)});
+            const auto aus = ziel(energie);
+            {
+                py::gil_scoped_release frei;
+                akufora::bandenergie_je_schritt(
+                    feld(druck), static_cast<std::size_t>(druck.shape(0)), bank, feld(grenzen), aus);
+            }
+            return energie;
+        },
+        py::arg("druck"), py::arg("koeffizienten"), py::arg("anfang"), py::arg("rand"),
+        py::arg("grenzen"));
+    m.def(
+        "filtere",
+        [](const Felder& druck, const Felder& koeffizienten, const Felder& anfang,
+           std::size_t rand) {
+            const auto bank = filterbank(koeffizienten, anfang, rand);
+            if (druck.ndim() != 2) {
+                throw py::value_error("druck braucht die Form (P, T)");
+            }
+            Ziel ergebnis({druck.shape(0), druck.shape(1)});
+            const auto aus = ziel(ergebnis);
+            {
+                py::gil_scoped_release frei;
+                akufora::filtere(feld(druck), static_cast<std::size_t>(druck.shape(0)), bank, aus);
+            }
+            return ergebnis;
+        },
+        py::arg("druck"), py::arg("koeffizienten"), py::arg("anfang"), py::arg("rand"));
+    m.def(
+        "kennwerte",
+        [](const Felder& energie, const Felder& beginn, double aufloesung) {
+            if (energie.ndim() != 3 || beginn.size() != energie.shape(0)) {
+                throw py::value_error("energie braucht die Form (P, T, B), beginn (P,)");
+            }
+            Ziel werte({py::ssize_t{7}, energie.shape(0), energie.shape(2)});
+            const auto aus = ziel(werte);
+            {
+                py::gil_scoped_release frei;
+                akufora::kennwerte(feld(energie), feld(beginn),
+                                   static_cast<std::size_t>(energie.shape(2)), aufloesung, aus);
+            }
+            return werte;
+        },
+        py::arg("energie"), py::arg("beginn_s"), py::arg("aufloesung_s"));
 }
 
 void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
@@ -283,6 +350,7 @@ PYBIND11_MODULE(_kern, m) {
     binde_wellenrechnung<double>(m, "Wellenrechnung64");
     py::class_<Raum> raum(m, "Raum");
     binde_beugung(m, raum);
+    binde_auswertung(m);
     raum        .def(py::init([](const std::vector<Punkte>& ecken) {
                  std::vector<Polygon> flaechen;
                  for (const Punkte& e : ecken) {

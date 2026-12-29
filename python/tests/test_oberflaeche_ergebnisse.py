@@ -3,6 +3,7 @@
 
 import os
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -71,12 +72,36 @@ def test_umschalten_meldet_sich_sofort_und_zeichnet_dann_einmal(app, f, monkeypa
     f.groesse.setCurrentIndex(f.groesse.findData("c80"))
     assert f.beschriftung.text() == "C80 wird berechnet …" == f.statusBar().currentMessage()
     assert f._groessentext.text() == erklaerungen.KENNGROESSEN["c80"].text
+    assert "bold" in f.beschriftung.styleSheet()
     assert f._bild is vorher and not gezeichnet
     ende = time.monotonic() + 20
     while f._bild is vorher and time.monotonic() < ende:
         app.processEvents()
     assert len(gezeichnet) == 1 and f.beschriftung.text().split("\n")[1].startswith("C80")
     assert not f.statusBar().currentMessage() and QApplication.overrideCursor() is None
+    assert not f.beschriftung.styleSheet()
+
+
+def test_unmoegliche_groesse_wird_gar_nicht_erst_gerechnet(app, f, monkeypatch):
+    from akufora import projekt
+
+    p = f.projekt
+    p.quellen["Zweite"] = Quelle((1, 2, 3), 100)
+    e = p.ergebnisse["Karte"]
+    eingabe = p.pruefsumme(e.flaeche or None, e.schnitt or None)
+    p.ergebnisse["Karte"] = replace(e, eingabe=eingabe, auswertung=None)
+    gerechnet = []
+    echt = projekt.werte_aus
+    monkeypatch.setattr(projekt, "werte_aus", lambda d: gerechnet.append(1) or echt(d))
+    f.groesse.setCurrentIndex(f.groesse.findData("g"))
+    assert "eingeschaltet sind 2" in f.beschriftung.text() and not gerechnet
+    assert not f._kartentakt.isActive() and not f.beschriftung.styleSheet()
+    # Ergebnis aus einer aelteren Datei: einmal nachgeholt, danach nicht mehr
+    for groesse in ("c80", "sti", "t30"):
+        f.groesse.setCurrentIndex(f.groesse.findData(groesse))
+        f._zeichne_karte()
+        assert f._bild is not None
+    assert len(gerechnet) == 1
 
 
 def test_zu_allem_gibt_es_eine_erklaerung(app, f):

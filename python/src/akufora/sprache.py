@@ -185,6 +185,42 @@ def sti_am_platz(
     return np.where(da, sti(sprache, situation.stoerpegel_db)[0], np.nan)
 
 
+def modulationsspektrum(kurve: EnergieZeitKurve) -> np.ndarray:
+    """Woraus sich jeder STI ohne die Kurve ergibt, komplex, (P, Terzen ab 100 Hz, 15).
+
+    Zuerst die ganze Energie je Terz, dann ihre Fouriertransformierte je Modulationsfrequenz.
+    """
+    energie = np.swapaxes(kurve.energie_pa2[:, :, ERSTE_TERZ:], 1, 2)
+    zeit = (np.arange(energie.shape[2]) + 0.5) * kurve.aufloesung_s
+    winkel = 2 * np.pi * np.outer(zeit, np.append(0.0, MODULATIONSFREQUENZEN_HZ))
+    return energie @ np.cos(winkel) - 1j * (energie @ np.sin(winkel))
+
+
+def sti_aus_spektrum(
+    spektrum: np.ndarray,
+    situation: Sprachsituation | None = None,
+    quellen: Sequence[Quelle] = (),
+) -> np.ndarray:
+    """Wie `sti_am_platz`, aus `modulationsspektrum`."""
+    situation = situation or Sprachsituation()
+    da = (spektrum[..., 0].real > 0).all(axis=1)
+    if situation.mit_pegel:
+        faktor = 10 ** (situation.anhebung_db(quellen)[ERSTE_TERZ:] / 10)
+        spektrum = spektrum * faktor[:, None]
+    oktaven = spektrum[:, 0::3] + spektrum[:, 1::3] + spektrum[:, 2::3]
+    gesamt = oktaven[..., :1].real
+    modulation = np.abs(oktaven[..., 1:])
+    modulation = np.divide(
+        modulation, gesamt, out=np.full_like(modulation, np.nan), where=gesamt > 0
+    )
+    with np.errstate(divide="ignore"):
+        pegel = 10 * np.log10(gesamt[..., 0] / P_BEZUG_PA**2)
+    stoer = situation.stoerpegel_db
+    stoer = np.full(len(OKTAVEN_HZ), -np.inf) if stoer is None else np.array(stoer)
+    werte = sti_aus_modulation(modulation, pegel, stoer, gehoer=situation.mit_pegel)[0]
+    return np.where(da, werte, np.nan)
+
+
 def sti_aus_modulation(
     modulation: np.ndarray, sprachpegel_db, stoerpegel_db, gehoer: bool = True
 ) -> tuple[np.ndarray, np.ndarray]:

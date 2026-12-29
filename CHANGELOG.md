@@ -37,10 +37,16 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 
 - **Schnittebenen** halten beim Anlegen 0,2 m Abstand zu Wänden, Boden, Decke und Einbauten. Damit gehen auf ihnen auch Nachhall
   und Kennwerte. Der Abstand steht unter *Eigenschaften*. Solche Projekte lassen sich in 0.1.1 und älter nicht öffnen.
+- **Karten wechseln sofort:** Stärkemaß G, C80, STI und alle anderen Größen entstehen jetzt gleich bei der Rechnung. Bisher
+  rechnete Akufora sie erst beim Umschalten, bei Impulsantworten auf vielen Plätzen mehrere Minuten je Größe. Bei Ergebnissen
+  aus älteren Projekten holt es das einmal nach, danach das Projekt speichern.
+- Die Meldung, dass eine Größe berechnet wird, ist jetzt gelb hinterlegt und fett.
 - Die Aufteilung des Fensters beginnt wegen der neuen Bereiche einmal von vorn.
 
 ### Behoben
 
+- Dass das Stärkemaß G nur für einen einzelnen Lautsprecher gilt, stand erst nach minutenlanger Rechnung da. Akufora prüft das
+  und Ähnliches jetzt vorher und nennt den Grund sofort.
 - Um die Erklärung unter *Verfahren* und die Texte unter *Karte* blieb unnötig viel Leerraum, vor allem auf dem Mac.
 
 ## 0.1.1 (Alpha), 28.12.2026

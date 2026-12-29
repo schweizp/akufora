@@ -15,13 +15,14 @@ from pathlib import Path
 import numpy as np
 from scipy.io import wavfile
 
+from akufora.auswertung import waehle
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.benutzerdatenbank import _ersetze
 from akufora.groessen import beschrifte_sti
 from akufora.impulsantwort import Impulsantwort
 from akufora.kennwerte import kennwerte, seitenschallgrad
 from akufora.messung import ankunft_s
-from akufora.projekt import Projekt, _auswahl, _energiekurve, _summenpegel
+from akufora.projekt import Projekt, _energiekurve, _summenpegel
 from akufora.raytracing import EnergieZeitKurve
 from akufora.sprache import einzahlwerte
 from akufora.texte import textsprache
@@ -57,7 +58,7 @@ def exportiere_csv(
     if art not in ARTEN:
         raise ValueError(f"Tabelle '{art}' gibt es nicht: {', '.join(ARTEN)}")
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
-    daten = _auswahl(e.daten, list(nummern.values()))
+    daten = waehle(e.daten, list(nummern.values()))
     mit_zeit = isinstance(daten, EnergieZeitKurve | Impulsantwort)
     with textsprache(sprache):
         ortskopf = [_t("Platz"), "x in m", "y in m", "z in m"]

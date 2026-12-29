@@ -58,7 +58,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | --- | --- |
 | `projekt.json` | gesamte Struktur, siehe unten |
 | `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
-| `ergebnisse.h5` | je Ergebnis eine Gruppe; fehlt ohne Ergebnisse |
+| `ergebnisse.h5` | je Ergebnis eine Gruppe mit seiner Nummer, dazu `auswertung <Nummer>` mit den fertigen Kenngrößen je Platz (ab 0.1.2 bei Nachhall und Impulsantwort; ältere Versionen übergehen sie); fehlt ohne Ergebnisse |
 | `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 
 | Feld in `projekt.json` | Inhalt |

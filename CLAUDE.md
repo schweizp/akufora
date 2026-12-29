@@ -82,8 +82,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 
 **Offen:**
 
-- C++-Kern: bisher Statistik, Geometrie, Strahl-Schnitte, Spiegelquellen, Beugung, Ray Tracing und FDTD
-  (Embree, oneTBB). Python nutzt ihn, wenn er gebaut ist ([`docs/rechenkern.md`](docs/rechenkern.md));
+- C++-Kern: bisher Statistik, Geometrie, Strahl-Schnitte, Spiegelquellen, Beugung, Ray Tracing, FDTD
+  und Auswertung (Embree, oneTBB). Python nutzt ihn, wenn er gebaut ist ([`docs/rechenkern.md`](docs/rechenkern.md));
   Pendelwege rechnen noch in Python, kosten aber kaum Zeit.
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.

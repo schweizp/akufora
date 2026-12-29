@@ -268,3 +268,51 @@ def test_ungueltige_felder():
     with pytest.raises(IndexError):
         k.enthaelt([6], np.zeros((1, 3)))
     assert len(k.freie_sicht(np.zeros((0, 3)), np.zeros((0, 3)))) == 0
+
+
+@pytest.fixture
+def ohne_kern(monkeypatch):
+    def rechne(funktion, *werte):
+        with monkeypatch.context() as m:
+            m.setattr(kern, "modul", None)
+            return funktion(*werte)
+
+    return rechne
+
+
+def abklingen(plaetze=3, fs=24000.0, dauer_s=1.2):
+    """Rauschen, das exponentiell abklingt; ein Platz ohne Schall."""
+    t = np.arange(int(dauer_s * fs)) / fs
+    druck = np.random.default_rng(2).normal(size=(plaetze, len(t))) * 10 ** (-3 * t / 0.8)
+    druck[:, :200] = 0
+    druck[-1] = 0
+    return druck, fs
+
+
+def test_filterbank_wie_scipy(ohne_kern):
+    from scipy.signal import butter
+
+    from akufora.messung import filtere, kurve_aus_impulsantworten
+
+    druck, fs = abklingen()
+    for rauschen in (False, True):
+        werte = druck, fs, 1e-3, rauschen
+        ist = kurve_aus_impulsantworten(*werte)
+        soll = ohne_kern(kurve_aus_impulsantworten, *werte)
+        spitze = soll.energie_pa2.max()
+        np.testing.assert_allclose(ist.energie_pa2, soll.energie_pa2, 1e-7, 1e-12 * spitze)
+    sos = butter(4, 3000, fs=fs, output="sos")
+    np.testing.assert_allclose(
+        filtere(druck, sos), ohne_kern(filtere, druck, sos), atol=1e-9 * np.abs(druck).max()
+    )
+
+
+def test_kennwerte_wie_python(ohne_kern):
+    from akufora.kennwerte import kennwerte
+    from akufora.messung import kurve_aus_impulsantworten
+
+    kurve = kurve_aus_impulsantworten(*abklingen(), 1e-3, False)
+    ist, soll = kennwerte(kurve), ohne_kern(kennwerte, kurve)
+    for name, wert in vars(soll).items():
+        np.testing.assert_allclose(getattr(ist, name), wert, rtol=1e-9, atol=1e-9, err_msg=name)
+    assert np.isfinite(ist.t30_s[0]).any() and np.isnan(ist.c80_db[-1]).all()

@@ -557,11 +557,16 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
   Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle.
 - **Neu berechnen:** Rechtsklick auf ein Ergebnis rechnet es mit seinen bisherigen Einstellungen neu, Rechtsklick auf
   *Ergebnisse* alle oder nur die veralteten. Dasselbe steht unter *Bearbeiten*; F5 rechnet alle veralteten.
-- **Karte wechseln:** Beim ersten Mal dauert eine neue Größe bei vielen Plätzen ein bis zwei Sekunden, solange steht
-  *wird berechnet* unter der Karte. Danach wechselt sie sofort.
+- **Karte wechseln:** Alle Größen entstehen gleich bei der Rechnung, im Schritt *Kenngrößen*. Die Karte wechselt danach
+  sofort. Dauert es doch einmal länger, steht *wird berechnet* gelb und fett im Bereich *Karte*.
+- **Ergebnisse aus 0.1.1 und älter** enthalten die Größen noch nicht. Akufora holt sie beim ersten Wechsel der Größe
+  einmal nach und zeigt solange ein Wartefenster. Bei Impulsantworten auf sehr vielen Plätzen kann das über eine Minute
+  dauern. Nach dem Speichern sind sie im Projekt enthalten.
+- **Nicht jede Größe geht immer:** Das Stärkemaß G gilt nur für einen einzelnen Lautsprecher, der Seitenschallgrad LF
+  braucht eine Blickrichtung. Passt etwas nicht, steht der Grund sofort im Bereich *Karte*, ohne Rechnung.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
-- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen* und *Wellen* mit Prozent, *Raumgitter* und
+- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen*, *Wellen* und *Kenngrößen* mit Prozent, *Raumgitter* und
   *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
   die Strahlen mit doppelter Dauer noch einmal.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.

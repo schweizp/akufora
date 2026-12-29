@@ -13,6 +13,7 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `akufora` von selbst, so
 | FDTD-Gitter: Zellen mit dem Raum schneiden, Wandflächen zuordnen | ja | `gitter.hpp`; dünne Hindernisse, Stabilitätsgrenze und Koeffizienten rechnet Python |
 | Spiegelquellen suchen, alle Anteile phasenrichtig summieren | ja | `spiegelquellen.hpp`; Pegel und Phase jedes Anteils rechnet Python |
 | Beugung: Kanten und freie Wege suchen, Beugungsformel (UTD) | ja | `beugung.hpp`, `beugungsformel.hpp` |
+| Auswertung: Impulsantworten in Terzen filtern, Kennwerte aus Abklingkurven | ja | `auswertung.hpp`; STI, Echo-Kriterium und Pegel rechnet Python |
 | Pendelwege | nein | rechnen in Python, fragen den Kern nur nach Strahlen; ihr Anteil an der Rechenzeit ist sehr klein |
 
 ## Bauen
@@ -113,6 +114,10 @@ Bei der FDTD bremst der Arbeitsspeicher. Der Kern lässt deshalb mehrere Zeitsch
 Raum laufen, solange die Werte noch im Cache liegen: Zeitschritt n + 1 folgt eine Ebene hinter Zeitschritt n. Die
 Größe dieses Fensters (`kFensterBytes` in `cpp/src/fdtd.cpp`) ist auf dem i5-13500 mit 24 MB L3-Cache gemessen. Auf
 anderen Prozessoren kann ein anderer Wert schneller sein, das Ergebnis ändert er nicht.
+
+Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadtsaal mit 168 Plätzen: Vorher kostete jede
+Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je
+Platz) am Ende der Rechnung, das Umschalten dauert unter 0,1 s.
 
 Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Bei Ray Tracing und FDTD begrenzt die
 Einstellung `kerne` die Zahl der Threads.

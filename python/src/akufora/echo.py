@@ -11,10 +11,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 
 import numpy as np
-from scipy.signal import butter, sosfiltfilt
+from scipy.signal import butter
 
 from akufora.impulsantwort import Impulsantwort
-from akufora.messung import ankunft_s
+from akufora.messung import ankunft_s, filtere
 from akufora.raytracing import EnergieZeitKurve
 
 TREFFER_JE_MS = 3.0  # darunter taeuschen Luecken im Nachhall des Ray Tracings Echos vor
@@ -105,7 +105,7 @@ def _verlauf(gewicht: np.ndarray, schritt_s: float, dauer_s: float) -> np.ndarra
 
 def _bandpass(druck: np.ndarray, a: Echoart, abtastrate_hz: float) -> np.ndarray:
     filter_ = butter(2, a.band_hz, btype="bandpass", fs=abtastrate_hz, output="sos")
-    return sosfiltfilt(filter_, druck, axis=-1)
+    return filtere(np.atleast_2d(druck), filter_).reshape(druck.shape)
 
 
 @lru_cache

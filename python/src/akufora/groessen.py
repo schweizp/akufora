@@ -6,18 +6,16 @@ der Oktaven 125 Hz bis 1 kHz.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 import numpy as np
 
 from akufora.abstrahlung import freifeldpegel_10m_db
-from akufora.baender import TERZ_MITTENFREQUENZEN, oktavenergie
+from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import _hertz
 from akufora.direktschall import Quelle, summenpegel
 from akufora.echo import ARTEN
-from akufora.kennwerte import kennwerte, seitenschallgrad
-from akufora.raytracing import EnergieZeitKurve
-from akufora.sprache import Sprachsituation, mittelwerte, sprachpegel_dba, sti_am_platz
+from akufora.sprache import Sprachsituation
 from akufora.texte import uebersetze, zahlentext
 from akufora.wege import band
 
@@ -157,68 +155,3 @@ def staerkemass_db(terzpegel_db, quelle: Quelle) -> np.ndarray:
     Quelle; bei einem Lautsprecher haengt G auch von seiner Ausrichtung ab.
     """
     return np.asarray(terzpegel_db, dtype=float) - freifeldpegel_10m_db(quelle)
-
-
-def kurvenwerte(
-    kurve: EnergieZeitKurve,
-    name: str,
-    band_hz: Frequenzwahl | None,
-    quellen: Sequence[Quelle],
-    situation: Sprachsituation | None = None,
-) -> np.ndarray:
-    """Werte je Platz (P,) aus Energie-Zeit-Kurven; nan, wo nicht auswertbar.
-
-    Bei einem Frequenzbereich das Mittel der Terzwerte, so wie ISO 3382-1 Oktavwerte mittelt.
-    """
-    g = groesse(name)
-    if name in {"sti", "sprachpegel"}:
-        if band_hz is not None:
-            raise ValueError(f"'{name}' gilt für alle Oktaven zusammen, ohne band_hz")
-        if name == "sti":
-            return sti_am_platz(kurve, situation, quellen)
-        return sprachpegel_dba(kurve, situation or Sprachsituation(), quellen)
-    if name == "g":
-        if len(quellen) != 1:
-            raise ValueError(
-                "Das Stärkemaß G gilt für eine einzelne Quelle: mit solo() eine wählen und "
-                "neu berechnen"
-            )
-        return _staerke(kurve, quellen[0], band_hz)
-    if name == "lf":
-        return _seitenschall(kurve, band_hz)
-    if not g.feld:
-        raise ValueError(f"'{name}' ist kein Kennwert einer Energie-Zeit-Kurve")
-    if band_hz is None:
-        return g.faktor * mittelwerte(kurve)[g.feld]
-    teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., terzen(band_hz)])
-    return g.faktor * getattr(kennwerte(teil), g.feld).mean(axis=1)
-
-
-def _seitenschall(kurve: EnergieZeitKurve, band_hz: Frequenzwahl | None) -> np.ndarray:
-    if band_hz is not None:
-        return seitenschallgrad(kurve)[:, terzen(band_hz)].mean(axis=1)
-    if kurve.seitlich_pa2 is not None:
-        kurve = replace(
-            kurve,
-            energie_pa2=np.where(_vollstaendig(kurve), oktavenergie(kurve.energie_pa2), 0.0),
-            seitlich_pa2=oktavenergie(kurve.seitlich_pa2),
-        )
-    return seitenschallgrad(kurve)[:, 2:6].mean(axis=1)
-
-
-def _vollstaendig(kurve: EnergieZeitKurve) -> np.ndarray:
-    """Je Platz, ob alle Terzen der Oktaven 125 Hz bis 1 kHz gerechnet sind, (P, 1, 1)."""
-    return (kurve.energie_pa2[..., 7:19].sum(axis=1) > 0).all(axis=1)[:, None, None]
-
-
-def _staerke(kurve: EnergieZeitKurve, quelle: Quelle, band_hz: Frequenzwahl | None) -> np.ndarray:
-    if band_hz is not None:
-        werte = staerkemass_db(kurve.terzpegel_db(), quelle)[:, terzen(band_hz)].mean(axis=1)
-    else:
-        # Verhaeltnis je Oktave, danach Mittel der beiden dB-Werte
-        platz = 10 ** (kurve.terzpegel_db() / 10)
-        frei = 10 ** (freifeldpegel_10m_db(quelle) / 10)
-        with np.errstate(divide="ignore"):
-            werte = 10 * np.log10(oktavenergie(platz) / oktavenergie(frei))[:, 4:6].mean(axis=1)
-        werte = np.where((platz[:, 13:19] > 0).all(axis=1), werte, np.nan)
-    return np.where(np.isfinite(werte), werte, np.nan)

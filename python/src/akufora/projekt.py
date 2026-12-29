@@ -34,6 +34,7 @@ from akufora.anlagenhilfe import (
     schlage_delays_vor,
 )
 from akufora.ansicht import zeichne_ansicht
+from akufora.auswertung import Auswertung, pruefe_groesse, waehle, werte_aus
 from akufora.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
 from akufora.benutzerdatenbank import Benutzerdatenbank, _ersetze
 from akufora.darstellung import Darstellung
@@ -47,6 +48,7 @@ from akufora.diagramm import (
     zeichne_reflektogramm,
 )
 from akufora.direktschall import Quelle, kugel, niere, summenpegel, terzpegel
+from akufora.echo import ARTEN as ECHOARTEN
 from akufora.echo import echo_kriterium, echoart, noetige_strahlen
 from akufora.export_gltf import speichere_gltf
 from akufora.farbskala import VORDEFINIERT, Farbskala
@@ -58,9 +60,7 @@ from akufora.geometrie import Material, Polygon, Raum, Schwinger
 from akufora.groessen import (
     Frequenzwahl,
     beschrifte,
-    kurvenwerte,
     pegel_im_bereich,
-    terzen,
 )
 from akufora.groessen import groesse as finde_groesse
 from akufora.gruppe import Gruppe, LineArray, fernfeld
@@ -81,7 +81,7 @@ from akufora.richtbild import zeichne_ballon, zeichne_polar
 from akufora.saalplan import Saalplan, saalplan_aus_json
 from akufora.schnitt import Schnittebene, Schnittraster
 from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
-from akufora.sprache import Sprachsituation, mittelwerte, sprachpegel_dba
+from akufora.sprache import Sprachsituation, sprachpegel_dba
 from akufora.symbol import Symbol
 from akufora.texte import uebersetze, zahlentext
 from akufora.wege import Weg, waehle_wege
@@ -92,6 +92,7 @@ _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 # 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen;
 # geschrieben wird die niedrigste, die reicht
 VERSION = 6
+AUSWERTUNG = "auswertung "  # dahinter die Nummer des Ergebnisses in ergebnisse.h5
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
 
@@ -127,7 +128,7 @@ _QUELLENWERTE = (
 # Dateiinhalt je Lautsprecher: Beim erneuten Speichern bleibt er Byte fuer Byte gleich, sonst
 # aenderte jede Umrechnung in Betrag und Phase die letzte Stelle und damit die Pruefsumme.
 _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
-_kurvenspeicher: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> siehe `Projekt._kurvenwerte`
+_pegelspeicher: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> {"pegel": Terzpegel}
 
 
 class Veraltet(ValueError):
@@ -147,6 +148,8 @@ class Ergebnis:
     Publikumsflaeche oder Schnittebene gerechnet wurde, deren Name dann in flaeche bzw. schnitt
     steht.
     eingabe: Pruefsumme der Eingaben, siehe `Projekt.ist_aktuell`.
+    auswertung: Groessen aus Kurven und Impulsantworten; None bei anderen Verfahren und solange sie
+        niemand braucht, siehe `Projekt.werte_aus`.
     """
 
     daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
@@ -158,6 +161,7 @@ class Ergebnis:
     programmversion: str
     flaeche: str = ""
     schnitt: str = ""
+    auswertung: Auswertung | None = None
 
 
 @dataclass(frozen=True)
@@ -399,8 +403,10 @@ class Projekt:
         }
         eingabe = self.pruefsumme(flaeche, schnitt)
         daten = funktion(*aufruf.args, **aufruf.kwargs)
+        mit_kurve = isinstance(daten, EnergieZeitKurve | Impulsantwort)
         self.ergebnisse[name] = Ergebnis(
             daten=daten if isinstance(daten, ergebnisart) else ergebnisart(daten),
+            auswertung=werte_aus(daten) if mit_kurve else None,
             verfahren=verfahren,
             angaben=parameter,
             punkte=tuple(self.punkte_m) if einzeln else (),
@@ -643,49 +649,40 @@ class Projekt:
         art = finde_groesse(groesse)
         if bewertung is not None and groesse != "pegel":
             raise ValueError("bewertung gilt nur für den Pegel")
+        self._pruefe_groesse(e, groesse, band_hz)
         if groesse == "pegel" and band_hz is None and bewertung is None:
             return *_summenpegel(e), {}
         if groesse == "pegel":
-            werte, text = pegel_im_bereich(_terzpegel(e.daten), band_hz, bewertung or "Z")
+            werte, text = pegel_im_bereich(_terzpegel(e), band_hz, bewertung or "Z")
         elif art.echo:
-            if band_hz is not None:
-                raise ValueError("Das Echo-Kriterium hat ein festes Frequenzband, ohne band_hz")
             werte, text = self._echos(e, art.echo)[0], beschrifte(groesse, None, self.sprache)
         else:
-            werte = self._kurvenwerte(e, groesse, band_hz)
+            quellen = list(self.aktive_quellen().values())
+            werte = _auswertung(e).groesse(groesse, band_hz, quellen, self.sprache)
             text = beschrifte(groesse, band_hz, self.sprache)
         if not np.isfinite(werte).any():
             raise ValueError(f"{text}: an keinem Platz auswertbar")
         return werte, text, {"einheit": art.einheit, "stufe": art.stufe}
 
-    def _kurvenwerte(self, e: Ergebnis, groesse: str, band_hz: Frequenzwahl | None) -> np.ndarray:
-        """Wie `kurvenwerte`; was nur von den Daten abhaengt, bleibt fuer das naechste Mal."""
-        merke = _kurvenspeicher.setdefault(e.daten, {})
-        if feld := finde_groesse(groesse).feld:
-            # Alle Kennwerte entstehen zusammen, danach kostet das Umschalten nichts mehr
-            faktor = finde_groesse(groesse).faktor
-            if band_hz is None:
-                if "mittel" not in merke:
-                    merke["mittel"] = mittelwerte(_energiekurve(e.daten, slice(None)))
-                return faktor * merke["mittel"][feld]
-            wahl = range(len(TERZ_MITTENFREQUENZEN))[terzen(band_hz)]
-            if fehlend := [nr for nr in wahl if nr not in merke]:
-                kurve = _energiekurve(e.daten, slice(None))
-                teil = replace(kurve, energie_pa2=kurve.energie_pa2[..., fehlend])
-                werte = vars(kennwerte(teil))
-                merke |= {nr: {k: w[:, i] for k, w in werte.items()}
-                          for i, nr in enumerate(fehlend)}  # fmt: skip
-            return faktor * np.mean([merke[nr][feld] for nr in wahl], axis=0)
-        # Mit Sprachpegel haengt der STI auch von den Quellen ab
-        fest = groesse == "sti" and self.sprache.sprachpegel_1m_dba is None and band_hz is None
-        if fest and (groesse, self.sprache) in merke:
-            return merke[groesse, self.sprache].copy()
-        quellen = list(self.aktive_quellen().values())
-        kurve = _energiekurve(e.daten, slice(None))
-        werte = kurvenwerte(kurve, groesse, band_hz, quellen, self.sprache)
-        if fest:
-            merke[groesse, self.sprache] = werte.copy()
-        return werte
+    def werte_aus(self, ergebnis: str) -> Auswertung:
+        """Alle Groessen eines Ergebnisses mit Nachhall; nur beim ersten Mal kostet das Zeit."""
+        return _auswertung(self.ergebnisse[ergebnis])
+
+    def pruefe_groesse(self, ergebnis: str, groesse: str, band_hz: Frequenzwahl | None = None):
+        """ValueError mit dem Grund, wenn `kartenwerte` das nicht liefern kann; rechnet nichts."""
+        self._pruefe_groesse(self._kartenergebnis(ergebnis), groesse, band_hz)
+
+    def _pruefe_groesse(self, e: Ergebnis, groesse: str, band_hz: Frequenzwahl | None):
+        if groesse == "pegel":
+            return
+        if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+            wofuer = "Echos brauchen" if finde_groesse(groesse).echo else "Diese Größe braucht"
+            raise ValueError(f'{wofuer} ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"')
+        mit_blick = getattr(e.daten, "seitlich_pa2", None) is not None
+        pruefe_groesse(groesse, band_hz, list(self.aktive_quellen().values()), mit_blick)
+        art = finde_groesse(groesse).echo
+        if art and (e.auswertung is None or e.auswertung.echos is None):
+            echo_kriterium(waehle(e.daten, slice(0, 1)), art)  # ein Platz zeigt, ob es geht
 
     def stelle_sprachpegel_ein(self, ergebnis: str, pegel_dba: float, platz: str | None = None):
         """Setzt `sprache` so, dass Sprache am Platz mit pegel_dba ankommt.
@@ -752,7 +749,10 @@ class Projekt:
                 f"mindestens {noetig} Strahlen oder größerem radius_m neu berechnen",
                 stacklevel=3,
             )
-        return echo_kriterium(e.daten, art)
+        nr = list(ECHOARTEN).index(art) if art in ECHOARTEN else None
+        if nr is None or (echos := _auswertung(e).echos) is None:
+            return echo_kriterium(e.daten, art)  # nennt den Grund
+        return echos[:, nr, 0], echos[:, nr, 1]
 
     def ankunftszeiten_ms(
         self,
@@ -1119,7 +1119,7 @@ class Projekt:
         if aufloesung not in {"terz", "oktave", *(["fein"] if fein else [])}:
             raise ValueError(f"Auflösung '{aufloesung}' gibt es hier nicht")
         if art == "frequenzgang":
-            daten = _auswahl(daten, list(nummern.values()))
+            daten = waehle(daten, list(nummern.values()))
             if aufloesung == "fein":
                 f, pegel = daten.pegel_db()
                 kurven = {name: (f, p) for name, p in zip(nummern, pegel, strict=True)}
@@ -1361,17 +1361,13 @@ class Projekt:
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
             for nr, (name, e) in enumerate(self.ergebnisse.items()):
-                angaben[name] = {k: w for k, w in vars(e).items() if k != "daten"}
+                angaben[name] = {
+                    k: w for k, w in vars(e).items() if k not in {"daten", "auswertung"}
+                }
                 angaben[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
-                gruppe = datei.create_group(str(nr))
-                for feld, wert in vars(e.daten).items():
-                    if wert is None:
-                        continue
-                    if np.ndim(wert) > 1:
-                        wert = np.asarray(wert, dtype=np.float32)
-                        gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
-                    else:
-                        gruppe[feld] = wert
+                _schreibe_felder(datei.create_group(str(nr)), e.daten)
+                if e.auswertung is not None:  # eigene Gruppe: Versionen bis 0.1.1 uebergehen sie
+                    _schreibe_felder(datei.create_group(f"{AUSWERTUNG}{nr}"), e.auswertung)
         version = 3 if self.varianten else 2 if self.gruppen else 1
         if any(d.auflagen() for d in self.darstellung.values()):
             version = 4
@@ -1609,24 +1605,24 @@ def _summenpegel(e: Ergebnis) -> tuple[np.ndarray, str]:
         was = uebersetze("Summenpegel unbewertet, 20 bis {bis} Hz", bis=bis)
         return e.daten.basspegel_db(), was
     was = uebersetze("Summenpegel dB(A), 20 Hz bis 10 kHz")
-    return summenpegel(_terzpegel(e.daten), "A"), was
+    return summenpegel(_terzpegel(e), "A"), was
 
 
-def _terzpegel(daten) -> np.ndarray:
+def _auswertung(e: Ergebnis) -> Auswertung:
+    """Bleibt beim Ergebnis; Dateien von 0.1.1 und frueher haben sie nicht."""
+    if e.auswertung is None:
+        object.__setattr__(e, "auswertung", werte_aus(e.daten))
+    return e.auswertung
+
+
+def _terzpegel(e: Ergebnis) -> np.ndarray:
     """`terzpegel_db` der Daten, nur beim ersten Mal gerechnet."""
-    merke = _kurvenspeicher.setdefault(daten, {})
+    if e.auswertung is not None:
+        return e.auswertung.terzpegel_db
+    merke = _pegelspeicher.setdefault(e.daten, {})
     if "pegel" not in merke:
-        merke["pegel"] = daten.terzpegel_db()
+        merke["pegel"] = e.daten.terzpegel_db()
     return merke["pegel"]
-
-
-def _auswahl(daten, nummern: list[int] | slice):
-    """Dieselben Daten nur fuer die gewaehlten Plaetze; Felder je Platz haben den Platz vorn."""
-    je_platz = {
-        "pegel_db", "einzelpegel_db", "energie_pa2", "seitlich_pa2", "beginn_s", "druck_pa",
-    }  # fmt: skip
-    felder = {k: w for k, w in vars(daten).items() if k in je_platz and w is not None}
-    return replace(daten, **{k: w[nummern] for k, w in felder.items()})
 
 
 def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:
@@ -1634,7 +1630,7 @@ def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:
         raise ValueError(
             'Dafür braucht es ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
         )
-    daten = _auswahl(daten, nummern)
+    daten = waehle(daten, nummern)
     return daten.energie_zeit_kurve() if isinstance(daten, Impulsantwort) else daten
 
 
@@ -1679,10 +1675,28 @@ def _lies_box(inhalt: bytes) -> Lautsprecher:
     return box
 
 
+def _schreibe_felder(gruppe: h5py.Group, daten):
+    for feld, wert in vars(daten).items():
+        if wert is None:
+            continue
+        if np.ndim(wert) > 1:
+            art = np.complex64 if np.iscomplexobj(wert) else np.float32
+            wert = np.asarray(wert, dtype=art)
+            gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
+        else:
+            gruppe[feld] = wert
+
+
+def _lies_felder(gruppe: h5py.Group) -> dict:
+    return {k: d[()] if d.ndim else d[()].item() for k, d in gruppe.items()}
+
+
 def _lies_ergebnis(angaben: dict, datei: h5py.File) -> Ergebnis:
     angaben = dict(angaben)
-    gruppe = datei[angaben.pop("gruppe")]
-    werte = {k: d[()] if d.ndim else d[()].item() for k, d in gruppe.items()}
+    nr = angaben.pop("gruppe")
+    werte = _lies_felder(datei[nr])
+    if f"{AUSWERTUNG}{nr}" in datei:
+        angaben["auswertung"] = Auswertung(**_lies_felder(datei[f"{AUSWERTUNG}{nr}"]))
     angaben["punkte"] = tuple(angaben["punkte"])
     return Ergebnis(daten=_VERFAHREN[angaben["verfahren"]][1](**werte), **angaben)
 

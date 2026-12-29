@@ -68,8 +68,15 @@ class Impulsantwort:
             energie = self._bandmittel(f / rand, f * rand)
             return f, 10 * np.log10(energie / P_BEZUG_PA**2)
 
-    def energie_zeit_kurve(self, aufloesung_s: float = 1e-3) -> EnergieZeitKurve:
-        """Energie je Terz und Zeitschritt, etwa fuer `kennwerte`; Summe wie `terzpegel_db`."""
+    def energie_zeit_kurve(
+        self, aufloesung_s: float = 1e-3, terzpegel_db: np.ndarray | None = None
+    ) -> EnergieZeitKurve:
+        """Energie je Terz und Zeitschritt, etwa fuer `kennwerte`; Summe wie `terzpegel_db`.
+
+        terzpegel_db: deren Werte, wenn sie schon vorliegen.
+        """
+        if terzpegel_db is None:
+            terzpegel_db = self.terzpegel_db()
         kurve = kurve_aus_impulsantworten(
             self.druck_pa, self.abtastrate_hz, aufloesung_s, rauschen=False
         )
@@ -77,7 +84,7 @@ class Impulsantwort:
         # Numerischer Restschall klingt nicht ab und machte die Nachhallzeit unauswertbar
         energie[energie < energie.max(axis=1, keepdims=True) * 10 ** (-DYNAMIK_DB / 10)] = 0
         gesamt = energie.sum(axis=1)
-        soll = P_BEZUG_PA**2 * 10 ** (self.terzpegel_db() / 10)
+        soll = P_BEZUG_PA**2 * 10 ** (terzpegel_db / 10)
         faktor = np.divide(soll, gesamt, out=np.zeros_like(soll), where=gesamt > 0)
         return replace(kurve, energie_pa2=energie * faktor[:, None])
 
