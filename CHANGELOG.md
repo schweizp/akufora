@@ -16,6 +16,8 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
   *Eigenschaften*. Ein Raster mit einstellbarer Weite (0,10 m) lässt die Maße einrasten. Die Teile stehen im Projektbaum, mit
   Rechtsklick zum Kopieren, Verdoppeln, Umbenennen und Löschen.
 - **Werkzeugleiste** mit den häufigsten Befehlen und dem Wechsel zwischen *Saal bauen* und *Akustik rechnen*.
+- **Eigene Symbole** in Werkzeugleiste, Menüs und Projektbaum, passend zum hellen und dunklen Farbschema. Was fehlt, außerhalb
+  des Raums liegt oder veraltet ist, erkennt man im Projektbaum jetzt auch am Symbol.
 - **Delays vorschlagen:** *Bearbeiten → Delays vorschlagen* berechnet, wie viel Verzögerung Stützlautsprecher und Line-Arrays
   gegenüber der Hauptanlage brauchen, und zeigt, wie viel später sie auf ihren Plätzen ankommen.
 - **Ausrichtung vorschlagen:** *Bearbeiten → Ausrichtung vorschlagen* sucht Azimut und Neigung für möglichst gleichmäßigen

@@ -504,7 +504,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | --- | --- |
 | Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
-| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen* und das, was im jeweiligen Modus oft gebraucht wird |
+| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen* und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |

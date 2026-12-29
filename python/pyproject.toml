@@ -57,7 +57,7 @@ akufora = "akufora.oberflaeche:starte"
 where = ["src"]
 
 [tool.setuptools.package-data]
-akufora = ["daten/*.json"]
+akufora = ["daten/*.json", "daten/symbole/*.svg"]
 
 [tool.ruff]
 line-length = 100

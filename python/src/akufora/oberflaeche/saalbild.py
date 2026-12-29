@@ -147,6 +147,9 @@ class Saalbild(QWidget):
             mitte = grund.boundingRect().center()
             feld = QRectF(mitte.x() - 100, mitte.y() - zeile, 200, 2 * zeile)
             if name == gewaehlt or self._massstab * np.ptp(umriss, axis=0).min() > zeile:
+                feld = maler.boundingRect(feld, Qt.AlignmentFlag.AlignCenter, name)
+                rechts = self.width() - feld.width() - 4
+                feld.moveLeft(max(4, min(feld.left(), rechts)))  # am Rand nicht abschneiden
                 maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
         maler.setPen(QPen(palette.color(QPalette.ColorRole.Base), 1))
         maler.setBrush(betont)

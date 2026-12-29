@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.symbole import symbol
 
 SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "beispiel": ("Beispielsaal laden", "Fertiger Saal zum Ausprobieren"),
@@ -14,6 +15,7 @@ SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "saal": ("Saal bauen", "Aus Maßen, mit Dach, Bühne, Rang und Stützen"),
     "projekt": ("Projekt öffnen …", "Eine gespeicherte Projektdatei"),
 }
+SYMBOLE = {"beispiel": "saal", "modell": "importieren", "saal": "baumodus", "projekt": "oeffnen"}
 ZULETZT = 3  # mehr nennt das Menue Datei
 BREITE_PX = 280
 
@@ -45,6 +47,7 @@ class Startseite(QWidget):
             spalte.addSpacing(10)
             spalte.addWidget(knopf, alignment=mitte)
             spalte.addWidget(QLabel(erklaerung), alignment=mitte)
+        self.bebildere()
         spalte.addSpacing(10)
         self._titel = QLabel("Zuletzt geöffnet", visible=False)
         spalte.addWidget(self._titel, alignment=mitte)
@@ -52,6 +55,10 @@ class Startseite(QWidget):
         self._liste.setSpacing(2)
         spalte.addLayout(self._liste)
         spalte.addStretch(3)
+
+    def bebildere(self):
+        for name, knopf in self.knoepfe.items():
+            knopf.setIcon(symbol(SYMBOLE[name]))
 
     def zeige_zuletzt(self, pfade: list[Path]):
         pfade = pfade[:ZULETZT]

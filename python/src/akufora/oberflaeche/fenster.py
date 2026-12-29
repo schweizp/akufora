@@ -128,6 +128,7 @@ from akufora.oberflaeche.rechnung import (
 )
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
+from akufora.oberflaeche.symbole import ZWEIGE, symbol
 from akufora.oberflaeche.wachhalten import Wachhalter
 from akufora.oberflaeche.warten import warte_auf, wartezeiger
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
@@ -278,6 +279,9 @@ class Fenster(Baumodus, QMainWindow):
         super().changeEvent(ereignis)
         if ereignis.type() == QEvent.Type.PaletteChange and hasattr(self, "tafel"):
             self._faerbe_sicherungswarnung()  # das System wechselt zwischen hell und dunkel
+            self._bebildere()
+            self._zeige_rechenknopf()
+            self.startseite.bebildere()
             self._fuelle_baum()
 
     def _teile_auf(self):
@@ -424,16 +428,14 @@ class Fenster(Baumodus, QMainWindow):
             self._ansichtsmenue.addAction(aktion)
             self._blickaktionen.append(aktion)
         self._ansichtsmenue.addSeparator()
-        menue, self.kegel = (
-            self._ansichtsmenue.addMenu("Abstrahl&kegel (−6 dB)"),
-            QActionGroup(self),
-        )
+        self.kegelmenue = self._ansichtsmenue.addMenu("Abstrahl&kegel (−6 dB)")
+        self.kegel = QActionGroup(self)
         for f in (None, *KEGEL_HZ):
             aktion = QAction("Aus" if f is None else f"{f} Hz", self, checkable=True)
             aktion.setChecked(f is None)
             aktion.triggered.connect(lambda _=False, f=f: self._zeige_kegel(f))
             self.kegel.addAction(aktion)
-            menue.addAction(aktion)
+            self.kegelmenue.addAction(aktion)
         aktion = QAction("&Alle Schichten zeigen", self)
         aktion.triggered.connect(lambda _=False: self._zeige_alle_schichten())
         self._ansichtsmenue.addAction(aktion)
@@ -547,7 +549,7 @@ class Fenster(Baumodus, QMainWindow):
         self._erklaerung = Textfeld()
         self.alle = QCheckBox("Alle Varianten rechnen")
         self.alle.setToolTip("Nacheinander; was schon gerechnet und aktuell ist, bleibt")
-        self.knopf = QPushButton("Rechnen")
+        self.knopf = QPushButton("Rechnen", icon=symbol("rechnen"))
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
         inhalt = QWidget()
@@ -1121,12 +1123,16 @@ class Fenster(Baumodus, QMainWindow):
                 hinweis = "\n".join(fehler) or hinweis
                 if text.startswith("Luft:"):
                     hinweis = "Ändern: Doppelklick oder Rechtsklick"
-                QTreeWidgetItem(zweig, [text]).setToolTip(0, hinweis)
+                eintrag = QTreeWidgetItem(zweig, [text])
+                eintrag.setToolTip(0, hinweis)
+                if text.startswith("Luft:"):
+                    eintrag.setIcon(0, symbol("luft"))
         zweig = self._zweig("Materialien")
         for name, schicht in bearbeiten.schichten(p.raum).items():
             eintrag = self._eintrag(zweig, name, "schicht")
             if not schicht.zugewiesen:
                 eintrag.setText(0, f"{name} (nicht zugewiesen)")
+                eintrag.setIcon(0, symbol("warnung"))
                 eintrag.setForeground(0, warnfarbe(self.palette()))
             if self.sichtbarkeit.get(name) == 0:
                 eintrag.setText(0, f"{eintrag.text(0)} (ausgeblendet)")
@@ -1136,22 +1142,29 @@ class Fenster(Baumodus, QMainWindow):
             eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             an = Qt.CheckState.Unchecked if name in p.stumm else Qt.CheckState.Checked
             eintrag.setCheckState(0, an)
+            if name in p.gruppen:
+                array = isinstance(p.gruppen[name], LineArray)
+                eintrag.setIcon(0, symbol("line-array" if array else "sub-array"))
         for titel, namen, art in (
             ("Hörplätze", p.punkte_m, "platz"), ("Publikumsflächen", p.publikum, "flaeche"),
             ("Schnittebenen", p.schnitte, "schnitt"),
         ):  # fmt: skip
             zweig = self._zweig(titel)
             for name in namen:
-                self._eintrag(zweig, name, art)
+                eintrag = self._eintrag(zweig, name, art)
+                if art == "schnitt" and p.schnitte[name].von_m is not None:
+                    eintrag.setIcon(0, symbol("schnitt-senkrecht"))
         for art, name in self._ausserhalb(p):
             eintrag = self._suche_eintrag(art, name)
             eintrag.setText(0, f"{name} (außerhalb des Raums)")
+            eintrag.setIcon(0, symbol("warnung"))
             eintrag.setForeground(0, warnfarbe(self.palette()))
         zweig = self._zweig("Ergebnisse")
         for name in p.ergebnisse:
             eintrag = self._eintrag(zweig, name, "ergebnis")
             if not p.ist_aktuell(name):
                 eintrag.setText(0, f"{name} (veraltet)")
+                eintrag.setIcon(0, symbol("neu-berechnen"))
                 eintrag.setToolTip(0, "Neu berechnen: Rechtsklick oder F5")
             if name == self._ergebnis and self.auswahl is None:
                 self.baum.setCurrentItem(eintrag)
@@ -1201,6 +1214,7 @@ class Fenster(Baumodus, QMainWindow):
         if titel == "Materialien":
             aus = self.sichtbarkeit.get(eintrag.data(0, NAME)) == 0
             self.ausblenden.setText("Im Bild einblenden" if aus else "Im Bild ausblenden")
+            self.ausblenden.setIcon(symbol("blick" if aus else "ausblenden"))
             return [[self.materialwahl, self.umbenennen, self.ausblenden], [self.umgruppieren]]
         gruppen = [
             [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],
@@ -1260,12 +1274,14 @@ class Fenster(Baumodus, QMainWindow):
     def _zweig(self, titel: str) -> QTreeWidgetItem:
         zweig = QTreeWidgetItem(self.baum, [titel])
         zweig.setFlags(Qt.ItemFlag.ItemIsEnabled)
+        zweig.setIcon(0, symbol(ZWEIGE[titel]))
         return zweig
 
     def _eintrag(self, zweig: QTreeWidgetItem, name: str, gruppe: str) -> QTreeWidgetItem:
         eintrag = QTreeWidgetItem(zweig, [name])
         eintrag.setData(0, NAME, name)
         eintrag.setData(0, GRUPPE, gruppe)
+        eintrag.setIcon(0, zweig.icon(0))
         if self.auswahl == (gruppe, name):
             self.baum.setCurrentItem(eintrag)
         return eintrag
@@ -2787,8 +2803,12 @@ class Fenster(Baumodus, QMainWindow):
         self._zeige_lauf(False)
         self.statusBar().showMessage("Abgebrochen", 5000)
 
+    def _zeige_rechenknopf(self):
+        self.knopf.setIcon(symbol("abbrechen" if self.knopf.text() == "Abbrechen" else "rechnen"))
+
     def _zeige_lauf(self, laeuft: bool):
         self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
+        self._zeige_rechenknopf()
         self.knopf.setEnabled(True)  # nach dem Lauf entscheidet `_zeige_erklaerung`
         self._balken.setVisible(laeuft)
         self._stand_text.clear()

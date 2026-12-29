@@ -6,7 +6,7 @@ Eintrag in `MODI` und in `BEREICHE` und, was in ihm anders ist als beim Rechnen.
 """
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QIcon, QPalette
+from PySide6.QtGui import QAction, QActionGroup, QPalette
 from PySide6.QtWidgets import (
     QLabel,
     QMenu,
@@ -25,6 +25,7 @@ from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
 from akufora.oberflaeche.saalbild import Saalbild
+from akufora.oberflaeche.symbole import BEFEHLE, symbol
 from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
 
@@ -53,16 +54,7 @@ class Baumodus:
         self.leiste.setObjectName("Werkzeugleiste")
         self.leiste.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(self.leiste)
-        bild = QIcon.ThemeIcon
-        for aktion, symbol, text in (
-            (self.oeffnen, bild.DocumentOpen, "Öffnen"),
-            (self.speichern, bild.DocumentSave, "Speichern"),
-            (self.zurueck, bild.EditUndo, "Rückgängig"),
-            (self.vor, bild.EditRedo, "Wiederholen"),
-        ):
-            aktion.setIcon(QIcon.fromTheme(symbol))
-            aktion.setIconText(text)
-            self.leiste.addAction(aktion)
+        self.leiste.addActions([self.oeffnen, self.speichern, self.zurueck, self.vor])
         self.leiste.addSeparator()
         gruppe, self.modi = QActionGroup(self), {}
         for name, (text, erklaerung, taste) in MODI.items():
@@ -105,20 +97,44 @@ class Baumodus:
         self.rasterweite.valueChanged.connect(self._stelle_raster_um)
         blicke = QMenu("Blick", self)
         blicke.addActions(self._blickaktionen)
+        teil = _menueknopf("Teil hinzufügen", self.teilmenue)
+        objekt = _menueknopf("Einfügen", self._einfuegemenue)
+        blick = _menueknopf("Blick", blicke)
         self._leistenteile = {
             "bauen": [
-                self.leiste.addWidget(_menueknopf("Teil hinzufügen", self.teilmenue)),
+                self.leiste.addWidget(teil),
                 self.mit_raster,
                 self.leiste.addWidget(self.rasterweite),
             ],
-            "rechnen": [
-                self.leiste.addWidget(_menueknopf("Einfügen", self._einfuegemenue)),
-            ],
+            "rechnen": [self.leiste.addWidget(objekt)],
         }
         self.leiste.insertAction(self._leistenteile["bauen"][2], self.mit_raster)
         self.leiste.addSeparator()
-        self.leiste.addWidget(_menueknopf("Blick", blicke))
+        self.leiste.addWidget(blick)
         self.leiste.addAction(self.messen)
+        self._bebildert = [  # was ein Symbol traegt; beim Wechsel des Farbschemas neu gesetzt
+            (teil, "teil-hinzufuegen"),
+            (objekt, "hinzufuegen"),
+            (blick, "blick"),
+            (self.teilmenue.menuAction(), "teil-hinzufuegen"),
+            (self.kegelmenue.menuAction(), "abstrahlkegel"),
+            *zip(self.teilaktionen, bauen.ARTEN, strict=True),
+        ]
+        for aktion in self.findChildren(QAction, options=Qt.FindChildOption.FindDirectChildrenOnly):
+            if name := BEFEHLE.get(aktion.text().replace("&", "").removesuffix(" …")):
+                self._bebildert.append((aktion, name))
+        for aktion in (*self.modi.values(), self.mit_raster, self.messen):
+            # Nach jeder Aenderung uebernimmt der Knopf wieder das Symbol der Aktion
+            aktion.changed.connect(lambda a=aktion: self._bebildere_schalter(a))
+        self._bebildere()
+
+    def _bebildere_schalter(self, aktion: QAction):
+        name = next(name for ziel, name in self._bebildert if ziel is aktion)
+        self.leiste.widgetForAction(aktion).setIcon(symbol(name, schalter=True))
+
+    def _bebildere(self):
+        for ziel, name in self._bebildert:
+            ziel.setIcon(symbol(name))
 
     def _baue_grundriss(self):
         self.saalbild, self.saalstand = Saalbild(), Textfeld()
@@ -350,12 +366,15 @@ class Baumodus:
         plan = self.projekt.saalplan
         eintrag = self._eintrag(zweig, "Saal", "saal")
         eintrag.setText(0, bauen.saaltext(plan))
+        eintrag.setIcon(0, symbol("saal"))
         fehlt = bauen.verdeckte(plan, self.projekt.raum)
         for teil in plan.teile:
             eintrag = self._eintrag(zweig, teil.name, "teil")
+            eintrag.setIcon(0, symbol(teil.art))
             eintrag.setToolTip(0, bauen.ARTEN[teil.art][0])
             if teil.name in fehlt:
                 eintrag.setText(0, f"{teil.name} (außerhalb oder verdeckt)")
+                eintrag.setIcon(0, symbol("warnung"))
                 eintrag.setForeground(0, warnfarbe(self.palette()))
 
     def _graue_aus(self):
@@ -391,5 +410,6 @@ def _menueknopf(text: str, menue: QMenu) -> QToolButton:
     knopf = QToolButton()
     knopf.setText(text)
     knopf.setMenu(menue)
+    knopf.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     knopf.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
     return knopf
