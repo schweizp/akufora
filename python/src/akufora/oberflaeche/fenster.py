@@ -103,6 +103,7 @@ from akufora.oberflaeche.farben import Stufenlegende, Textfeld
 from akufora.oberflaeche.felder import Auswahl, Tafel, Terzwahl, px, warnfarbe
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.flaechenwahl import Flaechenwahl
+from akufora.oberflaeche.hoerdialog import Hoerfenster, hoerbare
 from akufora.oberflaeche.karte import (
     OHNE_BAND,
     Karte,
@@ -359,6 +360,8 @@ class Fenster(QMainWindow):
         self.ausblenden.triggered.connect(lambda _=False: self._blende_um())
         self.platzblick = QAction("Blick von hier", self)
         self.platzblick.triggered.connect(lambda _=False: self._blicke_vom_platz(self.auswahl[1]))
+        self.anhoeren = QAction("Hier anhören …", self)
+        self.anhoeren.triggered.connect(lambda _=False: self._hoere())
         # Titel im Projektbaum -> was ein Rechtsklick dort einfuegt
         self.einfuegen = {
             "Raum": [self.saal, modell],
@@ -389,6 +392,7 @@ class Fenster(QMainWindow):
         )  # fmt: skip
         self._menue(
             "Aus&gabe",
+            ("Am &Hörplatz anhören …", "Ctrl+H", self._hoere),
             ("&Diagramme und Bilder …", "Ctrl+B", self._zeige_bilder),
             ("&Report erstellen (PDF) …", "Ctrl+R", self._erstelle_report),
             None,
@@ -1160,7 +1164,7 @@ class Fenster(QMainWindow):
             gruppen.append([self.solo, self.alle_an])
             gruppen.append([self.delays, self.ausrichten])
         if titel == "Hörplätze":
-            gruppen.append([self.platzblick])
+            gruppen.append([self.platzblick, self.anhoeren])
         return gruppen
 
     def _zweigmenue(self, titel: str) -> list[list[QAction]]:
@@ -2368,6 +2372,18 @@ class Fenster(QMainWindow):
             return
         with self._aenderung():
             self.projekt.luft = luft
+
+    def _hoere(self):
+        """Am gewaehlten Hoerplatz, sonst am ersten; braucht eine Impulsantwort."""
+        if not (namen := hoerbare(self.projekt)):
+            self._melde(
+                "Zum Anhören braucht es ein aktuelles Ergebnis mit dem Verfahren "
+                f"„{VERFAHREN['impulsantwort']}“ und dem Ort „Hörplätze“. Bitte erst rechnen."
+            )
+            return
+        platz = self.auswahl[1] if self.auswahl and self.auswahl[0] == "platz" else ""
+        ergebnis = self._ergebnis if self._ergebnis in namen else ""
+        Hoerfenster(self.projekt, ergebnis, platz, self).exec()
 
     def _zeige_bilder(self):
         if self.bilder is None:

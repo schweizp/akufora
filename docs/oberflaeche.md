@@ -198,6 +198,26 @@ zwischen lauten und leisen Plätzen, bisher und mit dem Vorschlag; die je 5 % la
 unter *Verglichen mit* zeigt die Karte, um wie viel der Direktschall des ersten später kommt; negativ heißt früher. An der
 Linie bei 0 ms treffen beide gleichzeitig ein.
 
+## Am Hörplatz anhören
+
+*Ausgabe → Am Hörplatz anhören* (Strg+H) oder Rechtsklick auf einen Hörplatz spielt einen Klang so ab, wie er dort ankommt. Bitte
+mit **Kopfhörer** hören, zuerst leise.
+
+1. Einmal das Verfahren *Breitband-Impulsantwort* für den Ort *Hörplätze* rechnen.
+2. Hörplatz und Klang wählen: Klatschen, eine Tonfolge oder *Aus Datei* eine eigene WAV-Aufnahme bis 2 Minuten. Am besten eignen
+   sich Aufnahmen ohne eigenen Hall.
+3. *Im Saal anhören*, zum Vergleich *Ohne Saal anhören*. *Als WAV speichern* legt die Hörprobe als Datei ab.
+
+- **Lautstärke:** Pegelunterschiede zwischen den Plätzen eines Ergebnisses bleiben hörbar, außer mit *Alle Plätze gleich laut
+  abspielen*. Verschiedene Ergebnisse und Varianten sind dagegen nicht im Pegel vergleichbar.
+- **Blick zu:** wohin der Kopf schaut, zur Mitte aller Lautsprecher oder zu einem davon.
+- **Kopf:** Der berechnete Kopf ist eine Kugel ohne Ohrmuscheln: Links und rechts stimmen, vorne und hinten sowie oben und
+  unten sind kaum zu unterscheiden. Mit *Aus Datei* gilt eine gemessene Kopf-Übertragungsfunktion (HRTF) im Format SOFA
+  (*SimpleFreeFieldHRIR*).
+- **Richtungen:** Direktschall, Beugung und frühe Reflexionen kommen aus ihrer Richtung, der Nachhall gleichmäßig von allen
+  Seiten. Ein spätes einzelnes Echo hat deshalb keine Richtung.
+- Alle Lautsprecher geben dasselbe Signal wieder. Zum Vergleichen von Plätzen geeignet, nicht zum Beurteilen des Klangs.
+
 ## Temperatur und Feuchte
 
 *Bearbeiten → Temperatur und Feuchte* oder ein Doppelklick oder Rechtsklick auf die Zeile *Luft* links unter *Raum* stellt die
@@ -504,6 +524,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
+| `hoerdialog.py` | Anhören am Hörplatz und Wiedergabe |
 | `vorschlagdialog.py` | Vorschläge für Delays und Ausrichtung zeigen und übernehmen |
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |

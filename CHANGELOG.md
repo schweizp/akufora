@@ -13,11 +13,12 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - **Säle ohne 3D-Modell bauen:** *Datei → Saal bauen* ersetzt *Rechtecksaal anlegen*. Mit Satteldach oder schräger Decke, Bühne,
   Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Grundriss und Längsschnitt zeigen
   jede Eingabe sofort, und der Saal lässt sich später ändern.
-
 - **Delays vorschlagen:** *Bearbeiten → Delays vorschlagen* berechnet, wie viel Verzögerung Stützlautsprecher und Line-Arrays
   gegenüber der Hauptanlage brauchen, und zeigt, wie viel später sie auf ihren Plätzen ankommen.
 - **Ausrichtung vorschlagen:** *Bearbeiten → Ausrichtung vorschlagen* sucht Azimut und Neigung für möglichst gleichmäßigen
   Direktschall und zeigt den Unterschied zu vorher.
+- **Am Hörplatz anhören:** *Ausgabe → Am Hörplatz anhören* spielt Klatschen, eine Tonfolge oder eine eigene Aufnahme so ab, wie
+  sie am Hörplatz mit Kopfhörer klingt, auf Wunsch mit gemessener Kopf-Übertragungsfunktion (HRTF) aus einer SOFA-Datei.
 
 ### Behoben
 

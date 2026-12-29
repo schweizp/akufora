@@ -43,7 +43,16 @@ Abtastrate der Rechnung). Zeichen, die in Dateinamen nicht erlaubt sind, werden 
   Druck aus der Tabelle verwenden.
 - **Zeit 0** ist der Zeitpunkt des Signals. Am Anfang steht deshalb die Laufzeit zum Platz.
 - **Anhören:** In einem Hall-Programm (Faltungshall) klingt trockene Musik oder Sprache wie am Platz,
-  einkanalig und ohne Richtungseindruck.
+  einkanalig und ohne Richtungseindruck. Mit Richtungen, für Kopfhörer, geht es
+  [im Fenster](oberflaeche.md#am-hörplatz-anhören) oder in Python:
+
+  ```python
+  from akufora import falte, gezupft, lade_kopf, speichere_stereo
+
+  ohren = projekt.ohrantworten("Impulsantwort", "Reihe 3")  # mit kopf=lade_kopf("hrtf.sofa") gemessen
+  ton = falte(gezupft(), ohren)
+  speichere_stereo("reihe3.wav", 0.9 * ton / abs(ton).max(), 48_000)
+  ```
 - Oberhalb der Grenze der Wellenrechnung ist der Nachhall statistisch nachgebildet, siehe
   [Validierung](validierung.md).
 

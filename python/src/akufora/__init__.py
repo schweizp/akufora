@@ -52,6 +52,7 @@ from akufora.materialien import (
     lade_materialien_csv,
 )
 from akufora.messung import kurve_aus_impulsantworten
+from akufora.ohren import falte, gezupft, klatschen, lade_kopf, lies_klang, speichere_stereo
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import (
     Flaechenstatistik,
@@ -178,5 +179,11 @@ __all__ = [
     "zeichne_nachhallzeit",
     "zeichne_polar",
     "zeichne_reflektogramm",
+    "falte",
+    "gezupft",
+    "klatschen",
+    "lade_kopf",
+    "lies_klang",
+    "speichere_stereo",
 ]
 __version__ = "0.1.2"

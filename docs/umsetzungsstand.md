@@ -43,7 +43,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F15 | Report als PDF | Soll | fertig | fertig | *Ausgabe → Report erstellen*, deutsch oder englisch |
 | F16 | Varianten vergleichen | Soll | fertig | fertig | Menü *Varianten* |
 | F17 | Anlagen aus EASE Focus (XLD) | Kann | fertig | fertig | *Datei → Anlage aus EASE Focus importieren*. Messdaten der Boxen getrennt importieren |
-| F18 | Anhören am Hörplatz (binaural) | Kann | offen | offen | Impulsantworten gibt es als WAV in Mono |
+| F18 | Anhören am Hörplatz (binaural) | Kann | offen | offen | Impulsantworten gibt es als WAV in Mono. Ab 0.1.2 fertig: *Ausgabe → Am Hörplatz anhören* mit Kopfhörer |
 | F19 | Ausrichtung und Delays automatisch optimieren | Kann | offen | offen | Ab 0.1.2 fertig: *Bearbeiten → Delays vorschlagen* und *Ausrichtung vorschlagen*. Line-Arrays bekommen nur Delays |
 | F20 | Web-Plattform zum Austauschen und Ansehen | Soll | offen | offen | Projekte bis dahin als Datei weitergeben |
 | F21 | Automatische Sicherung | Muss | fertig | fertig | alle 2 Minuten und nach jeder Rechnung |

@@ -73,6 +73,7 @@ from akufora.laufzeit import ankunftszeiten_s, erste_ankunft_s
 from akufora.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from akufora.luft import Luft
 from akufora.materialien import eintrag_als_json, eintrag_aus_json
+from akufora.ohren import Kopf, ohrantworten
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from akufora.richtbild import zeichne_ballon, zeichne_polar
@@ -947,6 +948,35 @@ class Projekt:
         from akufora.export_daten import exportiere_csv  # braucht seinerseits dieses Modul
 
         exportiere_csv(self, ergebnis, pfad, art, **angaben)
+
+    def ohrantworten(
+        self, ergebnis: str, platz: str, blick: str | None = None, kopf: Kopf | None = None
+    ) -> np.ndarray:
+        """Impulsantworten fuer linkes und rechtes Ohr (2, T) in Pa, zum Anhoeren mit Kopfhoerer.
+
+        ergebnis: Impulsantwort an den Hoerplaetzen.
+        blick: Quelle oder Gruppe, zu der man schaut; ohne Angabe zur Mitte aller aktiven.
+        kopf: `lade_kopf` fuer gemessene HRTF, ohne Angabe der berechnete `Kugelkopf`.
+        """
+        if ergebnis not in self.ergebnisse:
+            raise ValueError(f"Ergebnis '{ergebnis}' gibt es nicht")
+        self._pruefe_aktuell(ergebnis)
+        e = self.ergebnisse[ergebnis]
+        if not isinstance(e.daten, Impulsantwort) or platz not in e.punkte:
+            raise ValueError(f"Für '{platz}' gibt es in '{ergebnis}' keine Impulsantwort")
+        punkt = np.asarray(self.punkte_m[platz], dtype=float)
+        orte = [q.position_m for q in self._gewaehlte(blick).values()]
+        return ohrantworten(
+            e.daten,
+            e.punkte.index(platz),
+            list(self.aktive_quellen().values()),
+            punkt,
+            self.raum,
+            e.angaben["spiegelordnung"],
+            np.mean(orte, axis=0) - punkt,
+            kopf,
+            self.luft,
+        )
 
     def exportiere_wav(self, ergebnis: str, ordner: str | Path, **angaben) -> dict[str, Path]:
         """Impulsantworten als WAV-Dateien mit gemeinsamem Bezug, dazu eine Tabelle.

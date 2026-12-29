@@ -69,7 +69,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 
 - **Rechnen:** Direktschall, Beugung an Kanten (UTD), Spiegelquellen, Ray Tracing, FDTD bis 250 Hz,
   Breitband-Impulsantwort, Kennwerte nach ISO 3382-1 mit Seitenschallgrad, STI mit Störgeräusch, Echo-Kriterium,
-  Flatterechos, EQ und Weichen, Line-Arrays, Anpassung der Materialien an gemessene Nachhallzeiten.
+  Flatterechos, EQ und Weichen, Line-Arrays, Anpassung der Materialien an gemessene Nachhallzeiten, Vorschläge für
+  Delays und Ausrichtung, Anhören am Hörplatz (binaural, Kugelkopf oder HRTF aus SOFA).
 - **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV,
   Anlagen aus XLD;
   Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank, auch als Sammelimport aus ZIP oder Ordner.
@@ -86,7 +87,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Pendelwege rechnen noch in Python, kosten aber kaum Zeit.
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
-- IACC, Auralisation, Animation der Wellenausbreitung (Priorität „Kann“).
+- IACC, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche: Säle anlegen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
