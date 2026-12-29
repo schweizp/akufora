@@ -32,7 +32,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 | Frequenzauflösung | **Terzbänder** (IEC 61260, 20 Hz–10 kHz), Anzeige wahlweise Terz oder Oktave |
 | Plattformen | Desktop auf **Windows, macOS (inkl. Apple Silicon) und Linux** als Muss; Web: aktuelle Browser |
 | Parallelisierung | **oneTBB**, nicht OpenMP (fehlt im Standard-Compiler unter macOS) |
-| GPU | Optional, herstellerunabhängig über **Vulkan Compute** (macOS über MoltenVK). **Kein CUDA**. CPU-Pfad muss immer funktionieren |
+| GPU | Optional und abschaltbar, herstellerunabhängig über **wgpu** (Paket `wgpu`, Shader in WGSL; nutzt Vulkan, unter macOS Metal). Eigene **Vulkan-Anbindung in C++** (macOS über MoltenVK) bleibt als spätere Option vorgemerkt. **Kein CUDA**. CPU-Pfad muss immer funktionieren |
 | Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC** (verschlüsselt, nicht offen spezifiziert), nichts davon entschlüsseln oder nachbauen. Herstellerdaten in diesen Formaten werden per Import genutzt, aber nicht mitverteilt |
 | Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs. SketchUp: OBJ/glTF-Export als abgesicherter Weg, SKP direkt nur **optional** über openskp (MIT, feste Version) |
 | Web-Plattform | Eigener Server, Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, Backups |
@@ -46,6 +46,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 - Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF), optional openskp (SKP)
 - SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser
 - Desktop-Oberfläche: Qt 6 mit VTK, über PySide6 (Python)
+- Grafikkarte: wgpu (BSD-2-Clause, darin wgpu-native unter MIT oder Apache-2.0), optional
 - Web: TypeScript, React, Three.js; Backend Python (FastAPI) + PostgreSQL; CHORAS (TU Eindhoven)
   als Vorbild
 
@@ -94,7 +95,9 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report, Export und automatische Sicherung gehen
   ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspakete für Windows (MSI), macOS (DMG,
   aus der CI) und Linux (deb, tar.gz), [`docs/installation.md`](docs/installation.md).
-- Web-Plattform, GPU.
+- GPU: Ray Tracing läuft über wgpu ([`docs/rechenkern.md`](docs/rechenkern.md)), geprüft nur auf einer NVIDIA-Karte unter
+  Windows. Offen: AMD, Apple, Linux (Team), FDTD auf der Karte, eigene Vulkan-Anbindung in C++ (Option).
+- Web-Plattform.
 
 ## Aufbau des Repositories
 

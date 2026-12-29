@@ -43,6 +43,10 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - **Breitband-Impulsantwort viel schneller:** Bei vielen Plätzen rechnet sie ein Vielfaches schneller, vor allem mit mehreren
   Lautsprechern. Ein Saal mit 3.000 m³, sechs Lautsprechern und 2.576 Plätzen (Raster 0,25 m) braucht rund 5 Minuten, vorher
   über eine Stunde. Dazu braucht sie deutlich weniger Arbeitsspeicher.
+- **Rechnen auf der Grafikkarte:** Den Nachhall (Ray Tracing) rechnet ab 300 Plätzen die Grafikkarte, wenn der Rechner eine
+  eigene hat. Der Saal mit 2.576 Plätzen von oben braucht damit gut 2 statt 5 Minuten. Vorher prüft Akufora die Karte kurz;
+  passt etwas nicht, rechnet wie bisher der Prozessor. Getestet ist bisher nur eine Karte von NVIDIA, Rückmeldungen zu AMD
+  und Apple sind willkommen.
 - **Speichern zeigt, dass es läuft:** Dauert es länger, erscheint ein Fenster mit der verstrichenen Zeit. Große Projekte
   speichern außerdem deutlich schneller.
 - **Karten wechseln sofort:** Stärkemaß G, C80, STI und alle anderen Größen entstehen jetzt gleich bei der Rechnung. Bisher

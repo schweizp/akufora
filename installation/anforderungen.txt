@@ -3,6 +3,7 @@
 altgraph==0.17.5
 beautifulsoup4==4.15.0
 certifi==2026.11.20
+cffi==2.1.1
 cftime==1.6.7
 charset-normalizer==3.5.3
 contourpy==1.4.0
@@ -26,6 +27,7 @@ openskp==1.11.0
 packaging==26.4
 pefile==2024.8.26; sys_platform == "win32"
 pillow==13.0.0
+pycparser==3.12
 pyinstaller==6.22.3
 pyinstaller-hooks-contrib==2026.11
 pyparsing==3.3.4
@@ -33,7 +35,9 @@ PySide6_Essentials==6.11.1; sys_platform == "darwin"  # 6.12 ist fuer macOS 26 u
 PySide6_Essentials==6.12.1; sys_platform != "darwin"
 python-dateutil==4.0.0
 pywin32-ctypes==0.2.3; sys_platform == "win32"
+rendercanvas==3.1.2
 requests==2.34.2
+rubicon-objc==0.6.0; sys_platform == "darwin"
 scipy==1.18.1
 shapely==2.2.0
 shiboken6==6.11.1; sys_platform == "darwin"  # 6.12 ist fuer macOS 26 uebersetzt
@@ -45,3 +49,4 @@ typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.1
 vtk==9.7.3
+wgpu==0.33.0

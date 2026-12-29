@@ -7,5 +7,6 @@ der LGPL; ihre Dateien liegen einzeln im Ordner _internal und lassen sich austau
 
 IfcOpenShell enthält unter anderem Open CASCADE (LGPL-2.1 mit Ausnahme) und CGAL (GPL-3.0 bzw. LGPL-3.0).
 
-Außer den Python-Paketen: Intel Embree 4 und oneTBB (beide Apache-2.0), Python (PSF-Lizenz).
+Außer den Python-Paketen: Intel Embree 4 und oneTBB (beide Apache-2.0), Python (PSF-Lizenz),
+wgpu-native samt wgpu und naga (MIT oder Apache-2.0, https://github.com/gfx-rs/wgpu-native; enthalten im Paket wgpu).
 

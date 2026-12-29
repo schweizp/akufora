@@ -389,7 +389,7 @@ Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rec
 | Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), Eigen, oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), MPL 2.0 (Eigen), BSD (pybind11) |
 | Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export, optional direkt über openskp | Open CASCADE | LGPL, BSD |
 | Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python, eigener CLF-Parser | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
-| Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später über Vulkan Compute (Vorschlag): NVIDIA und AMD nativ unter Windows und Linux, Apple-GPUs unter macOS über MoltenVK; kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
+| Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später auf demselben Weg wie beim Ray Tracing (siehe Plattformen); kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
 | Oberfläche Desktop | Qt 6 mit VTK oder Qt 3D; alternativ PySide6 | Tauri + Three.js | LGPL, BSD |
 | Web-Plattform (Austausch, Betrachter) | TypeScript, React, Three.js; Backend in Python (z. B. FastAPI) mit PostgreSQL; rechnet selbst nicht (Vorschlag); Betrieb auf eigenem Server als Docker-Container | CHORAS (TU Eindhoven) als Vorbild oder Basis | MIT |
 | Projektformat | JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten | SQLite | offen |
@@ -410,7 +410,7 @@ Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit 
 Windows, macOS und Linux sind realistisch, weil alle vorgesehenen Bausteine (Qt 6, Embree, oneTBB, Eigen, IfcOpenShell, Assimp) auf allen drei Systemen und auf Apple Silicon laufen. Drei Punkte erfordern Aufmerksamkeit:
 
 - **Parallelisierung:** oneTBB statt OpenMP, weil der Standard-Compiler auf macOS OpenMP nicht mitliefert.
-- **GPU:** kein CUDA, da es auf macOS nicht verfügbar ist. Im Team gibt es NVIDIA-, AMD- und Apple-GPUs, deshalb nutzt die GPU-Stufe Vulkan Compute (Vorschlag), auf macOS über MoltenVK. Bis 250 Hz reicht die CPU-Variante (rund 5 Mio. Zellen im größten Saal); die GPU ist reine Beschleunigung.
+- **GPU:** kein CUDA, da es auf macOS nicht verfügbar ist. Im Team gibt es NVIDIA-, AMD- und Apple-GPUs, deshalb nutzt die GPU-Stufe wgpu: Es spricht die Karte unter Windows und Linux über Vulkan an, unter macOS über Metal. Auf der Karte läuft das Ray Tracing bei vielen Hörplätzen; vor jeder Rechnung vergleicht eine kurze Probe sie mit dem Prozessor. Die Nutzung ist abschaltbar, und ohne passende Karte rechnet der Prozessor. Als spätere Option vorgemerkt ist eine eigene Vulkan-Anbindung in C++ (macOS über MoltenVK), falls wgpu bei Tempo, Verteilung oder Pflege nicht genügt. Bis 250 Hz reicht die CPU-Variante (rund 5 Mio. Zellen im größten Saal); die GPU ist reine Beschleunigung.
 - **Verteilung:** Installationspakete je System (MSI, DMG, AppImage oder Flatpak); für macOS ist eine Signierung über ein Apple-Entwicklerkonto nötig, sonst warnt das System beim Start.
 - **Entwicklung und Tests:** Hauptentwicklung unter Windows und Linux mit NVIDIA-GPU. Automatische Builds prüfen alle drei Systeme ohne GPU; die GPU-Stufe auf AMD und Apple testen Team-Mitglieder mit diesen Rechnern vor jeder Ausbaustufe.
 
@@ -424,7 +424,7 @@ Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freiz�
 | --- | --- | --- |
 | Intel Embree, oneTBB | Apache 2.0 | mit GPL-3.0 kompatibel, nicht mit GPL-2.0-only |
 | Eigen | MPL 2.0 | keine Einschränkung |
-| pybind11, Assimp | BSD | keine Einschränkung |
+| pybind11, Assimp, wgpu (Grafikkarte, optional; darin wgpu-native unter MIT oder Apache 2.0) | BSD | keine Einschränkung |
 | Qt 6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
 | NumPy, SciPy, h5py | BSD | keine Einschränkung |
 | Matplotlib | PSF-ähnlich | keine Einschränkung; optional für Karten, Diagramme und Report |

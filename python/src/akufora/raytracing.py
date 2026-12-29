@@ -27,7 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from akufora import fortschritt
+from akufora import fortschritt, gpu
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe
 from akufora.filter import bandenergie
@@ -425,8 +425,10 @@ def energie_zeit_kurve(
         seitliche Anteil fuer `kennwerte.seitenschallgrad`; doppelter Speicherbedarf.
     kerne: Zahl der Threads; aendert das Ergebnis nicht. Voreingestellt nutzt der C++-Kern alle
         Prozessorkerne, Python hoechstens 4.
+        Bei vielen Plaetzen rechnet die Grafikkarte, wenn es eine gibt, siehe `gpu`.
     seed: Startwert der Zufallszahlen. Streuen Flaechen, wuerfelt der C++-Kern anders als Python;
-        die Ergebnisse unterscheiden sich dann im Rahmen des Rauschens.
+        die Ergebnisse unterscheiden sich dann im Rahmen des Rauschens. Auf der Grafikkarte
+        gilt dasselbe, und zwei gleiche Rechnungen weichen in der Rundung ab.
     mit_pendelwegen: Flatterechos zwischen parallelen Flaechen aus exakten Spiegelquellen statt aus
         Strahlen (`pendelwege`); entfaellt bei spiegelordnung -1 und bei zu grossem Aufwand.
     dauer_s: Laenge der Kurve; ohne Angabe aus der Nachhallzeit nach Sabine geschaetzt. Reicht das
@@ -504,19 +506,43 @@ def energie_zeit_kurve(
             seitlich, querachse, ablage, art,
         )  # fmt: skip
 
-    def im_kern(pool, nummer, bloecke):
+    gemeinsam = dict(
+        punkte_m=punkte, querachse=querachse, pendel=art, radius_m=radius_m,
+        schallgeschwindigkeit_m_s=c, aufloesung_s=aufloesung_s, spiegelordnung=spiegelordnung,
+        pendel_ab_ordnung=max(spiegelordnung + 1, MINDESTORDNUNG),
+    )  # fmt: skip
+
+    def strahlen_eines(pool, bloecke) -> dict:
+        """Ein Auftrag fuer den Kern oder die Grafikkarte."""
         _, _, verzoegerung, _, (teil, q, gewichte), zufall = bloecke[0]
         ort, richtung, energie, _ = zip(*pool.map(lambda a: anfang(*a), bloecke), strict=True)
         teil = auswahl[teil]
-        return raum._kern.verfolge(
+        return dict(
             ort_m=np.concatenate(ort), richtung=np.concatenate(richtung),
             energie=np.concatenate(energie), absorption=alpha[:, teil], streugrad=q,
-            gewichte=gewichte, daempfung_db_m=daempfung[teil], baender=teil, punkte_m=punkte,
-            kurve=kurve, seitlich=seitlich, querachse=querachse, pendel=art, radius_m=radius_m,
-            schallgeschwindigkeit_m_s=c, start_s=verzoegerung, aufloesung_s=aufloesung_s,
-            spiegelordnung=spiegelordnung,
-            pendel_ab_ordnung=max(spiegelordnung + 1, MINDESTORDNUNG),
-            startwert=int(zufall.generate_state(1, np.uint64)[0]), threads=kerne or 0,
+            gewichte=gewichte, daempfung_db_m=daempfung[teil], baender=teil, start_s=verzoegerung,
+            startwert=int(zufall.generate_state(1, np.uint64)[0]),
+        )  # fmt: skip
+
+    def auf_der_karte(pool) -> int | None:
+        """Zahl verlorener Strahlen; None, wenn der Prozessor rechnen soll."""
+        if not gpu.lohnt_sich(len(punkte), strahlen):
+            return None
+        try:
+            gpu.karte()
+            alle = [gpu.Auftrag(**strahlen_eines(pool, bloecke)) for bloecke in auftraege]
+            return gpu.verfolge(
+                gpu.Saal.aus(raum, **gemeinsam), alle, kurve, seitlich,
+                lambda anteil: fortschritt.melde("Strahlen auf der Grafikkarte", anteil),
+            )  # fmt: skip
+        except gpu.Fehlt as fehler:
+            gpu.melde_ausfall(fehler)
+            return None
+
+    def im_kern(pool, nummer, bloecke):
+        return raum._kern.verfolge(
+            **gemeinsam, **strahlen_eines(pool, bloecke), kurve=kurve, seitlich=seitlich,
+            threads=kerne or 0,
             fortschritt=lambda fertig: fortschritt.melde(
                 "Strahlen", (nummer + fertig / strahlen) / len(auftraege)
             ),
@@ -537,7 +563,10 @@ def energie_zeit_kurve(
     raum._kern, raum._baum, raum._tafel, raum._normalen, raum._versatz, raum._unten, raum._oben  # noqa: B018
     einzeln = [auftrag for bloecke in auftraege for auftrag in bloecke]
     with ThreadPoolExecutor(kerne or min(4, os.cpu_count() or 1)) as pool:
-        if raum._kern:
+        verloren = auf_der_karte(pool)
+        if verloren is not None:
+            pass
+        elif raum._kern:
             verloren = sum(im_kern(pool, nr, bloecke) for nr, bloecke in enumerate(auftraege))
         else:
             verloren = sum(pool.map(block, range(len(einzeln)), einzeln))

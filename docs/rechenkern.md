@@ -48,6 +48,22 @@ Nach einem Wechsel der Python-Version muss es neu gebaut werden.
 - `AKUFORA_KERN=python` schaltet den Kern ab, zum Beispiel zum Vergleichen.
 - `AKUFORA_KERN=cpp` verlangt ihn: Fehlt er, gibt es eine Fehlermeldung statt der langsamen Rechnung.
 
+## Grafikkarte
+
+Das Ray Tracing läuft wahlweise auf der Grafikkarte (`akufora/gpu.py`, Shader in `daten/strahlen.wgsl`). Das Paket
+[wgpu](https://github.com/pygfx/wgpu-py) spricht sie unter Windows und Linux über Vulkan an, unter macOS über Metal. Es
+gehört zu den Extras `gpu`, `desktop` und `dev`. Spiegelquellen, Beugung und FDTD rechnen auf dem Prozessor.
+
+- **Von selbst** rechnet die Karte ab 300 Plätzen und 10 Mio. Paaren aus Platz und Strahl. Bei weniger Plätzen
+  lohnt es sich kaum. Eingebaute Grafik nutzt Akufora dabei nicht, außer bei Apple.
+- `AKUFORA_GPU=aus` schaltet die Karte ab, `AKUFORA_GPU=an` nutzt sie auch für kleine Rechnungen und eingebaute Grafik.
+- **Probe:** Vor jeder Rechnung verfolgen Karte und C++-Kern dieselben Strahlen in einem kleinen Quader. Weichen sie um
+  mehr als 1 % ab, fehlt eine Karte oder scheitert sie unterwegs, übernimmt der Prozessor. Ohne gebauten Kern entfällt
+  die Probe.
+- **Geprüft** ist bisher nur eine NVIDIA GTX 1060 unter Windows. AMD, Intel, Apple und Linux stehen aus.
+
+Eine eigene Vulkan-Anbindung in C++ ist als spätere Option vorgemerkt.
+
 ## Genauigkeit
 
 Embree rechnet mit einfacher Genauigkeit. Es sucht deshalb nur die Flächen, deren Hüllquader ein Strahl trifft;
@@ -65,6 +81,10 @@ Beim Ray Tracing würfelt der Kern anders als Python, sobald Flächen streuen:
   T30 weicht in fünf Terzen von 125 Hz bis 4 kHz um höchstens 1,7 % ab, C80 und Pegel um höchstens 0,1 dB.
 - **Wiederholbar:** Gleiche Angaben und gleicher Startwert ergeben auf demselben Rechner Bit für Bit dasselbe,
   unabhängig von der Zahl der Threads. Ein Startwert liefert mit und ohne Kern verschiedene Zufallszahlen.
+- **Auf der Grafikkarte** gilt das nur bis auf die Rundung. Sie rechnet mit einfacher Genauigkeit und würfelt anders als
+  der Kern. Ohne Streuung weicht die Energie je Platz und Terz um höchstens 0,5 % ab (0,02 dB, `python/tests/test_gpu.py`),
+  im Stadtsaal mit je 12 Startwerten um höchstens 0,01 dB je Terz. Rund 6 von 100.000 Strahlen gehen verloren, weil
+  sie genau eine Kante treffen.
 
 Spiegelquellen und Beugung sind mit und ohne Kern dieselben: In einem Saal mit neun Stützen und 40 Hörplätzen
 waren alle Folgen und Plätze gleich, der Druck wich um höchstens 3 · 10⁻¹⁶ des größten Werts ab. Seit auch die
@@ -127,6 +147,9 @@ Platz. Im Kern (`spektrum_kohaerent`) sind es 0,006 s, die Spektren weichen um h
 | Nachhall und Zusammensetzen | 42 s |
 | Reflexionen und Beugung suchen und summieren | 24 s |
 | FDTD bis 250 Hz | 21 s |
+
+Mit dem Ray Tracing auf der Grafikkarte (GTX 1060, am selben Tag) dauert dieselbe Rechnung 136 s. Das Ray Tracing selbst
+braucht je nach Lauf 21 bis 27 s statt 166 s. Den größten Teil haben jetzt die Kenngrößen (56 s).
 
 Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadtsaal mit 168 Plätzen: Vorher kostete jede
 Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je
