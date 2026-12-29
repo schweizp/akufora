@@ -1,15 +1,15 @@
 # Akufora: Umsetzungsstand
 
-Stand: 29.12.2026 · **Zum Testen: Version 0.1.1** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 29.12.2026 · **Zum Testen: Version 0.1.2** (Testpaket nur für das Team, auf GitHub steht 0.1.1) · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
-fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3. Es fehlen vor allem der CLF-Import, das Anhören am Hörplatz und die Web-Plattform. Die angestrebte Genauigkeit ist noch
+fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3. Es fehlen vor allem der CLF-Import, das Anhören am Hörplatz (ab 0.1.2 dabei) und die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
 
 ## Welche Version gilt für mich?
 
-Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer.
+Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt.
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |

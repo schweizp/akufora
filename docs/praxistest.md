@@ -4,12 +4,15 @@ Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr 
 Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.
 
-**Schon 0.1.0 getestet?** Dann reichen aus Teil 2 die Schritte 17 bis 21, die sind neu. Vorher 0.1.1 einfach darüber
-installieren. Projekte und importierte Daten bleiben erhalten. Was sich sonst geändert hat, steht im
-[Änderungsprotokoll](../CHANGELOG.md).
+**Schon eine frühere Version getestet?** Dann reichen aus Teil 2 die Schritte 22 bis 28, die sind neu in 0.1.2. Wer 0.1.1
+ausgelassen hat, nimmt 17 bis 21 dazu. Vorher 0.1.2 einfach darüber installieren. Projekte und importierte Daten bleiben
+erhalten. Was sich sonst geändert hat, steht im [Änderungsprotokoll](../CHANGELOG.md).
 
-**Auf dem Mac bitte auf 0.1.1 wechseln:** 0.1.0 kann dort beim Importieren eines Raummodells und bei *Diagramme und Bilder*
-abstürzen.
+**Projekte nicht zwischen den Versionen hin und her geben:** 0.1.2 öffnet Projekte aus 0.1.0 und 0.1.1. Umgekehrt geht es
+nicht immer. Testet ihr zu mehreren, sollten alle 0.1.2 haben.
+
+**Das Programm erscheint auf Englisch?** Es richtet sich nach der Sprache des Rechners. Umstellen: *File → Settings*, bei *User
+interface* *Deutsch* wählen, Akufora neu starten. Diese Anleitung nennt die deutschen Bezeichnungen.
 
 **Noch nicht für Entscheidungen verwenden:** Akufora ist ein Prototyp. Plant damit keine Anlage, ohne die Ergebnisse
 anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
@@ -18,19 +21,20 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 
 | Rechner | Paket |
 | --- | --- |
-| Windows | `Akufora-0.1.1-Windows.msi` |
-| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.1.1-macOS-Apple-Silicon.dmg` |
-| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.1.1-macOS-Intel.dmg` |
-| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.1.1-Linux.deb` |
-| Anderes Linux | `Akufora-0.1.1-Linux.tar.gz` |
+| Windows | `Akufora-0.1.2-Windows.msi` |
+| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.1.2-macOS-Apple-Silicon.dmg` |
+| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.1.2-macOS-Intel.dmg` |
+| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.1.2-Linux.deb` |
+| Anderes Linux | `Akufora-0.1.2-Linux.tar.gz` |
 
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) stehen auf GitHub. Welche Version läuft, zeigt
-*Hilfe → Über Akufora*.
+0.1.2 ist ein Testpaket, ihr bekommt es direkt von uns. Auf GitHub steht bisher
+[0.1.1](https://github.com/schweizp/akufora/releases/tag/v0.1.1). Welche Version läuft, zeigt *Hilfe → Über Akufora*.
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, nicht über GitHub, sondern direkt. Für den Beispielsaal braucht
+**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, ebenfalls direkt. Wer sie schon importiert hat, muss nichts
+tun; in der Lautsprechersammlung sind nur vier Boxen dazugekommen (LX-11, LX-61, LX-501, LX-601). Für den Beispielsaal braucht
 ihr sie nicht, erst für Teil 3. **Entpacken ist nicht mehr nötig:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien
 importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
 
@@ -106,6 +110,29 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 20. *Orte: Alle Orte* mit *Verfahren: Direktschall* rechnen. Alles wird nacheinander gerechnet.
 21. Unter *Größe* und *Verfahren* die Erklärungen lesen. **Versteht sie auch jemand, der nicht jeden Tag mit Akustik zu tun hat?**
 
+**Neu in 0.1.2: Saal bauen**
+
+22. *Datei → Neu*, dann oben in der Werkzeugleiste *Saal bauen*. Den Saal links anklicken und unter *Eigenschaften* Länge, Breite
+    und Höhe eintragen.
+23. *Teil hinzufügen → Rang* und die Rückwand anklicken, danach eine *Bühne*. Beide mit der Maus an den Würfeln größer und
+    kleiner ziehen. **Kommt ihr ohne Anleitung zurecht?**
+24. Den Saal anklicken und *frei, mit einzelnen Ecken* ankreuzen. Rechts im *Grundriss* fügt ein Doppelklick auf
+    eine Wand eine Ecke ein. Mit zwei neuen Ecken und etwas Ziehen wird aus dem Rechteck ein L.
+    Wer einen 2D-Plan als DXF hat, probiert auch *Datei → Grundriss aus DXF-Plan*.
+25. Oben *Akustik rechnen*, dann *Einfügen → Publikumsfläche als Rechteck* und zwei Ecken auf dem Boden anklicken. Die Fläche danach
+    mit der Maus verschieben und vergrößern.
+
+**Neu in 0.1.2: Einstellungen, Grafikkarte, Anhören**
+
+26. *Datei → Einstellungen → Grafikkarte prüfen* (auf dem Mac im Programmmenü). **Bitte die Meldung wörtlich in die Rückmeldung
+    übernehmen,** auch wenn keine Karte gefunden wird. Bisher ist nur eine Karte von NVIDIA unter Windows erprobt; AMD, Apple und
+    Linux sind deshalb besonders wichtig.
+27. Den Beispielsaal laden, *Verfahren: Nachhall und Kennwerte*, *Orte: Parkett* und *Raster: 0,5 m* wählen und rechnen. Die Dauer
+    steht danach unten im Fenster. Dann unter *Einstellungen* bei *Beim Rechnen* *nicht zum Rechnen nutzen* wählen und noch einmal
+    rechnen. **Beide Zeiten notieren.** Mit einer GTX 1060 sind es rund 8 statt 22 Sekunden. Danach wieder auf *automatisch* stellen.
+28. *Verfahren: Breitband-Impulsantwort* für die *Hörplätze* rechnen, dann *Ausgabe → Am Hörplatz anhören*. Kopfhörer aufsetzen und
+    **leise beginnen**. Klingt es nach so einem Saal?
+
 ## 3. Ein Saal, den ihr kennt
 
 Am meisten bringt ein Saal, zu dem es Messwerte gibt, etwa eine Nachhallzeit oder Pegel vom letzten Einmessen. Sonst
@@ -113,7 +140,7 @@ zählt eure Erfahrung.
 
 1. **Erwartung zuerst aufschreiben,** bevor ihr rechnet: Wie hallig ist der Saal, wo ist es zu leise, wo schwer
    verständlich? Sonst passt man die Erinnerung leicht ans Ergebnis an.
-2. **Raum:** 3D-Modell importieren oder *Datei → Saal bauen* (bis 0.1.1 *Rechtecksaal anlegen*). Links muss *Hülle geschlossen* stehen.
+2. **Raum:** 3D-Modell importieren oder *Datei → Saal bauen*, auch mit einem Grundriss aus einem DXF-Plan. Links muss *Hülle geschlossen* stehen.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
    raten musstet. Nach dem Import der Herstellermaterialien (siehe Teil 1) findet die Suche auch Hersteller und Produktnamen.
 4. **Lautsprecher:** Nach dem Import unter *Eigenschaften* mit *Aus der Datenbank wählen* nach eurer Box suchen. Eigene Daten gehen
@@ -137,7 +164,6 @@ Kopieren, ausfüllen und an die Person schicken, von der ihr das Paket habt. Lü
 Name, Datum:
 Betriebssystem und Version:
 Prozessor, Grafikkarte:
-Grafikkarte prüfen meldet (ab 0.1.2, Datei -> Einstellungen):
 Paket (Dateiname):
 
 INSTALLATION UND BEISPIELSAAL
@@ -156,6 +182,15 @@ Kopieren und Einfügen                     wie erwartet / nein, weil:
 Schnittebene mit der Maus verschieben     gut / umständlich / geht nicht
 Erklärungen verständlich?                 ja / nein, unklar bei:
 Import der ZIP-Dateien                    ging / Fehler, Dauer:
+
+NEU IN 0.1.2
+Saal bauen ohne Anleitung geschafft?      ja / nein, hängen geblieben bei:
+Freier Grundriss, DXF-Plan                gut / umständlich / geht nicht
+Publikumsfläche als Rechteck              gut / umständlich / geht nicht
+Grafikkarte prüfen meldet:
+Dauer Parkett 0,5 m                       mit Karte:        ohne Karte:
+Anhören am Hörplatz                       plausibel / nein, weil:
+Sprache der Oberfläche                    deutsch / englisch, unklare Wörter:
 
 EIGENER SAAL
 Saal, ungefähres Volumen:
