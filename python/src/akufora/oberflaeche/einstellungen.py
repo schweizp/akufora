@@ -5,12 +5,12 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QFormLayout, QGroupBox, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton, QVBoxLayout
 
 from akufora import gpu
 from akufora.oberflaeche import merkliste
 from akufora.oberflaeche.dialoge import _Dialog
-from akufora.oberflaeche.felder import Auswahl, px
+from akufora.oberflaeche.felder import Auswahl, Formular, px
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
@@ -75,9 +75,9 @@ class Einstellungen(_Dialog):
         self._vorher = {name: feld.currentData() for name, feld in self.felder.items()}
         spalte = QVBoxLayout(self)
 
-        def gruppe(titel: str) -> QFormLayout:
+        def gruppe(titel: str) -> Formular:
             kasten = QGroupBox(titel)
-            form = QFormLayout(kasten)
+            form = Formular(kasten)
             spalte.addWidget(kasten)
             return form
 

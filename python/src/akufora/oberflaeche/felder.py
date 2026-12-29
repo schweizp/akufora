@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QKeySequence, QPalette, QValidator
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
+    QFormLayout,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -26,6 +27,14 @@ from akufora.texte import zahlentext
 
 _ZAHL = re.compile(r"([+-]?)(\d*)(?:[.,](\d*))?")
 SCHRIFTHOEHE_PX = 16  # Zeilenhoehe, fuer die feste Masse im Code gedacht sind
+
+
+class Formular(QFormLayout):
+    """Beschriftete Felder. Unter macOS blieben sie sonst so schmal wie ihr erster Inhalt."""
+
+    def __init__(self, *angaben):
+        super().__init__(*angaben)
+        self.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
 
 
 def warnfarbe(palette: QPalette) -> QColor:

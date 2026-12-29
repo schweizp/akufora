@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -30,6 +29,7 @@ from akufora.materialien import Eintrag, enthaelt
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.felder import (
     Auswahl,
+    Formular,
     Ganzzahlfeld,
     Tafel,
     Zahlenfeld,
@@ -88,7 +88,7 @@ class Luftangaben(_Dialog):
         hinweis += _t("Vorhandene Ergebnisse sind nach einer Änderung veraltet.")
         self._luft, self._felder = luft, (self.temperatur, self.feuchte, self.druck)
         self._vorher = [feld.value() for feld in self._felder]
-        self._form = form = QFormLayout(self)
+        self._form = form = Formular(self)
         form.addRow(_t("Temperatur"), self.temperatur)
         form.addRow(_t("Relative Feuchte"), self.feuchte)
         form.addRow(_t("Luftdruck"), self.druck)
@@ -118,7 +118,7 @@ class Objangaben(_Dialog):
 
     def __init__(self, eltern=None):
         super().__init__(_t("OBJ-Datei importieren"), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.einheit = _einheitswahl()
         self.y_oben = QCheckBox(_t("y-Achse zeigt nach oben (statt z)"))
         form.addRow(_t("Eine Einheit ist ein"), self.einheit)
@@ -131,7 +131,7 @@ class Dxfangaben(_Dialog):
 
     def __init__(self, datei: str, eltern=None):
         super().__init__(_t("{datei} importieren", datei=datei), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.einheit = _einheitswahl()
         hinweis = _t(
             "Die Zeichnung nennt keine Einheit. Mit der falschen wird der Saal zu groß oder "
@@ -154,7 +154,7 @@ class Boxangaben(_Dialog):
 
     def __init__(self, datei: str, eltern=None):
         super().__init__(_t("{datei} importieren", datei=datei), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.name, self.hersteller = QLineEdit(), QLineEdit()
         form.addRow(_t("Name"), self.name)
         form.addRow(_t("Hersteller"), self.hersteller)
@@ -165,7 +165,7 @@ class Boxangaben(_Dialog):
 class Arrayangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
         super().__init__(_t("Line-Array einfügen"), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.typ = Typwahl(typen)
         self.anzahl = Ganzzahlfeld(minimum=1, maximum=64, value=8)
         self.hoehe = zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m")
@@ -182,7 +182,7 @@ class Arrayangaben(_Dialog):
 class Subangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
         super().__init__(_t("Sub-Array einfügen"), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.typ, self.anordnung = Typwahl(typen), Auswahl()
         self.anordnung.addItem(_t("Nebeneinander"), "reihe")
         self.anordnung.addItem(_t("Niere: zwei hintereinander"), "niere")
@@ -254,7 +254,7 @@ class Reportangaben(_Dialog):
 
     def __init__(self, titel: str, ergebnisse: dict[str, bool], eltern=None, sprache="de"):
         super().__init__(_t("Report erstellen"), eltern)
-        form = QFormLayout(self)
+        form = Formular(self)
         self.titel, self.bearbeiter = QLineEdit(titel), QLineEdit()
         self.sprache = Auswahl()
         self.sprache.addItem(_t("Deutsch"), "de")

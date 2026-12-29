@@ -7,7 +7,6 @@ import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
@@ -38,7 +37,7 @@ from akufora.oberflaeche.bearbeiten import (
 )
 from akufora.oberflaeche.dialoge import OKTAVEN, Typwahl, kurzliste, zahlenfeld
 from akufora.oberflaeche.erklaerungen import hinweis
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px, reihe_ein
+from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.oberflaeche.meldungen import fehlertext
@@ -109,7 +108,7 @@ class Eigenschaften(QScrollArea):
         }
         self._auswahl, self.felder = auswahl, {}
         inhalt = QWidget()
-        self._form = QFormLayout(inhalt)
+        self._form = Formular(inhalt)
         art, name = auswahl or ("", "")
         if art == "schicht":
             self._schicht(projekt, name)

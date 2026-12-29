@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -33,7 +32,7 @@ from akufora.oberflaeche.ausgabe import (
     orte,
     zeichne,
 )
-from akufora.oberflaeche.felder import Auswahl, Terzwahl, px, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Formular, Terzwahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import groessenname
@@ -99,7 +98,7 @@ class Bilder(QDialog):
         self._kopieren.clicked.connect(lambda: QApplication.clipboard().setPixmap(self.feld.bild))
         links = QWidget()
         links.setFixedWidth(px(links, 270))
-        self._form = QFormLayout(links)
+        self._form = Formular(links)
         for text, auswahl in (
             (_t("Ergebnis"), self.ergebnis), (_t("Bild"), self.art), (_t("Ort"), self.ort),
             (_t("Größe"), self.groesse), (_t("Terz"), self.band), (_t("bis Terz"), self.band.bis),

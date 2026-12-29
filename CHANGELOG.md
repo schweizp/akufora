@@ -68,6 +68,7 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - Dass das Stärkemaß G nur für einen einzelnen Lautsprecher gilt, stand erst nach minutenlanger Rechnung da. Akufora prüft das
   und Ähnliches jetzt vorher und nennt den Grund sofort.
 - Um die Erklärung unter *Verfahren* und die Texte unter *Karte* blieb unnötig viel Leerraum, vor allem auf dem Mac.
+- Auf dem Mac waren Auswahlfelder zum Teil zu schmal und schnitten ihren Text ab, etwa *Orte* unter *Rechnen*.
 
 ## 0.1.1 (Alpha), 28.12.2026
 

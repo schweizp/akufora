@@ -8,7 +8,6 @@ import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialogButtonBox,
-    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -23,7 +22,7 @@ from akufora.gruppe import LineArray
 from akufora.import_xld import XldLautsprecher
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.dialoge import _Dialog, frage_box, kurzliste, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, setze_groesse
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
@@ -122,7 +121,7 @@ class Anlagenangaben(_Dialog):
         self.lage = QLabel(wordWrap=True)
         self.ersetzen = QCheckBox()
         self.ersetzen.toggled.connect(self._zeige)
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Dieser Punkt der Datei wird zum Nullpunkt"), reihe)
         form.addRow(_t("Drehung gegen den Uhrzeigersinn"), self.drehung)
         form.addRow(_t("Lage"), self.lage)

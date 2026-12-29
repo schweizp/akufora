@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QDockWidget,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -104,7 +103,7 @@ from akufora.oberflaeche.dialoge import (
 from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel, Terzwahl, px, warnfarbe
+from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, Terzwahl, px, warnfarbe
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.flaechenwahl import Flaechenwahl
 from akufora.oberflaeche.hoerdialog import Hoerfenster, hoerbare
@@ -586,7 +585,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
         inhalt = QWidget()
-        form = QFormLayout(inhalt)
+        form = Formular(inhalt)
         form.addRow(_t("Verfahren"), self.verfahren)
         form.addRow(self._erklaerung)
         form.addRow(_t("Orte"), self.ort)
@@ -616,7 +615,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._legende = QVBoxLayout()
         self._legende.setSpacing(2)
         inhalt = QWidget()
-        form = QFormLayout(inhalt)
+        form = Formular(inhalt)
         form.addRow(_t("Größe"), self.groesse)
         form.addRow(self._groessentext)
         form.addRow(_t("Terz"), self.band)

@@ -9,7 +9,6 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialogButtonBox,
-    QFormLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
@@ -27,7 +26,7 @@ from akufora.karte import MAX_STUFEN
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.farben import Farbknopf, streifen
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
+from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.skalendialog import Skalendialog
 from akufora.oberflaeche.sprache import groessenname
@@ -188,7 +187,7 @@ class Farbdialog(_Dialog):
             (self.farbe_ueber, _t("Farbe für zu hoch")),
         ):
             feld_.setAccessibleName(name)
-        form, unten = QFormLayout(), QFormLayout(self.band)
+        form, unten = Formular(), Formular(self.band)
         form.addRow(_t("Farbskala"), self.skala)
         form.addRow("", _reihe(self.neu, self.aendern, self.loeschen))
         form.addRow("", self.standard)

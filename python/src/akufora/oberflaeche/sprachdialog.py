@@ -4,14 +4,13 @@
 import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox,
-    QFormLayout,
     QGridLayout,
     QLabel,
     QVBoxLayout,
 )
 
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, px
+from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, px
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
@@ -70,7 +69,7 @@ class Sprachangaben(_Dialog):
             self.pegel.setValue(jetzt.sprachpegel_1m_dba + self._abstand(self._ort))
         self.alle = QCheckBox(_t("Gilt für alle Varianten"))
 
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Störgeräusch am Platz"), self.stoerung)
         form.addRow("NR", self.nr)
         form.addRow(_t("Oktavpegel in dB"), gitter)

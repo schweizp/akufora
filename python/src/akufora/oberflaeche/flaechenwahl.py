@@ -6,7 +6,6 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QDialog,
-    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -17,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from akufora.geometrie import Raum
 from akufora.oberflaeche.bearbeiten import ebene_teile, lagewort, schichten
-from akufora.oberflaeche.felder import Auswahl, Tafel, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, setze_groesse
 from akufora.oberflaeche.sprache import flaechenname
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
@@ -85,7 +84,7 @@ class Flaechenwahl(QDialog):
         unten.addStretch(1)
         unten.addWidget(self.knopf)
         unten.addWidget(fertig)
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Zeigen"), self.schicht)
         spalte = QVBoxLayout(self)
         spalte.addWidget(hinweis)
@@ -93,7 +92,7 @@ class Flaechenwahl(QDialog):
         spalte.addWidget(self.einzeln)
         spalte.addWidget(self.liste, 1)
         spalte.addLayout(auswahl)
-        ziel = QFormLayout()
+        ziel = Formular()
         ziel.addRow(_t("In Schicht"), self.ziel)
         spalte.addLayout(ziel)
         self.folge = QLabel(wordWrap=True)

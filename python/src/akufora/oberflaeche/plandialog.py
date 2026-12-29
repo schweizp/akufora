@@ -8,7 +8,6 @@ from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -23,7 +22,7 @@ from akufora.import_dxf import Planzeichnung
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.dialoge import EINHEITEN, LISTE_MAX, _Dialog, _einheitswahl, zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
-from akufora.oberflaeche.felder import Auswahl, px, setze_groesse, warnfarbe
+from akufora.oberflaeche.felder import Auswahl, Formular, px, setze_groesse, warnfarbe
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.planbild import Planbild, kleinster_um, wand_an
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -122,7 +121,7 @@ class Plandialog(_Dialog):
         self.layer.itemChanged.connect(self._schalte_layer)
         self.stand = Textfeld()
 
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Einheit"), self.einheit)
         form.addRow(self.einheitstext)
         form.addRow(_t("Umriss"), self.umriss)

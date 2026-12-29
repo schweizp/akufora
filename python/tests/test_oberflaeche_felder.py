@@ -5,6 +5,7 @@ import errno
 import os
 import time
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -400,3 +401,18 @@ def test_fehlende_zusatzpakete():
     text = fehlertext(ImportError('Karten brauchen matplotlib: pip install "akufora[karte]"'))
     assert text == 'Karten brauchen matplotlib.\n\nNachinstallieren: pip install "akufora[karte]"'
     assert fehlertext(ImportError("DLL load failed")) == "DLL load failed"
+
+
+def test_auswahl_fuellt_die_breite_auch_auf_dem_mac(f):
+    """Qt laesst Felder dort sonst so schmal, wie sie beim ersten Anzeigen waren."""
+    from PySide6.QtWidgets import QFormLayout
+
+    formulare = f.findChildren(QFormLayout)
+    assert formulare
+    for form in formulare:
+        assert form.fieldGrowthPolicy() == QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow
+    assert abs(f.ort.width() - f.verfahren.width()) <= 2
+    # Neue Dialoge sollen es ebenso halten
+    ordner = Path(bearbeiten.__file__).parent
+    direkt = [d.name for d in ordner.glob("*.py") if "QFormLayout(" in d.read_text("utf-8")]
+    assert not direkt  # sondern felder.Formular

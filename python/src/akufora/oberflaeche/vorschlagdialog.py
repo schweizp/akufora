@@ -6,7 +6,6 @@ from dataclasses import replace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QFormLayout,
     QLabel,
     QTableWidgetItem,
     QVBoxLayout,
@@ -14,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from akufora.anlagenhilfe import Abdeckung, Delayvorschlag
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel, px, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, px, setze_groesse
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
@@ -67,7 +66,7 @@ class _Vorschlag(_Dialog):
         self.tafel.setWordWrap(True)
         self.tafel.horizontalHeader().setStretchLastSection(True)
         self.stand = QLabel(wordWrap=True)
-        self.angaben = QFormLayout()
+        self.angaben = Formular()
         self.angaben.addRow(_t("Plätze"), self.plaetze)
         spalte = QVBoxLayout(self)
         spalte.addWidget(QLabel(erklaerung, wordWrap=True))

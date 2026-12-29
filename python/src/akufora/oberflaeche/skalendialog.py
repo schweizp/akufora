@@ -6,7 +6,6 @@ from collections.abc import Callable, Collection
 import numpy as np
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -22,7 +21,7 @@ from akufora.farbskala import VORDEFINIERT, Farbskala, _verlauf
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.farben import Farbknopf, streifen
-from akufora.oberflaeche.felder import Auswahl, reihe_ein
+from akufora.oberflaeche.felder import Auswahl, Formular, reihe_ein
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
@@ -110,7 +109,7 @@ class Skalendialog(_Dialog):
         umkehren.clicked.connect(self._kehre_um)
         self.verteilen.clicked.connect(self._verteile)
 
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Name"), self.name)
         form.addRow(_t("Farben gelten"), self.art)
         form.addRow(self.erklaerung)

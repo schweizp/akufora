@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -21,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.impulsantwort import Impulsantwort
-from akufora.oberflaeche.felder import Auswahl, px
+from akufora.oberflaeche.felder import Auswahl, Formular, px
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.vorschlagdialog import klingende
@@ -120,7 +119,7 @@ class Hoerfenster(QDialog):
         self.angleichen.setToolTip(_t("Ohne Haken bleiben die Pegelunterschiede der Plätze hörbar"))
         self._gewaehlt = {self.klang: 0, self.kopf: 0}
 
-        form = QFormLayout()
+        form = Formular()
         form.addRow(_t("Ergebnis"), self.ergebnis)
         form.addRow(_t("Hörplatz"), self.platz)
         form.addRow(_t("Klang"), self.klang)

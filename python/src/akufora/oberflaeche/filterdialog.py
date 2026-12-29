@@ -10,7 +10,6 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
-    QFormLayout,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -27,7 +26,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzgang
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
-from akufora.oberflaeche.felder import Auswahl, Tafel, px, reihe_ein, setze_groesse
+from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, px, reihe_ein, setze_groesse
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
@@ -175,7 +174,7 @@ class Filterdialog(QDialog):
         nr = self.liste.currentRow()
         self.weg.setEnabled(nr >= 0)
         self.felder, neu = {}, QWidget()
-        form = QFormLayout(neu)
+        form = Formular(neu)
         f = self.filter[nr] if nr >= 0 else None
         if f is None:
             form.addRow(
