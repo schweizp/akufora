@@ -24,6 +24,8 @@ from akufora.karte import (
     runde_grenzen,
 )
 from akufora.oberflaeche.bearbeiten import ortstext
+from akufora.oberflaeche.sprache import groessenname
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.publikum import flaechenstatistik, haeufigkeit
 from akufora.texte import zahlentext
@@ -61,7 +63,7 @@ class Karte:
     def ablesung(self, nr: int) -> str:
         """Wert und Ort eines Platzes, in zwei Zeilen."""
         wert = self.werte[nr]
-        text = self.wertetext(wert) if np.isfinite(wert) else "nicht auswertbar"
+        text = self.wertetext(wert) if np.isfinite(wert) else _t("nicht auswertbar")
         return f"{text}\n{ortstext(self.punkte_m[nr])}"
 
 
@@ -76,17 +78,37 @@ def pruefe_vergleich(projekt: Projekt, gegen: Projekt, ergebnis: str, gleiche_pl
     gleiche_plaetze: ob auch die Orte der Plaetze gleich sein muessen, nicht nur ihr Name.
     """
     if ergebnis not in gegen.ergebnisse:
-        raise ValueError(f"„{ergebnis}“ ist in „{gegen.name}“ noch nicht gerechnet.")
+        raise ValueError(
+            _t(
+                "„{ergebnis}“ ist in „{name}“ noch nicht gerechnet.",
+                ergebnis=ergebnis,
+                name=gegen.name,
+            )
+        )
     e, anderes = projekt.ergebnisse[ergebnis], gegen.ergebnisse[ergebnis]
     for p in (projekt, gegen):
         if not p.ist_aktuell(ergebnis):
-            raise ValueError(f"„{ergebnis}“ ist in „{p.name}“ veraltet, bitte neu rechnen.")
+            raise ValueError(
+                _t(
+                    "„{ergebnis}“ ist in „{name}“ veraltet, bitte neu rechnen.",
+                    ergebnis=ergebnis,
+                    name=p.name,
+                )
+            )
     if any(getattr(e, f) != getattr(anderes, f) for f in ("verfahren", "flaeche", "schnitt")):
-        raise ValueError(f"„{ergebnis}“ ist in „{gegen.name}“ mit anderem Verfahren gerechnet.")
+        raise ValueError(
+            _t(
+                "„{ergebnis}“ ist in „{name}“ mit anderem Verfahren gerechnet.",
+                ergebnis=ergebnis,
+                name=gegen.name,
+            )
+        )
     if e.punkte != anderes.punkte or (
         gleiche_plaetze and not np.array_equal(_punkte_m(projekt, e), _punkte_m(gegen, anderes))
     ):
-        raise ValueError(f"„{gegen.name}“ hat andere Plätze, deshalb gibt es keinen Unterschied.")
+        raise ValueError(
+            _t("„{name}“ hat andere Plätze, deshalb gibt es keinen Unterschied.", name=gegen.name)
+        )
 
 
 def pruefe_karte(
@@ -178,11 +200,13 @@ def karte(
             auflagen["ziel"] = (-np.inf, GROESSEN[groesse].hoechstens)  # wie `zeichne_karte`
     else:
         zahl = _mit_vorzeichen
-        text = f"{text}, „{projekt.name}“ minus „{gegen.name}“"
+        text = _t(
+            "{text}, „{name}“ minus „{name2}“", text=text, name=projekt.name, name2=gegen.name
+        )
         vorgaben = {"stufe": 1.0, **vorgaben}
         skala_, auflagen = differenzskala(werte, vorgaben["stufe"]), {}
     if not np.isfinite(werte).any():
-        raise ValueError(f"{text}: an keinem Platz auswertbar")
+        raise ValueError(_t("{text}: an keinem Platz auswertbar", text=text))
     oben = 98 if e.schnitt else 100  # wie in `zeichne_karte`
     skala = Einfaerbung(werte, farbskala=skala_, oben_prozent=oben, **vorgaben)
     grenzen, einheit = skala.grenzen, f" {skala.einheit}".rstrip()
@@ -196,16 +220,20 @@ def karte(
     # Stufen, die ganz unter einer eigenen Farbe des Toleranzbands liegen, kommen nicht vor
     frei = [not _verdeckt(skala, a, b) for a, b in zip(grenzen[:-1], grenzen[1:], strict=True)]
     stufen = [
-        (mitte, f"{von} bis {bis}{einheit}", anteil)
+        (mitte, _t("{von} bis {bis}{einheit}", von=von, bis=bis, einheit=einheit), anteil)
         for mitte, von, bis, da, anteil in zip(
             mitten, zahlen[:-1], zahlen[1:], frei, je_stufe, strict=True
         )
         if da
     ]
     if skala.pfeile in {"min", "both"}:
-        stufen.insert(0, (-1e300, f"unter {zahlen[0]}{einheit}", unter))
+        stufen.insert(
+            0, (-1e300, _t("unter {zahlen}{einheit}", zahlen=zahlen[0], einheit=einheit), unter)
+        )
     if skala.pfeile in {"max", "both"}:
-        stufen.append((1e300, f"über {zahlen[-1]}{einheit}", ueber))
+        stufen.append(
+            (1e300, _t("über {zahlen}{einheit}", zahlen=zahlen[-1], einheit=einheit), ueber)
+        )
     farben = skala.tabelle(skala.norm(np.array([w for w, _, _ in stufen])))[:, :3]
     legende = [
         ("#" + "".join(f"{round(255 * x):02x}" for x in farbe), text_)
@@ -216,31 +244,44 @@ def karte(
     anteile += [float(np.mean(wahl)) for wahl, _, _ in skala.einfarbig]
     ziel = auflagen.get("ziel")
     s, n = flaechenstatistik(werte, ziel), max(1, _stellen(grenzen))
-    statistik = (
-        f"{len(werte)} Plätze: Mittel {zahl(s.mittel, n)}{einheit}, "
-        f"{zahl(s.minimum, n)} bis {zahl(s.maximum, n)}{einheit}, "
-        f"Standardabweichung {_dezimal(s.standardabweichung, max(SPALTEN.get(groesse, 1), n))}"
-        f"{einheit}"
+    statistik = _t(
+        "{werte} Plätze: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}, "
+        "Standardabweichung {standardabweichung}{einheit}",
+        werte=len(werte),
+        mittel=zahl(s.mittel, n),
+        einheit=einheit,
+        minimum=zahl(s.minimum, n),
+        maximum=zahl(s.maximum, n),
+        standardabweichung=_dezimal(s.standardabweichung, max(SPALTEN.get(groesse, 1), n)),
     )
     if ziel is not None:
         anteil = zahlentext(f"{100 * s.anteil_im_ziel:.0f}")
-        statistik += f"\n{anteil} % im Ziel ({_zieltext(ziel)}{einheit}), übrige schraffiert"
+        statistik += _t(
+            "\n{anteil} % im Ziel ({ziel}{einheit}), übrige schraffiert",
+            anteil=anteil,
+            ziel=_zieltext(ziel),
+            einheit=einheit,
+        )
     if skala.toleranzband is not None:
         anteil = np.sum(skala.im_band) / np.isfinite(werte).sum()
-        statistik += f", {zahlentext(f'{100 * anteil:.0f}')} % im Toleranzband"
+        statistik += _t(", {wert} % im Toleranzband", wert=zahlentext(f"{100 * anteil:.0f}"))
     if s.ohne_wert:
-        statistik += f", {s.ohne_wert} ohne Wert"
+        statistik += _t(", {ohne_wert} ohne Wert", ohne_wert=s.ohne_wert)
     for teil, w in teile if len(teile) > 1 else ():
         if np.isfinite(w).any():
             t = flaechenstatistik(w)
-            statistik += (
-                f"\n{teil.flaeche}: Mittel {zahl(t.mittel, n)}{einheit}, "
-                f"{zahl(t.minimum, n)} bis {zahl(t.maximum, n)}{einheit}"
+            statistik += _t(
+                "\n{flaeche}: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}",
+                flaeche=teil.flaeche,
+                mittel=zahl(t.mittel, n),
+                einheit=einheit,
+                minimum=zahl(t.minimum, n),
+                maximum=zahl(t.maximum, n),
             )
     if gegen is not None:
         strahlen = {p.ergebnisse[ergebnis].angaben.get("strahlen") for p in (projekt, gegen)}
         if len(strahlen) > 1:
-            statistik += "\nAchtung: mit verschiedener Genauigkeit gerechnet"
+            statistik += _t("\nAchtung: mit verschiedener Genauigkeit gerechnet")
     orte = [projekt._ort(teil.flaeche or None, teil.schnitt or None) for teil, _ in teile]
     linien = auflagen.get("isolinien") or ()
     if linien is True:
@@ -331,14 +372,15 @@ def tabelle(
         except ValueError:
             gegen = None
     e = projekt.ergebnisse[ergebnis]
-    koepfe, spalten = ["Hörplatz"], [list(e.punkte)]
+    koepfe, spalten = [_t("Hörplatz")], [list(e.punkte)]
     for groesse in SPALTEN if hat_kurve(projekt, ergebnis) else ["pegel"]:
         art, stellen = GROESSEN[groesse], SPALTEN[groesse]
+        name = groessenname(groesse)
         werte = _platzwerte(projekt, ergebnis, groesse)
         einheit = art.einheit
         if groesse == "pegel":
             einheit = "dB" if e.verfahren == "wellen" else "dB(A)"
-        koepfe.append(f"{art.name} in {einheit}" if einheit else art.name)
+        koepfe.append(_t("{name} in {einheit}", name=name, einheit=einheit) if einheit else name)
         texte = [_dezimal(w, stellen) if np.isfinite(w) else "–" for w in werte]
         if gegen is not None:
             # Unterschied der gerundeten Zahlen, damit die Zeile in sich stimmt
@@ -374,11 +416,15 @@ def flaechenwerte(
         texte = {**_namen(e), "STI": beschrifte_sti(projekt.sprache)}
         zeilen = []
         for groesse, w in werte.items():
-            stellen, mittel, bereich = _STELLEN[groesse], "–", "nicht auswertbar"
+            stellen, mittel, bereich = _STELLEN[groesse], "–", _t("nicht auswertbar")
             if np.isfinite(w).any():
                 s = flaechenstatistik(w)
                 mittel = _dezimal(s.mittel, stellen)
-                bereich = f"{_dezimal(s.minimum, stellen)} bis {_dezimal(s.maximum, stellen)}"
+                bereich = _t(
+                    "{minimum} bis {maximum}",
+                    minimum=_dezimal(s.minimum, stellen),
+                    maximum=_dezimal(s.maximum, stellen),
+                )
                 if np.isfinite(andere.get(groesse, np.nan)).any():
                     # Unterschied der gerundeten Zahlen wie in der Tabelle der Hoerplaetze
                     anderes = flaechenstatistik(andere[groesse]).mittel

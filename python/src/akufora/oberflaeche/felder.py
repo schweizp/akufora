@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.groessen import Frequenzwahl
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
 
 _ZAHL = re.compile(r"([+-]?)(\d*)(?:[.,](\d*))?")
@@ -91,11 +92,11 @@ class Terzwahl(Auswahl):
 
     def __init__(self):
         super().__init__()
-        self.addItem("Alle", None)
+        self.addItem(_t("Alle"), None)
         for f in TERZ_MITTENFREQUENZEN:
             self.addItem(zahlentext(f"{f:g}") + " Hz", f)
         self.bis = Auswahl()
-        self.bis.setToolTip("Fasst alle Terzen von der oberen bis zu dieser Auswahl zusammen")
+        self.bis.setToolTip(_t("Fasst alle Terzen von der oberen bis zu dieser Auswahl zusammen"))
         self.currentIndexChanged.connect(self._fuelle_bis)
         self._fuelle_bis()
 
@@ -104,7 +105,7 @@ class Terzwahl(Auswahl):
         von, vorher = self.currentData(), self.bis.currentData()
         with QSignalBlocker(self.bis):
             self.bis.clear()
-            self.bis.addItem("nur diese Terz" if von is not None else "–", None)
+            self.bis.addItem(_t("nur diese Terz") if von is not None else "–", None)
             for f in TERZ_MITTENFREQUENZEN if von is not None else ():
                 if f > von:
                     self.bis.addItem(zahlentext(f"{f:g}") + " Hz", f)

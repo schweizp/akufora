@@ -8,6 +8,7 @@ from PySide6.QtCore import qVersion
 
 from akufora import kern
 from akufora.benutzerdatenbank import benutzerordner
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import _programmversion
 
 PROGRAMM = "Akufora"
@@ -22,12 +23,17 @@ def fehlerbericht() -> Path:
 
 
 def ueber_text() -> str:
-    rechenkern = "C++" if kern.modul else "Python (langsam, der schnelle Rechenkern fehlt)"
-    return (
-        f"Akufora {_programmversion()}\n"
-        f"Rechenkern: {rechenkern}\n"
-        f"System: {platform.platform()}, {platform.machine()}\n"
-        f"Python {platform.python_version()}, Qt {qVersion()}\n\n"
-        "Raumakustik-Simulation für Veranstaltungssäle. Freie Software unter der "
-        f"GPL-3.0-or-later, ohne Gewährleistung.\n{QUELLTEXT}"
+    rechenkern = "C++" if kern.modul else _t("Python (langsam, der schnelle Rechenkern fehlt)")
+    return _t(
+        "Akufora {programmversion}\nRechenkern: {rechenkern}\nSystem: {platform}, "
+        "{machine}\nPython {python_version}, Qt {qversion}\n\nRaumakustik-Simulation für "
+        "Veranstaltungssäle. Freie Software unter der GPL-3.0-or-later, ohne "
+        "Gewährleistung.\n{quelltext}",
+        programmversion=_programmversion(),
+        rechenkern=rechenkern,
+        platform=platform.platform(),
+        machine=platform.machine(),
+        python_version=platform.python_version(),
+        qversion=qVersion(),
+        quelltext=QUELLTEXT,
     )

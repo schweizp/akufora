@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QLibraryInfo, Qt, QTimer, QTranslator, QUrl
+from PySide6.QtCore import QEvent, QLibraryInfo, QLocale, Qt, QTimer, QTranslator, QUrl
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -132,6 +132,8 @@ from akufora.oberflaeche.rechnung import (
     pruefe_abstand,
 )
 from akufora.oberflaeche.sprachdialog import Sprachangaben
+from akufora.oberflaeche.sprache import groessenname, kerntext, schreibweisen
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.startseite import Startseite
 from akufora.oberflaeche.symbole import ZWEIGE, symbol
 from akufora.oberflaeche.wachhalten import Wachhalter
@@ -140,25 +142,25 @@ from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from akufora.saalplan import Saalplan
 from akufora.sprache import Sprachsituation
-from akufora.texte import zahlentext
+from akufora.texte import grundsprache, zahlentext
 
 PROGRAMM = hilfe.PROGRAMM
 KARTE_NACH_MS = 30  # so lange hat das Fenster, um die neue Auswahl erst einmal zu zeigen
 #: Meldung "wird berechnet": eigener Grund und eigene Schrift, im hellen wie im dunklen Schema
 RECHNET = "background: #ffd54f; color: #1a1a1a; font-weight: bold; padding: 4px;"
-DATEIEN = "Projekt (*.akufora)"
-ALLE_DATEIEN = "Projekt (*.akufora *.raumakustik)"  # auch aus der Zeit vor der Umbenennung
-OHNE_NAMEN = "Neues Projekt"
+DATEIEN = _t("Projekt (*.akufora)")
+ALLE_DATEIEN = _t("Projekt (*.akufora *.raumakustik)")  # auch aus der Zeit vor der Umbenennung
+OHNE_NAMEN = _t("Neues Projekt")
 VERFAHREN = {
-    "energie_zeit_kurve": "Nachhall und Kennwerte",
-    "direktschall": "Direktschall",
-    "reflexionen": "Direktschall und Reflexionen",
-    "wellen": "Bassbereich bis 250 Hz",
-    "impulsantwort": "Breitband-Impulsantwort",
+    "energie_zeit_kurve": _t("Nachhall und Kennwerte"),
+    "direktschall": _t("Direktschall"),
+    "reflexionen": _t("Direktschall und Reflexionen"),
+    "wellen": _t("Bassbereich bis 250 Hz"),
+    "impulsantwort": _t("Breitband-Impulsantwort"),
 }
 # Mit 20.000 Strahlen streut T30 merklich, siehe docs/oberflaeche.md; Python braucht zu lange
 _STRAHLEN = (20_000, 100_000, 500_000) if kern.modul else (2_000, 20_000, 100_000)
-STRAHLEN = dict(zip(("Vorschau", "Standard", "Genau"), _STRAHLEN, strict=True))
+STRAHLEN = dict(zip((_t("Vorschau"), _t("Standard"), _t("Genau")), _STRAHLEN, strict=True))
 # "Alle Verfahren": das Schnelle zuerst, damit frueh etwas zu sehen ist
 ALLE_VERFAHREN = ("direktschall", "reflexionen", "energie_zeit_kurve", "wellen", "impulsantwort")
 MIT_STRAHLEN = {"energie_zeit_kurve", "impulsantwort"}
@@ -166,10 +168,10 @@ RASTER_M = (2.0, 1.0, 0.5, 0.25, 0.1)  # Stufen aus dem Pflichtenheft
 GROSS_BYTES = 2e9  # ab so grossen Ergebnissen fragt das Programm nach
 GESCHLOSSEN = {*MIT_STRAHLEN, "wellen"}  # Verfahren, die eine geschlossene Huelle brauchen
 ANSICHTEN = {
-    "schraeg": "Schräg",
-    "oben": "Von oben",
-    "vorne": "Von vorne",
-    "seite": "Von der Seite",
+    "schraeg": _t("Schräg"),
+    "oben": _t("Von oben"),
+    "vorne": _t("Von vorne"),
+    "seite": _t("Von der Seite"),
 }
 KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahlkegel
 # Direktschall nachfuehren: so lange darf ein Schritt das Fenster hoechstens aufhalten, und so lange
@@ -200,7 +202,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.sicherung.fehlgeschlagen.connect(self._sicherung_scheitert)
         self.sicherung.gesichert.connect(self._sicherung_gelingt)
         # Eigenes Feld: Andere Meldungen der Statuszeile sollen die Warnung nicht verdraengen
-        self._sicherungswarnung = QLabel("Automatische Sicherung nicht möglich, selbst speichern!")
+        self._sicherungswarnung = QLabel(
+            _t("Automatische Sicherung nicht möglich, selbst speichern!")
+        )
         self._faerbe_sicherungswarnung()
         self._dateistand: int | None = None  # der Projektdatei beim letzten Lesen oder Schreiben
         self._sicherungstakt = QTimer(self, interval=sicherung.ABSTAND_MS)
@@ -245,7 +249,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._mitte = QStackedWidget()
         self._mitte.addWidget(self.startseite)
-        self._mitte.addWidget(ansicht or QLabel("Ohne 3D-Ansicht"))
+        self._mitte.addWidget(ansicht or QLabel(_t("Ohne 3D-Ansicht")))
         self.setCentralWidget(self._mitte)
         self._docks: dict[str, QDockWidget] = {}
         self._baue_menue()
@@ -320,54 +324,54 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _baue_menue(self):
         taste = QKeySequence.StandardKey
         self._menues: dict[str, QMenu] = {}
-        self.zuletzt = QMenu("&Zuletzt geöffnet", self)
+        self.zuletzt = QMenu(_t("&Zuletzt geöffnet"), self)
         self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
         _, self.oeffnen, _, self.speichern, *rest = self._menue(
-            "&Datei",
-            ("&Neu", taste.New, self._neu),
-            ("&Öffnen …", taste.Open, self._oeffne),
+            _t("&Datei"),
+            (_t("&Neu"), taste.New, self._neu),
+            (_t("&Öffnen …"), taste.Open, self._oeffne),
             self.zuletzt,
-            ("&Beispielsaal laden", None, self._lade_beispiel),
-            ("&Speichern", taste.Save, self._speichere),
-            ("Speichern &unter …", taste.SaveAs, self._speichere_unter),
-            ("Kopie zum &Weitergeben …", None, self._gib_weiter),
+            (_t("&Beispielsaal laden"), None, self._lade_beispiel),
+            (_t("&Speichern"), taste.Save, self._speichere),
+            (_t("Speichern &unter …"), taste.SaveAs, self._speichere_unter),
+            (_t("Kopie zum &Weitergeben …"), None, self._gib_weiter),
             None,
-            ("Raummodell &importieren …", None, self._importiere_modell),
-            ("Saa&l bauen", None, lambda: self.setze_modus("bauen")),
-            ("&Grundriss aus DXF-Plan …", None, self._waehle_plan),
-            ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
+            (_t("Raummodell &importieren …"), None, self._importiere_modell),
+            (_t("Saa&l bauen"), None, lambda: self.setze_modus("bauen")),
+            (_t("&Grundriss aus DXF-Plan …"), None, self._waehle_plan),
+            (_t("&Anlage aus EASE Focus importieren (XLD) …"), None, self._importiere_anlage),
             None,
-            ("Eins&tellungen …", "Ctrl+,", self._stelle_ein),
+            (_t("Eins&tellungen …"), "Ctrl+,", self._stelle_ein),
             None,
-            ("B&eenden", taste.Quit, self.close),
+            (_t("B&eenden"), taste.Quit, self.close),
         )
         *_, modell, self.saal, self.grundriss_dxf, anlage, einstellen, _ = rest
         einstellen.setMenuRole(QAction.MenuRole.PreferencesRole)  # auf dem Mac im Programmmenue
         aktionen = self._menue(
-            "&Bearbeiten",
-            ("&Rückgängig", taste.Undo, self._zurueck),
-            ("&Wiederholen", taste.Redo, self._vor),
+            _t("&Bearbeiten"),
+            (_t("&Rückgängig"), taste.Undo, self._zurueck),
+            (_t("&Wiederholen"), taste.Redo, self._vor),
             None,
-            ("A&usschneiden", taste.Cut, self._schneide_aus),
-            ("&Kopieren", taste.Copy, self._kopiere),
-            ("E&infügen", taste.Paste, self._fuege_kopie_ein),
-            ("&Verdoppeln", "Ctrl+D", self._verdoppele),
-            ("U&mbenennen", "F2", self._beginne_umbenennen),
-            ("&Löschen", taste.Delete, self._loesche),
+            (_t("A&usschneiden"), taste.Cut, self._schneide_aus),
+            (_t("&Kopieren"), taste.Copy, self._kopiere),
+            (_t("E&infügen"), taste.Paste, self._fuege_kopie_ein),
+            (_t("&Verdoppeln"), "Ctrl+D", self._verdoppele),
+            (_t("U&mbenennen"), "F2", self._beginne_umbenennen),
+            (_t("&Löschen"), taste.Delete, self._loesche),
             None,
-            ("&Flächen umgruppieren …", None, self._gruppiere_um),
+            (_t("&Flächen umgruppieren …"), None, self._gruppiere_um),
             None,
-            ("&Nur diesen Lautsprecher einschalten (Solo)", None, self._schalte_solo),
-            ("&Alle Lautsprecher einschalten", None, self._schalte_alle_an),
-            ("&Delays vorschlagen …", None, self._schlage_delays_vor),
-            ("Ausrichtun&g vorschlagen …", None, self._schlage_ausrichtung_vor),
+            (_t("&Nur diesen Lautsprecher einschalten (Solo)"), None, self._schalte_solo),
+            (_t("&Alle Lautsprecher einschalten"), None, self._schalte_alle_an),
+            (_t("&Delays vorschlagen …"), None, self._schlage_delays_vor),
+            (_t("Ausrichtun&g vorschlagen …"), None, self._schlage_ausrichtung_vor),
             None,
-            ("&Sprache und Störgeräusch …", None, self._stelle_sprache_ein),
-            ("&Temperatur und Feuchte …", None, self._stelle_luft_ein),
+            (_t("&Sprache und Störgeräusch …"), None, self._stelle_sprache_ein),
+            (_t("&Temperatur und Feuchte …"), None, self._stelle_luft_ein),
             None,
-            ("Gezeigtes &Ergebnis neu berechnen", None, self._rechne_gezeigtes_neu),
-            ("Veraltete Ergebnisse neu &berechnen", "F5", self._rechne_veraltete_neu),
-            ("Alle Ergebnisse neu berec&hnen", None, self._rechne_alle_neu),
+            (_t("Gezeigtes &Ergebnis neu berechnen"), None, self._rechne_gezeigtes_neu),
+            (_t("Veraltete Ergebnisse neu &berechnen"), "F5", self._rechne_veraltete_neu),
+            (_t("Alle Ergebnisse neu berec&hnen"), None, self._rechne_alle_neu),
         )
         self.zurueck, self.vor, *aktionen = aktionen
         self.ausschneiden, self.kopieren, self.einfuegen_kopie, *aktionen = aktionen
@@ -376,68 +380,68 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.delays, self.ausrichten, _, self.luft, *_ = aktionen
         self.neu_gezeigtes, self.neu_veraltete, self.neu_alle = aktionen[-3:]
         box, array, subs, platz, rechteck, flaeche, waagrecht, senkrecht = self._menue(
-            "&Einfügen",
-            ("&Lautsprecher", None, self._neue_quelle),
-            ("Line-&Array …", None, self._neues_array),
-            ("S&ub-Array …", None, self._neues_subarray),
-            ("&Hörplatz", None, self._neuer_platz),
-            ("&Publikumsfläche als Rechteck", None, self._beginne_rechteck),
-            ("Publikumsfläche auf ganzem &Boden …", None, self._neue_flaeche),
-            ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
-            ("Schnittebene, sen&krecht", None, lambda: self._neuer_schnitt(False)),
+            _t("&Einfügen"),
+            (_t("&Lautsprecher"), None, self._neue_quelle),
+            (_t("Line-&Array …"), None, self._neues_array),
+            (_t("S&ub-Array …"), None, self._neues_subarray),
+            (_t("&Hörplatz"), None, self._neuer_platz),
+            (_t("&Publikumsfläche als Rechteck"), None, self._beginne_rechteck),
+            (_t("Publikumsfläche auf ganzem &Boden …"), None, self._neue_flaeche),
+            (_t("&Schnittebene, waagrecht"), None, lambda: self._neuer_schnitt(True)),
+            (_t("Schnittebene, sen&krecht"), None, lambda: self._neuer_schnitt(False)),
         )
-        self._einfuegemenue = self._menues["&Einfügen"]
+        self._einfuegemenue = self._menues[_t("&Einfügen")]
         # Nur per Rechtsklick; im Fenster stehen sie unter Eigenschaften
-        self.mittig = QAction("Nullpunkt auf die Mittellinie", self)
+        self.mittig = QAction(_t("Nullpunkt auf die Mittellinie"), self)
         self.mittig.triggered.connect(lambda _=False: self._lege_nullpunkt_mittig())
-        self.materialwahl = QAction("Material zuweisen …", self)
+        self.materialwahl = QAction(_t("Material zuweisen …"), self)
         self.materialwahl.triggered.connect(lambda _=False: self._waehle_material(self.auswahl[1]))
-        self.ausblenden = QAction("Im Bild ausblenden", self)
+        self.ausblenden = QAction(_t("Im Bild ausblenden"), self)
         self.ausblenden.triggered.connect(lambda _=False: self._blende_um())
-        self.platzblick = QAction("Blick von hier", self)
+        self.platzblick = QAction(_t("Blick von hier"), self)
         self.platzblick.triggered.connect(lambda _=False: self._blicke_vom_platz(self.auswahl[1]))
-        self.anhoeren = QAction("Hier anhören …", self)
+        self.anhoeren = QAction(_t("Hier anhören …"), self)
         self.anhoeren.triggered.connect(lambda _=False: self._hoere())
         # Titel im Projektbaum -> was ein Rechtsklick dort einfuegt
         self.einfuegen = {
-            "Raum": [self.saal, modell],
-            "Lautsprecher": [box, array, subs, anlage],
-            "Hörplätze": [platz],
-            "Publikumsflächen": [rechteck, flaeche],
-            "Schnittebenen": [waagrecht, senkrecht],
+            _t("Raum"): [self.saal, modell],
+            _t("Lautsprecher"): [box, array, subs, anlage],
+            _t("Hörplätze"): [platz],
+            _t("Publikumsflächen"): [rechteck, flaeche],
+            _t("Schnittebenen"): [waagrecht, senkrecht],
         }
         self._menue(
-            "&Varianten",
-            ("&Neue Variante …", "Ctrl+Shift+N", self._neue_variante),
-            ("&Umbenennen …", None, self._benenne_variante_um),
-            ("&Löschen", None, self._loesche_variante),
+            _t("&Varianten"),
+            (_t("&Neue Variante …"), "Ctrl+Shift+N", self._neue_variante),
+            (_t("&Umbenennen …"), None, self._benenne_variante_um),
+            (_t("&Löschen"), None, self._loesche_variante),
             None,
-            ("Karten neben&einander …", None, self._zeige_vergleich),
-            ("&Kennwerte als Tabelle (CSV) …", None, self._exportiere_vergleich),
+            (_t("Karten neben&einander …"), None, self._zeige_vergleich),
+            (_t("&Kennwerte als Tabelle (CSV) …"), None, self._exportiere_vergleich),
         )
         self._menue(
-            "Daten&bank",
-            ("Lautsprecher und/oder Materialien aus &ZIP-Dateien importieren …", None,
+            _t("Daten&bank"),
+            (_t("Lautsprecher und/oder Materialien aus &ZIP-Dateien importieren …"), None,
              lambda: importiere_zip(self)),
-            ("Lautsprecher und/oder Materialien aus &Ordner importieren …", None,
+            (_t("Lautsprecher und/oder Materialien aus &Ordner importieren …"), None,
              lambda: importiere_ordner(self)),
             None,
-            ("&Lautsprecher verwalten …", None, lambda: Datenbankfenster(self).exec()),
-            ("&Materialien verwalten …", None,
-             lambda: Datenbankfenster(self, "Materialien").exec()),
+            (_t("&Lautsprecher verwalten …"), None, lambda: Datenbankfenster(self).exec()),
+            (_t("&Materialien verwalten …"), None,
+             lambda: Datenbankfenster(self, _t("Materialien")).exec()),
         )  # fmt: skip
         self._menue(
-            "Aus&gabe",
-            ("Am &Hörplatz anhören …", "Ctrl+H", self._hoere),
-            ("&Diagramme und Bilder …", "Ctrl+B", self._zeige_bilder),
-            ("&Report erstellen (PDF) …", "Ctrl+R", self._erstelle_report),
+            _t("Aus&gabe"),
+            (_t("Am &Hörplatz anhören …"), "Ctrl+H", self._hoere),
+            (_t("&Diagramme und Bilder …"), "Ctrl+B", self._zeige_bilder),
+            (_t("&Report erstellen (PDF) …"), "Ctrl+R", self._erstelle_report),
             None,
-            ("&Tabelle (CSV) …", None, self._exportiere_csv),
-            ("Impulsantworten als &WAV …", None, self._exportiere_wav),
-            ("Impulsantworten als &SOFA …", None, self._exportiere_sofa),
-            ("&3D-Modell (glTF) …", None, self._exportiere_gltf),
+            (_t("&Tabelle (CSV) …"), None, self._exportiere_csv),
+            (_t("Impulsantworten als &WAV …"), None, self._exportiere_wav),
+            (_t("Impulsantworten als &SOFA …"), None, self._exportiere_sofa),
+            (_t("&3D-Modell (glTF) …"), None, self._exportiere_gltf),
         )
-        self._ansichtsmenue = self.menuBar().addMenu("&Ansicht")
+        self._ansichtsmenue = self.menuBar().addMenu(_t("&Ansicht"))
         self._blickaktionen = []
         for name, text in ANSICHTEN.items():
             aktion = QAction(text, self)
@@ -445,34 +449,34 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._ansichtsmenue.addAction(aktion)
             self._blickaktionen.append(aktion)
         self._ansichtsmenue.addSeparator()
-        self.kegelmenue = self._ansichtsmenue.addMenu("Abstrahl&kegel (−6 dB)")
+        self.kegelmenue = self._ansichtsmenue.addMenu(_t("Abstrahl&kegel (−6 dB)"))
         self.kegel = QActionGroup(self)
         for f in (None, *KEGEL_HZ):
-            aktion = QAction("Aus" if f is None else f"{f} Hz", self, checkable=True)
+            aktion = QAction(_t("Aus") if f is None else f"{f} Hz", self, checkable=True)
             aktion.setChecked(f is None)
             aktion.triggered.connect(lambda _=False, f=f: self._zeige_kegel(f))
             self.kegel.addAction(aktion)
             self.kegelmenue.addAction(aktion)
-        aktion = QAction("&Alle Schichten zeigen", self)
+        aktion = QAction(_t("&Alle Schichten zeigen"), self)
         aktion.triggered.connect(lambda _=False: self._zeige_alle_schichten())
         self._ansichtsmenue.addAction(aktion)
-        self.messen = QAction("Abstand &messen", self, checkable=True, shortcut="Ctrl+M")
+        self.messen = QAction(_t("Abstand &messen"), self, checkable=True, shortcut="Ctrl+M")
         self.messen.toggled.connect(self._messe)
         self._ansichtsmenue.addAction(self.messen)
         self._ansichtsmenue.addSeparator()
-        aktion = QAction("Fensteraufteilung &zurücksetzen", self)
+        aktion = QAction(_t("Fensteraufteilung &zurücksetzen"), self)
         aktion.triggered.connect(lambda _=False: self._setze_aufteilung_zurueck())
         self._ansichtsmenue.addAction(aktion)
         *_, self.nachschlagen, _, _, _ = self._menue(
-            "&Hilfe",
-            ("&Anleitung (im Browser)", QKeySequence.StandardKey.HelpContents,
+            _t("&Hilfe"),
+            (_t("&Anleitung (im Browser)"), QKeySequence.StandardKey.HelpContents,
              lambda: _oeffne_adresse(hilfe.ANLEITUNG)),
-            ("&Kenngrößen und Verfahren erklärt", "Shift+F1", self._zeige_kenngroessen),
-            ("&Praxistest und Rückmeldebogen (im Browser)", None,
+            (_t("&Kenngrößen und Verfahren erklärt"), "Shift+F1", self._zeige_kenngroessen),
+            (_t("&Praxistest und Rückmeldebogen (im Browser)"), None,
              lambda: _oeffne_adresse(hilfe.PRAXISTEST)),
             None,
-            ("&Fehlerbericht zeigen", None, self._zeige_fehlerbericht),
-            ("&Über Akufora", None, self._zeige_ueber),
+            (_t("&Fehlerbericht zeigen"), None, self._zeige_fehlerbericht),
+            (_t("&Über Akufora"), None, self._zeige_ueber),
         )  # fmt: skip
 
     def _menue(self, titel: str, *eintraege) -> list[QAction]:
@@ -499,27 +503,30 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             aktionen.append(aktion)
         return aktionen
 
-    def _dock(self, titel: str, inhalt: QWidget, seite: Qt.DockWidgetArea) -> QDockWidget:
+    def _dock(
+        self, name: str, titel: str, inhalt: QWidget, seite: Qt.DockWidgetArea
+    ) -> QDockWidget:
+        """name: gilt in jeder Sprache, unter ihm merkt sich Qt die Aufteilung."""
         dock = QDockWidget(titel, self)
-        dock.setObjectName(titel)
+        dock.setObjectName(name)
         dock.setWidget(inhalt)
         self.addDockWidget(seite, dock)
         self._ansichtsmenue.addAction(dock.toggleViewAction())
-        self._docks[titel] = dock
+        self._docks[name] = dock
         return dock
 
     def _baue_projektbaum(self):
         self.baum = QTreeWidget()
         self.baum.setHeaderHidden(True)
-        self.baum.setAccessibleName("Projekt")
+        self.baum.setAccessibleName(_t("Projekt"))
         self.baum.itemChanged.connect(self._schalte)
         self.baum.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.baum.customContextMenuRequested.connect(self._zeige_baummenue)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
         self.baum.itemDoubleClicked.connect(self._bearbeite_im_baum)
         self.variante = Auswahl()
-        self.variante.setAccessibleName("Variante")
-        self.variante.setToolTip("Angezeigter und bearbeiteter Stand des Projekts")
+        self.variante.setAccessibleName(_t("Variante"))
+        self.variante.setToolTip(_t("Angezeigter und bearbeiteter Stand des Projekts"))
         self.variante.currentIndexChanged.connect(
             lambda nr: self.waehle_variante(self.staende()[nr])
         )
@@ -528,7 +535,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         spalte.setContentsMargins(0, 0, 0, 0)
         spalte.addWidget(self.variante)
         spalte.addWidget(self.baum)
-        self._dock("Projekt", inhalt, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self._dock("Projekt", _t("Projekt"), inhalt, Qt.DockWidgetArea.LeftDockWidgetArea)
 
     def _baue_eigenschaften(self):
         self.eigenschaften = Eigenschaften()
@@ -546,37 +553,45 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.wand_gewuenscht.connect(self._waehle_wand)
         self.eigenschaften.fehler.connect(self._lehne_ab)
         seite = Qt.DockWidgetArea.LeftDockWidgetArea
-        self._eigenschaftendock = self._dock("Eigenschaften", self.eigenschaften, seite)
+        self._eigenschaftendock = self._dock(
+            "Eigenschaften", _t("Eigenschaften"), self.eigenschaften, seite
+        )
 
     def _baue_rechnen(self):
         self.verfahren, self.ort, self.genauigkeit = Auswahl(), Auswahl(), Auswahl()
         self.raster = Auswahl()
         self.raster.setToolTip(
-            "Abstand der Plätze in der Karte. Halbes Raster heißt viermal so viele Plätze und "
-            "entsprechend längere Rechnung.\nZwischenwerte: Fläche links anklicken, Eigenschaften"
+            _t(
+                "Abstand der Plätze in der Karte. Halbes Raster heißt viermal so viele Plätze und "
+                "entsprechend längere Rechnung.\nZwischenwerte: Fläche links anklicken, "
+                "Eigenschaften"
+            )
         )
         self.ort.currentIndexChanged.connect(self._fuelle_raster)
         self.raster.activated.connect(self._setze_raster)  # nur was der Nutzer waehlt
         for name, text in VERFAHREN.items():
             self.verfahren.addItem(text, name)
-        self.verfahren.addItem("Alle Verfahren", "alle")
+        self.verfahren.addItem(_t("Alle Verfahren"), "alle")
         for name, strahlen in STRAHLEN.items():
-            self.genauigkeit.addItem(f"{name} ({strahlen // 1000}.000 Strahlen)", strahlen)
+            self.genauigkeit.addItem(
+                _t("{name} ({strahlen}.000 Strahlen)", name=name, strahlen=strahlen // 1000),
+                strahlen,
+            )
         self.genauigkeit.setCurrentIndex(1)
         self.verfahren.currentIndexChanged.connect(self._zeige_erklaerung)
         self._erklaerung = Textfeld()
-        self.alle = QCheckBox("Alle Varianten rechnen")
-        self.alle.setToolTip("Nacheinander; was schon gerechnet und aktuell ist, bleibt")
-        self.knopf = QPushButton("Rechnen", icon=symbol("rechnen"))
+        self.alle = QCheckBox(_t("Alle Varianten rechnen"))
+        self.alle.setToolTip(_t("Nacheinander; was schon gerechnet und aktuell ist, bleibt"))
+        self.knopf = QPushButton(_t("Rechnen"), icon=symbol("rechnen"))
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
         inhalt = QWidget()
         form = QFormLayout(inhalt)
-        form.addRow("Verfahren", self.verfahren)
+        form.addRow(_t("Verfahren"), self.verfahren)
         form.addRow(self._erklaerung)
-        form.addRow("Orte", self.ort)
-        form.addRow("Raster", self.raster)
-        form.addRow("Genauigkeit", self.genauigkeit)
+        form.addRow(_t("Orte"), self.ort)
+        form.addRow(_t("Raster"), self.raster)
+        form.addRow(_t("Genauigkeit"), self.genauigkeit)
         form.addRow(self.alle)
         self._rechenform = form
         form.addRow(self.knopf)
@@ -584,7 +599,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._stand_text = QLabel(wordWrap=True)
         form.addRow(self._stand_text)
         form.setRowVisible(self._stand_text, False)
-        self._rechendock = self._dock("Rechnen", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
+        self._rechendock = self._dock(
+            "Rechnen", _t("Rechnen"), inhalt, Qt.DockWidgetArea.RightDockWidgetArea
+        )
         self._zeige_erklaerung()
 
     def _baue_ergebnis(self):
@@ -600,20 +617,20 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._legende.setSpacing(2)
         inhalt = QWidget()
         form = QFormLayout(inhalt)
-        form.addRow("Größe", self.groesse)
+        form.addRow(_t("Größe"), self.groesse)
         form.addRow(self._groessentext)
-        form.addRow("Terz", self.band)
-        form.addRow("bis Terz", self.band.bis)
-        form.addRow("Differenz zu", self.vergleich)
+        form.addRow(_t("Terz"), self.band)
+        form.addRow(_t("bis Terz"), self.band.bis)
+        form.addRow(_t("Differenz zu"), self.vergleich)
         self._kartenform = form
-        self.farben = QPushButton("Farben, Linien und Ziel …")
+        self.farben = QPushButton(_t("Farben, Linien und Ziel …"))
         self.farben.clicked.connect(self._stelle_farben_ein)
         form.addRow(self.farben)
-        self.sprachknopf = QPushButton("Sprache und Störgeräusch …")
+        self.sprachknopf = QPushButton(_t("Sprache und Störgeräusch …"))
         self.sprachknopf.clicked.connect(self._stelle_sprache_ein)
         form.addRow(self.sprachknopf)
-        self.live = QCheckBox("Bei Änderungen sofort neu rechnen", checked=True)
-        self.live.setToolTip("Der Direktschall folgt der Anlage, auch beim Ziehen im Saal")
+        self.live = QCheckBox(_t("Bei Änderungen sofort neu rechnen"), checked=True)
+        self.live.setToolTip(_t("Der Direktschall folgt der Anlage, auch beim Ziehen im Saal"))
         self.live.toggled.connect(self._zeige_projekt)
         form.addRow(self.live)
         form.addRow(self.beschriftung)
@@ -621,15 +638,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         rahmen = QScrollArea(widgetResizable=True, frameShape=QScrollArea.Shape.NoFrame)
         rahmen.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         rahmen.setMinimumWidth(inhalt.sizeHint().width())
-        rahmen.setAccessibleName("Karte")
+        rahmen.setAccessibleName(_t("Karte"))
         rahmen.setWidget(inhalt)
-        self._dock("Karte", rahmen, Qt.DockWidgetArea.RightDockWidgetArea)
+        self._dock("Karte", _t("Karte"), rahmen, Qt.DockWidgetArea.RightDockWidgetArea)
         self.tafel = Tafel()
-        self.tafel.setAccessibleName("Kennwerte an den Hörplätzen")
+        self.tafel.setAccessibleName(_t("Kennwerte an den Hörplätzen"))
         self.tafel.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.tafel.verticalHeader().hide()
         self.tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self._dock("Hörplätze", self.tafel, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self._dock("Hörplätze", _t("Hörplätze"), self.tafel, Qt.DockWidgetArea.BottomDockWidgetArea)
 
     # Projekt
 
@@ -653,10 +670,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         stand = sicherung.dateistand(pfad)  # vor dem Lesen, sonst entginge eine Aenderung dabei
         try:
             projekt = warte_auf(
-                self, f"Projekt wird geöffnet: {Path(pfad).name}", lade_projekt, pfad
+                self, _t("Projekt wird geöffnet: {name}", name=Path(pfad).name), lade_projekt, pfad
             )
         except Exception as fehler:  # eine beschaedigte Datei darf das Programm nicht beenden
-            self._melde_datei("Die Datei lässt sich nicht öffnen", pfad, fehler)
+            self._melde_datei(_t("Die Datei lässt sich nicht öffnen"), pfad, fehler)
             return False
         self.setze_projekt(projekt, pfad)
         self._dateistand = stand
@@ -674,14 +691,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if self.grund.name == OHNE_NAMEN:
             self.grund.name = self._freier_name(Path(pfad).stem, self.grund)
         try:
-            text = f"Projekt wird gespeichert: {Path(pfad).name}"
+            text = _t("Projekt wird gespeichert: {name}", name=Path(pfad).name)
             if any(p.ergebnisse for p in self.staende()):
-                text += "\nMit vielen Ergebnissen kann das einige Minuten dauern."
+                text += _t("\nMit vielen Ergebnissen kann das einige Minuten dauern.")
             # Die Kopie haelt still, auch wenn inzwischen eine Rechnung fertig wird
             stand, self._speichert = self._stand, True
             warte_auf(self, text, sicherung.kopie(self.grund).speichere, pfad)
         except (OSError, ValueError) as fehler:
-            self._melde_datei("Die Datei lässt sich nicht speichern", pfad, fehler)
+            self._melde_datei(_t("Die Datei lässt sich nicht speichern"), pfad, fehler)
             return False
         finally:
             self._speichert = False
@@ -693,8 +710,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._zeige_titel()
         self._fuelle_varianten()
-        hinweis = ". Enthält importierte Daten" if self.grund.importierte_daten() else ""
-        self.statusBar().showMessage(f"Gespeichert: {pfad}{hinweis}", 10_000)
+        hinweis = _t(". Enthält importierte Daten") if self.grund.importierte_daten() else ""
+        self.statusBar().showMessage(
+            _t("Gespeichert: {pfad}{hinweis}", pfad=pfad, hinweis=hinweis), 10_000
+        )
         return True
 
     def _gib_weiter(self):
@@ -703,7 +722,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if (daten := self.grund.importierte_daten()) and not self._darf_weitergeben(daten):
             return
         pfad = self._frage_ziel(
-            "Kopie zum Weitergeben speichern", f"{self.grund.name} - Kopie", ".akufora", DATEIEN
+            _t("Kopie zum Weitergeben speichern"),
+            _t("{name} - Kopie", name=self.grund.name),
+            ".akufora",
+            DATEIEN,
         )
         if pfad is not None and pfad == self.pfad:
             self.speichere(pfad)  # keine Kopie, sondern die offene Datei
@@ -711,19 +733,19 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._schreibe(pfad, sicherung.kopie(self.grund).speichere, pfad)
 
     def _darf_weitergeben(self, daten: list[str]) -> bool:
-        text = (
-            "Die Projektdatei enthält diese importierten Daten vollständig:\n\n"
-            f"{_kurz(daten)}\n\n"
-            "Wer die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben "
+        text = _t(
+            "Die Projektdatei enthält diese importierten Daten vollständig:\n\n{daten}\n\nWer "
+            "die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben "
             "darfst. Auch ein Report nennt die Absorptionsgrade der Materialien, aber keine "
-            "Messdaten der Lautsprecher."
+            "Messdaten der Lautsprecher.",
+            daten=_kurz(daten),
         )
         frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
         if len(daten) > 8:
             frage.setDetailedText("\n".join(daten))
         rolle = QMessageBox.ButtonRole
-        weiter = frage.addButton("Kopie speichern …", rolle.AcceptRole)
-        ab = frage.addButton("Abbrechen", rolle.RejectRole)
+        weiter = frage.addButton(_t("Kopie speichern …"), rolle.AcceptRole)
+        ab = frage.addButton(_t("Abbrechen"), rolle.RejectRole)
         frage.setDefaultButton(ab)
         frage.setEscapeButton(ab)
         frage.exec()
@@ -736,16 +758,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _frage_ueberschreiben(self) -> str:
         """„unter“, „ueberschreiben“ oder leer bei Abbruch."""
-        text = (
-            f"Die Projektdatei wurde inzwischen von anderer Seite geändert:\n{self.pfad}\n\n"
-            "„Überschreiben“ verwirft diese fremden Änderungen endgültig. „Speichern unter …“ "
-            "behält beide Fassungen."
+        text = _t(
+            "Die Projektdatei wurde inzwischen von anderer Seite "
+            "geändert:\n{pfad}\n\n„Überschreiben“ verwirft diese fremden Änderungen endgültig. "
+            "„Speichern unter …“ behält beide Fassungen.",
+            pfad=self.pfad,
         )
         frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
         rolle = QMessageBox.ButtonRole
-        unter = frage.addButton("Speichern unter …", rolle.AcceptRole)
-        ueber = frage.addButton("Überschreiben", rolle.DestructiveRole)
-        frage.setEscapeButton(frage.addButton("Abbrechen", rolle.RejectRole))
+        unter = frage.addButton(_t("Speichern unter …"), rolle.AcceptRole)
+        ueber = frage.addButton(_t("Überschreiben"), rolle.DestructiveRole)
+        frage.setEscapeButton(frage.addButton(_t("Abbrechen"), rolle.RejectRole))
         frage.setDefaultButton(unter)
         frage.exec()
         return {unter: "unter", ueber: "ueberschreiben"}.get(frage.clickedButton(), "")
@@ -757,7 +780,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _oeffne(self):
         if self._darf_verwerfen():
             ordner = str(self.pfad.parent) if self.pfad else ""
-            pfad, _ = QFileDialog.getOpenFileName(self, "Projekt öffnen", ordner, ALLE_DATEIEN)
+            pfad, _ = QFileDialog.getOpenFileName(self, _t("Projekt öffnen"), ordner, ALLE_DATEIEN)
             if pfad:
                 self.lade(pfad)
 
@@ -770,10 +793,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 lambda _=False, p=pfad: self._oeffne_zuletzt(p)
             )
         if not pfade:
-            self.zuletzt.addAction("Noch keine Projekte").setEnabled(False)
+            self.zuletzt.addAction(_t("Noch keine Projekte")).setEnabled(False)
             return
         self.zuletzt.addSeparator()
-        self.zuletzt.addAction("&Liste leeren").triggered.connect(lambda _=False: self._vergiss())
+        self.zuletzt.addAction(_t("&Liste leeren")).triggered.connect(
+            lambda _=False: self._vergiss()
+        )
 
     def _vergiss(self, pfad: Path | None = None):
         merkliste.vergiss(pfad)
@@ -783,8 +808,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if not pfad.is_file():
             self._vergiss(pfad)
             self._melde(
-                f"Die Datei gibt es nicht mehr, oder das Laufwerk fehlt:\n{pfad}\n\n"
-                "Der Eintrag wurde aus der Liste entfernt."
+                _t(
+                    "Die Datei gibt es nicht mehr, oder das Laufwerk fehlt:\n{pfad}\n\nDer Eintrag "
+                    "wurde aus der Liste entfernt.",
+                    pfad=pfad,
+                )
             )
         elif self._darf_verwerfen():
             self.lade(pfad)
@@ -803,7 +831,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _speichere_unter(self) -> bool:
         self.eigenschaften.uebernimm_eingabe()
         vorschlag = str(self.pfad or f"{self.grund.name}.akufora")
-        pfad, _ = QFileDialog.getSaveFileName(self, "Projekt speichern", vorschlag, DATEIEN)
+        pfad, _ = QFileDialog.getSaveFileName(self, _t("Projekt speichern"), vorschlag, DATEIEN)
         if not pfad:
             return False
         return self.speichere(pfad if Path(pfad).suffix else f"{pfad}.akufora")
@@ -838,7 +866,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if self.geaendert:  # sonst inzwischen gespeichert
             self._sicherungswarnung.setToolTip(grund)
             self._sicherungswarnung.show()
-            self.statusBar().showMessage(f"Automatische Sicherung nicht möglich: {grund}")
+            self.statusBar().showMessage(
+                _t("Automatische Sicherung nicht möglich: {grund}", grund=grund)
+            )
 
     def _sicherung_gelingt(self):
         self._sicherungswarnung.hide()
@@ -852,9 +882,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 QMessageBox.Icon.Question, PROGRAMM, _sicherungstext(fund), parent=self
             )
             rolle = QMessageBox.ButtonRole
-            ja = frage.addButton("Wiederherstellen", rolle.AcceptRole)
-            nein = frage.addButton("Sicherung löschen", rolle.DestructiveRole)
-            spaeter = frage.addButton("Später", rolle.RejectRole)
+            ja = frage.addButton(_t("Wiederherstellen"), rolle.AcceptRole)
+            nein = frage.addButton(_t("Sicherung löschen"), rolle.DestructiveRole)
+            spaeter = frage.addButton(_t("Später"), rolle.RejectRole)
             frage.setDefaultButton(ja)
             frage.setEscapeButton(spaeter)
             frage.exec()
@@ -871,7 +901,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             projekt = lade_projekt(fund.datei)
         except Exception as fehler:
-            self._melde_datei("Die Sicherung lässt sich nicht lesen", fund.datei, fehler)
+            self._melde_datei(_t("Die Sicherung lässt sich nicht lesen"), fund.datei, fehler)
             return False
         self.setze_projekt(projekt, None if fund.original_neuer else fund.pfad)
         if self.pfad:
@@ -880,7 +910,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.geaendert = True
         self._gesichert = self._stand
         self._zeige_titel()
-        self.statusBar().showMessage("Wiederhergestellt, aber noch nicht gespeichert")
+        self.statusBar().showMessage(_t("Wiederhergestellt, aber noch nicht gespeichert"))
         return True
 
     def _darf_verwerfen(self) -> bool:
@@ -888,14 +918,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.uebernimm_eingabe()
         knopf = QMessageBox.StandardButton
         if self.rechnung is not None:
-            wahl = QMessageBox.question(self, PROGRAMM, "Die laufende Rechnung abbrechen?")
+            wahl = QMessageBox.question(self, PROGRAMM, _t("Die laufende Rechnung abbrechen?"))
             if wahl != knopf.Yes:
                 return False
             self.brich_ab()
         if not self.geaendert:
             return True
         wahl = QMessageBox.question(
-            self, PROGRAMM, f"Änderungen an „{self.grund.name}“ speichern?",
+            self, PROGRAMM, _t("Änderungen an „{name}“ speichern?", name=self.grund.name),
             knopf.Save | knopf.Discard | knopf.Cancel,
         )  # fmt: skip
         return self._speichere() if wahl == knopf.Save else wahl == knopf.Discard
@@ -943,7 +973,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._beende_wahl()
         if self.baut and self.projekt.saalplan is None:  # Rueckgaengig, andere Variante, Import
             self._wechsle("rechnen")
-        self.saal.setText("Saa&l ändern" if self.projekt.saalplan else "Saa&l bauen")
+        self.saal.setText(_t("Saa&l ändern") if self.projekt.saalplan else _t("Saa&l bauen"))
         if self.flaechenwahl is not None:  # nach Rueckgaengig, anderer Variante oder neuem Raum
             self.flaechenwahl.setze_raum(self.projekt.raum)
         self._mitte.setCurrentIndex(0 if self._ist_leer() else 1)
@@ -973,7 +1003,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.luft.setEnabled(rechnet)
         self.teilmenue.setEnabled(self.baut)
         for titel, aktionen in self.einfuegen.items():
-            for aktion in aktionen if titel != "Raum" else ():
+            for aktion in aktionen if titel != _t("Raum") else ():
                 aktion.setEnabled(rechnet)
         self._schalte_bearbeiten()
         self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
@@ -987,7 +1017,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             szene.zeige(self.projekt)
             if szene.ohne_kegel:
                 self.statusBar().showMessage(
-                    f"Kein Kegel bei {szene.kegel_hz} Hz, nicht ringsum 6 dB leiser als vorne: "
+                    _t(
+                        "Kein Kegel bei {kegel_hz} Hz, nicht ringsum 6 dB leiser als vorne: ",
+                        kegel_hz=szene.kegel_hz,
+                    )
                     + ", ".join(szene.ohne_kegel),
                     10_000,
                 )
@@ -1006,7 +1039,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if art in {"saal", "teil"}:
             plan = self.projekt.saalplan if self.baut else None
             if art == "saal":
-                return {"Saal": plan} if plan else {}
+                return {_t("Saal"): plan} if plan else {}
             return {t.name: t for t in plan.teile} if plan else {}
         return getattr(self.projekt, bearbeiten.FELDER[art])
 
@@ -1017,7 +1050,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for geprueft, fehler in self._geprueft:
             if geprueft is raum:
                 return fehler
-        fehler = raum.pruefe()
+        fehler = [kerntext(t) for t in raum.pruefe()]
         self._geprueft = [*self._geprueft[-7:], (raum, fehler)]
         return fehler
 
@@ -1041,35 +1074,47 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 zahl = bearbeiten.zahl_ausserhalb(p.raum, orte)
                 self._lage[art, name] = p.raum, orte, zahl
             if zahl:
-                was = {"flaeche": "Plätzen", "gruppe": "Boxen"}.get(art)
-                aussen[art, name] = f"{name} ({zahl} von {len(orte)} {was})" if was else name
+                was = {"flaeche": _t("Plätzen"), "gruppe": _t("Boxen")}.get(art)
+                aussen[art, name] = (
+                    _t(
+                        "{name} ({zahl} von {orte} {was})",
+                        name=name,
+                        zahl=zahl,
+                        orte=len(orte),
+                        was=was,
+                    )
+                    if was
+                    else name
+                )
         return aussen
 
     def _fehlt(self) -> list[str]:
         """Was dem Projekt zum Rechnen mit dem gewaehlten Verfahren fehlt."""
         p, fehlt = self.projekt, []
         if p.raum is None and self.verfahren.currentData() != "direktschall":
-            fehlt.append("ein Raum (Menü Datei)")
+            fehlt.append(_t("ein Raum (Menü Datei)"))
         if not p.quellen and not p.gruppen:
-            fehlt.append("ein Lautsprecher (Menü Einfügen)")
+            fehlt.append(_t("ein Lautsprecher (Menü Einfügen)"))
         elif not p.aktive_quellen():
-            fehlt.append("ein Lautsprecher, der nicht stumm ist (Häkchen links)")
+            fehlt.append(_t("ein Lautsprecher, der nicht stumm ist (Häkchen links)"))
         if self.ort.count() == 0:
-            fehlt.append("ein Hörplatz oder eine Publikumsfläche (Menü Einfügen)")
+            fehlt.append(_t("ein Hörplatz oder eine Publikumsfläche (Menü Einfügen)"))
         return fehlt
 
     def _fuelle_orte(self):
         p, vorher = self.projekt, self.ort.currentText()
         self.ort.clear()
         if p.punkte_m:
-            self.ort.addItem("Hörplätze", {})
+            self.ort.addItem(_t("Hörplätze"), {})
         if len(p.publikum) > 1:
-            self.ort.addItem("Alle Publikumsflächen", {"alle_flaechen": True})
+            self.ort.addItem(_t("Alle Publikumsflächen"), {"alle_flaechen": True})
         for art, namen in (("flaeche", p.publikum), ("schnitt", p.schnitte)):
             for name in namen:
                 self.ort.addItem(name, {art: name})
         if self.ort.count() > 1 and (p.punkte_m or p.schnitte):
-            self.ort.addItem("Alle Orte", {"alle_orte": True})  # Hoerplaetze, Flaechen, Schnitte
+            self.ort.addItem(
+                _t("Alle Orte"), {"alle_orte": True}
+            )  # Hoerplaetze, Flaechen, Schnitte
         self.ort.setCurrentIndex(max(self.ort.findText(vorher), 0))
         self._fuelle_raster()
 
@@ -1105,12 +1150,16 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             genau, text = weiten == {stufe}, f"{zahlentext(f'{stufe:g}')} m"
             if zahlen:
                 anzahl = round(sum(n * (alt / stufe) ** 2 for alt, n in zahlen))
-                text += f" ({'' if genau else 'rund '}{_anzahl(anzahl, genau)} Plätze)"
+                text += _t(
+                    " ({genau}{anzahl} Plätze)",
+                    genau="" if genau else _t("rund "),
+                    anzahl=_anzahl(anzahl, genau),
+                )
             self.raster.addItem(text, stufe)
         weite = next(iter(weiten)) if len(weiten) == 1 else None
         if weiten and weite not in RASTER_M:
-            wie = f"{zahlentext(f'{weite:g}')} m" if weite else "je Fläche verschieden"
-            self.raster.insertItem(0, f"wie eingestellt: {wie}", None)
+            wie = f"{zahlentext(f'{weite:g}')} m" if weite else _t("je Fläche verschieden")
+            self.raster.insertItem(0, _t("wie eingestellt: {wie}", wie=wie), None)
         self.raster.setCurrentIndex(max(self.raster.findData(weite), 0))
         self._rechenform.setRowVisible(self.raster, bool(jetzt))
 
@@ -1127,51 +1176,61 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 try:
                     alle[name] = replace(alle[name], raster_m=weite)
                 except ValueError as fehler:
-                    raise ValueError(f"„{name}“: {fehler}") from None
+                    raise ValueError(_t("„{name}“: {grund}", name=name, grund=fehler)) from None
 
     def _fuelle_baum(self):
         p = self.projekt
         self.baum.blockSignals(True)
         self.baum.clear()
-        zweig = self._zweig("Raum")
+        zweig = self._zweig(_t("Raum"))
         if self.baut:
             self._fuelle_bauteile(zweig)
         if p.raum is not None:
             fehler = self._raumfehler(p.raum)
             texte = [
-                f"{len(p.raum.flaechen)} Flächen, Hülle {'offen' if fehler else 'geschlossen'}"
+                _t(
+                    "{flaechen} Flächen, Hülle {fehler}",
+                    flaechen=len(p.raum.flaechen),
+                    fehler=_t("offen") if fehler else _t("geschlossen"),
+                )
             ]
             if not fehler:
                 texte.append(f"{zahlentext(f'{p.raum.volumen_m3:,.0f}')} m³")
                 if (t := bearbeiten.sabine_s(p.raum)) is not None:
-                    texte.append(f"Nachhall nach Sabine: {zahlentext(f'{t:.1f}')} s")
+                    texte.append(_t("Nachhall nach Sabine: {wert} s", wert=zahlentext(f"{t:.1f}")))
                 if (t := bearbeiten.eyring_s(p.raum)) is not None:
-                    texte.append(f"Nachhall nach Eyring: {zahlentext(f'{t:.1f}')} s")
+                    texte.append(_t("Nachhall nach Eyring: {wert} s", wert=zahlentext(f"{t:.1f}")))
             grad, feuchte = p.luft.temperatur_c, p.luft.feuchte_prozent
-            texte.append(f"Luft: {zahlentext(f'{grad:.1f}')} °C, {feuchte:.0f} % Feuchte")
+            texte.append(
+                _t(
+                    "Luft: {grad} °C, {feuchte:.0f} % Feuchte",
+                    grad=zahlentext(f"{grad:.1f}"),
+                    feuchte=feuchte,
+                )
+            )
             for text in texte:
-                hinweis = erklaerungen.hinweis("sabine") if text.startswith("Nachhall") else ""
+                hinweis = erklaerungen.hinweis("sabine") if text.startswith(_t("Nachhall")) else ""
                 hinweis = "\n".join(fehler) or hinweis
-                if text.startswith("Luft:"):
-                    hinweis = "Ändern: Doppelklick oder Rechtsklick"
+                if text.startswith(_t("Luft:")):
+                    hinweis = _t("Ändern: Doppelklick oder Rechtsklick")
                 eintrag = QTreeWidgetItem(zweig, [text])
                 eintrag.setToolTip(0, hinweis)
-                if text.startswith("Luft:"):
+                if text.startswith(_t("Luft:")):
                     eintrag.setIcon(0, symbol("luft"))
             eintrag = self._eintrag(zweig, bearbeiten.NULLPUNKT[1], "nullpunkt")
             wo = bearbeiten.nullpunkttext(-bearbeiten.nullpunktbezug_m(p))
-            eintrag.setText(0, f"Nullpunkt: {wo}")
+            eintrag.setText(0, _t("Nullpunkt: {wo}", wo=wo))
             eintrag.setIcon(0, symbol("nullpunkt"))
-        zweig = self._zweig("Materialien")
+        zweig = self._zweig(_t("Materialien"))
         for name, schicht in bearbeiten.schichten(p.raum).items():
             eintrag = self._eintrag(zweig, name, "schicht")
             if not schicht.zugewiesen:
-                eintrag.setText(0, f"{name} (nicht zugewiesen)")
+                eintrag.setText(0, _t("{name} (nicht zugewiesen)", name=name))
                 eintrag.setIcon(0, symbol("warnung"))
                 eintrag.setForeground(0, warnfarbe(self.palette()))
             if self.sichtbarkeit.get(name) == 0:
-                eintrag.setText(0, f"{eintrag.text(0)} (ausgeblendet)")
-        zweig = self._zweig("Lautsprecher")
+                eintrag.setText(0, _t("{wert} (ausgeblendet)", wert=eintrag.text(0)))
+        zweig = self._zweig(_t("Lautsprecher"))
         for name in [*p.quellen, *p.gruppen]:
             eintrag = self._eintrag(zweig, name, "quelle" if name in p.quellen else "gruppe")
             eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
@@ -1181,8 +1240,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 array = isinstance(p.gruppen[name], LineArray)
                 eintrag.setIcon(0, symbol("line-array" if array else "sub-array"))
         for titel, namen, art in (
-            ("Hörplätze", p.punkte_m, "platz"), ("Publikumsflächen", p.publikum, "flaeche"),
-            ("Schnittebenen", p.schnitte, "schnitt"),
+            (_t("Hörplätze"), p.punkte_m, "platz"), (_t("Publikumsflächen"), p.publikum, "flaeche"),
+            (_t("Schnittebenen"), p.schnitte, "schnitt"),
         ):  # fmt: skip
             zweig = self._zweig(titel)
             for name in namen:
@@ -1191,16 +1250,16 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     eintrag.setIcon(0, symbol("schnitt-senkrecht"))
         for art, name in self._ausserhalb(p):
             eintrag = self._suche_eintrag(art, name)
-            eintrag.setText(0, f"{name} (außerhalb des Raums)")
+            eintrag.setText(0, _t("{name} (außerhalb des Raums)", name=name))
             eintrag.setIcon(0, symbol("warnung"))
             eintrag.setForeground(0, warnfarbe(self.palette()))
-        zweig = self._zweig("Ergebnisse")
+        zweig = self._zweig(_t("Ergebnisse"))
         for name in p.ergebnisse:
             eintrag = self._eintrag(zweig, name, "ergebnis")
             if not p.ist_aktuell(name):
-                eintrag.setText(0, f"{name} (veraltet)")
+                eintrag.setText(0, _t("{name} (veraltet)", name=name))
                 eintrag.setIcon(0, symbol("neu-berechnen"))
-                eintrag.setToolTip(0, "Neu berechnen: Rechtsklick oder F5")
+                eintrag.setToolTip(0, _t("Neu berechnen: Rechtsklick oder F5"))
             if name == self._ergebnis and self.auswahl is None:
                 self.baum.setCurrentItem(eintrag)
         for i in range(self.baum.topLevelItemCount()):
@@ -1231,48 +1290,48 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return self._bauplatzmenue(eintrag)
         zweig = eintrag.parent() or eintrag
         titel, ist_zweig = zweig.text(0), zweig is eintrag
-        if titel == "Ergebnisse":
+        if titel == _t("Ergebnisse"):
             self._schalte_neurechnen()
             self._schalte_bearbeiten()
             neu = [self.neu_gezeigtes, self.neu_veraltete, self.neu_alle]
             return [neu[1:]] if ist_zweig else [neu, [self.loeschen]]
         if ist_zweig:
             return self._zweigmenue(titel)
-        if titel == "Raum":
+        if titel == _t("Raum"):
             text = eintrag.text(0)
             if eintrag.data(0, GRUPPE) == "nullpunkt":
                 self._schalte_bearbeiten()
                 return [[self.mittig]]
-            if text.startswith("Luft:"):
+            if text.startswith(_t("Luft:")):
                 return [[self.luft]]
-            if text.startswith("Nachhall"):
+            if text.startswith(_t("Nachhall")):
                 return [[self.nachschlagen]]
-            return [[self.umgruppieren], self.einfuegen["Raum"]]
+            return [[self.umgruppieren], self.einfuegen[_t("Raum")]]
         self._schalte_bearbeiten()
-        if titel == "Materialien":
+        if titel == _t("Materialien"):
             aus = self.sichtbarkeit.get(eintrag.data(0, NAME)) == 0
-            self.ausblenden.setText("Im Bild einblenden" if aus else "Im Bild ausblenden")
+            self.ausblenden.setText(_t("Im Bild einblenden") if aus else _t("Im Bild ausblenden"))
             self.ausblenden.setIcon(symbol("blick" if aus else "ausblenden"))
             return [[self.materialwahl, self.umbenennen, self.ausblenden], [self.umgruppieren]]
         gruppen = [
             [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],
             [self.umbenennen, self.loeschen],
         ]
-        if titel == "Lautsprecher":
+        if titel == _t("Lautsprecher"):
             gruppen.append([self.solo, self.alle_an])
             gruppen.append([self.delays, self.ausrichten])
-        if titel == "Hörplätze":
+        if titel == _t("Hörplätze"):
             gruppen.append([self.platzblick, self.anhoeren])
         return gruppen
 
     def _zweigmenue(self, titel: str) -> list[list[QAction]]:
         """Fuer eine Ueberschrift: was sich dort einfuegen laesst, und was alles darunter meint."""
         gruppen = [self.einfuegen[titel]] if titel in self.einfuegen else []
-        if titel == "Raum":
+        if titel == _t("Raum"):
             gruppen.append([self.umgruppieren, self.luft])
-        elif titel == "Materialien" and self.projekt.raum is not None:
+        elif titel == _t("Materialien") and self.projekt.raum is not None:
             gruppen.append([self.umgruppieren])
-        elif titel == "Lautsprecher":
+        elif titel == _t("Lautsprecher"):
             gruppen.append([self.alle_an])
             gruppen.append([self.delays, self.ausrichten])
         if self._kopie and self._zweig_der_art(self._kopie[0]) == titel:
@@ -1282,8 +1341,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     @staticmethod
     def _zweig_der_art(art: str) -> str:
         return {
-            "quelle": "Lautsprecher", "gruppe": "Lautsprecher", "platz": "Hörplätze",
-            "flaeche": "Publikumsflächen", "schnitt": "Schnittebenen",
+            "quelle": _t("Lautsprecher"), "gruppe": _t("Lautsprecher"), "platz": _t("Hörplätze"),
+            "flaeche": _t("Publikumsflächen"), "schnitt": _t("Schnittebenen"),
         }.get(art, "")  # fmt: skip
 
     def _zeige_baummenue(self, ort):
@@ -1301,7 +1360,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Doppelklick auf die Luft oeffnet ihre Werte."""
         if self.baut:
             return
-        if eintrag.parent() is not None and eintrag.text(0).startswith("Luft:"):
+        if eintrag.parent() is not None and eintrag.text(0).startswith(_t("Luft:")):
             self._stelle_luft_ein()
 
     def _suche_eintrag(self, art: str, name: str) -> QTreeWidgetItem:
@@ -1392,7 +1451,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._ansicht.szene.blicke_vom_platz(self.projekt, name)
             self._zeige_auswahl()
             self.statusBar().showMessage(
-                f"Blick von „{name}“. Zurück über Ansicht, etwa Schräg", 10_000
+                _t("Blick von „{name}“. Zurück über Ansicht, etwa Schräg", name=name), 10_000
             )
 
     def _setze_sichtbarkeit(self, schicht: str, deckkraft: float):
@@ -1420,20 +1479,25 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._ansicht.szene.beende_messung()
             self._ansicht.aktualisiere()
         if an:
-            self.statusBar().showMessage("Messen: zwei Punkte im Saal anklicken")
+            self.statusBar().showMessage(_t("Messen: zwei Punkte im Saal anklicken"))
         else:
             self.statusBar().clearMessage()
 
     def _zeige_messung(self, getroffen: bool):
         if (strecke := self._ansicht.szene.strecke_m) is None:
-            text = "zweiten Punkt anklicken" if getroffen else "dort ist nichts zum Messen"
+            text = _t("zweiten Punkt anklicken") if getroffen else _t("dort ist nichts zum Messen")
         elif getroffen:
             weiten = (np.linalg.norm(strecke), np.hypot(*strecke[:2]), abs(strecke[2]))
             weit, waagrecht, hoch = (f"{zahlentext(f'{w:.2f}')} m" for w in weiten)
-            text = f"Abstand {weit}, waagrecht {waagrecht}, Höhenunterschied {hoch}"
+            text = _t(
+                "Abstand {weit}, waagrecht {waagrecht}, Höhenunterschied {hoch}",
+                weit=weit,
+                waagrecht=waagrecht,
+                hoch=hoch,
+            )
         else:
             return
-        self.statusBar().showMessage(f"Messen: {text}")
+        self.statusBar().showMessage(_t("Messen: {text}", text=text))
         self._ansicht.aktualisiere()
 
     def _zeige_kegel(self, band_hz: float | None):
@@ -1502,7 +1566,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._frische_kennwerte_auf()
 
     def _neue_variante(self):
-        name = self._frage_name("Neue Variante", bearbeiten.neuer_name("Variante", self._belegt()))
+        name = self._frage_name(
+            _t("Neue Variante"), bearbeiten.neuer_name(_t("Variante"), self._belegt())
+        )
         if name is not None:
             self.lege_variante_an(name)
 
@@ -1520,17 +1586,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _frage_name(self, titel: str, vorschlag: str, frei: str | None = None) -> str | None:
         """Ein Name, den noch kein Stand hat, ausser er heisst frei; None bei Abbruch."""
-        name, ok = QInputDialog.getText(self, titel, "Name:", text=vorschlag)
+        name, ok = QInputDialog.getText(self, titel, _t("Name:"), text=vorschlag)
         name = name.strip()
         if not ok or not name:
             return None
         if name in self._belegt() - {frei}:
-            self._melde(f"„{name}“ gibt es schon.")
+            self._melde(_t("„{name}“ gibt es schon.", name=name))
             return None
         return name
 
     def _benenne_variante_um(self):
-        name = self._frage_name("Umbenennen", self.projekt.name, self.projekt.name)
+        name = self._frage_name(_t("Umbenennen"), self.projekt.name, self.projekt.name)
         if name is not None and name != self.projekt.name:
             with self._aenderung():
                 self.projekt.name = name
@@ -1539,18 +1605,22 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         p = self.projekt
         if p is self.grund:
             self._melde(
-                f"„{p.name}“ ist die Grundlage des Projekts und lässt sich nicht löschen. "
-                "Wähle zuerst links oben die Variante, die weg soll."
+                _t(
+                    "„{name}“ ist die Grundlage des Projekts und lässt sich nicht löschen. Wähle "
+                    "zuerst links oben die Variante, die weg soll.",
+                    name=p.name,
+                )
                 if len(self.staende()) > 1
-                else "Das Projekt hat noch keine Varianten."
+                else _t("Das Projekt hat noch keine Varianten.")
             )
             return
         if self.rechnung is not None:
-            self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
+            self._melde(_t("Bitte warten, bis die laufende Rechnung fertig ist."))
             return
-        frage = (
-            f"Die Variante „{p.name}“ mit ihren Ergebnissen löschen? "
-            "Das lässt sich nicht rückgängig machen."
+        frage = _t(
+            "Die Variante „{name}“ mit ihren Ergebnissen löschen? Das lässt sich nicht "
+            "rückgängig machen.",
+            name=p.name,
         )
         if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
             return
@@ -1569,10 +1639,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if andere:
                 return [s for s in self.staende() if s is p or s in andere]
         self._melde(
-            "Dafür braucht es dasselbe aktuelle Ergebnis in mindestens zwei Varianten. "
-            "Rechts „Alle Varianten rechnen“ ankreuzen und rechnen."
+            _t(
+                "Dafür braucht es dasselbe aktuelle Ergebnis in mindestens zwei Varianten. "
+                "Rechts „Alle Varianten rechnen“ ankreuzen und rechnen."
+            )
             if len(self.staende()) > 1
-            else "Das Projekt hat noch keine Varianten: Varianten → Neue Variante."
+            else _t("Das Projekt hat noch keine Varianten: Varianten → Neue Variante.")
         )
         return []
 
@@ -1585,7 +1657,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if staende := self._vergleichbare():
             name = self._ergebnis
             pfad = self._frage_ziel(
-                "Vergleich speichern", f"{name} - Varianten", ".csv", "Tabelle für Excel (*.csv)"
+                _t("Vergleich speichern"),
+                _t("{name} - Varianten", name=name),
+                ".csv",
+                _t("Tabelle für Excel (*.csv)"),
             )
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
@@ -1611,7 +1686,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.verlauf.stelle_her(self.projekt, vorher)
             if neu:
                 self.verlauf.verwirf()
-            self._melde(str(fehler))
+            self._melde(fehlertext(fehler))
         else:
             self.geaendert = True
         self._zeige_projekt()
@@ -1645,7 +1720,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Verschiebt ihn um weg_m (2,); alles andere bleibt, wo es ist, auch in den Varianten."""
         weg_m = np.asarray(weg_m, dtype=float).round(9)
         if weg_m.any() and self.rechnung is not None:
-            self._melde("Der Nullpunkt lässt sich erst verschieben, wenn die Rechnung fertig ist.")
+            self._melde(
+                _t("Der Nullpunkt lässt sich erst verschieben, wenn die Rechnung fertig ist.")
+            )
         elif weg_m.any():
             self.verlauf.merke(self.projekt, schluessel)
             self.verlauf.verschiebe(weg_m)
@@ -1673,7 +1750,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         self._nullzug_m = np.array(weg_m, dtype=float)
         wo = bearbeiten.nullpunkttext(self._nullzug_m - bearbeiten.nullpunktbezug_m(self.projekt))
-        self.statusBar().showMessage(f"Nullpunkt: {wo}")
+        self.statusBar().showMessage(_t("Nullpunkt: {wo}", wo=wo))
         if self._ansicht is not None:
             self._ansicht.szene.nullzug_m = self._nullzug_m
         if self.baut:
@@ -1713,7 +1790,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             raum = bearbeiten.benenne_schicht_um(self.projekt.raum, alt, neu)
         except ValueError as fehler:
-            self._lehne_ab(str(fehler))
+            self._lehne_ab(fehlertext(fehler))
             return
         with self._aenderung():
             self.projekt.raum = raum
@@ -1749,12 +1826,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             raum = bearbeiten.ordne_zu(self.projekt.raum, nummern, ziel)
         except ValueError as fehler:
-            self._lehne_ab(str(fehler))
+            self._lehne_ab(fehlertext(fehler))
             return
         with self._aenderung():
             self.projekt.raum = raum
         self.statusBar().showMessage(
-            f"In „{ziel.strip()}“ gelegt. Zurück mit Bearbeiten → Rückgängig", 8000
+            _t("In „{strip}“ gelegt. Zurück mit Bearbeiten → Rückgängig", strip=ziel.strip()), 8000
         )
 
     def _beende_flaechenwahl(self, *_):
@@ -1775,8 +1852,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return  # noch im selben 10-cm-Schritt
         ort = bearbeiten.ortstext(ort_m)
         if art == "schnitt":
-            hoehe = f"Höhe {zahlentext(f'{ort_m[2]:.2f}')} m"
-            ort = hoehe if alt.hoehe_m is not None else f"Von {bearbeiten.ortstext(ort_m[:2])}"
+            hoehe = _t("Höhe {ort_m} m", ort_m=zahlentext(f"{ort_m[2]:.2f}"))
+            ort = (
+                hoehe
+                if alt.hoehe_m is not None
+                else _t("Von {ort_m}", ort_m=bearbeiten.ortstext(ort_m[:2]))
+            )
         with self._zug(("ziehen", art, name), f"{name}: {ort}", art):
             bearbeiten.verschiebe(self.projekt, art, name, ort_m)
 
@@ -1788,7 +1869,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         texte = [
             f"{wort} {zahlentext(f'{w:.1f}')}°"
-            for wort, w in zip(("Drehung", "Neigung"), winkel.values(), strict=False)
+            for wort, w in zip((_t("Drehung"), _t("Neigung")), winkel.values(), strict=False)
         ]
         with self._zug(("richten", art, name), f"{name}: {', '.join(texte)}", art):
             getattr(self.projekt, bearbeiten.FELDER[art])[name] = replace(objekt, **winkel)
@@ -1828,7 +1909,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.auswahl = (art, name)
 
     def _neue_quelle(self):
-        self._fuege_ein("quelle", "Lautsprecher", Quelle(self._freier_ort(3.0)))
+        name = _t("&Lautsprecher").replace("&", "")  # die Einzahl
+        self._fuege_ein("quelle", name, Quelle(self._freier_ort(3.0)))
 
     def _freier_ort(self, hoehe_m: float) -> tuple[float, float, float]:
         """Ort neben allen Lautsprechern und Hoerplaetzen."""
@@ -1842,7 +1924,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             element = bearbeiten.mit_typ(Quelle((0, 0, 0)), dialog.typ.currentData())
             splay = [0.0] * (dialog.anzahl.value() - 1)
             array = LineArray(element, self._haengeort(), dialog.hoehe.value(), splay)
-            self._fuege_ein("gruppe", "Line-Array", array)
+            self._fuege_ein("gruppe", _t("Line-Array"), array)
 
     def _haengeort(self) -> tuple[float, float, float]:
         if self.projekt.raum is None:
@@ -1861,14 +1943,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             gruppe = bearbeiten.sub_reihe(box, dialog.anzahl.value(), abstand, ort)
         else:
             gruppe = bearbeiten.sub_niere(box, abstand, ort, self.projekt.luft)
-        self._fuege_ein("gruppe", "Subs", gruppe)
+        self._fuege_ein("gruppe", _t("Subs"), gruppe)
 
     def _aendere_filter(self, art: str, name: str, element: int):
         objekt = self._namen(art)[name]
         if element == ALLE:
             titel, alt = name, objekt.filter
         else:
-            titel = f"{name}, Element {element + 1}"
+            titel = _t("{name}, Element {element}", name=name, element=element + 1)
             alt = objekt.filter_je_element[element] if objekt.filter_je_element else ()
         dialog = Filterdialog(titel, alt, self)
         if not dialog.exec() or dialog.filter == alt:
@@ -1882,39 +1964,44 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _neuer_platz(self):
         ort = self._freier_ort(HOEHE_SITZEND_M)
-        self._fuege_ein("platz", "Platz", ort)
+        self._fuege_ein("platz", _t("Platz"), ort)
 
     def _neue_flaeche(self):
         """Legt Publikum auf eine Bodenflaeche des Raums; die Ecken lassen sich danach aendern."""
         boeden = bearbeiten.bodenflaechen(self.projekt.raum)
         if not boeden:
-            self._melde("Dafür braucht das Projekt einen Raum mit einem Boden.")
+            self._melde(_t("Dafür braucht das Projekt einen Raum mit einem Boden."))
             return
         texte = [
-            f"{i}. {f.name or f.material.name}, {zahlentext(f'{f.flaeche_m2:.0f}')} m², "
-            f"Höhe {zahlentext(f'{f.ecken_m[:, 2].min():.1f}')} m"
+            _t(
+                "{i}. {wert}, {flaeche_m2} m², Höhe {min} m",
+                i=i,
+                wert=f.name or f.material.name,
+                flaeche_m2=zahlentext(f"{f.flaeche_m2:.0f}"),
+                min=zahlentext(f"{f.ecken_m[:, 2].min():.1f}"),
+            )
             for i, f in enumerate(boeden, 1)
         ]
         text, ok = QInputDialog.getItem(
-            self, "Publikumsfläche", "Publikum auf dieser Fläche:", texte, 0, False
+            self, _t("Publikumsfläche"), _t("Publikum auf dieser Fläche:"), texte, 0, False
         )
         if ok:
             boden = boeden[texte.index(text)]
             try:
                 flaeche = Publikumsflaeche(boden.ecken_m)
             except ValueError as fehler:
-                self._melde(str(fehler))
+                self._melde(fehlertext(fehler))
                 return
-            self._fuege_ein("flaeche", "Publikum", flaeche, boden.name or None)
+            self._fuege_ein("flaeche", _t("Publikum"), flaeche, boden.name or None)
 
     def _neuer_schnitt(self, waagrecht: bool):
         if self.projekt.raum is None:
-            self._melde("Schnittebenen brauchen einen Raum.")
+            self._melde(_t("Schnittebenen brauchen einen Raum."))
             return
         ebene = bearbeiten.neuer_schnitt(self.projekt.raum, waagrecht)
-        self._fuege_ein("schnitt", "Schnitt", ebene)
+        self._fuege_ein("schnitt", _t("Schnitt"), ebene)
         self.statusBar().showMessage(
-            "Rot im Bild: die neue Ebene. Am Würfel ziehen oder unter Eigenschaften eingeben",
+            _t("Rot im Bild: die neue Ebene. Am Würfel ziehen oder unter Eigenschaften eingeben"),
             15_000,
         )
 
@@ -1933,7 +2020,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.loeschen.setEnabled(objekt or ergebnis)
         self.einfuegen_kopie.setEnabled(self._kopie_passt())
         zusatz = f" ({_menuetext(self._kopie[1])})" if self._kopie else ""
-        self.einfuegen_kopie.setText("E&infügen" + zusatz)
+        self.einfuegen_kopie.setText(_t("E&infügen") + zusatz)
 
     def _kopie_passt(self) -> bool:
         """Teile des Saals gehoeren in den Baumodus, alles andere nicht."""
@@ -1957,7 +2044,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return False
         self._kopie = (art, name, self._namen(art)[name])
         self._schalte_bearbeiten()
-        self.statusBar().showMessage(f"„{name}“ kopiert", 5000)
+        self.statusBar().showMessage(_t("„{name}“ kopiert", name=name), 5000)
         return True
 
     def _schneide_aus(self):
@@ -2002,7 +2089,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         art, name = self.auswahl
         if art == "schicht":
-            self.statusBar().showMessage("Raumflächen lassen sich hier nicht löschen", 5000)
+            self.statusBar().showMessage(_t("Raumflächen lassen sich hier nicht löschen"), 5000)
             return
         if art in {"saal", "teil", "nullpunkt"}:
             if art == "teil":
@@ -2015,7 +2102,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         name = self._ergebnis
         if name not in self.projekt.ergebnisse:
             return
-        frage = f"Das Ergebnis „{name}“ löschen? Das lässt sich nicht rückgängig machen."
+        frage = _t(
+            "Das Ergebnis „{name}“ löschen? Das lässt sich nicht rückgängig machen.", name=name
+        )
         if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
             return
         del self.projekt.ergebnisse[name]
@@ -2029,7 +2118,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _importiere_modell(self):
         endungen = " ".join(f"*{e}" for e in bearbeiten.MODELLE)
         pfad, _ = QFileDialog.getOpenFileName(
-            self, "Raummodell importieren", "", f"3D-Modelle ({endungen})"
+            self, _t("Raummodell importieren"), "", _t("3D-Modelle ({endungen})", endungen=endungen)
         )
         if pfad:
             self.importiere_modell(pfad)
@@ -2037,7 +2126,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def importiere_modell(self, pfad: str | Path):
         """Ersetzt den Raum; Lautsprecher, Plaetze und Flaechen bleiben."""
         angaben, endung = {}, Path(pfad).suffix.lower()
-        liest = f"Raummodell wird eingelesen: {Path(pfad).name}"
+        liest = _t("Raummodell wird eingelesen: {name}", name=Path(pfad).name)
         if endung == ".obj":
             dialog = Objangaben(self)
             if not dialog.exec():
@@ -2053,7 +2142,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 }
                 if len(raeume) > 1:
                     text, ok = QInputDialog.getItem(
-                        self, "Raum wählen", "Raum aus der IFC-Datei:", list(raeume), 0, False
+                        self,
+                        _t("Raum wählen"),
+                        _t("Raum aus der IFC-Datei:"),
+                        list(raeume),
+                        0,
+                        False,
                     )
                     if not ok:
                         return
@@ -2069,33 +2163,34 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     angaben = {"einheit_m": dialog.einheit.currentData()}
                     raum = warte_auf(self, liest, bearbeiten.lies_modell, pfad, **angaben)
         except NurPlan:
-            frage = (
-                f"{Path(pfad).name} ist ein 2D-Plan ohne 3D-Flächen.\n\n"
-                "Daraus den Grundriss für einen Saal übernehmen?"
+            frage = _t(
+                "{name} ist ein 2D-Plan ohne 3D-Flächen.\n\nDaraus den Grundriss für einen Saal "
+                "übernehmen?",
+                name=Path(pfad).name,
             )
             if QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes:
                 self.lade_plan(pfad, **angaben)
             return
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
-            self._melde_datei("Das Modell lässt sich nicht importieren", pfad, fehler)
+            self._melde_datei(_t("Das Modell lässt sich nicht importieren"), pfad, fehler)
             return
         self._setze_raum(self._mit_materialien(raum), Path(pfad).stem)
         ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
         weiten = " × ".join(zahlentext(f"{w:.1f}") for w in np.ptp(ecken, axis=0))
-        self.statusBar().showMessage(f"Importiert: {weiten} m (x × y × Höhe)")
-        texte = [*self._raumfehler(raum), *(str(h.message) for h in hinweise)]
+        self.statusBar().showMessage(_t("Importiert: {weiten} m (x × y × Höhe)", weiten=weiten))
+        texte = [*self._raumfehler(raum), *(kerntext(str(h.message)) for h in hinweise)]
         if texte:
-            self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
+            self._melde(_t("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n") + _kurz(texte))
 
     def _mit_materialien(self, raum: Raum) -> Raum:
         """Bietet an, die Materialien gleichnamiger Schichten vom bisherigen Raum zu uebernehmen."""
         gleiche = bearbeiten.gleichnamige(raum, self.projekt.raum)
         if not gleiche:
             return raum
-        frage = (
-            "Diese Schichten gibt es auch im bisherigen Raum:\n\n"
-            f"{_kurz([f'{n}: {_materialname(m)}' for n, m in gleiche.items()])}\n\n"
-            "Ihre Materialien übernehmen? Bei einem anderen Saal besser „Nein“."
+        frage = _t(
+            "Diese Schichten gibt es auch im bisherigen Raum:\n\n{wert}\n\nIhre Materialien "
+            "übernehmen? Bei einem anderen Saal besser „Nein“.",
+            wert=_kurz([f"{n}: {_materialname(m)}" for n, m in gleiche.items()]),
         )
         if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
             return raum
@@ -2129,9 +2224,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if kennung is None or objekt is None:
             return
         try:
-            neu = warte_auf(self, "Lautsprecher wird geladen", bearbeiten.mit_typ, objekt, kennung)
+            neu = warte_auf(
+                self, _t("Lautsprecher wird geladen"), bearbeiten.mit_typ, objekt, kennung
+            )
         except (OSError, ValueError, KeyError) as fehler:
-            self._melde(f"Der Lautsprecher lässt sich nicht laden: {fehlertext(fehler)}")
+            self._melde(
+                _t("Der Lautsprecher lässt sich nicht laden: {fehler}", fehler=fehlertext(fehler))
+            )
             return
         self._setze_objekt(art, name, neu, "typ")
 
@@ -2142,7 +2241,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _frage_boxdatei(self, name: str = "") -> tuple[str, dict] | None:
         """Messdatei mit Name und Hersteller; name ist der Vorschlag."""
         pfad, _ = QFileDialog.getOpenFileName(
-            self, "Lautsprecherdaten importieren", "", "Lautsprecher (*.sofa *.csv *.h5)"
+            self, _t("Lautsprecherdaten importieren"), "", _t("Lautsprecher (*.sofa *.csv *.h5)")
         )
         if not pfad:
             return None
@@ -2166,21 +2265,23 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             with warnings.catch_warnings(record=True) as hinweise:
                 warnings.simplefilter("always")
-                text = f"Lautsprecherdaten werden eingelesen: {Path(pfad).name}"
+                text = _t("Lautsprecherdaten werden eingelesen: {name}", name=Path(pfad).name)
                 kennung, box = warte_auf(self, text, hole)
         except Vorhanden as fehler:
             self._melde(
-                f"{fehler}. Er steht in den Eigenschaften unter „Aus der Datenbank wählen“ "
-                "zur Wahl. Für neue "
-                "Messdaten beim Import einen anderen Namen eintragen."
+                _t(
+                    "{fehler}. Er steht in den Eigenschaften unter „Aus der Datenbank wählen“ zur "
+                    "Wahl. Für neue Messdaten beim Import einen anderen Namen eintragen.",
+                    fehler=fehlertext(fehler),
+                )
             )
             return None
         except Exception as fehler:
-            self._melde_datei("Der Lautsprecher lässt sich nicht importieren", pfad, fehler)
+            self._melde_datei(_t("Der Lautsprecher lässt sich nicht importieren"), pfad, fehler)
             return None
         if hinweise:
-            texte = [str(h.message) for h in hinweise]
-            self._melde("Der Lautsprecher ist importiert. Hinweise dazu:\n\n" + _kurz(texte))
+            texte = [kerntext(str(h.message)) for h in hinweise]
+            self._melde(_t("Der Lautsprecher ist importiert. Hinweise dazu:\n\n") + _kurz(texte))
         return kennung, box
 
     def importiere_box(self, pfad: str | Path, quelle: str, **angaben):
@@ -2195,7 +2296,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _importiere_anlage(self):
         pfad, _ = QFileDialog.getOpenFileName(
-            self, "Anlage importieren", "", "Anlage aus EASE Focus (*.xld)"
+            self, _t("Anlage importieren"), "", _t("Anlage aus EASE Focus (*.xld)")
         )
         if pfad:
             self.importiere_anlage(pfad)
@@ -2218,7 +2319,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 warnings.simplefilter("always")
                 lies_xld(pfad)
         except (OSError, ValueError) as fehler:
-            self._melde_datei("Die Anlage lässt sich nicht importieren", pfad, fehler)
+            self._melde_datei(_t("Die Anlage lässt sich nicht importieren"), pfad, fehler)
             return
         dialog = Anlagenangaben(str(pfad), lies, self.projekt, hole_box, self)
         if not dialog.exec():
@@ -2229,10 +2330,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             boxen, ersetzen = dialog.boxen(), dialog.ersetzen.isChecked()
             namen = self.projekt.importiere_xld(pfad, boxen, ersetzen, **dialog.angaben())
         if namen:
-            self.statusBar().showMessage(f"{len(namen)} Lautsprecher importiert", 5000)
+            self.statusBar().showMessage(
+                _t("{namen} Lautsprecher importiert", namen=len(namen)), 5000
+            )
         if namen and hinweise:
-            texte = [str(h.message) for h in hinweise]
-            self._melde("Die Anlage ist importiert. Hinweise dazu:\n\n" + _kurz(texte))
+            texte = [kerntext(str(h.message)) for h in hinweise]
+            self._melde(_t("Die Anlage ist importiert. Hinweise dazu:\n\n") + _kurz(texte))
 
     # Ergebnisse
 
@@ -2336,7 +2439,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.groesse.blockSignals(True)
         self.groesse.clear()
         for groesse in GROESSEN if hat_kurve(self.projekt, name) else ["pegel"]:
-            self.groesse.addItem(GROESSEN[groesse].name, groesse)
+            self.groesse.addItem(groessenname(groesse), groesse)
             hinweis = erklaerungen.hinweis(groesse)
             self.groesse.setItemData(self.groesse.count() - 1, hinweis, Qt.ItemDataRole.ToolTipRole)
         self.groesse.setCurrentIndex(max(self.groesse.findData(vorher), 0))
@@ -2386,7 +2489,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             except (KeyError, ValueError):
                 self._zeichne_karte()  # zeigt den Grund, zu rechnen gibt es nichts
                 return
-            text = f"{self.groesse.currentText()} wird berechnet …"
+            text = _t("{currenttext} wird berechnet …", currenttext=self.groesse.currentText())
             self.beschriftung.setStyleSheet(RECHNET)
             QLabel.setText(self.beschriftung, text)  # Hoehe bleibt, sonst springt das Feld
             self.statusBar().showMessage(text)
@@ -2408,7 +2511,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 self._zeichne_karte_neu()
         finally:
             self.beschriftung.setStyleSheet("")
-            if self.statusBar().currentMessage().endswith(" wird berechnet …"):
+            if self.statusBar().currentMessage().endswith(_t(" wird berechnet …")):
                 self.statusBar().clearMessage()
 
     def _zeichne_karte_neu(self):
@@ -2430,7 +2533,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._kartenform.setRowVisible(
             self.sprachknopf, kurve and (not auf_flaeche or groesse in {"sti", "sprachpegel"})
         )
-        bild, text = None, "Rechne eine Publikumsfläche oder Schnittebene, um eine Karte zu sehen."
+        bild, text = (
+            None,
+            _t("Rechne eine Publikumsfläche oder Schnittebene, um eine Karte zu sehen."),
+        )
         if auf_flaeche:
             try:
                 namen = zugehoerige(projekt, self._ergebnis)
@@ -2440,23 +2546,27 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:])
                 text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
                 if self._vorschau:
-                    text += "\nVorschau in grobem Raster, wird verfeinert …"
+                    text += _t("\nVorschau in grobem Raster, wird verfeinert …")
             except ValueError as fehler:
                 text = fehlertext(fehler)
                 if direkt and not projekt.aktive_quellen():
-                    text = "Alle Lautsprecher sind stumm."
+                    text = _t("Alle Lautsprecher sind stumm.")
         elif e is not None:
-            text = "Die Werte stehen in der Tabelle der Hörplätze."
+            text = _t("Die Werte stehen in der Tabelle der Hörplätze.")
             if kurve:
                 text += f"\n{beschrifte_sti(projekt.sprache)}."
             if self.gegen is not None:
-                text += f"\nIn Klammern der Unterschied zu „{self.gegen.name}“."
+                text += _t("\nIn Klammern der Unterschied zu „{name}“.", name=self.gegen.name)
                 try:
                     pruefe_vergleich(self.projekt, self.gegen, self._ergebnis)
                 except ValueError as fehler:
-                    text = str(fehler)
+                    text = fehlertext(fehler)
         elif self._ergebnis is not None:
-            text = f"„{self._ergebnis}“ ist in „{self.projekt.name}“ noch nicht gerechnet."
+            text = _t(
+                "„{ergebnis}“ ist in „{name}“ noch nicht gerechnet.",
+                ergebnis=self._ergebnis,
+                name=self.projekt.name,
+            )
         self.beschriftung.setText(text)
         self._bild = bild
         QToolTip.hideText()  # ein abgelesener Wert gehoert zur vorigen Karte
@@ -2478,9 +2588,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for projekt, name in fehlende:
             warte_auf(
                 self,
-                f"„{name}“ stammt aus einer älteren Version. Akufora bestimmt einmal alle "
-                "Größen, danach wechselt die Karte sofort. Speichere das Projekt, damit das "
-                "so bleibt.",
+                _t(
+                    "„{name}“ stammt aus einer älteren Version. Akufora bestimmt einmal alle "
+                    "Größen, danach wechselt die Karte sofort. Speichere das Projekt, damit das so "
+                    "bleibt.",
+                    name=name,
+                ),
                 projekt.werte_aus,
                 name,
             )
@@ -2520,7 +2633,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 db.entferne_farbskala(name)
         except (OSError, ValueError) as fehler:
             grund = fehlertext(fehler)
-            self._melde(f"Die Farbskalen lassen sich nicht für alle Projekte speichern:\n{grund}")
+            self._melde(
+                _t(
+                    "Die Farbskalen lassen sich nicht für alle Projekte speichern:\n{grund}",
+                    grund=grund,
+                )
+            )
         darstellung = dialog.darstellung()
         gewaehlt = {dialog.projektskala, darstellung.farbskala}
         for p in self.staende():
@@ -2594,8 +2712,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Am gewaehlten Hoerplatz, sonst am ersten; braucht eine Impulsantwort."""
         if not (namen := hoerbare(self.projekt)):
             self._melde(
-                "Zum Anhören braucht es ein aktuelles Ergebnis mit dem Verfahren "
-                f"„{VERFAHREN['impulsantwort']}“ und dem Ort „Hörplätze“. Bitte erst rechnen."
+                _t(
+                    "Zum Anhören braucht es ein aktuelles Ergebnis mit dem Verfahren „{verfahren}“ "
+                    "und dem Ort „Hörplätze“. Bitte erst rechnen.",
+                    verfahren=VERFAHREN["impulsantwort"],
+                )
             )
             return
         platz = self.auswahl[1] if self.auswahl and self.auswahl[0] == "platz" else ""
@@ -2618,7 +2739,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _erstelle_report(self):
         if self.rechnung is not None:
-            self._melde("Bitte warten, bis die laufende Rechnung fertig ist.")
+            self._melde(_t("Bitte warten, bis die laufende Rechnung fertig ist."))
             return
         p = self.projekt
         titel = p.name if p is self.grund else f"{self.grund.name}, {p.name}"
@@ -2626,54 +2747,62 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         dialog = Reportangaben(titel, aktuell, self, einstellungen.lies("ausgabesprache"))
         if not dialog.exec():
             return
-        pfad = self._frage_ziel("Report speichern", f"{titel} - Report", ".pdf", "PDF (*.pdf)")
+        pfad = self._frage_ziel(
+            _t("Report speichern"), _t("{titel} - Report", titel=titel), ".pdf", _t("PDF (*.pdf)")
+        )
         if pfad:
             self.rechnung = Reportlauf(p, pfad, dialog.ergebnisse(), **dialog.angaben())
             self._beginne_lauf()
 
     def _exportiere_csv(self):
-        name = self._frage_ergebnis("Tabelle exportieren")
+        name = self._frage_ergebnis(_t("Tabelle exportieren"))
         if name is None:
             return
-        arten = {"Übersicht: eine Zeile je Platz": "uebersicht", "Alle Werte je Terz": "terzwerte"}
+        arten = {
+            _t("Übersicht: eine Zeile je Platz"): "uebersicht",
+            _t("Alle Werte je Terz"): "terzwerte",
+        }
         if isinstance(self.projekt.ergebnisse[name].daten, Impulsantwort):
-            arten["Frequenzgang, 1/12 Oktave"] = "frequenzgang"
+            arten[_t("Frequenzgang, 1/12 Oktave")] = "frequenzgang"
         text, ok = QInputDialog.getItem(
-            self, "Tabelle exportieren", "Inhalt:", list(arten), 0, False
+            self, _t("Tabelle exportieren"), _t("Inhalt:"), list(arten), 0, False
         )
         if ok:
             art = arten[text]
             pfad = self._frage_ziel(
-                "Tabelle speichern", f"{name} - {art}", ".csv", "Tabelle für Excel (*.csv)"
+                _t("Tabelle speichern"), f"{name} - {art}", ".csv", _t("Tabelle für Excel (*.csv)")
             )
             sprache = einstellungen.lies("ausgabesprache")
             self._schreibe(pfad, self.projekt.exportiere_csv, name, pfad, art, sprache=sprache)
 
     def _exportiere_wav(self):
-        name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
+        name = self._frage_ergebnis(_t("Impulsantworten exportieren"), Impulsantwort)
         if name is None:
             return
-        oben = QFileDialog.getExistingDirectory(self, "Ordner für die WAV-Dateien")
+        oben = QFileDialog.getExistingDirectory(self, _t("Ordner für die WAV-Dateien"))
         if not oben:
             return
         ordner = Path(oben) / _dateinamen([f"{self.projekt.name} - {name}"])[0]
         if ordner.exists():
-            frage = f"Diesen Ordner gibt es schon, gleichnamige Dateien darin ersetzen?\n{ordner}"
+            frage = _t(
+                "Diesen Ordner gibt es schon, gleichnamige Dateien darin ersetzen?\n{ordner}",
+                ordner=ordner,
+            )
             if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
                 return
         sprache = einstellungen.lies("ausgabesprache")
         self._schreibe(ordner, self.projekt.exportiere_wav, name, ordner, sprache=sprache)
 
     def _exportiere_sofa(self):
-        name = self._frage_ergebnis("Impulsantworten exportieren", Impulsantwort)
+        name = self._frage_ergebnis(_t("Impulsantworten exportieren"), Impulsantwort)
         if name is not None:
-            pfad = self._frage_ziel("SOFA-Datei speichern", name, ".sofa", "SOFA (*.sofa)")
+            pfad = self._frage_ziel(_t("SOFA-Datei speichern"), name, ".sofa", _t("SOFA (*.sofa)"))
             self._schreibe(pfad, self.projekt.exportiere_sofa, name, pfad)
 
     def _exportiere_gltf(self):
         """Mit der Karte, die gerade zu sehen ist."""
         if self.projekt.raum is None:
-            self._melde("Ein 3D-Modell braucht einen Raum.")
+            self._melde(_t("Ein 3D-Modell braucht einen Raum."))
             return
         angaben, e = {}, self.projekt.ergebnisse.get(self._ergebnis)
         if e is not None and (e.flaeche or e.schnitt) and self.projekt.ist_aktuell(self._ergebnis):
@@ -2681,7 +2810,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             namen = zugehoerige(self.projekt, self._ergebnis)
             angaben = {"ergebnisse": namen, "groesse": groesse, "band_hz": band_hz}
         pfad = self._frage_ziel(
-            "3D-Modell speichern", self.projekt.name, ".glb", "3D-Modell (*.glb)"
+            _t("3D-Modell speichern"), self.projekt.name, ".glb", _t("3D-Modell (*.glb)")
         )
         self._schreibe(pfad, self.projekt.exportiere_gltf, pfad, **angaben)
 
@@ -2694,13 +2823,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if not namen:
             was = ""
             if daten is Impulsantwort:
-                was = f" mit dem Verfahren „{VERFAHREN['impulsantwort']}“"
-            self._melde(f"Dafür braucht es ein aktuelles Ergebnis{was}. Bitte erst rechnen.")
+                was = _t(" mit dem Verfahren „{verfahren}“", verfahren=VERFAHREN["impulsantwort"])
+            self._melde(
+                _t("Dafür braucht es ein aktuelles Ergebnis{was}. Bitte erst rechnen.", was=was)
+            )
             return None
         if len(namen) == 1:
             return namen[0]
         vorne = namen.index(self._ergebnis) if self._ergebnis in namen else 0
-        name, ok = QInputDialog.getItem(self, titel, "Ergebnis:", namen, vorne, False)
+        name, ok = QInputDialog.getItem(self, titel, _t("Ergebnis:"), namen, vorne, False)
         return name if ok else None
 
     def _frage_ziel(self, titel: str, name: str, endung: str, filter_: str) -> Path | None:
@@ -2715,11 +2846,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if ziel is None:
             return
         try:
-            warte_auf(self, f"Wird gespeichert: {ziel.name}", aufgabe, *werte, **angaben)
+            warte_auf(
+                self, _t("Wird gespeichert: {name}", name=ziel.name), aufgabe, *werte, **angaben
+            )
         except (OSError, ValueError, ImportError) as fehler:
-            self._melde_datei("Das Speichern ist fehlgeschlagen", ziel, fehler)
+            self._melde_datei(_t("Das Speichern ist fehlgeschlagen"), ziel, fehler)
         else:
-            self.statusBar().showMessage(f"Gespeichert: {ziel}")
+            self.statusBar().showMessage(_t("Gespeichert: {ziel}", ziel=ziel))
 
     # Rechnen
 
@@ -2727,12 +2860,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         text = erklaerungen.zur_verfahrenswahl(self.verfahren.currentData())
         offen = sum(not s.zugewiesen for s in bearbeiten.schichten(self.projekt.raum).values())
         if offen and self.verfahren.currentData() != "direktschall":
-            text += f"\n\nAchtung: {offen} Materialien nicht zugewiesen, es gelten Platzhalter."
+            text += _t(
+                "\n\nAchtung: {offen} Materialien nicht zugewiesen, es gelten Platzhalter.",
+                offen=offen,
+            )
         if aussen := self._ausserhalb(self.projekt):
-            text += f"\n\nAchtung, außerhalb des Raums: {_reihe(list(aussen.values()))}."
+            text += _t(
+                "\n\nAchtung, außerhalb des Raums: {values}.", values=_reihe(list(aussen.values()))
+            )
         fehlt = self._fehlt()
         if fehlt:
-            text += "\n\nZum Rechnen fehlt noch:\n" + "\n".join(f"• {was}" for was in fehlt)
+            text += _t("\n\nZum Rechnen fehlt noch:\n") + "\n".join(f"• {was}" for was in fehlt)
         self._erklaerung.setText(text)
         frei = self.rechnung is None
         self.knopf.setEnabled(not fehlt or not frei)
@@ -2761,13 +2899,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         texte = []
         for p in self.staende() if alle else [self.projekt]:
             if aussen := list(self._ausserhalb(p).values()):
-                texte.append((f"In „{p.name}“: " if alle else "") + _reihe(aussen))
+                texte.append((_t("In „{name}“: ", name=p.name) if alle else "") + _reihe(aussen))
         if not texte:
             return True
         frage = (
-            "Das liegt außerhalb des Raums:\n\n" + "\n".join(texte) + "\n\n"
-            "Werte an diesen Plätzen und von diesen Lautsprechern sind nicht brauchbar. "
-            "Trotzdem rechnen?"
+            _t("Das liegt außerhalb des Raums:\n\n")
+            + "\n".join(texte)
+            + _t(
+                "\n\n"
+                "Werte an diesen Plätzen und von diesen Lautsprechern sind nicht brauchbar. "
+                "Trotzdem rechnen?"
+            )
         )
         return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
 
@@ -2777,7 +2919,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if not {"alle_flaechen", "alle_orte"} & wahl.keys():
             return [(self.ort.currentText(), wahl)]
         if "alle_orte" in wahl and projekt.punkte_m:
-            orte.append(("Hörplätze", {}))
+            orte.append((_t("Hörplätze"), {}))
         orte += [(name, {"flaeche": name}) for name in projekt.publikum]
         if "alle_orte" in wahl:
             orte += [(name, {"schnitt": name}) for name in projekt.schnitte]
@@ -2801,14 +2943,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         ]
         schlange, unmoeglich = [], {}
         for p, art, ort, wo in wuensche:
-            name, angaben = f"{VERFAHREN[art]}: {ort}", {"verfahren": art, **wo}
+            name, angaben = self._ergebnisname(art, ort, wo), {"verfahren": art, **wo}
             if art in MIT_STRAHLEN:
                 angaben["strahlen"] = self.genauigkeit.currentData()
             try:
                 genau = self._rechenangaben(p, angaben)
             except ValueError as fehler:
-                wer = f"„{name}“" + (f" in „{p.name}“" if alle else "")
-                unmoeglich.setdefault(str(fehler), []).append(wer)
+                wer = _t("„{name}“", name=name) + (_t(" in „{name}“", name=p.name) if alle else "")
+                unmoeglich.setdefault(fehlertext(fehler), []).append(wer)
                 continue
             e = p.ergebnisse.get(name) if len(wuensche) > 1 else None
             if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
@@ -2816,22 +2958,29 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if unmoeglich and not self._auch_ohne(unmoeglich, len(wuensche), bool(schlange)):
             return
         if not schlange:
-            self.statusBar().showMessage("Alles ist schon gerechnet und aktuell", 5000)
+            self.statusBar().showMessage(_t("Alles ist schon gerechnet und aktuell"), 5000)
         elif self._auch_gross(schlange):
             self._starte(schlange)
+
+    def _ergebnisname(self, art: str, ort: str, wo: dict) -> str:
+        """Verfahren und Ort; ist das Ergebnis schon in der anderen Sprache da, dessen Name."""
+        orte = [ort] if wo else schreibweisen(ort)  # Flaechen und Ebenen heissen, wie sie heissen
+        namen = [f"{v}: {o}" for v in schreibweisen(VERFAHREN[art]) for o in orte]
+        vorhanden = {name for p in self.staende() for name in p.ergebnisse}
+        return next((name for name in namen if name in vorhanden), namen[0])
 
     def _auch_ohne(self, unmoeglich: dict[str, list[str]], gesamt: int, rest: bool) -> bool:
         """Nennt, was sich nicht rechnen laesst (Grund -> Namen), und fragt, ob der Rest soll."""
         if gesamt == 1:
             self._melde(next(iter(unmoeglich)))
             return False
-        text = "Das lässt sich nicht rechnen:\n\n" + "\n\n".join(
+        text = _t("Das lässt sich nicht rechnen:\n\n") + "\n\n".join(
             f"{_reihe(wer)}:\n{grund}" for grund, wer in unmoeglich.items()
         )
         if not rest:
             self._melde(text)
             return False
-        frage = text + "\n\nDas auslassen und das Übrige rechnen?"
+        frage = text + _t("\n\nDas auslassen und das Übrige rechnen?")
         return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
 
     def _auch_gross(self, schlange: list[tuple[Projekt, str, dict]]) -> bool:
@@ -2845,11 +2994,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             bytes_ += anzahl * bytes_je_platz(p, angaben["verfahren"])
         if bytes_ < GROSS_BYTES:
             return True
-        frage = (
-            f"Das sind {_anzahl(sum(plaetze.values()))} Plätze. Die Ergebnisse brauchen rund "
-            f"{zahlentext(f'{bytes_ / 1e9:.0f}')} GB Arbeitsspeicher und machen auch die "
-            "Projektdatei groß; die Rechnung kann sehr lange dauern.\n\nEin gröberes Raster ist "
-            "meist genau genug. Trotzdem rechnen?"
+        frage = _t(
+            "Das sind {values} Plätze. Die Ergebnisse brauchen rund {bytes} GB "
+            "Arbeitsspeicher und machen auch die Projektdatei groß; die Rechnung kann sehr "
+            "lange dauern.\n\nEin gröberes Raster ist meist genau genug. Trotzdem rechnen?",
+            values=_anzahl(sum(plaetze.values())),
+            bytes=zahlentext(f"{bytes_ / 1e9:.0f}"),
         )
         knopf = QMessageBox.StandardButton
         wahl = QMessageBox.question(self, PROGRAMM, frage, knopf.Yes | knopf.No, knopf.No)
@@ -2875,7 +3025,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         self.eigenschaften.uebernimm_eingabe()
         if not self.projekt.aktive_quellen():
-            self._melde("Zum Rechnen fehlt ein Lautsprecher, der nicht stumm ist.")
+            self._melde(_t("Zum Rechnen fehlt ein Lautsprecher, der nicht stumm ist."))
             return
         schlange, fehler = [], []
         for name in namen:
@@ -2883,11 +3033,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 angaben = self.projekt.rechenangaben(name)
                 self._rechenangaben(self.projekt, angaben)
             except ValueError as grund:
-                fehler.append(f"„{name}“: {grund}")
+                fehler.append(_t("„{name}“: {grund}", name=name, grund=grund))
             else:
                 schlange.append((self.projekt, name, angaben))
         if fehler:
-            self._melde("Das lässt sich nicht neu berechnen:\n\n" + "\n\n".join(fehler))
+            self._melde(_t("Das lässt sich nicht neu berechnen:\n\n") + "\n\n".join(fehler))
         if schlange and self._auch_ausserhalb(alle=False) and self._auch_gross(schlange):
             self._starte(schlange)
 
@@ -2896,13 +3046,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         orte = {k: angaben[k] for k in ("flaeche", "schnitt") if k in angaben}
         for ort in orte.values():
             if ort not in projekt.publikum and ort not in projekt.schnitte:
-                raise ValueError(f"„{ort}“ gibt es in diesem Stand nicht.")
+                raise ValueError(_t("„{ort}“ gibt es in diesem Stand nicht.", ort=ort))
         if not orte and not projekt.punkte_m:
-            raise ValueError("Es gibt keine Hörplätze.")
+            raise ValueError(_t("Es gibt keine Hörplätze."))
         pruefe_abstand(projekt, **orte)
         if angaben["verfahren"] in GESCHLOSSEN and (fehler := self._raumfehler(projekt.raum)):
             raise ValueError(
-                "Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n" + _kurz(fehler)
+                _t("Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n") + _kurz(fehler)
             )
         if angaben["verfahren"] in MIT_STRAHLEN:
             return {**angaben, "radius_m": empfangsradius_m(projekt, **orte)}
@@ -2921,7 +3071,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 # Erst jetzt: Der Stand kann sich seit dem Druck auf den Knopf geaendert haben
                 self.rechnung = Rechnung(projekt, name, **self._rechenangaben(projekt, angaben))
             except (ValueError, OSError, MemoryError) as fehler:
-                knapp = "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."
+                knapp = _t("Der Arbeitsspeicher reicht für diese Rechnung nicht aus.")
                 grund = knapp if isinstance(fehler, MemoryError) else fehlertext(fehler)
                 self._misslungen.append(f"{self._wer(projekt, name)}: {grund}")
                 continue
@@ -2934,16 +3084,21 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         fertig = self._gesamt - len(self._misslungen)
         if self._gesamt > 1:
             dauer = _dauertext(time.monotonic() - self._gesamtstart)
-            text = f"{fertig} von {self._gesamt} Rechnungen fertig nach {dauer}"
+            text = _t(
+                "{fertig} von {gesamt} Rechnungen fertig nach {dauer}",
+                fertig=fertig,
+                gesamt=self._gesamt,
+                dauer=dauer,
+            )
             self.statusBar().showMessage(text)
             QApplication.alert(self)
         if self._misslungen:
-            kopf = f"{text}. Nicht gelungen:\n\n" if self._gesamt > 1 else ""
+            kopf = _t("{text}. Nicht gelungen:\n\n", text=text) if self._gesamt > 1 else ""
             misslungen, self._misslungen = self._misslungen, []
             self._melde(kopf + _kurz(misslungen))
 
     def _wer(self, projekt: Projekt, name: str) -> str:
-        return name + (f" in „{projekt.name}“" if len(self.staende()) > 1 else "")
+        return name + (_t(" in „{name}“", name=projekt.name) if len(self.staende()) > 1 else "")
 
     def _beginne_lauf(self):
         self._start = time.monotonic()
@@ -2956,13 +3111,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.rechnung.brich_ab()
         self.rechnung, self._warteschlange = None, []
         self._zeige_lauf(False)
-        self.statusBar().showMessage("Abgebrochen", 5000)
+        self.statusBar().showMessage(_t("Abgebrochen"), 5000)
 
     def _zeige_rechenknopf(self):
-        self.knopf.setIcon(symbol("abbrechen" if self.knopf.text() == "Abbrechen" else "rechnen"))
+        self.knopf.setIcon(
+            symbol("abbrechen" if self.knopf.text() == _t("Abbrechen") else "rechnen")
+        )
 
     def _zeige_lauf(self, laeuft: bool):
-        self.knopf.setText("Abbrechen" if laeuft else "Rechnen")
+        self.knopf.setText(_t("Abbrechen") if laeuft else _t("Rechnen"))
         self._zeige_rechenknopf()
         self.knopf.setEnabled(True)  # nach dem Lauf entscheidet `_zeige_erklaerung`
         self._balken.setVisible(laeuft)
@@ -2991,23 +3148,40 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         except (RuntimeError, MemoryError) as fehler:
             if isinstance(fehler, MemoryError):  # beim Abholen, der Prozess lebt vielleicht noch
                 rechnung.brich_ab()
-                fehler = "Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus."
+                fehler = _t("Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus.")
             self._beende_rechnung()
             if isinstance(rechnung, Reportlauf):
-                self._melde(f"{was}: fehlgeschlagen\n\n{fehler}")
+                self._melde(
+                    _t("{was}: fehlgeschlagen\n\n{fehler}", was=was, fehler=fehlertext(fehler))
+                )
                 return
-            self._misslungen.append(f"{was}: fehlgeschlagen\n{fehler}")
+            self._misslungen.append(
+                _t("{was}: fehlgeschlagen\n{fehler}", was=was, fehler=fehlertext(fehler))
+            )
             self._starte_naechste()
             return
         if ergebnis is None:
             schritt, anteil = rechnung.stand
+            schritt = kerntext(schritt)
             if anteil is not None:
                 schritt += f" {100 * anteil:.0f} %"
             self._zeige_anteil(anteil)
-            schritt = f"{schritt}, läuft" if schritt else "läuft"
+            schritt = _t("{schritt}, läuft", schritt=schritt) if schritt else _t("läuft")
             if isinstance(rechnung, Rechnung) and self._gesamt > 1:
-                was = f"{self._gesamt - len(self._warteschlange)} von {self._gesamt}: {was}"
-            self._stand_text.setText(f"{was}\n{schritt} seit {_dauertext(dauer)}")
+                was = _t(
+                    "{gesamt} von {gesamt2}: {was}",
+                    gesamt=self._gesamt - len(self._warteschlange),
+                    gesamt2=self._gesamt,
+                    was=was,
+                )
+            self._stand_text.setText(
+                _t(
+                    "{was}\n{schritt} seit {dauer}",
+                    was=was,
+                    schritt=schritt,
+                    dauer=_dauertext(dauer),
+                )
+            )
             return
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
@@ -3016,7 +3190,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             self._zeige_fertiges(rechnung)
             dauer = zahlentext(f"{dauer:.1f}")
-            self.statusBar().showMessage(f"{was}: fertig nach {dauer} s")
+            self.statusBar().showMessage(_t("{was}: fertig nach {dauer} s", was=was, dauer=dauer))
         finally:  # Ein Fehler beim Zeichnen soll die uebrigen Rechnungen nicht aufhalten
             self._starte_naechste()
 
@@ -3035,8 +3209,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.sichere()  # Eine lange Rechnung ist mehr wert als zwei Minuten Arbeit
 
     def _biete_an(self, pfad: Path):
-        self.statusBar().showMessage(f"Gespeichert: {pfad}")
-        wahl = QMessageBox.question(self, PROGRAMM, f"Der Report ist fertig:\n{pfad}\n\nÖffnen?")
+        self.statusBar().showMessage(_t("Gespeichert: {pfad}", pfad=pfad))
+        wahl = QMessageBox.question(
+            self, PROGRAMM, _t("Der Report ist fertig:\n{pfad}\n\nÖffnen?", pfad=pfad)
+        )
         if wahl == QMessageBox.StandardButton.Yes:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(pfad)))
 
@@ -3049,9 +3225,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         pfad = hilfe.fehlerbericht()
         if pfad.is_file():
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(pfad)))
-            self.statusBar().showMessage(f"Fehlerbericht: {pfad}")
+            self.statusBar().showMessage(_t("Fehlerbericht: {pfad}", pfad=pfad))
         else:
-            self.statusBar().showMessage("Bisher gibt es keinen Fehlerbericht", 10_000)
+            self.statusBar().showMessage(_t("Bisher gibt es keinen Fehlerbericht"), 10_000)
 
     def _zeige_kenngroessen(self):
         """Bleibt neben dem Fenster offen, damit man beim Lesen der Karte nachschlagen kann."""
@@ -3064,7 +3240,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _zeige_ueber(self):
         meldung = QMessageBox(self)
-        meldung.setWindowTitle(f"Über {PROGRAMM}")
+        meldung.setWindowTitle(_t("Über {programm}", programm=PROGRAMM))
         meldung.setText(hilfe.ueber_text())
         meldung.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         meldung.exec()
@@ -3104,19 +3280,23 @@ def _anzahl(zahl: int, genau: bool = True) -> str:
 
 
 def _reihe(texte: list[str], hoechstens: int = 5) -> str:
-    mehr = f" und {len(texte) - hoechstens} weitere" if len(texte) > hoechstens else ""
+    mehr = (
+        _t(" und {texte} weitere", texte=len(texte) - hoechstens) if len(texte) > hoechstens else ""
+    )
     return ", ".join(texte[:hoechstens]) + mehr
 
 
 def _sicherungstext(fund: sicherung.Fund) -> str:
-    text = (
-        "Akufora wurde nicht richtig beendet. Ungespeicherte Änderungen an "
-        f"„{fund.name or 'Projekt'}“ sind gesichert, Stand {fund.zeit:%d.%m.%Y, %H:%M} Uhr."
+    text = _t(
+        "Akufora wurde nicht richtig beendet. Ungespeicherte Änderungen an „{wert}“ "
+        "sind gesichert, Stand {zeit:%d.%m.%Y, %H:%M} Uhr.",
+        wert=fund.name or _t("Projekt"),
+        zeit=fund.zeit,
     )
     if fund.pfad is not None:
-        text += f"\n\nProjektdatei: {fund.pfad}"
+        text += _t("\n\nProjektdatei: {pfad}", pfad=fund.pfad)
     if fund.original_neuer:
-        text += (
+        text += _t(
             "\nSie wurde seither geändert. Akufora überschreibt sie deshalb nicht, sondern fragt "
             "beim Speichern nach einem neuen Ort."
         )
@@ -3128,11 +3308,15 @@ def _oeffne_adresse(adresse: str):
 
 
 def _materialname(material: Material) -> str:
-    return material.eintrag.name if material.eintrag else "eigene Werte"
+    return material.eintrag.name if material.eintrag else _t("eigene Werte")
 
 
 def _kurz(texte: list[str], hoechstens: int = 8) -> str:
-    mehr = [f"… und {len(texte) - hoechstens} weitere"] if len(texte) > hoechstens else []
+    mehr = (
+        [_t("… und {texte} weitere", texte=len(texte) - hoechstens)]
+        if len(texte) > hoechstens
+        else []
+    )
     return "\n".join([*texte[:hoechstens], *mehr])
 
 
@@ -3157,7 +3341,7 @@ def _legendenzeile(farbe: str, text: str, anteil: float, groesster: float) -> QW
         maler.fillRect(0, 0, laenge, 10, QColor("#8b939c"))
         maler.end()
     balken.setPixmap(feld)
-    zeile.setToolTip("Anteil der Plätze mit dieser Farbe")
+    zeile.setToolTip(_t("Anteil der Plätze mit dieser Farbe"))
     reihe.addWidget(balken)
     reihe.addWidget(zahl)
     zahl.setFixedWidth(zahl.fontMetrics().horizontalAdvance("100 %") + 2)
@@ -3166,7 +3350,10 @@ def _legendenzeile(farbe: str, text: str, anteil: float, groesster: float) -> QW
 
 
 def uebersetze_qt(app: QApplication) -> bool:
-    """Deutsche Texte fuer die Dialoge von Qt, etwa "Abbrechen"."""
+    """Texte und Zahlen von Qt in der Sprache der Oberflaeche, etwa "Abbrechen" in Dialogen."""
+    if grundsprache() == "en":  # die eigenen Texte von Qt sind schon englisch
+        QLocale.setDefault(QLocale(QLocale.Language.English, QLocale.Country.UnitedKingdom))
+        return True
     uebersetzer = QTranslator(app)
     ordner = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
     return uebersetzer.load("qtbase_de", ordner) and app.installTranslator(uebersetzer)
@@ -3176,7 +3363,7 @@ def _melde_fehler(art, fehler, verlauf):
     """Unerwartete Fehler: Das installierte Programm hat keine Konsole, also Datei und Meldung."""
     pfad = hilfe.fehlerbericht()
     text = "".join(traceback.format_exception(art, fehler, verlauf))
-    hinweis = f"Einzelheiten stehen in\n{pfad}"
+    hinweis = _t("Einzelheiten stehen in\n{pfad}", pfad=pfad)
     try:
         pfad.parent.mkdir(parents=True, exist_ok=True)
         with pfad.open("a", encoding="utf-8") as datei:
@@ -3186,7 +3373,11 @@ def _melde_fehler(art, fehler, verlauf):
     if sys.stderr is not None:
         sys.stderr.write(text)
     QMessageBox.critical(
-        QApplication.activeWindow(), PROGRAMM, f"Unerwarteter Fehler: {fehler}\n\n{hinweis}"
+        QApplication.activeWindow(),
+        PROGRAMM,
+        _t(
+            "Unerwarteter Fehler: {fehler}\n\n{hinweis}", fehler=fehlertext(fehler), hinweis=hinweis
+        ),
     )
 
 

@@ -61,6 +61,9 @@ class Teil:
         object.__setattr__(self, "masse", {**TEILE[self.art], **self.masse})
 
 
+SCHICHTEN = ("Boden", "Wände", "Decke", " Oberseite")
+
+
 @dataclass(frozen=True)
 class Saalplan:
     """Masse in m. breite_hinten_m: None fuer einen rechteckigen Saal, sonst Trapez.
@@ -71,6 +74,8 @@ class Saalplan:
         Stirnwand liegt bei x = 0 zwischen der letzten und der ersten Ecke, alles andere dahinter.
         Wand 1 geht von Ecke 1 zu Ecke 2 usw. Teile nennen als Seite "vorn" oder eine Wandnummer
         wie "2" und zaehlen den Abstand ab der ersten Ecke der Wand.
+    schichten: so heissen Boden, Waende, Decke und der Zusatz fuer die Oberseite eines Teils. Sie
+        stehen im Plan, damit ein Saal seine Namen und Materialien in jeder Sprache behaelt.
     """
 
     laenge_m: float = 20.0
@@ -81,8 +86,10 @@ class Saalplan:
     first_m: float = 8.0
     teile: tuple[Teil, ...] = ()
     ecken_m: tuple[tuple[float, float], ...] = ()
+    schichten: tuple[str, str, str, str] = SCHICHTEN
 
     def __post_init__(self):
+        object.__setattr__(self, "schichten", tuple(self.schichten))
         ecken = tuple((float(x), float(y)) for x, y in self.ecken_m)
         object.__setattr__(self, "ecken_m", ecken)
         object.__setattr__(self, "teile", tuple(self.teile))
@@ -415,7 +422,7 @@ class Saalplan:
         ValueError nennt, was nicht passt.
         """
         namen = [t.name for t in self.teile]
-        belegt = {n.casefold() for n in ("Boden", "Wände", "Decke")}
+        belegt = {n.casefold() for n in self.schichten[:3]}
         for name in namen:
             if not name.strip():
                 raise ValueError("Jedes Teil braucht einen Namen")
@@ -436,9 +443,7 @@ class Saalplan:
             if self.first_m <= self.hoehe_m:
                 raise ValueError("Der First muss höher liegen als die Traufe")
             hoehe = Dach(self.hoehe_m, self.first_m, *DACHFORMEN[self.dach])
-        saal = Saal(
-            self.grundriss_m, hoehe, material("Boden"), material("Wände"), material("Decke")
-        )
+        saal = Saal(self.grundriss_m, hoehe, *map(material, self.schichten[:3]))
         # Felder zuletzt: Sie liegen auf dem, was vom Boden und von den Waenden uebrig ist
         for teil in sorted(self.teile, key=lambda t: t.art.endswith("feld")):
             self._lege(saal, teil, material)
@@ -459,12 +464,12 @@ class Saalplan:
             ecken = self._rang(m, UEBERSTAND_M)
             zur_wand = ecken[0] - ecken[3]
             saal.rang(
-                name, ecken, unten, m["dicke_m"], stoff, material(f"{name} Oberseite"),
+                name, ecken, unten, m["dicke_m"], stoff, material(name + self.schichten[3]),
                 float(np.degrees(np.arctan2(zur_wand[1], zur_wand[0]))), m["bruestung_m"],
             )  # fmt: skip
         elif teil.art == "tribuene":
             saal.koerper(name, umriss, 0.0, (m["vorn_m"], m["hinten_m"]), stoff,
-                         material(f"{name} Oberseite"))  # fmt: skip
+                         material(name + self.schichten[3]))  # fmt: skip
         elif teil.art == "stuetze":
             saal.stuetze(name, umriss.mean(axis=0), m["staerke_m"], stoff, rund=bool(m["rund"]))
         elif teil.art == "wandfeld":
@@ -499,6 +504,8 @@ class Saalplan:
         daten = {**vars(self), "teile": [vars(t) for t in self.teile]}
         if not self.ecken_m:
             del daten["ecken_m"]
+        if self.schichten == SCHICHTEN:  # aeltere Fassungen kennen die Angabe nicht
+            del daten["schichten"]
         return daten
 
 

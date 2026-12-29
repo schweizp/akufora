@@ -103,6 +103,21 @@ def test_alles_auf_einmal_rechnet_jedes_verfahren_an_jedem_ort(f, monkeypatch):
     assert schlange == [f"Direktschall: {ort}" for ort in ORTE]
 
 
+def test_ergebnis_aus_der_anderen_sprache_wird_ersetzt(f, monkeypatch):
+    schlange = merke_schlange(f, monkeypatch)
+    f.projekt.berechne("Direct sound: Listening positions", "direktschall")
+    f.projekt.berechne("Direct sound: Vorne", "direktschall", flaeche="Vorne")
+    f.projekt.berechne("Eigener Name", "direktschall", flaeche="Hinten")
+    for ort in ORTE[:3]:
+        waehle(f, "direktschall", ort)
+        f.rechne()
+    assert schlange == [
+        "Direct sound: Listening positions",
+        "Direct sound: Vorne",
+        "Direktschall: Hinten",  # selbst benannte Ergebnisse bleiben
+    ]
+
+
 def test_alle_orte_steht_nur_da_wo_es_mehr_ist_als_alle_flaechen(f):
     texte = [f.ort.itemText(i) for i in range(f.ort.count())]
     assert texte == [

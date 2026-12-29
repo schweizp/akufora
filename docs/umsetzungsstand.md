@@ -84,7 +84,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 
 | Vorgabe | Priorität | 0.1.0 | 0.1.1 | Hinweis |
 | --- | --- | --- | --- | --- |
-| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 Sprache für Report und Tabellen, Farbschema und Grafikkarte unter *Datei → Einstellungen* |
+| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Bis 0.1.1 Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 auch die Oberfläche englisch, wählbar unter *Datei → Einstellungen*; Anleitungen nur deutsch |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
 | Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |

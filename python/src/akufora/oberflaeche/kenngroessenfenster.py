@@ -5,18 +5,19 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayo
 
 from akufora.oberflaeche.erklaerungen import als_html
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.sprache import uebersetze as _t
 
 
 class Kenngroessenfenster(QDialog):
     def __init__(self, namen: dict[str, str], eltern=None):
         """namen: Verfahren -> Name in der Auswahl."""
         super().__init__(eltern)
-        self.setWindowTitle("Kenngrößen und Verfahren")
+        self.setWindowTitle(_t("Kenngrößen und Verfahren"))
         self.text = QTextBrowser()
-        self.text.setAccessibleName("Erklärungen")
+        self.text.setAccessibleName(_t("Erklärungen"))
         self.text.setHtml(als_html(namen))
         knoepfe = QDialogButtonBox()
-        knoepfe.addButton("Schließen", QDialogButtonBox.ButtonRole.RejectRole)
+        knoepfe.addButton(_t("Schließen"), QDialogButtonBox.ButtonRole.RejectRole)
         knoepfe.rejected.connect(self.reject)
         spalte = QVBoxLayout(self)
         spalte.addWidget(self.text)

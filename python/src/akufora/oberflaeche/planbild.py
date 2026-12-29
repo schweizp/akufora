@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen, QPolyg
 from PySide6.QtWidgets import QWidget
 
 from akufora.oberflaeche.felder import nebenfarbe, px
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import im_vieleck
 
 FANG_PX, ZUG_PX = 11, 4
@@ -41,7 +42,7 @@ class Planbild(QWidget):
         self.setMinimumSize(px(self, 360), px(self, 300))
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Plan")
+        self.setAccessibleName(_t("Plan"))
 
     def sizeHint(self) -> QSize:
         return QSize(px(self, 640), px(self, 560))
@@ -163,7 +164,7 @@ class Planbild(QWidget):
         maler.setPen(QPen(betont, 6))
         maler.drawLine(self.bildort(a), self.bildort(b))
         # Schild mit eigenem Grund, damit es ueber den Linien des Plans lesbar bleibt
-        mitte, schrift = self.bildort((a + b) / 2), "Stirnwand"
+        mitte, schrift = self.bildort((a + b) / 2), _t("Stirnwand")
         masse = maler.fontMetrics().boundingRect(schrift)
         feld = QRectF(0, 0, masse.width() + 12, masse.height() + 6)
         feld.moveCenter(mitte)

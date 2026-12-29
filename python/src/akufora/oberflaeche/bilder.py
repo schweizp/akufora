@@ -36,10 +36,12 @@ from akufora.oberflaeche.ausgabe import (
 from akufora.oberflaeche.felder import Auswahl, Terzwahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import groessenname
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import wartezeiger
 from akufora.projekt import Projekt
 
-FORMATE = "PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)"
+FORMATE = _t("PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)")
 
 
 class Bildfeld(QLabel):
@@ -79,7 +81,7 @@ class Bilder(QDialog):
 
     def __init__(self, eltern=None):
         super().__init__(eltern)
-        self.setWindowTitle("Diagramme und Bilder")
+        self.setWindowTitle(_t("Diagramme und Bilder"))
         self.projekt, self.staende = Projekt(""), []
         self.art, self.ergebnis, self.ort = Auswahl(), Auswahl(), Auswahl()
         self.groesse, self.band = Auswahl(), Terzwahl()
@@ -91,17 +93,17 @@ class Bilder(QDialog):
         ):  # fmt: skip
             auswahl.currentIndexChanged.connect(self._zeichne)
         self.feld = Bildfeld()
-        self._speichern = QPushButton("Speichern unter …", autoDefault=False)
+        self._speichern = QPushButton(_t("Speichern unter …"), autoDefault=False)
         self._speichern.clicked.connect(self._frage_pfad)
-        self._kopieren = QPushButton("In die Zwischenablage", autoDefault=False)
+        self._kopieren = QPushButton(_t("In die Zwischenablage"), autoDefault=False)
         self._kopieren.clicked.connect(lambda: QApplication.clipboard().setPixmap(self.feld.bild))
         links = QWidget()
         links.setFixedWidth(px(links, 270))
         self._form = QFormLayout(links)
         for text, auswahl in (
-            ("Ergebnis", self.ergebnis), ("Bild", self.art), ("Ort", self.ort),
-            ("Größe", self.groesse), ("Terz", self.band), ("bis Terz", self.band.bis),
-            ("Lautsprecher", self.box), ("Verglichen mit", self.bezug),
+            (_t("Ergebnis"), self.ergebnis), (_t("Bild"), self.art), (_t("Ort"), self.ort),
+            (_t("Größe"), self.groesse), (_t("Terz"), self.band), (_t("bis Terz"), self.band.bis),
+            (_t("Lautsprecher"), self.box), (_t("Verglichen mit"), self.bezug),
         ):  # fmt: skip
             auswahl.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -125,7 +127,7 @@ class Bilder(QDialog):
         self.projekt, self.staende = projekt, list(staende)
         namen = aktuelle(projekt)
         vorher = ergebnis if ergebnis in namen else self.ergebnis.currentData()
-        _fuelle(self.ergebnis, {n: n for n in namen} or {"(noch keines)": None}, vorher)
+        _fuelle(self.ergebnis, {n: n for n in namen} or {_t("(noch keines)"): None}, vorher)
         self._fuelle_arten()
 
     def waehle_art(self, art: str):
@@ -148,7 +150,11 @@ class Bilder(QDialog):
         try:
             zeichne(self.projekt, ziel=pfad, staende=self.staende, **self.angaben())
         except (OSError, ValueError) as fehler:
-            text = f"Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehlertext(fehler, pfad)}"
+            text = _t(
+                "Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}",
+                pfad=pfad,
+                fehler=fehlertext(fehler, pfad),
+            )
             QMessageBox.warning(self, self.windowTitle(), text)
             return False
         return True
@@ -162,17 +168,19 @@ class Bilder(QDialog):
         art, ergebnis = self.art.currentData(), self.ergebnis.currentData()
         self._speichern.setEnabled(art is not None)
         if art is None:
-            self.feld.zeige_text("Noch kein Bild möglich: Es fehlen Lautsprecher und Ergebnisse.")
+            self.feld.zeige_text(
+                _t("Noch kein Bild möglich: Es fehlen Lautsprecher und Ergebnisse.")
+            )
             return
         was = BILDARTEN[art]
         _fuelle(self.ort, orte(self.projekt, ergebnis, art, self.staende), self.ort.currentData())
         self._form.setRowVisible(self.ort, bool(was.ort))
         self._form.labelForField(self.ort).setText(
             {
-                "quelle": "Lautsprecher",
-                "variante": "Verglichen mit",
-                "flaeche": "Fläche",
-            }.get(was.ort, "Hörplatz")
+                "quelle": _t("Lautsprecher"),
+                "variante": _t("Verglichen mit"),
+                "flaeche": _t("Fläche"),
+            }.get(was.ort, _t("Hörplatz"))
         )
         self.ergebnis.setEnabled(art not in OHNE_ERGEBNIS or self.ergebnis.count() > 1)
         mit_groesse = art in KARTEN
@@ -180,12 +188,12 @@ class Bilder(QDialog):
         if mit_groesse:
             groessen = GROESSEN if hat_kurve(self.projekt, ergebnis) else ["pegel"]
             _fuelle(
-                self.groesse, {GROESSEN[g].name: g for g in groessen}, self.groesse.currentData()
+                self.groesse, {groessenname(g): g for g in groessen}, self.groesse.currentData()
             )
         self._form.setRowVisible(self.band, was.band)
         self._form.setRowVisible(self.band.bis, mit_groesse)
         namen = {name: name for name in boxen(self.projekt)}
-        for auswahl, ohne in ((self.box, "Alle eingeschalteten"), (self.bezug, "–")):
+        for auswahl, ohne in ((self.box, _t("Alle eingeschalteten")), (self.bezug, "–")):
             _fuelle(auswahl, {ohne: None, **namen}, auswahl.currentData())
         self._form.setRowVisible(self.box, was.box)
         self._form.setRowVisible(self.bezug, was.bezug)
@@ -213,7 +221,7 @@ class Bilder(QDialog):
         ohne = self.art.currentData() in OHNE_ERGEBNIS
         name = " - ".join([*teile[:2], self.ort.currentText() if ohne else teile[2]])
         pfad, _ = QFileDialog.getSaveFileName(
-            self, "Bild speichern", f"{_dateinamen([name])[0]}.png", FORMATE
+            self, _t("Bild speichern"), f"{_dateinamen([name])[0]}.png", FORMATE
         )
         if pfad:
             self.speichere(pfad if Path(pfad).suffix else f"{pfad}.png")

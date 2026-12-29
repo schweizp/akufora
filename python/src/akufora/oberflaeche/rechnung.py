@@ -12,6 +12,7 @@ import numpy as np
 from akufora import fortschritt
 from akufora.oberflaeche.bearbeiten import KLEINSTER_RADIUS_M, RADIUS_M, sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Ergebnis, Projekt
 from akufora.sammelimport import Sammelergebnis, importiere_sammlung
 from akufora.texte import zahlentext
@@ -25,7 +26,7 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
     ValueError, wenn ein Platz naeher als 0,2 m an einer Flaeche liegt.
     """
     if projekt.raum is None:
-        raise ValueError("Diese Rechnung braucht einen Raum.")
+        raise ValueError(_t("Diese Rechnung braucht einen Raum."))
     if flaeche or schnitt:
         punkte = projekt._ort(flaeche, schnitt).punkte_m
     else:
@@ -35,13 +36,20 @@ def empfangsradius_m(projekt: Projekt, flaeche: str | None = None, schnitt: str 
         text = zahlentext(f"{abstand:.2f}")
         if schnitt:
             raise ValueError(
-                f"Die Schnittebene „{schnitt}“ reicht bis {text} m an eine Wand, den Boden oder "
-                "einen Einbau heran. Für dieses Verfahren braucht es mindestens 0,2 m: Ebene "
-                "links anklicken und unter Eigenschaften „Abstand zu Flächen“ eintragen."
+                _t(
+                    "Die Schnittebene „{schnitt}“ reicht bis {text} m an eine Wand, den Boden oder "
+                    "einen Einbau heran. Für dieses Verfahren braucht es mindestens 0,2 m: Ebene "
+                    "links anklicken und unter Eigenschaften „Abstand zu Flächen“ eintragen.",
+                    schnitt=schnitt,
+                    text=text,
+                )
             )
         raise ValueError(
-            f"Ein Hörplatz liegt nur {text} m von einer Wand, dem Boden oder einem Einbau "
-            "entfernt. Für dieses Verfahren braucht es mindestens 0,2 m."
+            _t(
+                "Ein Hörplatz liegt nur {text} m von einer Wand, dem Boden oder einem Einbau "
+                "entfernt. Für dieses Verfahren braucht es mindestens 0,2 m.",
+                text=text,
+            )
         )
     return min(RADIUS_M, 0.99 * float(abstand))
 
@@ -67,11 +75,18 @@ def pruefe_abstand(projekt: Projekt, flaeche: str | None = None, schnitt: str | 
     for box, quelle in projekt.aktive_quellen().items():
         treffer = np.flatnonzero((punkte == np.asarray(quelle.position_m)).all(axis=1))
         if len(treffer):
-            platz = f"Der Hörplatz „{namen[treffer[0]]}“" if namen else "Ein Platz"
-            platz += "" if namen else f" von „{flaeche or schnitt}“"
-            wen = "Bitte einen von beiden" if namen else "Bitte den Lautsprecher"
+            platz = (
+                _t("Der Hörplatz „{namen}“", namen=namen[treffer[0]]) if namen else _t("Ein Platz")
+            )
+            platz += "" if namen else _t(" von „{wert}“", wert=flaeche or schnitt)
+            wen = _t("Bitte einen von beiden") if namen else _t("Bitte den Lautsprecher")
             raise ValueError(
-                f"{platz} liegt genau auf dem Lautsprecher „{box}“. {wen} verschieben."
+                _t(
+                    "{platz} liegt genau auf dem Lautsprecher „{box}“. {wen} verschieben.",
+                    platz=platz,
+                    box=box,
+                    wen=wen,
+                )
             )
 
 
@@ -102,7 +117,7 @@ def _fuehre_aus(rohr, aufgabe, werte):
     try:
         rohr.send(("fertig", aufgabe(*werte)))
     except MemoryError:
-        rohr.send(("fehler", "Der Arbeitsspeicher reicht für diese Rechnung nicht aus."))
+        rohr.send(("fehler", _t("Der Arbeitsspeicher reicht für diese Rechnung nicht aus.")))
     except Exception as fehler:
         rohr.send(("fehler", fehlertext(fehler)))
 
@@ -110,7 +125,7 @@ def _fuehre_aus(rohr, aufgabe, werte):
 class _Auftrag:
     """Eine Aufgabe im eigenen Prozess; sie bekommt Kopien der Werte vom Zeitpunkt des Starts."""
 
-    wort = "Die Rechnung"
+    wort = _t("Die Rechnung")
 
     def __init__(self, name: str, aufgabe, *werte):
         self.name = name
@@ -143,7 +158,9 @@ class _Auftrag:
             self._prozess.join(ENDE_S)
             code = self._prozess.exitcode
             self._rohr.close()
-            raise RuntimeError(f"{self.wort} ist abgestürzt (Code {code}).") from None
+            raise RuntimeError(
+                _t("{wort} ist abgestürzt (Code {code}).", wort=self.wort, code=code)
+            ) from None
         self._prozess.join(ENDE_S)
         self._rohr.close()
         if art == "fehler":
@@ -182,7 +199,7 @@ class Reportlauf(_Auftrag):
 
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
-        super().__init__("Report", _berichte, _kopie(projekt, wahl), pfad, angaben)
+        super().__init__(_t("Report"), _berichte, _kopie(projekt, wahl), pfad, angaben)
 
 
 class Importlauf(_Auftrag):
@@ -191,11 +208,11 @@ class Importlauf(_Auftrag):
     Nach einem Abbruch bleiben die schon aufgenommenen Eintraege in der Datenbank.
     """
 
-    wort = "Der Import"
+    wort = _t("Der Import")
 
     def __init__(self, quellen: list[Path], ersetzen: bool = False):
         self._ablage = Path(tempfile.mkdtemp(prefix="akufora-"))
-        super().__init__("Import", _importiere, quellen, ersetzen, self._ablage)
+        super().__init__(_t("Import"), _importiere, quellen, ersetzen, self._ablage)
 
     def abfrage(self) -> Sammelergebnis | None:
         try:

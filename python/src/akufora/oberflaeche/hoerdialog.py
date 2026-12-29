@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from akufora.impulsantwort import Impulsantwort
 from akufora.oberflaeche.felder import Auswahl, px
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.vorschlagdialog import klingende
 from akufora.oberflaeche.warten import warte_auf
 from akufora.ohren import (
@@ -36,10 +37,10 @@ from akufora.ohren import (
 )
 from akufora.projekt import Projekt
 
-KLAENGE = {"Klatschen": klatschen, "Gezupfte Töne": gezupft}
-DATEI, KUGEL = "Aus Datei …", "Einfacher Kopf (berechnet)"
-MITTE = "Mitte aller Lautsprecher"
-HINWEIS = (
+KLAENGE = {_t("Klatschen"): klatschen, _t("Gezupfte Töne"): gezupft}
+DATEI, KUGEL = _t("Aus Datei …"), _t("Einfacher Kopf (berechnet)")
+MITTE = _t("Mitte aller Lautsprecher")
+HINWEIS = _t(
     "Bitte mit Kopfhörer hören, zuerst leise. Der berechnete Kopf gibt links und rechts gut "
     "wieder, vorne und hinten sowie oben und unten kaum. Klangfarbe und Lautstärke hängen auch vom "
     "Kopfhörer ab: Zum Vergleichen von Plätzen geeignet, nicht zum Beurteilen des Klangs."
@@ -70,13 +71,13 @@ class Abspieler:
                 art = winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT
                 winsound.PlaySound(pfad, art)
             except RuntimeError as fehler:
-                raise OSError("Die Wiedergabe ist fehlgeschlagen") from fehler
+                raise OSError(_t("Die Wiedergabe ist fehlgeschlagen")) from fehler
             return
         namen = ("afplay",) if sys.platform == "darwin" else ("pw-play", "paplay", "aplay")
         programm = next(filter(None, map(shutil.which, namen)), None)
         if programm is None:
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(pfad)):
-                raise OSError("Es gibt kein Programm zum Abspielen von WAV-Dateien")
+                raise OSError(_t("Es gibt kein Programm zum Abspielen von WAV-Dateien"))
             return
         self._prozess = QProcess()
         umgebung = QProcessEnvironment.systemEnvironment()
@@ -101,7 +102,7 @@ class Abspieler:
 class Hoerfenster(QDialog):
     def __init__(self, projekt: Projekt, ergebnis: str = "", platz: str = "", eltern=None):
         super().__init__(eltern)
-        self.setWindowTitle("Am Hörplatz anhören")
+        self.setWindowTitle(_t("Am Hörplatz anhören"))
         self.projekt, self.abspieler = projekt, Abspieler()
         self._ordner, self._nummer = QTemporaryDir(), 0
         self._ohren, self._aufnahmen, self._koepfe = {}, {}, {KUGEL: None}
@@ -115,22 +116,22 @@ class Hoerfenster(QDialog):
         self.klang.addItems([*KLAENGE, DATEI])
         self.blick.addItems([MITTE, *klingende(projekt)])
         self.kopf.addItems([KUGEL, DATEI])
-        self.angleichen = QCheckBox("Alle Plätze gleich laut abspielen")
-        self.angleichen.setToolTip("Ohne Haken bleiben die Pegelunterschiede der Plätze hörbar")
+        self.angleichen = QCheckBox(_t("Alle Plätze gleich laut abspielen"))
+        self.angleichen.setToolTip(_t("Ohne Haken bleiben die Pegelunterschiede der Plätze hörbar"))
         self._gewaehlt = {self.klang: 0, self.kopf: 0}
 
         form = QFormLayout()
-        form.addRow("Ergebnis", self.ergebnis)
-        form.addRow("Hörplatz", self.platz)
-        form.addRow("Klang", self.klang)
-        form.addRow("Blick zu", self.blick)
-        form.addRow("Kopf", self.kopf)
+        form.addRow(_t("Ergebnis"), self.ergebnis)
+        form.addRow(_t("Hörplatz"), self.platz)
+        form.addRow(_t("Klang"), self.klang)
+        form.addRow(_t("Blick zu"), self.blick)
+        form.addRow(_t("Kopf"), self.kopf)
         form.addRow(self.angleichen)
-        self.im_saal = QPushButton("Im Saal anhören", default=True)
-        self.trocken = QPushButton("Ohne Saal anhören")
-        self.trocken.setToolTip("Nur der Klang selbst, zum Vergleich")
-        self.stopp = QPushButton("Stopp")
-        self.sichern = QPushButton("Als WAV speichern …")
+        self.im_saal = QPushButton(_t("Im Saal anhören"), default=True)
+        self.trocken = QPushButton(_t("Ohne Saal anhören"))
+        self.trocken.setToolTip(_t("Nur der Klang selbst, zum Vergleich"))
+        self.stopp = QPushButton(_t("Stopp"))
+        self.sichern = QPushButton(_t("Als WAV speichern …"))
         reihe = QHBoxLayout()
         for knopf in (self.im_saal, self.trocken, self.stopp, self.sichern):
             reihe.addWidget(knopf)
@@ -166,17 +167,19 @@ class Hoerfenster(QDialog):
         if feld.currentText() != DATEI:
             self._gewaehlt[feld] = feld.currentIndex()
             return
-        titel, filter_ = "Aufnahme wählen", "Aufnahme (*.wav)"
+        titel, filter_ = _t("Aufnahme wählen"), _t("Aufnahme (*.wav)")
         if feld is self.kopf:
-            titel, filter_ = "Kopf-Messung (HRTF) wählen", "SOFA-Datei (*.sofa)"
+            titel, filter_ = _t("Kopf-Messung (HRTF) wählen"), _t("SOFA-Datei (*.sofa)")
         pfad, _ = QFileDialog.getOpenFileName(self, titel, "", filter_)
         feld.setCurrentIndex(self._gewaehlt[feld])
         if not pfad:
             return
         try:
-            inhalt = warte_auf(self, f"Wird geladen: {Path(pfad).name}", lies, pfad)
+            inhalt = warte_auf(self, _t("Wird geladen: {name}", name=Path(pfad).name), lies, pfad)
         except (OSError, ValueError, ImportError) as fehler:
-            self.stand.setText(f"„{Path(pfad).name}“: {fehlertext(fehler, pfad)}")
+            self.stand.setText(
+                _t("„{name}“: {grund}", name=Path(pfad).name, grund=fehlertext(fehler, pfad))
+            )
             return
         speicher = self._koepfe if feld is self.kopf else self._aufnahmen
         name = Path(pfad).name
@@ -220,7 +223,7 @@ class Hoerfenster(QDialog):
     def _rechne(self, hole):
         self.stand.setText("")
         try:
-            return warte_auf(self, "Der Klang am Platz wird berechnet", hole)
+            return warte_auf(self, _t("Der Klang am Platz wird berechnet"), hole)
         except (ValueError, MemoryError) as fehler:
             self.stand.setText(fehlertext(fehler))
             return None
@@ -235,7 +238,9 @@ class Hoerfenster(QDialog):
             speichere_stereo(pfad, ton, self.rate_hz)
             self.abspieler.spiele(pfad)
         except OSError as fehler:
-            self.stand.setText(f"{fehlertext(fehler)}. „Als WAV speichern“ geht trotzdem.")
+            self.stand.setText(
+                _t("{fehler}. „Als WAV speichern“ geht trotzdem.", fehler=fehlertext(fehler))
+            )
             return
         Path(self._ordner.filePath(f"hoerprobe_{self._nummer - 1}.wav")).unlink(missing_ok=True)
 
@@ -245,7 +250,7 @@ class Hoerfenster(QDialog):
     def _sichere(self):
         name = f"{self.platz.currentText()} - {Path(self.klang.currentText()).stem}.wav"
         name = "".join("_" if z in '<>:"/\\|?*' else z for z in name)
-        pfad, _ = QFileDialog.getSaveFileName(self, "Hörprobe speichern", name, "WAV (*.wav)")
+        pfad, _ = QFileDialog.getSaveFileName(self, _t("Hörprobe speichern"), name, "WAV (*.wav)")
         if not pfad or (ton := self._rechne(self.hoerprobe)) is None:
             return
         if not pfad.lower().endswith(".wav"):
@@ -253,6 +258,6 @@ class Hoerfenster(QDialog):
         try:
             speichere_stereo(pfad, ton, self.rate_hz)
         except OSError as fehler:
-            self.stand.setText(f"Nicht gespeichert: {fehlertext(fehler, pfad)}")
+            self.stand.setText(_t("Nicht gespeichert: {fehler}", fehler=fehlertext(fehler, pfad)))
         else:
-            self.stand.setText(f"Gespeichert: {pfad}")
+            self.stand.setText(_t("Gespeichert: {pfad}", pfad=pfad))

@@ -11,16 +11,26 @@ from akufora import gpu
 from akufora.oberflaeche import merkliste
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.felder import Auswahl, px
+from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
+from akufora.texte import grundsprache
 
+_AUSGABEN = {"de": _t("Deutsch"), "en": _t("Englisch")}
 #: Name -> moegliche Werte und ihre Beschriftung, der erste gilt ohne eigene Wahl
 MOEGLICH = {
-    "ausgabesprache": {"de": "Deutsch", "en": "Englisch"},
-    "farbschema": {"system": "wie das Betriebssystem", "hell": "hell", "dunkel": "dunkel"},
+    "sprache": {"system": _t("wie das Betriebssystem"), "de": "Deutsch", "en": "English"},
+    # Ohne eigene Wahl wie die Oberflaeche
+    "ausgabesprache": dict(sorted(_AUSGABEN.items(), key=lambda s: s[0] != grundsprache())),
+    "farbschema": {
+        "system": _t("wie das Betriebssystem"),
+        "hell": _t("hell"),
+        "dunkel": _t("dunkel"),
+    },
     "grafikkarte": {
-        "auto": "automatisch, wenn es sich lohnt",
-        "an": "immer, auch eingebaute Grafik",
-        "aus": "nicht zum Rechnen nutzen",
+        "auto": _t("automatisch, wenn es sich lohnt"),
+        "an": _t("immer, auch eingebaute Grafik"),
+        "aus": _t("nicht zum Rechnen nutzen"),
     },
 }
 _SCHEMA = {
@@ -60,8 +70,9 @@ class Einstellungen(_Dialog):
     """OK speichert und wendet an, Abbrechen laesst alles, wie es war."""
 
     def __init__(self, eltern=None):
-        super().__init__("Einstellungen", eltern)
+        super().__init__(_t("Einstellungen"), eltern)
         self.felder = {name: _wahl(name) for name in MOEGLICH}
+        self._vorher = {name: feld.currentData() for name, feld in self.felder.items()}
         spalte = QVBoxLayout(self)
 
         def gruppe(titel: str) -> QFormLayout:
@@ -70,28 +81,33 @@ class Einstellungen(_Dialog):
             spalte.addWidget(kasten)
             return form
 
-        form = gruppe("Sprache")
-        form.addRow("Report und Tabellen", self.felder["ausgabesprache"])
-        form.addRow(QLabel("Die Oberfläche selbst gibt es bisher nur auf Deutsch.", wordWrap=True))
-        form = gruppe("Darstellung")
-        form.addRow("Farbschema", self.felder["farbschema"])
-        form = gruppe("Grafikkarte")
-        form.addRow("Beim Rechnen", self.felder["grafikkarte"])
-        self.pruefen, self.befund = QPushButton("Grafikkarte prüfen"), QLabel(wordWrap=True)
+        form = gruppe("Sprache / Language")  # zu finden, auch wenn gerade die falsche gilt
+        form.addRow(_t("Oberfläche"), self.felder["sprache"])
+        form.addRow(QLabel(_t("Die Oberfläche wechselt beim nächsten Start."), wordWrap=True))
+        form.addRow(_t("Report und Tabellen"), self.felder["ausgabesprache"])
+        form = gruppe(_t("Darstellung"))
+        form.addRow(_t("Farbschema"), self.felder["farbschema"])
+        form = gruppe(_t("Grafikkarte"))
+        form.addRow(_t("Beim Rechnen"), self.felder["grafikkarte"])
+        self.pruefen, self.befund = QPushButton(_t("Grafikkarte prüfen")), QLabel(wordWrap=True)
         self.pruefen.setAutoDefault(False)
         self.pruefen.clicked.connect(self._pruefe)
         form.addRow(self.pruefen)
         form.addRow(self.befund)
         self.befund.setText(
-            "Sie beschleunigt Nachhall und Kennwerte bei vielen Plätzen. Ohne passende Karte "
-            "rechnet der Prozessor."
+            _t(
+                "Sie beschleunigt Nachhall und Kennwerte bei vielen Plätzen. Ohne passende Karte "
+                "rechnet der Prozessor."
+            )
         )
         if _VON_AUSSEN:
             self.felder["grafikkarte"].setEnabled(False)
             self.felder["grafikkarte"].setCurrentIndex(
                 self.felder["grafikkarte"].findData(os.environ[UMGEBUNG].strip().lower())
             )
-            self.felder["grafikkarte"].setToolTip(f"Festgelegt durch die Variable {UMGEBUNG}")
+            self.felder["grafikkarte"].setToolTip(
+                _t("Festgelegt durch die Variable {umgebung}", umgebung=UMGEBUNG)
+            )
         spalte.addStretch()
         spalte.addWidget(self.knoepfe)
         self.setMinimumWidth(px(self, 460))
@@ -99,14 +115,17 @@ class Einstellungen(_Dialog):
     def _pruefe(self):
         try:
             alle = self.felder["grafikkarte"].currentData() == "an"
-            name = warte_auf(self, "Grafikkarte wird geprüft …", gpu.pruefe, alle)
+            name = warte_auf(self, _t("Grafikkarte wird geprüft …"), gpu.pruefe, alle)
         except gpu.Fehlt as fehler:
-            self.befund.setText(f"Gerechnet wird auf dem Prozessor. {fehler}.")
+            self.befund.setText(
+                _t("Gerechnet wird auf dem Prozessor. {fehler}.", fehler=fehlertext(fehler))
+            )
         else:
-            self.befund.setText(f"„{name}“ rechnet richtig und lässt sich nutzen.")
+            self.befund.setText(_t("„{name}“ rechnet richtig und lässt sich nutzen.", name=name))
 
     def accept(self):
+        # Nur Geaendertes: Der Report folgt sonst nicht mehr der Sprache der Oberflaeche
         neu = {name: feld.currentData() for name, feld in self.felder.items() if feld.isEnabled()}
-        merkliste.merke_einstellungen(neu)
+        merkliste.merke_einstellungen({n: w for n, w in neu.items() if w != self._vorher[n]})
         wende_an()
         super().accept()

@@ -27,6 +27,7 @@ from akufora.gruppe import Gruppe
 from akufora.oberflaeche import bauen, publikumsbau
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG, NULLPUNKT
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.saalplan import Teil
 from akufora.schnitt import Schnittebene
@@ -174,7 +175,7 @@ class Szene:
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
             self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
             self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
-        stoff = Material("Publikum", 0.0)
+        stoff = Material(_t("Publikum"), 0.0)
         self._publikum = {n: Polygon(f.ecken_m, stoff) for n, f in projekt.publikum.items()}
         for name, flaeche in projekt.publikum.items():
             ecken = flaeche.ecken_m + [0, 0, ANHEBEN_M]
@@ -554,7 +555,9 @@ class Szene:
         elif art == "schicht":
             self._faerbe_waende(self._schicht == name, self.sichtbarkeit.get(name, 1.0))
         elif art == "teil":
-            self._faerbe_waende(np.isin(self._schicht, [name, name + bauen.OBERSEITE]), 1.0)
+            self._faerbe_waende(
+                np.isin(self._schicht, [name, name + self.bau.plan.schichten[3]]), 1.0
+            )
 
     def _faerbe_waende(self, wahl: np.ndarray, deckkraft: float):
         if len(gewaehlt := self._dreiecke[wahl]):
@@ -665,7 +668,7 @@ class Szene:
             farbe = self._farbe("schnitt", name, SCHNITT)
             kanten, zusatz = ebene.kanten_m(projekt.raum), ""
             if not len(kanten):
-                kanten, zusatz = self._rahmen(ebene), ", außerhalb des Raums"
+                kanten, zusatz = self._rahmen(ebene), _t(", außerhalb des Raums")
             self._lege("projekt", _koerper(_netz(kanten, 2), farbe, 3 if gewaehlt else 2))
             laengste = np.argmax(np.linalg.norm(kanten[:, 1] - kanten[:, 0], axis=1).round(6))
             griff = kanten[laengste].mean(axis=0)
@@ -680,7 +683,7 @@ class Szene:
             if gewaehlt and not zusatz:
                 self._fuelle_schnitt(projekt.raum, ebene)
             if gewaehlt and ebene.von_m is not None:
-                for text, ort in (("Von", ebene.von_m), ("Bis", ebene.bis_m)):
+                for text, ort in ((_t("Von"), ebene.von_m), (_t("Bis"), ebene.bis_m)):
                     marke = np.array([*ort, self._unten[2]])
                     wuerfel = _quader(_WUERFEL * halb, _SEITEN)[0].reshape(-1, 3) + marke
                     self._lege("projekt", _koerper(_netz(wuerfel, 3), farbe))
@@ -747,7 +750,7 @@ class Szene:
         wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + self._ziel
         self._lege("projekt", _koerper(_netz(wuerfel, 3), GEWAEHLT))
         weite = zahlentext(f"{np.linalg.norm(self._ziel - strecken[0][0]):.1f}")
-        self._beschrifte(f"Ziel, {weite} m", self._ziel + [0, 0, 2 * halb])
+        self._beschrifte(_t("Ziel, {weite} m", weite=weite), self._ziel + [0, 0, 2 * halb])
 
     def _zeichne_kegel(self, projekt: Projekt):
         """Wo der Pegel 6 dB unter dem auf der Achse liegt, ohne Auswahl fuer die ganze Anlage."""

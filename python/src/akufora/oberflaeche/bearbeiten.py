@@ -27,6 +27,7 @@ from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.materialien import Eintrag
 from akufora.nullpunkt import lage_ab
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.publikum import HOEHE_SITZEND_M, MAX_NEIGUNG_GRAD, Publikumsflaeche
 from akufora.schnitt import Schnittebene
@@ -35,9 +36,9 @@ from akufora.texte import zahlentext
 
 #: Kennzeichnet Schichten, denen noch niemand ein Material zugewiesen hat
 PLATZHALTER = Eintrag(
-    "nicht-zugewiesen", "nicht zugewiesen", "", {1000.0: 0.1}, "Platzhalter, kein Messwert"
+    "nicht-zugewiesen", _t("nicht zugewiesen"), "", {1000.0: 0.1}, _t("Platzhalter, kein Messwert")
 )
-OHNE_NAMEN = "ohne Material"  # Flaechen, die im 3D-Programm kein Material haben
+OHNE_NAMEN = _t("ohne Material")  # Flaechen, die im 3D-Programm kein Material haben
 MODELLE = (".obj", ".glb", ".gltf", ".dxf", ".ifc", ".skp")
 DURCHSICHTIG = 0.25  # Deckkraft durchsichtiger Schichten im Bild
 RADIUS_M, KLEINSTER_RADIUS_M = 1.0, 0.2  # Empfangskugeln beim Ray Tracing
@@ -50,19 +51,20 @@ FELDER = {
     "quelle": "quellen", "gruppe": "gruppen", "platz": "punkte_m", "flaeche": "publikum",
     "schnitt": "schnitte",
 }  # fmt: skip
-NULLPUNKT = ("nullpunkt", "Nullpunkt")  # Art und Name, wie fuer Objekte
+NULLPUNKT = ("nullpunkt", _t("Nullpunkt"))  # Art und Name, wie fuer Objekte
 
 
 #: Lautsprecher ohne Messdaten
 #: Summenpegel in dB(A) minus Pegel je Terz, wenn der in allen Terzen gleich ist, rund 11,7 dB.
 #: `Quelle.pegel_1m_db` gilt je Terz, im Fenster steht die Summe wie in Karten und Tabellen.
 SUMME_DB = float(summenpegel(np.zeros(len(TERZ_MITTENFREQUENZEN)), "A"))
-PEGELHINWEIS = (
-    "Summenpegel auf der Achse, 20 Hz bis 10 kHz A-bewertet, ohne Verstärkung und EQ.\n"
-    "Er verteilt sich gleichmäßig auf alle Terzen, je Terz sind es "
-    f"{zahlentext(f'{SUMME_DB:.1f}')} dB weniger."
+PEGELHINWEIS = _t(
+    "Summenpegel auf der Achse, 20 Hz bis 10 kHz A-bewertet, ohne Verstärkung und "
+    "EQ.\nEr verteilt sich gleichmäßig auf alle Terzen, je Terz sind es {summe_db} "
+    "dB weniger.",
+    summe_db=zahlentext(f"{SUMME_DB:.1f}"),
 )
-EINFACH = {"Kugel (ungerichtet)": kugel, "Niere (einfach)": niere}
+EINFACH = {_t("Kugel (ungerichtet)"): kugel, _t("Niere (einfach)"): niere}
 
 
 def platzhalter(schicht: str) -> Material:
@@ -107,13 +109,15 @@ def lies_modell(
         return lade_ifc(pfad, _Platzhalter(), ifc_raum)
     if endung == ".skp":
         return lade_skp(pfad, _Platzhalter())
-    raise ValueError(f"Dateien mit der Endung '{endung}' lassen sich nicht importieren.")
+    raise ValueError(
+        _t("Dateien mit der Endung '{endung}' lassen sich nicht importieren.", endung=endung)
+    )
 
 
 def rechtecksaal(laenge_m: float, breite_m: float, hoehe_m: float) -> Raum:
-    waende = [platzhalter("Wände")] * 4
+    waende = [platzhalter(_t("Wände"))] * 4
     return quader(
-        laenge_m, breite_m, hoehe_m, [*waende, platzhalter("Boden"), platzhalter("Decke")]
+        laenge_m, breite_m, hoehe_m, [*waende, platzhalter(_t("Boden")), platzhalter(_t("Decke"))]
     )
 
 
@@ -135,7 +139,7 @@ class Schicht:
 
     @property
     def materialtext(self) -> str:
-        return self.material.eintrag.name if self.material.eintrag else "eigene Werte"
+        return self.material.eintrag.name if self.material.eintrag else _t("eigene Werte")
 
 
 def schichten(raum: Raum | None) -> dict[str, Schicht]:
@@ -202,9 +206,9 @@ def ordne_zu(raum: Raum, nummern: Iterable[int], ziel: str) -> Raum:
     """
     ziel, nummern = ziel.strip(), {int(i) for i in nummern}
     if not ziel:
-        raise ValueError("Die Schicht braucht einen Namen.")
+        raise ValueError(_t("Die Schicht braucht einen Namen."))
     if not nummern:
-        raise ValueError("Es ist keine Fläche ausgewählt.")
+        raise ValueError(_t("Es ist keine Fläche ausgewählt."))
     vorhanden = schichten(raum)
     if ziel in vorhanden:
         material = vorhanden[ziel].material
@@ -225,11 +229,14 @@ def umbenannt(material: Material, schicht: str) -> Material:
 
 def benenne_schicht_um(raum: Raum, alt: str, neu: str) -> Raum:
     if not (neu := neu.strip()):
-        raise ValueError("Die Schicht braucht einen Namen.")
+        raise ValueError(_t("Die Schicht braucht einen Namen."))
     if neu in schichten(raum):
         raise ValueError(
-            f"Die Schicht „{neu}“ gibt es schon. Zum Zusammenlegen im Menü Bearbeiten "
-            "„Flächen umgruppieren“ wählen."
+            _t(
+                "Die Schicht „{neu}“ gibt es schon. Zum Zusammenlegen im Menü Bearbeiten "
+                "„Flächen umgruppieren“ wählen.",
+                neu=neu,
+            )
         )
     return mit_materialien(raum, {alt: replace(schichten(raum)[alt].material, name=neu)})
 
@@ -238,9 +245,9 @@ def lagewort(flaeche: Polygon) -> str:
     """Wohin die Innenseite zeigt: Boeden nach oben, Decken nach unten."""
     z = flaeche.normale[2]
     if abs(z) < 0.2:
-        return "senkrecht"
-    schraeg = "" if abs(z) > 0.999 else ", geneigt"
-    return ("nach oben" if z > 0 else "nach unten") + schraeg
+        return _t("senkrecht")
+    schraeg = "" if abs(z) > 0.999 else _t(", geneigt")
+    return (_t("nach oben") if z > 0 else _t("nach unten")) + schraeg
 
 
 def gleichnamige(neu: Raum, alt: Raum | None) -> dict[str, Material]:
@@ -355,12 +362,12 @@ def benenne_um(projekt: Projekt, art: str, alt: str, neu: str):
     if neu == alt:
         return
     if not neu:
-        raise ValueError("Der Name darf nicht leer sein.")
+        raise ValueError(_t("Der Name darf nicht leer sein."))
     vergeben = set(getattr(projekt, FELDER[art]))
     if art in {"quelle", "gruppe"}:
         vergeben = {*projekt.quellen, *projekt.gruppen, *projekt.alle_quellen()}
     if neu in vergeben:
-        raise ValueError(f"Den Namen „{neu}“ gibt es schon.")
+        raise ValueError(_t("Den Namen „{neu}“ gibt es schon.", neu=neu))
     feld = getattr(projekt, FELDER[art])
     setattr(projekt, FELDER[art], {neu if n == alt else n: w for n, w in feld.items()})
     if alt in projekt.stumm:
@@ -467,7 +474,7 @@ def lies_zahl(text: str) -> float:
     except ValueError:
         zahl = np.nan
     if not np.isfinite(zahl):
-        raise ValueError(f"„{text}“ ist keine Zahl.")
+        raise ValueError(_t("„{text}“ ist keine Zahl.", text=text))
     return zahl
 
 
@@ -636,8 +643,12 @@ def nullpunkttext(ort_m) -> str:
     """Lage des Nullpunkts ab seinem Bezug in Worten."""
     laengs, quer = (round(float(w), 2) + 0.0 for w in ort_m)
     seite = "links" if quer < 0 else "rechts"
-    mitte = "Mittellinie" if not quer else f"{zahlentext(f'{abs(quer):g}')} m {seite}"
-    return f"{mitte}, {zahlentext(f'{laengs:g}')} m ab vorn" if laengs else mitte
+    mitte = _t("Mittellinie") if not quer else f"{zahlentext(f'{abs(quer):g}')} m {seite}"
+    return (
+        _t("{mitte}, {laengs} m ab vorn", mitte=mitte, laengs=zahlentext(f"{laengs:g}"))
+        if laengs
+        else mitte
+    )
 
 
 class Verlauf:

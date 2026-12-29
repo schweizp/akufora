@@ -13,6 +13,7 @@ from datetime import date
 import numpy as np
 
 from akufora.direktschall import PLAETZE_JE_BLOCK, terzpegel
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Ergebnis, Projekt, Terzpegel, _programmversion
 
 VERFAHREN = "direktschall"
@@ -34,7 +35,7 @@ class Direktschalllauf:
             self._namen = ()
             punkte = projekt._ort(vorlage.flaeche or None, vorlage.schnitt or None).punkte_m
         if not self._quellen or not len(punkte):
-            raise ValueError("Es gibt keine aktiven Lautsprecher oder keine Plätze.")
+            raise ValueError(_t("Es gibt keine aktiven Lautsprecher oder keine Plätze."))
         self._punkte, self._luft = np.asarray(punkte, dtype=float), projekt.luft
         self._eingabe = projekt.pruefsumme(vorlage.flaeche or None, vorlage.schnitt or None)
         self._teile, self._fertig, self._dauer_s = [], 0, 0.0

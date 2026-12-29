@@ -23,19 +23,25 @@ from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.farben import Farbknopf, streifen
 from akufora.oberflaeche.felder import Auswahl, reihe_ein
+from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
 
 BEREICH, WERTE, STUFEN = "bereich", "werte", "stufen"
 ARTEN = {
-    BEREICH: "Gleichmäßig über den Bereich der Karte",
-    WERTE: "An festen Werten, dazwischen fließend",
-    STUFEN: "Stufen mit festen Grenzen",
+    BEREICH: _t("Gleichmäßig über den Bereich der Karte"),
+    WERTE: _t("An festen Werten, dazwischen fließend"),
+    STUFEN: _t("Stufen mit festen Grenzen"),
 }
 ERKLAERUNG = {
-    BEREICH: "Passt sich jeder Karte an und eignet sich für alle Größen.",
-    WERTE: "Jede Farbe gilt genau an ihrem Wert. Darunter und darüber bleibt die äußerste Farbe.",
-    STUFEN: "Jede Farbe gilt ab ihrem Wert bis zur nächsten. Darunter und darüber bleibt die "
-    "äußerste Farbe.",
+    BEREICH: _t("Passt sich jeder Karte an und eignet sich für alle Größen."),
+    WERTE: _t(
+        "Jede Farbe gilt genau an ihrem Wert. Darunter und darüber bleibt die äußerste Farbe."
+    ),
+    STUFEN: _t(
+        "Jede Farbe gilt ab ihrem Wert bis zur nächsten. Darunter und darüber bleibt die "
+        "äußerste Farbe."
+    ),
 }
 MEISTE_FARBEN = 20
 
@@ -73,7 +79,7 @@ class Skalendialog(_Dialog):
         einheit: str = "",
         eltern=None,
     ):
-        super().__init__("Eigene Farbskala", eltern)
+        super().__init__(_t("Eigene Farbskala"), eltern)
         self._vergeben = {n.casefold() for n in vergeben} | set(VORDEFINIERT)
         self._bereich, self._einheit = bereich, einheit
         self._farben = einzelfarben(vorlage)
@@ -94,28 +100,31 @@ class Skalendialog(_Dialog):
         self.erklaerung, self.hinweis = QLabel(wordWrap=True), QLabel(wordWrap=True)
         self.erklaerung.setMinimumHeight(3 * self.fontMetrics().height())  # laengster Text
         self.vorschau = QLabel()
-        umkehren, self.verteilen = QPushButton("Farben umkehren"), QPushButton("Aus der Karte")
+        umkehren, self.verteilen = (
+            QPushButton(_t("Farben umkehren")),
+            QPushButton(_t("Aus der Karte")),
+        )
         self.verteilen.setToolTip(
-            "Werte gleichmäßig über den Bereich der gezeigten Karte verteilen"
+            _t("Werte gleichmäßig über den Bereich der gezeigten Karte verteilen")
         )
         umkehren.clicked.connect(self._kehre_um)
         self.verteilen.clicked.connect(self._verteile)
 
         form = QFormLayout()
-        form.addRow("Name", self.name)
-        form.addRow("Farben gelten", self.art)
+        form.addRow(_t("Name"), self.name)
+        form.addRow(_t("Farben gelten"), self.art)
         form.addRow(self.erklaerung)
-        form.addRow("Vorschau", self.vorschau)
+        form.addRow(_t("Vorschau"), self.vorschau)
         knoepfe = QHBoxLayout()
         for knopf in (umkehren, self.verteilen):
             knoepfe.addWidget(knopf)
         knoepfe.addStretch(1)
         self._feld = QScrollArea(widgetResizable=True)
         self._feld.setMinimumHeight(300)
-        self._feld.setAccessibleName("Farben und Werte")
+        self._feld.setAccessibleName(_t("Farben und Werte"))
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
-        spalte.addWidget(QLabel("Oben steht der höchste Wert, wie in der Legende."))
+        spalte.addWidget(QLabel(_t("Oben steht der höchste Wert, wie in der Legende.")))
         spalte.addWidget(self._feld, 1)
         spalte.addLayout(knoepfe)
         spalte.addWidget(self.hinweis)
@@ -128,14 +137,14 @@ class Skalendialog(_Dialog):
         """ValueError mit verstaendlichem Text, wenn die Angaben nicht passen."""
         name, art = self.name.text().strip(), self.art.currentData()
         if not name:
-            raise ValueError("Die Skala braucht einen Namen.")
+            raise ValueError(_t("Die Skala braucht einen Namen."))
         if name.casefold() in self._vergeben:
-            raise ValueError(f"Den Namen „{name}“ gibt es schon.")
+            raise ValueError(_t("Den Namen „{name}“ gibt es schon.", name=name))
         if art == BEREICH:
             return Farbskala(name, self._farben)
         werte = [lies_zahl(w) for w in self._werte[: len(self._farben) + (art == STUFEN)]]
         if any(a >= b for a, b in zip(werte[:-1], werte[1:], strict=True)):
-            raise ValueError("Die Werte müssen von unten nach oben größer werden.")
+            raise ValueError(_t("Die Werte müssen von unten nach oben größer werden."))
         return Farbskala(name, self._farben, werte, art == STUFEN)
 
     def accept(self):
@@ -146,7 +155,7 @@ class Skalendialog(_Dialog):
         try:
             skala = self.skala()
         except ValueError as fehler:
-            skala, text = None, str(fehler)
+            skala, text = None, fehlertext(fehler)
         else:
             text = ""
             self.vorschau.setPixmap(streifen(skala, 240, 18))
@@ -169,22 +178,22 @@ class Skalendialog(_Dialog):
         for nr, farbe in reversed(list(enumerate(self._farben))):  # von oben, auch mit Tabulator
             zeile = n - nr
             knopf = self.farbknoepfe[nr] = Farbknopf(farbe)
-            knopf.setAccessibleName(f"Farbe {nr + 1} von unten")
+            knopf.setAccessibleName(_t("Farbe {nr} von unten", nr=nr + 1))
             knopf.geaendert.connect(lambda neue, nr=nr: self._faerbe(nr, neue))
             gitter.addWidget(knopf, zeile, 0)
             if art != BEREICH:
-                gitter.addWidget(QLabel("ab" if art == STUFEN else "bei"), zeile, 1)
+                gitter.addWidget(QLabel(_t("ab") if art == STUFEN else _t("bei")), zeile, 1)
                 gitter.addWidget(self._wertfeld(nr), zeile, 2)
                 gitter.addWidget(QLabel(self._einheit), zeile, 3)
             for spalte, (zeichen, tipp, tun, geht) in enumerate(
                 (
-                    ("+", "Farbe darüber einfügen", self._fuege_ein, n < MEISTE_FARBEN),
-                    ("\N{MINUS SIGN}", "Farbe entfernen", self._entferne, n > 2),
+                    ("+", _t("Farbe darüber einfügen"), self._fuege_ein, n < MEISTE_FARBEN),
+                    ("\N{MINUS SIGN}", _t("Farbe entfernen"), self._entferne, n > 2),
                 ),
                 start=4,
             ):
                 klein = QToolButton(text=zeichen, toolTip=tipp, enabled=geht)
-                klein.setAccessibleName(f"{tipp}, Farbe {nr + 1} von unten")
+                klein.setAccessibleName(_t("{tipp}, Farbe {nr} von unten", tipp=tipp, nr=nr + 1))
                 klein.clicked.connect(lambda _=False, tun=tun, nr=nr: tun(nr))
                 gitter.addWidget(klein, zeile, spalte)
         gitter.setColumnStretch(2, 1)
@@ -195,7 +204,7 @@ class Skalendialog(_Dialog):
 
     def _wertfeld(self, nr: int) -> QLineEdit:
         feld = self.wertfelder[nr] = QLineEdit(self._werte[nr])
-        feld.setAccessibleName(f"Wert {nr + 1} von unten")
+        feld.setAccessibleName(_t("Wert {nr} von unten", nr=nr + 1))
 
         def merke(text):
             self._werte[nr] = text

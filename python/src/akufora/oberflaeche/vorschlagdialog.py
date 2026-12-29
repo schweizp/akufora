@@ -16,17 +16,18 @@ from akufora.anlagenhilfe import Abdeckung, Delayvorschlag
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Tafel, px, setze_groesse
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
 NACH_MS = 10.0
-ALLE_FLAECHEN = "Alle Publikumsflächen"
-HOERPLAETZE = "Hörplätze"
-BEZUG, ANPASSEN, LASSEN = "Bezug", "Delay anpassen", "unverändert"
-GRENZEN = (
-    "Gerechnet mit dem Direktschall von 1 bis 4 kHz, ohne Reflexionen. "
-    "Der Vorschlag ist ein Anfang, er ersetzt das Einmessen und Hören im Saal nicht."
+ALLE_FLAECHEN = _t("Alle Publikumsflächen")
+HOERPLAETZE = _t("Hörplätze")
+BEZUG, ANPASSEN, LASSEN = _t("Bezug"), _t("Delay anpassen"), _t("unverändert")
+GRENZEN = _t(
+    "Gerechnet mit dem Direktschall von 1 bis 4 kHz, ohne Reflexionen. Der Vorschlag ist ein "
+    "Anfang, er ersetzt das Einmessen und Hören im Saal nicht."
 )
 
 
@@ -67,7 +68,7 @@ class _Vorschlag(_Dialog):
         self.tafel.horizontalHeader().setStretchLastSection(True)
         self.stand = QLabel(wordWrap=True)
         self.angaben = QFormLayout()
-        self.angaben.addRow("Plätze", self.plaetze)
+        self.angaben.addRow(_t("Plätze"), self.plaetze)
         spalte = QVBoxLayout(self)
         spalte.addWidget(QLabel(erklaerung, wordWrap=True))
         spalte.addLayout(self.angaben)
@@ -76,7 +77,7 @@ class _Vorschlag(_Dialog):
         spalte.addWidget(QLabel(GRENZEN, wordWrap=True))
         spalte.addWidget(self.knoepfe)
         self.ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
-        self.ok.setText("Übernehmen")
+        self.ok.setText(_t("Übernehmen"))
         setze_groesse(self, 780, 460)
 
     def _setze(self, zeile: int, spalte: int, text: str):
@@ -114,18 +115,25 @@ class _Vorschlag(_Dialog):
 
 
 class Delays(_Vorschlag):
-    KOEPFE = ("Lautsprecher", "Aufgabe", "Delay bisher", "Vorschlag", "Kommt nach dem Bezug an")
+    KOEPFE = (
+        _t("Lautsprecher"),
+        _t("Aufgabe"),
+        _t("Delay bisher"),
+        _t("Vorschlag"),
+        _t("Kommt nach dem Bezug an"),
+    )
 
     def __init__(self, projekt: Projekt, eltern=None):
         super().__init__(
-            "Delays vorschlagen",
-            "Bezug ist die Hauptanlage. Die Lautsprecher mit „Delay anpassen“ kommen danach an, so "
-            "bleibt der Schall für die Zuhörer vorne.",
+            _t("Delays vorschlagen"),
+            _t("Bezug ist die Hauptanlage. Die Lautsprecher mit „Delay anpassen“ kommen danach "
+            "an, so bleibt der Schall für die Zuhörer "
+            "vorne."),
             projekt, klingende(projekt), eltern,
         )  # fmt: skip
         self.nach = zahlenfeld(NACH_MS, 0, 50, 1, 1, "ms")
-        self.nach.setToolTip("Üblich sind 5 bis 20 ms, bei 0 ms treffen alle gleichzeitig ein")
-        self.angaben.addRow("Später als der Bezug um", self.nach)
+        self.nach.setToolTip(_t("Üblich sind 5 bis 20 ms, bei 0 ms treffen alle gleichzeitig ein"))
+        self.angaben.addRow(_t("Später als der Bezug um"), self.nach)
         objekte = {**projekt.quellen, **projekt.gruppen}
         self.objekte = {n: objekte[n] for n in self.namen}
         # Verzoegerte sind Stuetzen; ohne solche ist der erste Lautsprecher der Bezug
@@ -135,7 +143,7 @@ class Delays(_Vorschlag):
         for i, (name, objekt) in enumerate(self.objekte.items()):
             wahl = Auswahl()
             wahl.addItems([BEZUG, ANPASSEN, LASSEN])
-            wahl.setAccessibleName(f"Aufgabe von {name}")
+            wahl.setAccessibleName(_t("Aufgabe von {name}", name=name))
             bezug = i == 0 if gleich else objekt.verzoegerung_s == kleinste
             wahl.setCurrentText(BEZUG if bezug else ANPASSEN)
             wahl.currentIndexChanged.connect(self.rechne)
@@ -161,46 +169,52 @@ class Delays(_Vorschlag):
         self._leere()
         bezug, andere = self._mit(BEZUG), self._mit(ANPASSEN)
         if not bezug:
-            return "Mindestens ein Lautsprecher muss „Bezug“ sein."
+            return _t("Mindestens ein Lautsprecher muss „Bezug“ sein.")
         if not andere:
-            return "Mindestens ein Lautsprecher braucht die Aufgabe „Delay anpassen“."
+            return _t("Mindestens ein Lautsprecher braucht die Aufgabe „Delay anpassen“.")
         vorschlaege = warte_auf(
-            self, "Delays werden berechnet", self.projekt.schlage_delays_vor,
+            self, _t("Delays werden berechnet"), self.projekt.schlage_delays_vor,
             bezug, andere, self.plaetze.currentData(), self.nach.value(),
         )  # fmt: skip
         for name, v in vorschlaege.items():
             zeile = self.namen.index(name)
             self._setze(zeile, 4, _wirkung(v))
             if v.delay_s is None:
-                self._setze(zeile, 3, "keiner")
+                self._setze(zeile, 3, _t("keiner"))
                 continue
             self._setze(zeile, 3, f"{_zahl(1e3 * v.delay_s)} ms")
             if abs(v.delay_s - self.objekte[name].verzoegerung_s) > 5e-5:
                 self.neue[name] = replace(self.objekte[name], verzoegerung_s=v.delay_s)
         if self.neue:
             return ""
-        return "Es gibt nichts zu ändern."
+        return _t("Es gibt nichts zu ändern.")
 
 
 def _wirkung(v: Delayvorschlag) -> str:
     if v.delay_s is None:
         return v.hinweis
     von, bis = (_zahl(1e3 * s) for s in (v.von_s, v.bis_s))
-    plaetze = f"{v.plaetze} Plätzen" if v.plaetze > 1 else "1 Platz"
-    zeit = f"{von} ms" if von == bis else f"{von} bis {bis} ms"
-    text = f"{zeit} an {plaetze}"
+    plaetze = _t("{plaetze} Plätzen", plaetze=v.plaetze) if v.plaetze > 1 else _t("1 Platz")
+    zeit = f"{von} ms" if von == bis else _t("{von} bis {bis} ms", von=von, bis=bis)
+    text = _t("{zeit} an {plaetze}", zeit=zeit, plaetze=plaetze)
     return f"{text}. {v.hinweis}" if v.hinweis else text
 
 
 class Ausrichtung(_Vorschlag):
-    KOEPFE = ("Ausrichten", "Azimut bisher", "Vorschlag", "Neigung bisher", "Vorschlag")
+    KOEPFE = (
+        _t("Ausrichten"),
+        _t("Azimut bisher"),
+        _t("Vorschlag"),
+        _t("Neigung bisher"),
+        _t("Vorschlag"),
+    )
 
     def __init__(self, projekt: Projekt, eltern=None):
         da = klingende(projekt)
         super().__init__(
-            "Ausrichtung vorschlagen",
-            "Sucht für die angehakten Lautsprecher die Richtung, bei der der Pegel auf allen "
-            "Plätzen möglichst gleich und dabei hoch ist. Orte und Pegel bleiben.",
+            _t("Ausrichtung vorschlagen"),
+            _t("Sucht für die angehakten Lautsprecher die Richtung, bei der der Pegel auf allen "
+            "Plätzen möglichst gleich und dabei hoch ist. Orte und Pegel bleiben."),
             projekt, [n for n in projekt.quellen if n in da], eltern,
         )  # fmt: skip
         self._bleiben = [n for n in projekt.gruppen if n in da]
@@ -227,9 +241,9 @@ class Ausrichtung(_Vorschlag):
         an = Qt.CheckState.Checked
         namen = [n for i, n in enumerate(self.namen) if self.tafel.item(i, 0).checkState() == an]
         if not namen:
-            return "Mindestens einen Lautsprecher anhaken."
+            return _t("Mindestens einen Lautsprecher anhaken.")
         v = warte_auf(
-            self, "Ausrichtung wird gesucht", self.projekt.schlage_ausrichtung_vor,
+            self, _t("Ausrichtung wird gesucht"), self.projekt.schlage_ausrichtung_vor,
             namen, self.plaetze.currentData(),
         )  # fmt: skip
         for name, q in v.quellen.items():
@@ -239,19 +253,25 @@ class Ausrichtung(_Vorschlag):
             if q != self.projekt.quellen[name]:
                 self.neue[name] = q
         if self.neue:
-            text = f"Bisher: {_abdeckung(v.vorher)}\nMit dem Vorschlag: {_abdeckung(v.nachher)}"
-        else:
-            text = f"Keine bessere Richtung gefunden. Bisher: {_abdeckung(v.vorher)}"
-        if self._bleiben:
-            text += (
-                "\nLine-Arrays und Gruppen bleiben, wie sie sind, zählen aber mit: "
-                + ", ".join(self._bleiben)
+            text = _t(
+                "Bisher: {vorher}\nMit dem Vorschlag: {nachher}",
+                vorher=_abdeckung(v.vorher),
+                nachher=_abdeckung(v.nachher),
             )
+        else:
+            text = _t(
+                "Keine bessere Richtung gefunden. Bisher: {vorher}", vorher=_abdeckung(v.vorher)
+            )
+        if self._bleiben:
+            text += _t(
+                "\nLine-Arrays und Gruppen bleiben, wie sie sind, zählen aber mit: "
+            ) + ", ".join(self._bleiben)
         return text
 
 
 def _abdeckung(a: Abdeckung) -> str:
-    return (
-        f"{_zahl(a.spanne_db)} dB Unterschied zwischen lauten und leisen Plätzen, "
-        f"im Mittel {_zahl(a.mittel_db)} dB"
+    return _t(
+        "{spanne_db} dB Unterschied zwischen lauten und leisen Plätzen, im Mittel {mittel_db} dB",
+        spanne_db=_zahl(a.spanne_db),
+        mittel_db=_zahl(a.mittel_db),
     )

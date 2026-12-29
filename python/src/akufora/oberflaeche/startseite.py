@@ -7,16 +7,17 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.symbole import symbol
 
 SCHRITTE = {  # Name -> Beschriftung und Erklaerung
-    "beispiel": ("Beispielsaal laden", "Fertiger Saal zum Ausprobieren"),
+    "beispiel": (_t("Beispielsaal laden"), _t("Fertiger Saal zum Ausprobieren")),
     "modell": (
-        "Raummodell importieren …",
-        "OBJ, glTF, DXF, IFC oder SKP, auch 2D-Pläne als DXF",
+        _t("Raummodell importieren …"),
+        _t("OBJ, glTF, DXF, IFC oder SKP, auch 2D-Pläne als DXF"),
     ),
-    "saal": ("Saal bauen", "Aus Maßen, mit Dach, Bühne, Rang und Stützen"),
-    "projekt": ("Projekt öffnen …", "Eine gespeicherte Projektdatei"),
+    "saal": (_t("Saal bauen"), _t("Aus Maßen, mit Dach, Bühne, Rang und Stützen")),
+    "projekt": (_t("Projekt öffnen …"), _t("Eine gespeicherte Projektdatei")),
 }
 SYMBOLE = {"beispiel": "saal", "modell": "importieren", "saal": "baumodus", "projekt": "oeffnen"}
 ZULETZT = 3  # mehr nennt das Menue Datei
@@ -35,7 +36,7 @@ class Startseite(QWidget):
         mitte = Qt.AlignmentFlag.AlignHCenter
         spalte = QVBoxLayout(self)
         spalte.addStretch(2)
-        titel = QLabel("Womit beginnen?")
+        titel = QLabel(_t("Womit beginnen?"))
         schrift = titel.font()
         schrift.setPointSizeF(1.6 * schrift.pointSizeF())
         titel.setFont(schrift)
@@ -52,7 +53,7 @@ class Startseite(QWidget):
             spalte.addWidget(QLabel(erklaerung), alignment=mitte)
         self.bebildere()
         spalte.addSpacing(10)
-        self._titel = QLabel("Zuletzt geöffnet", visible=False)
+        self._titel = QLabel(_t("Zuletzt geöffnet"), visible=False)
         spalte.addWidget(self._titel, alignment=mitte)
         self._liste = QVBoxLayout()
         self._liste.setSpacing(2)
@@ -83,7 +84,7 @@ class Startseite(QWidget):
             )
             knopf.setText(text.replace("&", "&&"))
             knopf.setToolTip(str(pfad))  # der ganze Ort
-            knopf.setAccessibleName(f"{pfad.stem} öffnen")
+            knopf.setAccessibleName(_t("{stem} öffnen", stem=pfad.stem))
             knopf.clicked.connect(lambda _=False, p=pfad: self.projekt_gewaehlt.emit(p))
             self._liste.addWidget(knopf, alignment=Qt.AlignmentFlag.AlignHCenter)
             self.zuletzt.append(knopf)

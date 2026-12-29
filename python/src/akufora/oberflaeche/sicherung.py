@@ -20,6 +20,7 @@ from PySide6.QtCore import QLockFile, QObject, Signal
 
 from akufora.benutzerdatenbank import _ersetze, benutzerordner
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 
 ABSTAND_MS = 120_000  # so oft wird gesichert, wenn sich etwas geaendert hat
@@ -141,7 +142,7 @@ class Sicherung(QObject):
         if self._sperre is None:
             self._sperre = _sperre(self._ordner, self._kennung)
             if self._sperre is None:
-                self.fehlgeschlagen.emit(f"{self._ordner} ist nicht beschreibbar")
+                self.fehlgeschlagen.emit(_t("{ordner} ist nicht beschreibbar", ordner=self._ordner))
                 return False
         angaben = {
             "name": projekt.name,

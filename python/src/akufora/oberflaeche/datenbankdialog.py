@@ -35,11 +35,13 @@ from akufora.oberflaeche.dialoge import OKTAVEN, _Dialog
 from akufora.oberflaeche.felder import Auswahl, setze_groesse
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.rechnung import Importlauf
+from akufora.oberflaeche.sprache import kerntext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.sammelimport import Sammelergebnis
 from akufora.texte import zahlentext
 
-BEIDES = "Lautsprecher und/oder Materialien, auch gemischt in einer Datei"
-OHNE = "ohne Angabe"
+BEIDES = _t("Lautsprecher und/oder Materialien, auch gemischt in einer Datei")
+OHNE = _t("ohne Angabe")
 OFFEN_BIS = 40  # so viele Treffer zeigt der Baum aufgeklappt
 SUCHPAUSE_MS = 200
 KENNUNG = Qt.ItemDataRole.UserRole
@@ -63,9 +65,14 @@ def boxzeilen() -> list[Zeile]:
     zeilen = []
     for kennung, a in boxen.items():
         von, bis = (zahlentext(f"{f:g}") for f in a["bereich_hz"])
-        texte = (a["name"], f"{von} bis {bis} Hz", a["version"], a["originaldatei"])
+        texte = (
+            a["name"],
+            _t("{von} bis {bis} Hz", von=von, bis=bis),
+            a["version"],
+            a["originaldatei"],
+        )
         suchtext = " ".join((a["hersteller"], a["name"], a["originaldatei"], kennung))
-        zeilen.append(Zeile(kennung, texte, {"Hersteller": a["hersteller"]}, suchtext))
+        zeilen.append(Zeile(kennung, texte, {_t("Hersteller"): a["hersteller"]}, suchtext))
     return zeilen
 
 
@@ -76,7 +83,7 @@ def materialzeilen() -> list[Zeile]:
         alpha = e.material().absorptionsgrad
         texte = (e.name, *(zahlentext(f"{alpha[OKTAVEN[f]]:.2f}") for f in (125, 500, 2000)))
         suchtext = f"{e.name} {e.kategorie} {e.hersteller} {e.bemerkung} {e.kennung}"
-        gruppen = {"Kategorie": e.kategorie, "Hersteller": e.hersteller}
+        gruppen = {_t("Kategorie"): e.kategorie, _t("Hersteller"): e.hersteller}
         zeilen.append(Zeile(e.kennung, texte, gruppen, suchtext, e.kennung in eigene))
     return zeilen
 
@@ -91,17 +98,21 @@ class Datenbaum(QWidget):
         """was: Name der Eintraege in der Mehrzahl; ordnungen: wonach sich Zweige bilden lassen."""
         super().__init__()
         self._was, self._zeilen, self._blaetter = was, {}, {}
-        self.suche = QLineEdit(placeholderText="Suchen, auch mehrere Wörter")
+        self.suche = QLineEdit(placeholderText=_t("Suchen, auch mehrere Wörter"))
         self.suche.setClearButtonEnabled(True)
-        self.suche.setAccessibleName(f"{was} suchen")
+        self.suche.setAccessibleName(_t("{was} suchen", was=was))
         self.ordnung, self.herkunft = Auswahl(), Auswahl()
         for ordnung in ordnungen:
-            self.ordnung.addItem(f"Nach {ordnung}", ordnung)
-        self.ordnung.setAccessibleName("Ordnen nach")
+            self.ordnung.addItem(_t("Nach {ordnung}", ordnung=ordnung), ordnung)
+        self.ordnung.setAccessibleName(_t("Ordnen nach"))
         self.ordnung.setVisible(self.ordnung.count() > 1)
-        for text, wert in (("Alle", None), ("Nur eigene", True), ("Nur mitgelieferte", False)):
+        for text, wert in (
+            (_t("Alle"), None),
+            (_t("Nur eigene"), True),
+            (_t("Nur mitgelieferte"), False),
+        ):
             self.herkunft.addItem(text, wert)
-        self.herkunft.setAccessibleName("Herkunft")
+        self.herkunft.setAccessibleName(_t("Herkunft"))
         self.baum = QTreeWidget()
         self.baum.setHeaderLabels(list(koepfe))
         self.baum.setAccessibleName(was)
@@ -189,11 +200,15 @@ class Datenbaum(QWidget):
         self.baum.setUpdatesEnabled(True)
         alle = len(self._zeilen)
         if not alle:
-            text = f"Noch keine {self._was} in der Datenbank."
+            text = _t("Noch keine {was} in der Datenbank.", was=self._was)
         elif not passend:
-            text = f"Keine {self._was} zu „{suchtext}“ gefunden. Kürzer oder anders suchen."
+            text = _t(
+                "Keine {was} zu „{suchtext}“ gefunden. Kürzer oder anders suchen.",
+                was=self._was,
+                suchtext=suchtext,
+            )
         elif len(passend) < alle:
-            text = f"{len(passend)} von {alle} passen zur Suche"
+            text = _t("{passend} von {alle} passen zur Suche", passend=len(passend), alle=alle)
         else:
             text = f"{alle} {self._was}"
         self.stand.setText(text)
@@ -211,17 +226,17 @@ class Datenbaum(QWidget):
 
 
 def _boxbaum(mehrere: bool = False) -> Datenbaum:
-    koepfe = ("Lautsprecher", "Messdaten", "Version", "Datei")
-    return Datenbaum("Lautsprecher", koepfe, ["Hersteller"], mehrere)
+    koepfe = (_t("Lautsprecher"), _t("Messdaten"), _t("Version"), _t("Datei"))
+    return Datenbaum(_t("Lautsprecher"), koepfe, [_t("Hersteller")], mehrere)
 
 
 class Boxwahl(_Dialog):
     """Einen Lautsprecher aus der Benutzerdatenbank waehlen."""
 
     def __init__(self, eltern=None, suchtext: str = ""):
-        super().__init__("Lautsprecher wählen", eltern)
+        super().__init__(_t("Lautsprecher wählen"), eltern)
         self.daten = _boxbaum()
-        importieren = QPushButton("ZIP-Dateien importieren …")
+        importieren = QPushButton(_t("ZIP-Dateien importieren …"))
         importieren.setToolTip(BEIDES)
         importieren.setAutoDefault(False)
         unten, alles = QHBoxLayout(), QVBoxLayout(self)
@@ -253,26 +268,26 @@ class Boxwahl(_Dialog):
 class Datenbankfenster(QDialog):
     """Lautsprecher und Materialien ansehen, importieren und loeschen."""
 
-    def __init__(self, eltern=None, seite: str = "Lautsprecher"):
+    def __init__(self, eltern=None, seite: str = _t("Lautsprecher")):
         super().__init__(eltern)
-        self.setWindowTitle("Datenbank")
+        self.setWindowTitle(_t("Datenbank"))
         self.boxen = _boxbaum(mehrere=True)
         self.materialien = Datenbaum(
-            "Materialien", ("Material", "125 Hz", "500 Hz", "2 kHz"),
-            ["Kategorie", "Hersteller"], mehrere=True,
+            _t("Materialien"), (_t("Material"), "125 Hz", "500 Hz", "2 kHz"),
+            [_t("Kategorie"), _t("Hersteller")], mehrere=True,
         )  # fmt: skip
-        self._seiten = {"Lautsprecher": self.boxen, "Materialien": self.materialien}
+        self._seiten = {_t("Lautsprecher"): self.boxen, _t("Materialien"): self.materialien}
         self.reiter = QTabWidget()
         for name, daten in self._seiten.items():
             self.reiter.addTab(daten, name)
             daten.gewaehlt.connect(self._zeige)
         self.reiter.setCurrentWidget(self._seiten[seite])
-        self.zip = QPushButton("ZIP-Dateien importieren …")
-        self.ordner = QPushButton("Ordner importieren …")
+        self.zip = QPushButton(_t("ZIP-Dateien importieren …"))
+        self.ordner = QPushButton(_t("Ordner importieren …"))
         self.zip.setToolTip(BEIDES)
         self.ordner.setToolTip(BEIDES)
-        self.loeschen = QPushButton("Löschen …")
-        zu = QPushButton("Schließen")
+        self.loeschen = QPushButton(_t("Löschen …"))
+        zu = QPushButton(_t("Schließen"))
         self.angaben = QLabel(wordWrap=True)
         self.angaben.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.ort = QLabel(wordWrap=True)
@@ -302,7 +317,9 @@ class Datenbankfenster(QDialog):
         db = Benutzerdatenbank()
         dateien = [d for d in db.ordner.rglob("*") if d.is_file()] if db.ordner.exists() else []
         groesse = sum(d.stat().st_size for d in dateien)
-        self.ort.setText(f"Gespeichert in {db.ordner} ({_groesse(groesse)})")
+        self.ort.setText(
+            _t("Gespeichert in {ordner} ({groesse})", ordner=db.ordner, groesse=_groesse(groesse))
+        )
         self._zeige()
 
     def _loeschbar(self) -> list[str]:
@@ -317,34 +334,47 @@ class Datenbankfenster(QDialog):
         daten = self.reiter.currentWidget()
         kennungen, loeschbar = daten.kennungen(), self._loeschbar()
         self.loeschen.setEnabled(bool(loeschbar))
-        text = "Zum Löschen Einträge wählen, mehrere mit Umschalt- oder Strg-Taste."
+        text = _t("Zum Löschen Einträge wählen, mehrere mit Umschalt- oder Strg-Taste.")
         if len(kennungen) == 1:
             a = self._boxangaben[kennungen[0]] if daten is self.boxen else None
             e = None if a else self._stoffe[kennungen[0]]
             quelle, lizenz = (a["herkunft"], a["lizenz"]) if a else (e.herkunft, "")
-            text = f"Quelle: {quelle}" + (f". Lizenz: {lizenz}" if lizenz else "")
+            text = _t("Quelle: {quelle}", quelle=quelle) + (
+                _t(". Lizenz: {lizenz}", lizenz=lizenz) if lizenz else ""
+            )
             if e is not None and not loeschbar:
-                text += ". Mitgeliefert, lässt sich nicht löschen"
+                text += _t(". Mitgeliefert, lässt sich nicht löschen")
         elif kennungen:
-            text = f"{len(kennungen)} gewählt"
+            text = _t("{kennungen} gewählt", kennungen=len(kennungen))
             if len(loeschbar) < len(kennungen):
-                text += f", davon {len(loeschbar)} eigene. Mitgelieferte bleiben immer erhalten"
+                text += _t(
+                    ", davon {loeschbar} eigene. Mitgelieferte bleiben immer erhalten",
+                    loeschbar=len(loeschbar),
+                )
         self.angaben.setText(text)
 
     def _loesche(self):
         daten, kennungen = self.reiter.currentWidget(), self._loeschbar()
         namen = [daten._zeilen[k].texte[0] for k in kennungen]
-        liste = "\n".join(namen[:8]) + (f"\nund {len(namen) - 8} weitere" if namen[8:] else "")
+        liste = "\n".join(namen[:8]) + (
+            _t("\nund {namen} weitere", namen=len(namen) - 8) if namen[8:] else ""
+        )
         frage = QMessageBox(
-            QMessageBox.Icon.Warning, "Datenbank",
-            f"{len(namen)} {'Eintrag' if len(namen) == 1 else 'Einträge'} aus der Datenbank "
-            f"löschen?\n\n{liste}\n\nDas lässt sich nicht rückgängig machen. Projekte, die sie "
-            "schon benutzen, haben eine eigene Kopie und bleiben unverändert.",
+            QMessageBox.Icon.Warning,
+            _t("Datenbank"),
+            _t(
+                "{namen} {namen2} aus der Datenbank löschen?\n\n{liste}\n\nDas lässt sich nicht "
+                "rückgängig machen. Projekte, die sie schon benutzen, haben eine eigene Kopie "
+                "und bleiben unverändert.",
+                namen=len(namen),
+                namen2=_t("Eintrag") if len(namen) == 1 else _t("Einträge"),
+                liste=liste,
+            ),
             parent=self,
-        )  # fmt: skip
+        )
         rolle = QMessageBox.ButtonRole
-        ja = frage.addButton("Löschen", rolle.DestructiveRole)
-        nein = frage.addButton("Abbrechen", rolle.RejectRole)
+        ja = frage.addButton(_t("Löschen"), rolle.DestructiveRole)
+        nein = frage.addButton(_t("Abbrechen"), rolle.RejectRole)
         frage.setDefaultButton(nein)
         frage.setEscapeButton(nein)
         frage.exec()
@@ -357,8 +387,8 @@ class Datenbankfenster(QDialog):
             else:
                 db.entferne_material(*kennungen)
         except (OSError, KeyError) as fehler:
-            text = f"Nicht alles ließ sich löschen: {fehlertext(fehler)}"
-            QMessageBox.warning(self, "Datenbank", text)
+            text = _t("Nicht alles ließ sich löschen: {fehler}", fehler=fehlertext(fehler))
+            QMessageBox.warning(self, _t("Datenbank"), text)
         self.lade()
 
 
@@ -373,15 +403,15 @@ def _groesse(zahl: int) -> str:
 def importiere_zip(eltern: QWidget) -> bool:
     """Fragt nach ZIP-Dateien; ob danach etwas Neues in der Datenbank sein kann."""
     pfade, _ = QFileDialog.getOpenFileNames(
-        eltern, "Lautsprecher und/oder Materialien importieren", "",
-        "ZIP und einzelne Dateien (*.zip *.csv *.sofa *.h5 *.json)",
+        eltern, _t("Lautsprecher und/oder Materialien importieren"), "",
+        _t("ZIP und einzelne Dateien (*.zip *.csv *.sofa *.h5 *.json)"),
     )  # fmt: skip
     return bool(pfade) and _importiere(pfade, eltern)
 
 
 def importiere_ordner(eltern: QWidget) -> bool:
     ordner = QFileDialog.getExistingDirectory(
-        eltern, "Ordner mit Lautsprechern und/oder Materialien wählen"
+        eltern, _t("Ordner mit Lautsprechern und/oder Materialien wählen")
     )
     return bool(ordner) and _importiere([ordner], eltern)
 
@@ -399,27 +429,30 @@ class Importdialog(QDialog):
         self, quellen: list[Path], eltern=None, starte: Callable[..., Importlauf] = Importlauf
     ):
         super().__init__(eltern)
-        self.setWindowTitle("In die Datenbank importieren")
+        self.setWindowTitle(_t("In die Datenbank importieren"))
         self._quellen, self._starte = quellen, starte
         self.lauf: Importlauf | None = None
         self.gestartet = False
         self.ergebnis: Sammelergebnis | None = None
         namen = ", ".join(q.name for q in quellen[:4]) + (" …" if quellen[4:] else "")
         self.text = QLabel(
-            f"{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5) und Materialien (CSV, "
-            "JSON), einzeln oder gemischt. Alles andere wird übergangen. Tausend Lautsprecher "
-            "brauchen einige Minuten und rund 2 GB Speicherplatz.",
+            _t(
+                "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5) und Materialien "
+                "(CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. Tausend "
+                "Lautsprecher brauchen einige Minuten und rund 2 GB Speicherplatz.",
+                namen=namen,
+            ),
             wordWrap=True,
         )
-        self.ersetzen = QCheckBox("Vorhandene Einträge ersetzen")
+        self.ersetzen = QCheckBox(_t("Vorhandene Einträge ersetzen"))
         self.ersetzen.setToolTip(
-            "Sonst bleiben gleichnamige Einträge in der Datenbank, wie sie sind"
+            _t("Sonst bleiben gleichnamige Einträge in der Datenbank, wie sie sind")
         )
         self.balken = QProgressBar(minimum=0, maximum=1000, visible=False)
-        self.balken.setAccessibleName("Fortschritt")
+        self.balken.setAccessibleName(_t("Fortschritt"))
         self.einzelheiten = QPlainTextEdit(readOnly=True, visible=False)
-        self.einzelheiten.setAccessibleName("Einzelheiten")
-        self.knopf, self.ende = QPushButton("Importieren"), QPushButton("Abbrechen")
+        self.einzelheiten.setAccessibleName(_t("Einzelheiten"))
+        self.knopf, self.ende = QPushButton(_t("Importieren")), QPushButton(_t("Abbrechen"))
         self.knopf.setDefault(True)
         self.ende.setAutoDefault(False)
         unten, alles = QHBoxLayout(), QVBoxLayout(self)
@@ -441,19 +474,21 @@ class Importdialog(QDialog):
         self.knopf.hide()
         self.ersetzen.hide()
         self.balken.show()
-        self.text.setText("Dateien werden gelesen …")
+        self.text.setText(_t("Dateien werden gelesen …"))
         self._takt.start()
 
     def _frage_ab(self):
         try:
             ergebnis = self.lauf.abfrage()
         except RuntimeError as fehler:
-            self._schliesse_ab(f"Der Import ist nicht vollständig: {fehler}")
+            self._schliesse_ab(
+                _t("Der Import ist nicht vollständig: {fehler}", fehler=fehlertext(fehler))
+            )
             return
         if ergebnis is None:
             datei, anteil = self.lauf.stand
             if datei:
-                self.text.setText(f"Wird gelesen: {datei}")
+                self.text.setText(_t("Wird gelesen: {datei}", datei=datei))
                 self.balken.setValue(round(1000 * (anteil or 0)))
             return
         self.ergebnis = ergebnis
@@ -468,7 +503,7 @@ class Importdialog(QDialog):
         self.lauf = None
         self.balken.hide()
         self.text.setText(text)
-        self.ende.setText("Schließen")
+        self.ende.setText(_t("Schließen"))
         self.ende.setDefault(True)
 
     def reject(self):
@@ -478,31 +513,41 @@ class Importdialog(QDialog):
             return
         self.lauf.brich_ab()
         self._schliesse_ab(
-            "Abgebrochen. Was bis dahin gelesen war, steht in der Datenbank. Derselbe Import noch "
-            "einmal gestartet ergänzt den Rest."
+            _t(
+                "Abgebrochen. Was bis dahin gelesen war, steht in der Datenbank. Derselbe Import "
+                "noch einmal gestartet ergänzt den "
+                "Rest."
+            )
         )
 
 
 def zusammenfassung(e: Sammelergebnis) -> str:
-    zeilen = [f"Neu in der Datenbank: {len(e.lautsprecher)} Lautsprecher und "
-              f"{len(e.materialien)} Materialien."]  # fmt: skip
+    zeilen = [
+        _t(
+            "Neu in der Datenbank: {lautsprecher} Lautsprecher und {materialien} Materialien.",
+            lautsprecher=len(e.lautsprecher),
+            materialien=len(e.materialien),
+        )
+    ]
     if not (e.lautsprecher or e.materialien or e.vorhanden or e.fehler):
-        zeilen = ["Darin sind keine Lautsprecher oder Materialien, die Akufora lesen kann."]
+        zeilen = [_t("Darin sind keine Lautsprecher oder Materialien, die Akufora lesen kann.")]
     if e.vorhanden:
-        zeilen.append(f"Schon vorhanden und unverändert: {len(e.vorhanden)}.")
+        zeilen.append(
+            _t("Schon vorhanden und unverändert: {vorhanden}.", vorhanden=len(e.vorhanden))
+        )
     if e.fehler:
-        zeilen.append(f"Nicht lesbar: {len(e.fehler)}, Gründe unten.")
+        zeilen.append(_t("Nicht lesbar: {fehler}, Gründe unten.", fehler=len(e.fehler)))
     if e.beilagen:
-        zeilen.append(f"Übergangen, weil ohne Messdaten: {len(e.beilagen)}.")
+        zeilen.append(_t("Übergangen, weil ohne Messdaten: {beilagen}.", beilagen=len(e.beilagen)))
     return "\n".join(zeilen)
 
 
 def einzelheiten(e: Sammelergebnis) -> str:
     """Fehler zuerst, dann Hinweise, zuletzt uebergangene Dateien."""
     bloecke = [
-        ("Nicht lesbar", [f"{datei}: {grund}" for datei, grund in e.fehler.items()]),
-        ("Importiert, mit Hinweis",
-         [f"{datei}: {'; '.join(texte)}" for datei, texte in e.hinweise.items()]),
-        ("Übergangen", e.beilagen),
+        (_t("Nicht lesbar"), [f"{datei}: {kerntext(grund)}" for datei, grund in e.fehler.items()]),
+        (_t("Importiert, mit Hinweis"),
+         [f"{datei}: {kerntext('; '.join(texte))}" for datei, texte in e.hinweise.items()]),
+        (_t("Übergangen"), e.beilagen),
     ]  # fmt: skip
     return "\n\n".join("\n".join([f"{titel}:", *zeilen]) for titel, zeilen in bloecke if zeilen)

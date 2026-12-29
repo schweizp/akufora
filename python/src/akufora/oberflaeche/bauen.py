@@ -15,52 +15,60 @@ from akufora.geometrie import Material, Raum
 from akufora.kalibrierung import mit_materialien
 from akufora.oberflaeche.bearbeiten import NULLPUNKT, platzhalter, schichten
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import kerntext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import DACHFORMEN, PORTALWAND_M, Saalplan, Teil, im_vieleck
 from akufora.texte import zahlentext
 
-SAAL = ("saal", "Saal")
-OBERSEITE = " Oberseite"
+SAAL = ("saal", _t("Saal"))
+#: Namen der Schichten eines neuen Saals: Boden, Waende, Decke und Zusatz fuer Oberseiten
+SCHICHTEN = (_t("Boden"), _t("Wände"), _t("Decke"), _t(" Oberseite"))
 RASTER_M = 0.1  # Bearbeitungsraster, solange niemand ein anderes waehlt
 OHNE_RASTER_M = 0.01
 LINIEN_MAX = 60  # mehr Rasterlinien je Richtung waeren nur noch eine graue Flaeche
 
 ARTEN = {
-    "buehne": ("Bühne", "Podest im Saal"),
-    "buehnenhaus": ("Bühnenhaus", "Raum hinter einem Portal in der Stirnwand"),
-    "rang": ("Rang", "Freie Platte an Rückwand oder Seite, waagrecht oder ansteigend"),
-    "tribuene": ("Tribüne", "Ansteigender Boden, ohne einzelne Stufen"),
-    "stuetze": ("Stütze", "Vom Boden bis zur Decke"),
-    "wandfeld": ("Feld auf einer Wand", "Anderes Material: Vorhang, Fenster, Tür"),
-    "bodenfeld": ("Feld auf dem Boden", "Anderes Material: Bestuhlung, Teppich"),
+    "buehne": (_t("Bühne"), _t("Podest im Saal")),
+    "buehnenhaus": (_t("Bühnenhaus"), _t("Raum hinter einem Portal in der Stirnwand")),
+    "rang": (_t("Rang"), _t("Freie Platte an Rückwand oder Seite, waagrecht oder ansteigend")),
+    "tribuene": (_t("Tribüne"), _t("Ansteigender Boden, ohne einzelne Stufen")),
+    "stuetze": (_t("Stütze"), _t("Vom Boden bis zur Decke")),
+    "wandfeld": (_t("Feld auf einer Wand"), _t("Anderes Material: Vorhang, Fenster, Tür")),
+    "bodenfeld": (_t("Feld auf dem Boden"), _t("Anderes Material: Bestuhlung, Teppich")),
 }
 AN_WAND, AM_BODEN = ("rang", "wandfeld"), ("tribuene", "stuetze", "bodenfeld")
-KURZNAMEN = {"wandfeld": "Vorhang", "bodenfeld": "Bestuhlung"}
+KURZNAMEN = {"wandfeld": _t("Vorhang"), "bodenfeld": _t("Bestuhlung")}
 DAECHER = {
-    "": "Eben",
-    "sattel": "Satteldach, First längs",
-    "sattel_quer": "Satteldach, First quer",
-    "pult_hinten": "Schräg, steigt nach hinten",
-    "pult_vorn": "Schräg, steigt nach vorn",
+    "": _t("Eben"),
+    "sattel": _t("Satteldach, First längs"),
+    "sattel_quer": _t("Satteldach, First quer"),
+    "pult_hinten": _t("Schräg, steigt nach hinten"),
+    "pult_vorn": _t("Schräg, steigt nach vorn"),
 }
 assert set(DAECHER) == {"", *DACHFORMEN}
-SEITEN = {"vorn": "Stirnwand", "hinten": "Rückwand", "links": "Links", "rechts": "Rechts"}
+SEITEN = {
+    "vorn": _t("Stirnwand"),
+    "hinten": _t("Rückwand"),
+    "links": _t("Links"),
+    "rechts": _t("Rechts"),
+}
 # Feld -> Beschriftung, kleinster und groesster Wert in m
 MASSE = {
-    "abstand_m": ("Abstand von der Stirnwand", 0, 200),
-    "ende_m": ("Abstand von der Rückwand", 0, 200),
-    "versatz_m": ("Aus der Mitte nach rechts", -100, 100),
-    "laenge_m": ("Tiefe", 0.1, 200),
-    "breite_m": ("Breite", 0.1, 200),
-    "hoehe_m": ("Höhe", 0.05, 60),
-    "portalbreite_m": ("Breite des Portals", 0.5, 100),
-    "portalhoehe_m": ("Höhe des Portals", 0.5, 60),
-    "boden_m": ("Boden liegt auf", 0, 10),
-    "vorn_m": ("Oberkante vorn", 0, 60),
-    "hinten_m": ("Oberkante hinten", 0, 60),
-    "dicke_m": ("Dicke der Platte", 0.05, 5),
-    "bruestung_m": ("Höhe der Brüstung", 0, 3),
-    "staerke_m": ("Stärke", 0.1, 5),
-    "unten_m": ("Unterkante", 0, 60),
+    "abstand_m": (_t("Abstand von der Stirnwand"), 0, 200),
+    "ende_m": (_t("Abstand von der Rückwand"), 0, 200),
+    "versatz_m": (_t("Aus der Mitte nach rechts"), -100, 100),
+    "laenge_m": (_t("Tiefe"), 0.1, 200),
+    "breite_m": (_t("Breite"), 0.1, 200),
+    "hoehe_m": (_t("Höhe"), 0.05, 60),
+    "portalbreite_m": (_t("Breite des Portals"), 0.5, 100),
+    "portalhoehe_m": (_t("Höhe des Portals"), 0.5, 60),
+    "boden_m": (_t("Boden liegt auf"), 0, 10),
+    "vorn_m": (_t("Oberkante vorn"), 0, 60),
+    "hinten_m": (_t("Oberkante hinten"), 0, 60),
+    "dicke_m": (_t("Dicke der Platte"), 0.05, 5),
+    "bruestung_m": (_t("Höhe der Brüstung"), 0, 3),
+    "staerke_m": (_t("Stärke"), 0.1, 5),
+    "unten_m": (_t("Unterkante"), 0, 60),
 }
 SAALMASS_M = (1, 200)  # kleinstes und groesstes Mass des Saals
 GROESSTE_LAGE_M = 200  # so weit duerfen Ecken eines freien Grundrisses vom Nullpunkt liegen
@@ -586,7 +594,7 @@ def finde(plan: Saalplan, name: str) -> Teil | None:
 
 def auswahl_an(plan: Saalplan, schicht: str) -> tuple[str, str]:
     """Was zu einer Schicht des gebauten Raums gehoert: ein Teil oder der Saal selbst."""
-    for name in (schicht, schicht.removesuffix(OBERSEITE)):
+    for name in (schicht, schicht.removesuffix(plan.schichten[3])):
         if finde(plan, name):
             return "teil", name
     return SAAL
@@ -656,9 +664,9 @@ def baue(plan: Saalplan, stoffe: Mapping[str, Material]) -> tuple[Raum, list[str
             raum = plan.baue(platzhalter)
     except ImportError as fehler:
         raise ValueError(fehlertext(fehler)) from fehler
-    texte = [f"Achtung: {m.message}" for m in meldungen]
+    texte = [_t("Achtung: {message}", message=kerntext(str(m.message))) for m in meldungen]
     texte += [
-        f"Achtung: „{n}“ liegt außerhalb des Saals oder ist verdeckt."
+        _t("Achtung: „{n}“ liegt außerhalb des Saals oder ist verdeckt.", n=n)
         for n in verdeckte(plan, raum)
     ]
     return mit_materialien(raum, stoffe), texte
@@ -667,7 +675,7 @@ def baue(plan: Saalplan, stoffe: Mapping[str, Material]) -> tuple[Raum, list[str
 def verdeckte(plan: Saalplan, raum: Raum) -> list[str]:
     """Teile, von denen im Raum nichts zu sehen ist."""
     da = schichten(raum)
-    return [t.name for t in plan.teile if not {t.name, t.name + OBERSEITE} & set(da)]
+    return [t.name for t in plan.teile if not {t.name, t.name + plan.schichten[3]} & set(da)]
 
 
 def nur_im_raum(plan: Saalplan, raum: Raum) -> list[str]:
@@ -677,7 +685,7 @@ def nur_im_raum(plan: Saalplan, raum: Raum) -> list[str]:
 
 def saaltext(plan: Saalplan) -> str:
     masse = (*grundmasse(plan), plan.first_m if plan.dach else plan.hoehe_m)
-    return "Saal, " + " × ".join(zahlentext(f"{w:g}") for w in masse) + " m"
+    return _t("Saal, ") + " × ".join(zahlentext(f"{w:g}") for w in masse) + " m"
 
 
 def grundmasse(plan: Saalplan) -> tuple[float, float]:
@@ -690,17 +698,22 @@ def grundmasse(plan: Saalplan) -> tuple[float, float]:
 def wandname(plan: Saalplan, seite: str) -> str:
     if seite in SEITEN:
         return SEITEN[seite]
-    return f"Wand {seite} (Ecke {seite} bis {int(seite) + 1})"
+    return _t("Wand {seite} (Ecke {seite} bis {seite2})", seite=seite, seite2=int(seite) + 1)
 
 
 def masstext(plan: Saalplan, auswahl: tuple[str, str], vorher: Saalplan, null_m=(0.0, 0.0)) -> str:
     """Was sich gegenueber vorher geaendert hat, fuer die Statuszeile beim Ziehen."""
     null = {}
     if auswahl == SAAL:
-        namen = {"laenge_m": "Länge", "breite_m": "Breite", "breite_hinten_m": "Breite hinten",
-                 "hoehe_m": "Höhe", "first_m": "Höchste Stelle"}  # fmt: skip
+        namen = {
+            "laenge_m": _t("Länge"),
+            "breite_m": _t("Breite"),
+            "breite_hinten_m": _t("Breite hinten"),
+            "hoehe_m": _t("Höhe"),
+            "first_m": _t("Höchste Stelle"),
+        }
         for nr in range(1, len(plan.ecken_m) + 1):
-            namen |= {f"{achse}{nr}": f"Ecke {nr} {achse}" for achse in "xy"}
+            namen |= {f"{achse}{nr}": _t("Ecke {nr} {achse}", nr=nr, achse=achse) for achse in "xy"}
             null |= {f"{achse}{nr}": w for achse, w in zip("xy", null_m, strict=True)}
         neu, alt = _saalmasse(plan), _saalmasse(vorher)
     else:

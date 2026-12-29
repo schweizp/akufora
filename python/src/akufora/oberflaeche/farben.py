@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QColorDialog, QLabel, QPushButton, QToolTip, QWidg
 
 from akufora.farbskala import Farbskala, _verlauf
 from akufora.karte import jede_wievielte
+from akufora.oberflaeche.sprache import uebersetze as _t
 
 
 class Farbknopf(QPushButton):
@@ -28,7 +29,7 @@ class Farbknopf(QPushButton):
         self.setIcon(QIcon(feld))
 
     def _waehle(self):
-        farbe = QColorDialog.getColor(QColor(self.farbe), self, "Farbe wählen")
+        farbe = QColorDialog.getColor(QColor(self.farbe), self, _t("Farbe wählen"))
         if farbe.isValid():
             self.setze(farbe.name())
             self.geaendert.emit(self.farbe)
@@ -93,7 +94,7 @@ class Stufenlegende(QWidget):
         """Wertebereich und Anteil einer Stufe."""
         anteil = self._anteile[nr]
         prozent = "<1" if 0 < anteil < 0.005 else f"{100 * anteil:.0f}"
-        return f"{self._stufen[nr][1]}: {prozent} % der Plätze"
+        return _t("{stufen}: {prozent} % der Plätze", stufen=self._stufen[nr][1], prozent=prozent)
 
     def paintEvent(self, _):
         maler, groesster = QPainter(self), max(self._anteile) or 1

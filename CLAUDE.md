@@ -89,7 +89,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
 - IACC, Animation der Wellenausbreitung (Priorität „Kann“).
-- Desktop-Oberfläche: Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
+- Desktop-Oberfläche (deutsch und englisch): Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
   XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report, Export und automatische Sicherung gehen
@@ -143,6 +143,8 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
 - Jede Quelldatei beginnt mit `SPDX-License-Identifier: GPL-3.0-or-later` als Kommentar.
 - Was Anwender bemerken (neu, verbessert, behoben), kommt mit derselben Änderung in
   [`CHANGELOG.md`](CHANGELOG.md), in Worten für Anwender. Er liegt jedem Release bei.
+- Texte der Oberfläche stehen im Code deutsch in `_t("…")`, die englische Fassung in `oberflaeche/englisch.py`,
+  Meldungen des Rechenkerns in `oberflaeche/englisch_kern.py`. Ein Test meldet, was fehlt.
 - Commits mit `git commit -s` (Developer Certificate of Origin).
 - Jede neue Berechnung bekommt einen Test mit analytisch bekanntem Ergebnis. Python-Prototyp und
   C++-Kern werden gegen **dieselben Testwerte** geprüft; wer eine Formel ändert, ändert beide Seiten.

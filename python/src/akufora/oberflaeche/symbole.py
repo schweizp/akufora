@@ -13,6 +13,9 @@ from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette, QP
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
+from akufora.oberflaeche.englisch import ENGLISCH
+from akufora.oberflaeche.sprache import uebersetze as _t
+
 ORDNER = Path(__file__).parents[1] / "daten" / "symbole"
 #: Uebliche Groessen bei Skalierung 100 bis 300 %; dazwischen verkleinert Qt die naechste
 GROESSEN_PX = (16, 20, 24, 28, 32, 40, 48, 64)
@@ -46,11 +49,28 @@ BEFEHLE = {
     "Nullpunkt auf die Mittellinie": "nullpunkt", "Abstand messen": "messen",
     "Anleitung (im Browser)": "hilfe", "Einstellungen": "einstellungen",
 }  # fmt: skip
+
+
+def befehlssymbol(text: str) -> str | None:
+    """Symbol zu einer Beschriftung in der Sprache der Oberflaeche."""
+    return _befehle().get(_schlicht(text))
+
+
+def _schlicht(text: str) -> str:
+    return text.replace("&", "").removesuffix(" …")
+
+
+@lru_cache
+def _befehle() -> dict[str, str]:
+    paare = ((_schlicht(deutsch), deutsch) for deutsch in (*BEFEHLE, *ENGLISCH))
+    return {_schlicht(_t(text)): BEFEHLE[name] for name, text in paare if name in BEFEHLE}
+
+
 #: Arten der Teile des Saals (`bauen.ARTEN`) heissen wie ihre Symbole
 ZWEIGE = {
-    "Raum": "saal", "Materialien": "material", "Lautsprecher": "lautsprecher",
-    "Hörplätze": "hoerplatz", "Publikumsflächen": "publikumsflaeche",
-    "Schnittebenen": "schnitt-waagrecht", "Ergebnisse": "karte",
+    _t("Raum"): "saal", _t("Materialien"): "material", _t("Lautsprecher"): "lautsprecher",
+    _t("Hörplätze"): "hoerplatz", _t("Publikumsflächen"): "publikumsflaeche",
+    _t("Schnittebenen"): "schnitt-waagrecht", _t("Ergebnisse"): "karte",
 }  # fmt: skip
 
 

@@ -561,8 +561,11 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswe
 *Datei → Einstellungen* (Strg+Komma, auf dem Mac im Programmmenü). Was dort steht, gilt für alle Projekte und bleibt bis zum
 nächsten Start:
 
-- **Sprache:** Deutsch oder Englisch für Report und Tabellen (CSV). Im Reportdialog lässt sie sich noch einmal ändern. Die
-  Oberfläche selbst gibt es bisher nur auf Deutsch.
+- **Oberfläche:** Deutsch, Englisch oder wie das Betriebssystem (bei anderen Sprachen Englisch). Der Wechsel gilt ab dem
+  nächsten Start. Namen im Projekt, etwa von Flächen und Hörplätzen, bleiben, wie sie sind, ebenso die Namen der
+  mitgelieferten Materialien. Diese Anleitung gibt es nur auf Deutsch.
+- **Report und Tabellen:** Deutsch oder Englisch für Report und Tabellen (CSV), ohne eigene Wahl wie die Oberfläche. Im
+  Reportdialog lässt sich die Sprache noch einmal ändern.
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
@@ -613,7 +616,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 ## Was noch fehlt
 
 In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen, die Projektdatei ist dieselbe. Form und Lage der Raumflächen lassen sich nicht verändern, das bleibt Sache des
-3D-Programms. Die Oberfläche gibt es nur auf Deutsch.
+3D-Programms. Anleitung und Praxistest gibt es nur auf Deutsch.
 
 ## Aufbau
 
@@ -625,6 +628,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
 | `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
 | `einstellungen.py`, `merkliste.py` | Dialog Einstellungen und was sich das Programm merkt |
+| `sprache.py`, `englisch.py`, `englisch_kern.py` | Sprache der Oberfläche und englische Texte. Im Code steht der deutsche Text in `_t("…")`; ein Test meldet, wenn die Übersetzung fehlt |
 | `publikumsbau.py`, `publikumsmodus.py` | Publikumsflächen als Rechteck zeichnen und an Griffen ziehen, ohne und mit Fenster |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |

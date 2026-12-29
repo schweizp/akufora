@@ -18,9 +18,11 @@ from PySide6.QtWidgets import (
 from akufora.geometrie import Raum
 from akufora.oberflaeche.bearbeiten import ebene_teile, lagewort, schichten
 from akufora.oberflaeche.felder import Auswahl, Tafel, setze_groesse
+from akufora.oberflaeche.sprache import flaechenname
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
 
-KOEPFE = ("Fläche", "Schicht", "m²", "Zeigt", "Höhe")
+KOEPFE = (_t("Fläche"), _t("Schicht"), "m²", _t("Zeigt"), _t("Höhe"))
 NUMMERN = Qt.ItemDataRole.UserRole
 
 
@@ -32,25 +34,30 @@ class Flaechenwahl(QDialog):
 
     def __init__(self, raum: Raum, schicht: str | None = None, eltern=None):
         super().__init__(eltern)
-        self.setWindowTitle("Flächen umgruppieren")
+        self.setWindowTitle(_t("Flächen umgruppieren"))
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.nummern: set[int] = set()
         self._raum: Raum | None = None
         hinweis = QLabel(
-            "Flächen im 3D-Bild anklicken oder in der Liste wählen, dann die Schicht angeben. "
-            "Decken und verdeckte Flächen lassen sich in der Liste wählen oder nach dem "
-            "Ausblenden der Schichten davor.",
+            _t(
+                "Flächen im 3D-Bild anklicken oder in der Liste wählen, dann die Schicht angeben. "
+                "Decken und verdeckte Flächen lassen sich in der Liste wählen oder nach dem "
+                "Ausblenden der Schichten davor."
+            ),
             wordWrap=True,
         )
         self.schicht = Auswahl()
-        self.schicht.setAccessibleName("Flächen dieser Schicht zeigen")
-        self.einzeln = QCheckBox("Einzelne Teilflächen statt ganzer ebener Flächen")
+        self.schicht.setAccessibleName(_t("Flächen dieser Schicht zeigen"))
+        self.einzeln = QCheckBox(_t("Einzelne Teilflächen statt ganzer ebener Flächen"))
         self.einzeln.setToolTip(
-            "Etwa für eine Tür, die in derselben Ebene wie die Wand liegt. Modelle bestehen oft "
-            "aus vielen Dreiecken, dann zählt jedes für sich."
+            _t(
+                "Etwa für eine Tür, die in derselben Ebene wie die Wand liegt. Modelle bestehen "
+                "oft aus vielen Dreiecken, dann zählt jedes für "
+                "sich."
+            )
         )
         self.liste = Tafel(0, len(KOEPFE))
-        self.liste.setAccessibleName("Flächen")
+        self.liste.setAccessibleName(_t("Flächen"))
         self.liste.setHorizontalHeaderLabels(KOEPFE)
         self.liste.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         # Jeder Klick schaltet eine Zeile um, wie im 3D-Bild
@@ -61,14 +68,14 @@ class Flaechenwahl(QDialog):
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         kopf.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.stand = QLabel(wordWrap=True)
-        self.leeren = QPushButton("Auswahl aufheben")
+        self.leeren = QPushButton(_t("Auswahl aufheben"))
         self.ziel = Auswahl()
         self.ziel.setEditable(True)
-        self.ziel.setAccessibleName("In diese Schicht legen")
-        self.ziel.setToolTip("Eine vorhandene Schicht wählen oder einen neuen Namen eintragen")
-        self.ziel.lineEdit().setPlaceholderText("Schicht wählen oder neu benennen")
-        self.knopf = QPushButton("Verschieben")
-        fertig = QPushButton("Schließen")
+        self.ziel.setAccessibleName(_t("In diese Schicht legen"))
+        self.ziel.setToolTip(_t("Eine vorhandene Schicht wählen oder einen neuen Namen eintragen"))
+        self.ziel.lineEdit().setPlaceholderText(_t("Schicht wählen oder neu benennen"))
+        self.knopf = QPushButton(_t("Verschieben"))
+        fertig = QPushButton(_t("Schließen"))
         for knopf in (self.leeren, fertig):
             knopf.setAutoDefault(False)
         self.knopf.setDefault(True)
@@ -79,7 +86,7 @@ class Flaechenwahl(QDialog):
         unten.addWidget(self.knopf)
         unten.addWidget(fertig)
         form = QFormLayout()
-        form.addRow("Zeigen", self.schicht)
+        form.addRow(_t("Zeigen"), self.schicht)
         spalte = QVBoxLayout(self)
         spalte.addWidget(hinweis)
         spalte.addLayout(form)
@@ -87,7 +94,7 @@ class Flaechenwahl(QDialog):
         spalte.addWidget(self.liste, 1)
         spalte.addLayout(auswahl)
         ziel = QFormLayout()
-        ziel.addRow("In Schicht", self.ziel)
+        ziel.addRow(_t("In Schicht"), self.ziel)
         spalte.addLayout(ziel)
         self.folge = QLabel(wordWrap=True)
         spalte.addWidget(self.folge)
@@ -119,7 +126,7 @@ class Flaechenwahl(QDialog):
         namen, gezeigt, ziel = list(schichten(raum)), self.schicht.currentData(), self.ziel
         with QSignalBlocker(self.schicht), QSignalBlocker(ziel):
             self.schicht.clear()
-            self.schicht.addItem("Alle Schichten", None)
+            self.schicht.addItem(_t("Alle Schichten"), None)
             for name in namen:
                 self.schicht.addItem(name, name)
             self.schicht.setCurrentIndex(max(0, self.schicht.findData(gezeigt)))
@@ -153,11 +160,15 @@ class Flaechenwahl(QDialog):
                 hoehen = [z for i in teil for z in flaechen[i].ecken_m[:, 2]]
                 unten, oben = (zahlentext(f"{h:.1f}") for h in (min(hoehen), max(hoehen)))
                 texte = (
-                    erste.name if len(teil) == 1 and erste.name else f"Fläche {teil[0] + 1}",
+                    flaechenname(erste.name)
+                    if len(teil) == 1 and erste.name
+                    else _t("Fläche {teil}", teil=teil[0] + 1),
                     erste.material.name,
                     zahlentext(f"{sum(flaechen[i].flaeche_m2 for i in teil):,.1f}"),
                     lagewort(erste),
-                    f"{unten} m" if unten == oben else f"{unten} bis {oben} m",
+                    f"{unten} m"
+                    if unten == oben
+                    else _t("{unten} bis {oben} m", unten=unten, oben=oben),
                 )
                 for spalte, text in enumerate(texte):
                     feld = QTableWidgetItem(text)
@@ -212,11 +223,16 @@ class Flaechenwahl(QDialog):
 
     def _zeige_stand(self, *_):
         flaeche = sum(self._raum.flaechen[i].flaeche_m2 for i in self.nummern)
-        text = "Nichts ausgewählt"
+        text = _t("Nichts ausgewählt")
         if self.nummern:
             zahl = sum(teil[0] in self.nummern for teil in self._teile())
-            wort = "Fläche" if zahl == 1 else "Flächen"
-            text = f"{zahl} {wort} ausgewählt, {zahlentext(f'{flaeche:,.1f}')} m²"
+            wort = _t("Fläche") if zahl == 1 else _t("Flächen")
+            text = _t(
+                "{zahl} {wort} ausgewählt, {flaeche} m²",
+                zahl=zahl,
+                wort=wort,
+                flaeche=zahlentext(f"{flaeche:,.1f}"),
+            )
         self.stand.setText(text)
         self.leeren.setEnabled(bool(self.nummern))
         ziel, vorhanden = self.ziel.currentText().strip(), schichten(self._raum)
@@ -224,11 +240,16 @@ class Flaechenwahl(QDialog):
         self.knopf.setEnabled(bool(self.nummern and ziel) and bisher != {ziel})
         folge = ""
         if ziel in vorhanden:
-            folge = f"Die Flächen bekommen das Material der Schicht: {vorhanden[ziel].materialtext}"
+            folge = _t(
+                "Die Flächen bekommen das Material der Schicht: {materialtext}",
+                materialtext=vorhanden[ziel].materialtext,
+            )
         elif ziel and len(bisher) == 1:
-            folge = "Neue Schicht mit dem bisherigen Material. Danach bei Bedarf ein anderes wählen"
+            folge = _t(
+                "Neue Schicht mit dem bisherigen Material. Danach bei Bedarf ein anderes wählen"
+            )
         elif ziel and bisher:
-            folge = "Neue Schicht aus mehreren, noch ohne Material"
+            folge = _t("Neue Schicht aus mehreren, noch ohne Material")
         self.folge.setText(folge)
 
     def _verschiebe(self):

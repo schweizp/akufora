@@ -11,6 +11,7 @@ from PySide6.QtCore import QEventLoop, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.sprache import uebersetze as _t
 
 SOFORT_S = 0.15  # was schneller fertig ist, braucht kein Fenster
 
@@ -33,13 +34,13 @@ class Wartefenster(QDialog):
 
     def __init__(self, text: str, eltern: QWidget | None = None):
         super().__init__(eltern)
-        self.setWindowTitle("Bitte warten")
+        self.setWindowTitle(_t("Bitte warten"))
         self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
         self.setModal(True)
         self._text, self._start = text, time.monotonic()
         self.text = QLabel(wordWrap=True)
         balken = QProgressBar(minimum=0, maximum=0)
-        balken.setAccessibleName("Aufgabe läuft")
+        balken.setAccessibleName(_t("Aufgabe läuft"))
         spalte = QVBoxLayout(self)
         spalte.addWidget(self.text)
         spalte.addWidget(balken)
@@ -48,7 +49,9 @@ class Wartefenster(QDialog):
 
     def zeige_dauer(self):
         dauer = time.monotonic() - self._start
-        self.text.setText(self._text + (f"\nläuft seit {dauer:.0f} s" if dauer >= 2 else "\n"))
+        self.text.setText(
+            self._text + (_t("\nläuft seit {dauer:.0f} s", dauer=dauer) if dauer >= 2 else "\n")
+        )
 
     def reject(self):
         """Escape schliesst nicht, denn die Aufgabe liefe weiter."""

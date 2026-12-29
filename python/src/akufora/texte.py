@@ -4,17 +4,28 @@
 Im Programm steht der deutsche Text, `ENGLISCH` enthaelt die Uebersetzung dazu.
 """
 
+import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
 SPRACHEN = ("de", "en")
-_aktuell: ContextVar[str] = ContextVar("textsprache", default="de")
+#: Sprache ohne `textsprache`; das Fenster setzt sie, damit sie auch in seinen Rechenprozessen gilt
+UMGEBUNG = "AKUFORA_SPRACHE"
+_aktuell: ContextVar[str | None] = ContextVar("textsprache", default=None)
+
+
+def grundsprache() -> str:
+    return "en" if os.environ.get(UMGEBUNG) == "en" else "de"
+
+
+def _sprache() -> str:
+    return _aktuell.get() or grundsprache()
 
 
 @contextmanager
 def textsprache(kuerzel: str) -> Iterator[None]:
-    """Sprache aller Beschriftungen im with-Block: "de" (Standard) oder "en".
+    """Sprache aller Beschriftungen im with-Block: "de" oder "en".
 
     Namen aus dem Projekt und Quellenangaben bleiben, wie sie sind; Fehlermeldungen sind deutsch.
     """
@@ -32,14 +43,14 @@ def uebersetze(text: str, **werte) -> str:
 
     Ohne Uebersetzung bleibt der Text deutsch.
     """
-    if _aktuell.get() == "en":
+    if _sprache() == "en":
         text = ENGLISCH.get(text, text)
     return text.format(**werte) if werte else text
 
 
 def zahlentext(text: str) -> str:
     """Zahlen in Python-Schreibweise mit Dezimalzeichen der Sprache und echtem Minuszeichen."""
-    if _aktuell.get() == "de":
+    if _sprache() == "de":
         text = text.translate({ord(","): ".", ord("."): ","})
     return text.replace("-", "\N{MINUS SIGN}")
 

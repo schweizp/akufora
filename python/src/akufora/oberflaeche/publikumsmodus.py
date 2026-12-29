@@ -5,11 +5,13 @@ import numpy as np
 from PySide6.QtCore import Qt
 
 from akufora.oberflaeche import bearbeiten, publikumsbau
+from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.publikum import Publikumsflaeche
 from akufora.texte import zahlentext
 
-ERSTE_ECKE = "Publikumsfläche: die erste Ecke auf dem Boden anklicken. Esc bricht ab."
-ZWEITE_ECKE = "Publikumsfläche: die gegenüberliegende Ecke anklicken. Esc bricht ab."
+ERSTE_ECKE = _t("Publikumsfläche: die erste Ecke auf dem Boden anklicken. Esc bricht ab.")
+ZWEITE_ECKE = _t("Publikumsfläche: die gegenüberliegende Ecke anklicken. Esc bricht ab.")
 
 
 class Publikumsmodus:
@@ -24,7 +26,7 @@ class Publikumsmodus:
 
     def _beginne_rechteck(self):
         if self._ansicht is None or not bearbeiten.bodenflaechen(self.projekt.raum):
-            self._melde("Dafür braucht das Projekt einen Raum mit einem Boden.")
+            self._melde(_t("Dafür braucht das Projekt einen Raum mit einem Boden."))
             return
         self.eigenschaften.uebernimm_eingabe()
         self._beende_wahl()
@@ -70,24 +72,33 @@ class Publikumsmodus:
         szene = self._ansicht.szene
         if szene.anfang is None:
             szene.anfang = stelle and publikumsbau.beginne(self.projekt.raum, *stelle)
-            text = ZWEITE_ECKE if szene.anfang else f"Dort ist kein Boden. {ERSTE_ECKE}"
+            text = (
+                ZWEITE_ECKE
+                if szene.anfang
+                else _t("Dort ist kein Boden. {erste_ecke}", erste_ecke=ERSTE_ECKE)
+            )
             self.statusBar().showMessage(text)
             self._zeige_umriss(None)
             return
         ecken = None if stelle is None else publikumsbau.spanne_auf(szene.anfang, stelle)
         if ecken is None:
-            self.statusBar().showMessage(f"Mindestens 0,5 × 0,5 m. {ZWEITE_ECKE}")
+            self.statusBar().showMessage(
+                _t("Mindestens 0,5 × 0,5 m. {zweite_ecke}", zweite_ecke=ZWEITE_ECKE)
+            )
             return
         try:
             flaeche = Publikumsflaeche(ecken)
         except ValueError as fehler:
-            self.statusBar().showMessage(f"{fehler}. {ZWEITE_ECKE}")
+            self.statusBar().showMessage(f"{fehlertext(fehler)}. {ZWEITE_ECKE}")
             return
         self._beende_rechteck()
-        self._fuege_ein("flaeche", "Publikum", flaeche)
+        self._fuege_ein("flaeche", _t("Publikum"), flaeche)
         self.statusBar().showMessage(
-            f"{self.auswahl[1]}: {_groesse(ecken)}. An den Würfeln ziehen oder unter "
-            "Eigenschaften eingeben",
+            _t(
+                "{auswahl}: {ecken}. An den Würfeln ziehen oder unter Eigenschaften eingeben",
+                auswahl=self.auswahl[1],
+                ecken=_groesse(ecken),
+            ),
             15_000,
         )
 
@@ -103,11 +114,15 @@ class Publikumsmodus:
         try:
             neu = Publikumsflaeche(ecken, alt.hoehe_m, alt.raster_m)
         except ValueError as fehler:  # so geht es nicht, der letzte gueltige Stand bleibt
-            self.statusBar().showMessage(str(fehler))
+            self.statusBar().showMessage(fehlertext(fehler))
             return
         mitte = bearbeiten.ortstext(ecken.mean(axis=0))
         groesse = _groesse(ecken, neu.flaeche_m2)
-        text = f"{name}: Mitte {mitte}" if griff == "mitte" else f"{name}: {groesse}"
+        text = (
+            _t("{name}: Mitte {mitte}", name=name, mitte=mitte)
+            if griff == "mitte"
+            else f"{name}: {groesse}"
+        )
         with self._zug(("ziehen", "flaeche", name), text, "flaeche"):
             self.projekt.publikum[name] = neu
 

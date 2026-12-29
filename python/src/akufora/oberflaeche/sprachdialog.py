@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, px
 from akufora.oberflaeche.karte import hat_kurve
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.sprache import OKTAVEN_HZ, Sprachsituation, nr_kurve
 from akufora.texte import zahlentext
@@ -27,19 +28,19 @@ class Sprachangaben(_Dialog):
     """ergebnis: das angezeigte; sein Mittel ist die erste Wahl fuer den Ort des Sprachpegels."""
 
     def __init__(self, projekt: Projekt, ergebnis: str | None = None, eltern=None):
-        super().__init__("Sprache und Störgeräusch", eltern)
+        super().__init__(_t("Sprache und Störgeräusch"), eltern)
         self._projekt, jetzt = projekt, projekt.sprache
         self._abstand_db: dict[tuple, float] = {IN_1M: 0.0}  # Pegel am Ort minus dem in 1 m
         # Stoergeraeusch
         self.stoerung = Auswahl()
-        self.stoerung.addItems(["keines", "Grenzkurve NR (Lüftung)", "Pegel je Oktave"])
+        self.stoerung.addItems([_t("keines"), _t("Grenzkurve NR (Lüftung)"), _t("Pegel je Oktave")])
         self.nr = Ganzzahlfeld(minimum=0, maximum=100, value=VORGABE_NR)
-        self.nr.setToolTip("Steht oft in der Vorgabe für die Lüftung")
+        self.nr.setToolTip(_t("Steht oft in der Vorgabe für die Lüftung"))
         self.oktaven = [zahlenfeld(w, -20, 120, 1, 1) for w in nr_kurve(VORGABE_NR)]
         gitter = QGridLayout()
         for spalte, (f, feld) in enumerate(zip(OKTAVEN_HZ, self.oktaven, strict=True)):
             gitter.addWidget(QLabel(f"{f} Hz"), 0, spalte)
-            feld.setAccessibleName(f"Störpegel bei {f} Hz")
+            feld.setAccessibleName(_t("Störpegel bei {wert} Hz", wert=f))
             gitter.addWidget(feld, 1, spalte)
         if jetzt.stoerpegel_db is not None:
             passend = [nr for nr in range(101) if nr_kurve(nr) == jetzt.stoerpegel_db]
@@ -50,29 +51,31 @@ class Sprachangaben(_Dialog):
         self.summe = QLabel()
         # Sprache
         self.ort = Auswahl()
-        self.ort.addItem("nicht angegeben", OHNE_PEGEL)
-        self.ort.addItem("in 1 m vor dem lautesten Lautsprecher", IN_1M)
+        self.ort.addItem(_t("nicht angegeben"), OHNE_PEGEL)
+        self.ort.addItem(_t("in 1 m vor dem lautesten Lautsprecher"), IN_1M)
         geeignet = [n for n in projekt.ergebnisse if hat_kurve(projekt, n)]
         geeignet = [n for n in geeignet if projekt.ist_aktuell(n)]
         for name in sorted(geeignet, key=lambda n: n != ergebnis):
-            self.ort.addItem(f"im Mittel der Plätze von „{name}“", (name, None))
+            self.ort.addItem(_t("im Mittel der Plätze von „{name}“", name=name), (name, None))
             for platz in projekt.ergebnisse[name].punkte:
-                self.ort.addItem(f"am Hörplatz „{platz}“ von „{name}“", (name, platz))
+                self.ort.addItem(
+                    _t("am Hörplatz „{platz}“ von „{name}“", platz=platz, name=name), (name, platz)
+                )
         self.pegel = zahlenfeld(AM_PLATZ_DBA, -50, 200, 1, 1, "dB(A)")
-        self.pegel.setAccessibleName("Pegel der Sprache in dB(A)")
+        self.pegel.setAccessibleName(_t("Pegel der Sprache in dB(A)"))
         self.hinweis = QLabel(wordWrap=True)
         self._ort = OHNE_PEGEL
         if jetzt.sprachpegel_1m_dba is not None:
             self._waehle_ort()
             self.pegel.setValue(jetzt.sprachpegel_1m_dba + self._abstand(self._ort))
-        self.alle = QCheckBox("Gilt für alle Varianten")
+        self.alle = QCheckBox(_t("Gilt für alle Varianten"))
 
         form = QFormLayout()
-        form.addRow("Störgeräusch am Platz", self.stoerung)
+        form.addRow(_t("Störgeräusch am Platz"), self.stoerung)
         form.addRow("NR", self.nr)
-        form.addRow("Oktavpegel in dB", gitter)
-        form.addRow("Summe", self.summe)
-        form.addRow("Pegel der Sprache", self.ort)
+        form.addRow(_t("Oktavpegel in dB"), gitter)
+        form.addRow(_t("Summe"), self.summe)
+        form.addRow(_t("Pegel der Sprache"), self.ort)
         form.addRow("", self.pegel)
         form.addRow(self.hinweis)
         form.addRow(self.alle)
@@ -145,7 +148,7 @@ class Sprachangaben(_Dialog):
             self.ort.setCurrentIndex(
                 next(i for i in range(self.ort.count()) if self._daten(i) == alt)
             )
-            self.hinweis.setText("Dort kommt keine Sprache an, der Ort bleibt wie vorher.")
+            self.hinweis.setText(_t("Dort kommt keine Sprache an, der Ort bleibt wie vorher."))
             return
         self._ort = neu
         self._zeige()
@@ -165,19 +168,21 @@ class Sprachangaben(_Dialog):
         ohne_pegel = self._ort is OHNE_PEGEL
         self.pegel.setEnabled(not ohne_pegel)
         if art == KEINES and ohne_pegel:
-            text = "Der STI enthält dann nur Hall und Echos und fällt im besetzten Saal zu gut aus."
+            text = _t(
+                "Der STI enthält dann nur Hall und Echos und fällt im besetzten Saal zu gut aus."
+            )
         elif ohne_pegel:
-            text = (
+            text = _t(
                 "Achtung: Ohne Sprachpegel zählt der gerechnete Pegel der Lautsprecher. Das passt "
                 "nur, wenn sie schon Pegel und Spektrum der Sprache haben."
             )
         elif self.ort.count() == 2:
-            text = (
+            text = _t(
                 "Der Pegel lässt sich auch an den Plätzen vorgeben, sobald „Nachhall und "
                 "Kennwerte“ gerechnet ist."
             )
         else:
-            text = (
+            text = _t(
                 "Alle Lautsprecher werden dafür gemeinsam lauter oder leiser gerechnet, nur für "
                 "die Sprache. Pegelkarten ändern sich nicht."
             )

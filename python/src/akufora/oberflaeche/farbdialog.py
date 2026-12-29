@@ -28,16 +28,19 @@ from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.farben import Farbknopf, streifen
 from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.skalendialog import Skalendialog
+from akufora.oberflaeche.sprache import groessenname
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
 BESCHREIBUNG = {
-    "blau": "Blau",
-    "viridis": "Viridis, auch bei Farbsehschwäche",
-    "cividis": "Cividis, auch bei Farbsehschwäche",
-    "turbo": "Turbo (Regenbogen)",
-    "jet": "Jet (Regenbogen)",
+    "blau": _t("Blau"),
+    "viridis": _t("Viridis, auch bei Farbsehschwäche"),
+    "cividis": _t("Cividis, auch bei Farbsehschwäche"),
+    "turbo": _t("Turbo (Regenbogen)"),
+    "jet": _t("Jet (Regenbogen)"),
 }
 STREIFEN = QSize(96, 14)
 
@@ -60,7 +63,7 @@ class Farbdialog(_Dialog):
         automatik: Callable[[int], float] | None = None,
     ):
         art = GROESSEN[groesse]
-        super().__init__(f"Farben, Linien und Ziel: {art.name}", eltern)
+        super().__init__(_t("Farben, Linien und Ziel: {name}", name=groessenname(groesse)), eltern)
         self._groesse, self._grenzen, self._stufe = groesse, grenzen, art.stufe
         jetzt = projekt.darstellung.get(groesse, Darstellung())
         stellen = 3 if art.stufe < 1 else 2
@@ -81,56 +84,71 @@ class Farbdialog(_Dialog):
         self.neue_skalen: dict[str, Farbskala] = {}
         self.geloeschte: set[str] = set()
         self._fuelle_skalen(jetzt.farbskala or self._projektskala)
-        self.neu, self.aendern = QPushButton("Neu …"), QPushButton("Ändern …")
-        self.loeschen = QPushButton("Löschen")
-        self.neu.setToolTip("Eigene Skala anlegen, ausgehend von der gewählten")
+        self.neu, self.aendern = QPushButton(_t("Neu …")), QPushButton(_t("Ändern …"))
+        self.loeschen = QPushButton(_t("Löschen"))
+        self.neu.setToolTip(_t("Eigene Skala anlegen, ausgehend von der gewählten"))
         self.neu.clicked.connect(lambda: self._bearbeite(neu=True))
         self.aendern.clicked.connect(lambda: self._bearbeite(neu=False))
         self.loeschen.clicked.connect(self._loesche)
-        self.standard = QCheckBox("Auch für neue Projekte verwenden")
+        self.standard = QCheckBox(_t("Auch für neue Projekte verwenden"))
         self.hinweis = QLabel(wordWrap=True)
         # Stufen
-        self.automatisch = QCheckBox("Stufen und Bereich automatisch an die Karte anpassen")
+        self.automatisch = QCheckBox(_t("Stufen und Bereich automatisch an die Karte anpassen"))
         self.automatisch.setToolTip(
-            "Nutzt in jeder Karte den ganzen Farbbereich, sonst bleibt die Stufenbreite fest"
+            _t("Nutzt in jeder Karte den ganzen Farbbereich, sonst bleibt die Stufenbreite fest")
         )
         self.automatisch.setChecked(jetzt.automatisch)
         self._automatik = automatik
         self.stufenzahl = Ganzzahlfeld(minimum=2, maximum=MAX_FESTE_STUFEN)
         self.stufenzahl.setValue(jetzt.stufenzahl or MAX_STUFEN)
-        self.stufenzahl.setToolTip(f"Bis {MAX_FESTE_STUFEN}; mehr Stufen zeigen feinere Übergänge")
+        self.stufenzahl.setToolTip(
+            _t(
+                "Bis {max_feste_stufen}; mehr Stufen zeigen feinere Übergänge",
+                max_feste_stufen=MAX_FESTE_STUFEN,
+            )
+        )
         beginn = art.stufe
         if jetzt.automatisch and automatik:
             beginn = automatik(self.stufenzahl.value())
         self.stufe = feld(jetzt.stufe or beginn, kleinste)
-        self.stufe.setToolTip(f"Üblich: {zahlentext(f'{art.stufe:g}')} {art.einheit}".rstrip())
-        self.stufenlos = QCheckBox("Fließende Übergänge statt Stufen")
+        self.stufe.setToolTip(
+            _t(
+                "Üblich: {stufe} {einheit}", stufe=zahlentext(f"{art.stufe:g}"), einheit=art.einheit
+            ).rstrip()
+        )
+        self.stufenlos = QCheckBox(_t("Fließende Übergänge statt Stufen"))
         self.stufenlos.setChecked(jetzt.stufenlos)
-        self.fest = QCheckBox("Feste Grenzen")
-        self.fest.setToolTip("Dann bedeutet dieselbe Farbe in jeder Karte dieser Größe dasselbe")
+        self.fest = QCheckBox(_t("Feste Grenzen"))
+        self.fest.setToolTip(
+            _t("Dann bedeutet dieselbe Farbe in jeder Karte dieser Größe dasselbe")
+        )
         self.fest.setChecked(jetzt.von is not None)
         self.von = feld(0.0 if jetzt.von is None else jetzt.von)
         self.bis = feld(0.0 if jetzt.bis is None else jetzt.bis)
-        self.passend = QPushButton("Aus den Karten")
-        self.passend.setToolTip("Passend für die gezeigte Karte und dieselbe in allen Varianten")
+        self.passend = QPushButton(_t("Aus den Karten"))
+        self.passend.setToolTip(
+            _t("Passend für die gezeigte Karte und dieselbe in allen Varianten")
+        )
         self._differenz = 1.0 if groesse == "pegel" else art.stufe  # wie `Projekt._gegenueber`
         self.differenz = feld(jetzt.differenzstufe or self._differenz, kleinste)
         # Linien und Ziel
-        self.linien = QCheckBox("Isolinien bei")
+        self.linien = QCheckBox(_t("Isolinien bei"))
         self.linien.setChecked(jetzt.isolinien is not False)
         self.linienwerte = QLineEdit()
-        self.linienwerte.setPlaceholderText("runden Stufengrenzen, sonst z. B. 85; 88")
+        self.linienwerte.setPlaceholderText(_t("runden Stufengrenzen, sonst z. B. 85; 88"))
         if not isinstance(jetzt.isolinien, bool):
             texte = (zahlentext(f"{w:g}") for w in jetzt.isolinien)
             self.linienwerte.setText("; ".join(texte))
-        self.histogramm = QCheckBox("Histogramm neben den Karten in Bildern und Report")
+        self.histogramm = QCheckBox(_t("Histogramm neben den Karten in Bildern und Report"))
         self.histogramm.setChecked(jetzt.histogramm)
-        self.zielbereich = QGroupBox("Zielbereich: Plätze außerhalb schraffieren", checkable=True)
+        self.zielbereich = QGroupBox(
+            _t("Zielbereich: Plätze außerhalb schraffieren"), checkable=True
+        )
         self.zielbereich.setChecked(jetzt.ziel is not None)
         mitte = 0.5 if groesse == "sti" else 0.0
         if jetzt.ziel is None and groesse != "sti" and (enden := grenzen(jetzt.stufe or art.stufe)):
             mitte = round(sum(enden) / 2 / art.stufe) * art.stufe
-        self.mindestens, self.hoechstens = QCheckBox("mindestens"), QCheckBox("höchstens")
+        self.mindestens, self.hoechstens = QCheckBox(_t("mindestens")), QCheckBox(_t("höchstens"))
         self.mindestens.setChecked(jetzt.ziel is None or jetzt.ziel_von is not None)
         self.hoechstens.setChecked(jetzt.ziel_bis is not None)
         self.ziel_von = feld(mitte if jetzt.ziel_von is None else jetzt.ziel_von)
@@ -142,12 +160,14 @@ class Farbdialog(_Dialog):
         # Toleranzband
         band = jetzt.toleranzband
         werte = band or Toleranzband(0.0, 2 * art.stufe, 2 * art.stufe)
-        self.band = QGroupBox("Toleranzband: Werte um ein Ziel einheitlich färben", checkable=True)
+        self.band = QGroupBox(
+            _t("Toleranzband: Werte um ein Ziel einheitlich färben"), checkable=True
+        )
         self.band.setChecked(band is not None)
         self.ziel = feld(werte.ziel)
         self.unter, self.ueber = feld(werte.unter, 0.0), feld(werte.ueber, 0.0)
         self.farbe = Farbknopf(werte.farbe)
-        self.ausserhalb = QCheckBox("Werte daneben ebenfalls einheitlich färben")
+        self.ausserhalb = QCheckBox(_t("Werte daneben ebenfalls einheitlich färben"))
         self.ausserhalb.setChecked(bool(werte.farbe_unter or werte.farbe_ueber))
         self.farbe_unter = Farbknopf(werte.farbe_unter or "#257de0")
         self.farbe_ueber = Farbknopf(werte.farbe_ueber or "#dc3c3d")
@@ -155,34 +175,41 @@ class Farbdialog(_Dialog):
             self.ziel.setValue(sum(enden) / 2)
 
         for feld_, name in (
-            (self.von, "Feste Grenzen von"), (self.bis, "Feste Grenzen bis"),
-            (self.linienwerte, "Isolinien bei"), (self.ziel_von, "Zielbereich mindestens"),
-            (self.ziel_bis, "Zielbereich höchstens"), (self.ziel, "Ziel des Toleranzbands"),
-            (self.unter, "Erlaubt darunter"), (self.ueber, "Erlaubt darüber"),
-            (self.farbe, "Farbe im Toleranzband"), (self.farbe_unter, "Farbe für zu niedrig"),
-            (self.farbe_ueber, "Farbe für zu hoch"),
-        ):  # fmt: skip
+            (self.von, _t("Feste Grenzen von")),
+            (self.bis, _t("Feste Grenzen bis")),
+            (self.linienwerte, _t("Isolinien bei")),
+            (self.ziel_von, _t("Zielbereich mindestens")),
+            (self.ziel_bis, _t("Zielbereich höchstens")),
+            (self.ziel, _t("Ziel des Toleranzbands")),
+            (self.unter, _t("Erlaubt darunter")),
+            (self.ueber, _t("Erlaubt darüber")),
+            (self.farbe, _t("Farbe im Toleranzband")),
+            (self.farbe_unter, _t("Farbe für zu niedrig")),
+            (self.farbe_ueber, _t("Farbe für zu hoch")),
+        ):
             feld_.setAccessibleName(name)
         form, unten = QFormLayout(), QFormLayout(self.band)
-        form.addRow("Farbskala", self.skala)
+        form.addRow(_t("Farbskala"), self.skala)
         form.addRow("", _reihe(self.neu, self.aendern, self.loeschen))
         form.addRow("", self.standard)
         form.addRow(self.hinweis)
         form.addRow("", self.automatisch)
-        form.addRow("Höchstens so viele Stufen", self.stufenzahl)
-        form.addRow("Breite einer Stufe", self.stufe)
+        form.addRow(_t("Höchstens so viele Stufen"), self.stufenzahl)
+        form.addRow(_t("Breite einer Stufe"), self.stufe)
         form.addRow("", self.stufenlos)
-        form.addRow(self.fest, _reihe("von", self.von, "bis", self.bis, self.passend))
-        form.addRow("Stufe der Differenzkarte", self.differenz)
-        unten.addRow("Ziel", _reihe(self.ziel, self.farbe))
-        unten.addRow("Erlaubt", _reihe("bis", self.unter, "darunter,", self.ueber, "darüber"))
+        form.addRow(self.fest, _reihe(_t("von"), self.von, _t("bis"), self.bis, self.passend))
+        form.addRow(_t("Stufe der Differenzkarte"), self.differenz)
+        unten.addRow(_t("Ziel"), _reihe(self.ziel, self.farbe))
+        unten.addRow(
+            _t("Erlaubt"), _reihe(_t("bis"), self.unter, _t("darunter,"), self.ueber, _t("darüber"))
+        )
         unten.addRow(self.ausserhalb)
-        unten.addRow("Zu niedrig / zu hoch", _reihe(self.farbe_unter, self.farbe_ueber))
+        unten.addRow(_t("Zu niedrig / zu hoch"), _reihe(self.farbe_unter, self.farbe_ueber))
         form.addRow(self.linien, self.linienwerte)
         form.addRow("", self.histogramm)
         reihe = _reihe(self.mindestens, self.ziel_von, self.hoechstens, self.ziel_bis)
         self.zielbereich.setLayout(reihe)
-        zurueck = self.knoepfe.addButton("Vorgaben", QDialogButtonBox.ButtonRole.ResetRole)
+        zurueck = self.knoepfe.addButton(_t("Vorgaben"), QDialogButtonBox.ButtonRole.ResetRole)
         zurueck.clicked.connect(self._setze_zurueck)
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
@@ -205,7 +232,7 @@ class Farbdialog(_Dialog):
         for name in VORDEFINIERT:
             self.skala.addItem(_streifen(name), BESCHREIBUNG[name], name)
         for name, skala in self._skalen.items():
-            text = name if skala.werte is None else f"{name} (feste Werte)"
+            text = name if skala.werte is None else _t("{name} (feste Werte)", name=name)
             self.skala.addItem(_streifen(skala), text, name)
         self.skala.setCurrentIndex(max(0, self.skala.findData(gewaehlt)))
         self.skala.blockSignals(False)
@@ -215,10 +242,10 @@ class Farbdialog(_Dialog):
         alt = self.skala.currentData()
         name, nr = alt, 1
         if neu:
-            name = "Eigene Skala"
+            name = _t("Eigene Skala")
             while name in self._skalen:
                 nr += 1
-                name = f"Eigene Skala {nr}"
+                name = _t("Eigene Skala {nr}", nr=nr)
         dialog = Skalendialog(
             name,
             self._skalen.get(alt, alt),
@@ -242,7 +269,7 @@ class Farbdialog(_Dialog):
     def _loesche(self):
         name = self.skala.currentData()
         nutzer = {
-            GROESSEN[g].name
+            groessenname(g)
             for p in self._staende
             for g, d in p.darstellung.items()
             if d.farbskala == name and g != self._groesse
@@ -251,8 +278,12 @@ class Farbdialog(_Dialog):
             QMessageBox.warning(
                 self,
                 self.windowTitle(),
-                f"„{name}“ wird noch gebraucht für: {', '.join(sorted(nutzer))}. "
-                "Dort zuerst eine andere Farbskala wählen.",
+                _t(
+                    "„{name}“ wird noch gebraucht für: {nutzer}. Dort zuerst eine andere Farbskala "
+                    "wählen.",
+                    name=name,
+                    nutzer=", ".join(sorted(nutzer)),
+                ),
             )
             return
         del self._skalen[name]
@@ -286,7 +317,7 @@ class Farbdialog(_Dialog):
             )  # fmt: skip
         ziel, linien = self.zielbereich.isChecked(), self.linien.isChecked()
         if ziel and not (self.mindestens.isChecked() or self.hoechstens.isChecked()):
-            raise ValueError("Der Zielbereich braucht eine untere oder obere Grenze.")
+            raise ValueError(_t("Der Zielbereich braucht eine untere oder obere Grenze."))
         if linien and (text := self.linienwerte.text().strip()):
             linien = tuple(lies_zahl(w) for w in text.split(";") if w.strip())
         automatisch = self.automatisch.isChecked()
@@ -311,7 +342,7 @@ class Farbdialog(_Dialog):
         try:
             self.darstellung().vorgaben(self._groesse)
         except ValueError as fehler:
-            QMessageBox.warning(self, self.windowTitle(), str(fehler))
+            QMessageBox.warning(self, self.windowTitle(), fehlertext(fehler))
             return
         super().accept()
 
@@ -347,9 +378,9 @@ class Farbdialog(_Dialog):
         for knopf in (self.aendern, self.loeschen):
             knopf.setEnabled(self.skala.currentData() in self._skalen)
         self.hinweis.setText(
-            "Diese Skala bringt ihre Grenzen mit und gilt nur für diese Größe."
+            _t("Diese Skala bringt ihre Grenzen mit und gilt nur für diese Größe.")
             if eigene
-            else "Die Farbskala gilt für alle Größen, alles andere nur für diese."
+            else _t("Die Farbskala gilt für alle Größen, alles andere nur für diese.")
         )
         self.standard.setEnabled(not eigene)
         if eigene:

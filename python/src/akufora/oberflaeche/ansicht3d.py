@@ -17,6 +17,7 @@ from vtkmodules.vtkCommonCore import vtkUnsignedCharArray  # noqa: E402
 from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTerrain  # noqa: E402
 
 from akufora.oberflaeche.bearbeiten import NULLPUNKT  # noqa: E402
+from akufora.oberflaeche.sprache import uebersetze as _t  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
@@ -52,7 +53,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self._bild = None  # zuletzt gezeichnetes Bild, None: veraltet
         self.angezeigt = False  # ob Qt schon ein Bild gezeigt hat, nur mit `ueber_bild`
         super().__init__(eltern)
-        self.setAccessibleName("Saal in 3D")
+        self.setAccessibleName(_t("Saal in 3D"))
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)  # mit Tasten ist hier nichts zu tun
         if ueber_bild:
             self.setAttribute(Qt.WidgetAttribute.WA_PaintOnScreen, False)

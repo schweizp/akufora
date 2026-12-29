@@ -6,6 +6,7 @@ import numpy as np
 from akufora.abstrahlung import grenzwinkel_grad
 from akufora.direktschall import Quelle
 from akufora.gruppe import Gruppe, LineArray
+from akufora.oberflaeche.sprache import uebersetze as _t
 
 STELLEN = 1  # Winkel in 0,1 Grad, wie in den Eigenschaften; auf 30 m sind das 5 cm
 LAGEN_GRAD = np.arange(0, 360, 5.0)  # Richtungen rund um die Achse fuer den Kegel
@@ -61,7 +62,7 @@ def kegel(
 def _grenze(quelle: Quelle, band_hz: float, lagen_grad) -> np.ndarray:
     grenze = grenzwinkel_grad(quelle, [band_hz], lagen_grad, schritt_grad=SCHRITT_GRAD)[:, 0]
     if np.any(grenze >= 180):
-        raise ValueError("Pegel fällt nicht ringsum um 6 dB ab")
+        raise ValueError(_t("Pegel fällt nicht ringsum um 6 dB ab"))
     return grenze
 
 

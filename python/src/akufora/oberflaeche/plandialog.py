@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Grundriss eines Saals aus einem DXF-Plan uebernehmen: Umriss und Stirnwand waehlen."""
 
+from dataclasses import replace
+
 import numpy as np
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QPalette
@@ -22,21 +24,23 @@ from akufora.oberflaeche import bauen
 from akufora.oberflaeche.dialoge import EINHEITEN, LISTE_MAX, _Dialog, _einheitswahl, zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import Auswahl, px, setze_groesse, warnfarbe
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.planbild import Planbild, kleinster_um, wand_an
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import Saalplan
 from akufora.texte import zahlentext
 
 ABWEICHUNG_M = 0.05  # kleinere Vorspruenge stoeren nur, akustisch zaehlen sie nicht
-NACHGEZEICHNET = "Nachgezeichnet"
-WAEHLEN = (
+NACHGEZEICHNET = _t("Nachgezeichnet")
+WAEHLEN = _t(
     "In den Saal klicken wählt seinen Umriss. Dann die Wand anklicken, an der die Bühne liegt: Sie "
     "wird zur Stirnwand. Das Mausrad vergrößert, Ziehen verschiebt den Plan."
 )
-KEIN_UMRISS = (
+KEIN_UMRISS = _t(
     "Hier gibt es keinen geschlossenen Umriss. „Umriss nachzeichnen“ geht immer: Ecken der Reihe "
     "nach anklicken."
 )
-ZEICHNEN = (
+ZEICHNEN = _t(
     "Ecken des Saals der Reihe nach anklicken, sie rasten an Linienenden ein. Die erste Ecke noch "
     "einmal anklicken (oder Eingabetaste) schließt den Umriss. Rücktaste nimmt eine Ecke zurück, "
     "Esc bricht ab."
@@ -44,7 +48,10 @@ ZEICHNEN = (
 
 
 class Plandialog(_Dialog):
-    """Nach OK stehen in `plan` und `raum` der Saal; ersetzt: was er ersetzt, fuer den Hinweis."""
+    """Nach OK stehen in `plan` und `raum` der Saal; ersetzt: was er ersetzt, fuer den Hinweis.
+
+    schichten: ihre Namen, siehe `Saalplan`.
+    """
 
     def __init__(
         self,
@@ -54,9 +61,11 @@ class Plandialog(_Dialog):
         einheit_m: float | None = None,
         ersetzt: str = "",
         eltern=None,
+        schichten: tuple = bauen.SCHICHTEN,
     ):
-        super().__init__(f"Grundriss aus {datei}", eltern)
+        super().__init__(_t("Grundriss aus {datei}", datei=datei), eltern)
         self.plan: Saalplan | None = None
+        self._schichten = schichten
         self.raum: Raum | None = None
         self._zeichnung = zeichnung
         self._gezeichnet: list[np.ndarray] = []
@@ -74,31 +83,37 @@ class Plandialog(_Dialog):
         self.bild.gezeichnet.connect(self._nimm_gezeichneten)
         self.bild.zeichnet_neu.connect(self._zeige)
         self.hinweis = QLabel(WAEHLEN, wordWrap=True)
-        ganz = QPushButton("Alles zeigen", autoDefault=False)
+        ganz = QPushButton(_t("Alles zeigen"), autoDefault=False)
         ganz.clicked.connect(self.bild.passe_ein)
         self.umriss, self.stirnwand = Auswahl(), Auswahl()
-        self.umriss.setAccessibleName("Umriss")
-        self.stirnwand.setAccessibleName("Stirnwand")
+        self.umriss.setAccessibleName(_t("Umriss"))
+        self.stirnwand.setAccessibleName(_t("Stirnwand"))
         self.umriss.currentIndexChanged.connect(lambda i: self._waehle(self.umriss.itemData(i)))
         self.stirnwand.currentIndexChanged.connect(
             lambda i: self._setze_stirnwand(self.stirnwand.itemData(i))
         )
-        self.nachzeichnen = QPushButton("Umriss nachzeichnen", checkable=True, autoDefault=False)
-        self.nachzeichnen.setToolTip("Wenn die Wände im Plan keinen geschlossenen Umriss ergeben")
+        self.nachzeichnen = QPushButton(
+            _t("Umriss nachzeichnen"), checkable=True, autoDefault=False
+        )
+        self.nachzeichnen.setToolTip(
+            _t("Wenn die Wände im Plan keinen geschlossenen Umriss ergeben")
+        )
         self.nachzeichnen.clicked.connect(
             lambda an: self.bild.beginne_zug() if an else self.bild.beende_zug()
         )
         self.einheit, self.einheitstext = _einheitswahl(), QLabel(wordWrap=True)
         self.genauigkeit = zahlenfeld(ABWEICHUNG_M, 0.01, 2, schritt=0.05, einheit="m")
         self.genauigkeit.setToolTip(
-            "Kleinere Vorsprünge und Nischen fallen weg, Bogen bekommen weniger Ecken"
+            _t("Kleinere Vorsprünge und Nischen fallen weg, Bogen bekommen weniger Ecken")
         )
         self.genauigkeit.valueChanged.connect(lambda _: self._waehle(self._nr))
         self.hoehe = zahlenfeld(6, *bauen.SAALMASS_M, schritt=0.5, einheit="m")
-        self.hoehe.setToolTip("Steht nicht im Plan. Dächer und schräge Decken danach im Fenster")
+        self.hoehe.setToolTip(
+            _t("Steht nicht im Plan. Dächer und schräge Decken danach im Fenster")
+        )
         self.hoehe.valueChanged.connect(lambda _: self._zeige())
         self.layer = QListWidget()
-        self.layer.setAccessibleName("Layer des Plans")
+        self.layer.setAccessibleName(_t("Layer des Plans"))
         for name in sorted(linien, key=str.casefold):
             eintrag = QListWidgetItem(name, self.layer)
             eintrag.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable
@@ -108,16 +123,16 @@ class Plandialog(_Dialog):
         self.stand = Textfeld()
 
         form = QFormLayout()
-        form.addRow("Einheit", self.einheit)
+        form.addRow(_t("Einheit"), self.einheit)
         form.addRow(self.einheitstext)
-        form.addRow("Umriss", self.umriss)
+        form.addRow(_t("Umriss"), self.umriss)
         form.addRow("", self.nachzeichnen)
-        form.addRow("Stirnwand", self.stirnwand)
-        form.addRow("Vereinfachen bis", self.genauigkeit)
-        form.addRow("Höhe des Saals", self.hoehe)
+        form.addRow(_t("Stirnwand"), self.stirnwand)
+        form.addRow(_t("Vereinfachen bis"), self.genauigkeit)
+        form.addRow(_t("Höhe des Saals"), self.hoehe)
         rechts = QVBoxLayout()
         rechts.addLayout(form)
-        rechts.addWidget(QLabel("Layer im Bild"))
+        rechts.addWidget(QLabel(_t("Layer im Bild")))
         rechts.addWidget(self.layer, 1)
         rechts.addWidget(self.stand)
         if ersetzt:
@@ -130,7 +145,7 @@ class Plandialog(_Dialog):
         spalten = QHBoxLayout()
         spalten.addLayout(links, 1)
         spalten.addLayout(rechts)
-        self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setText("Übernehmen")
+        self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setText(_t("Übernehmen"))
         ganzes = QVBoxLayout(self)
         ganzes.addLayout(spalten, 1)
         ganzes.addWidget(self.knoepfe)
@@ -148,7 +163,7 @@ class Plandialog(_Dialog):
             weite = float(np.ptp(np.percentile(punkte, [1, 99], axis=0), axis=0).max())
             einheit_m = planumriss.rate_einheit_m(weite)
             self.einheitstext.setText(
-                "Die Zeichnung nennt keine Einheit, diese ist geschätzt. Bitte die Maße prüfen."
+                _t("Die Zeichnung nennt keine Einheit, diese ist geschätzt. Bitte die Maße prüfen.")
             )
         self.einheitstext.setVisible(bool(self.einheitstext.text()))
         nr = next((i for i, w in enumerate(EINHEITEN.values()) if np.isclose(w, einheit_m)), -1)
@@ -181,7 +196,7 @@ class Plandialog(_Dialog):
             for nr, (name, ecken) in enumerate(self._umrisse[:LISTE_MAX]):
                 self.umriss.addItem(self._umrisstext(name, ecken), nr)
             self.umriss.setEnabled(bool(self._umrisse))
-            self.umriss.setPlaceholderText("keiner gefunden")
+            self.umriss.setPlaceholderText(_t("keiner gefunden"))
 
     def _umrisstext(self, name: str, ecken: np.ndarray) -> str:
         inhalt = abs(planumriss.flaeche(ecken)) * self.einheit_m**2
@@ -214,7 +229,9 @@ class Plandialog(_Dialog):
             for wand in moegliche:
                 a, b = ecken_m[wand], ecken_m[(wand + 1) % len(ecken_m)]
                 laenge = zahlentext(f"{np.linalg.norm(b - a):,.2f}")
-                self.stirnwand.addItem(f"Wand {wand + 1}, {laenge} m", wand)
+                self.stirnwand.addItem(
+                    _t("Wand {wand}, {laenge} m", wand=wand + 1, laenge=laenge), wand
+                )
             self.stirnwand.setCurrentIndex(self.stirnwand.findData(self.bild.stirnwand))
             self.stirnwand.setEnabled(bool(moegliche))
         self._zeige()
@@ -237,7 +254,10 @@ class Plandialog(_Dialog):
                     self._setze_stirnwand(wand)
                 else:
                     self.hinweis.setText(
-                        "Diese Wand kann nicht die Stirnwand sein, der Saal reicht über sie hinaus."
+                        _t(
+                            "Diese Wand kann nicht die Stirnwand sein, der Saal reicht über sie "
+                            "hinaus."
+                        )
                     )
                 return
         nummern = [
@@ -275,11 +295,12 @@ class Plandialog(_Dialog):
         self.plan, fehler = None, ""
         if self.bild.stirnwand is not None and not zeichnet:
             try:
-                self.plan = planumriss.saalplan_aus(
+                plan = planumriss.saalplan_aus(
                     self.bild.umriss * self.einheit_m, self.bild.stirnwand, self.hoehe.value()
                 )
+                self.plan = replace(plan, schichten=self._schichten)
             except ValueError as grund:
-                fehler = f"{grund}."
+                fehler = f"{fehlertext(grund)}."
         self._melde(self._masse() if self.plan else fehler, bool(fehler))
         self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setEnabled(self.plan is not None)
         self.bild.update()
@@ -287,9 +308,11 @@ class Plandialog(_Dialog):
     def _masse(self) -> str:
         plan = self.plan
         volumen = planumriss.flaeche(plan.grundriss_m) * plan.hoehe_m
-        return (
-            f"{bauen.saaltext(plan)}\n{len(plan.ecken_m)} Ecken, "
-            f"Volumen {zahlentext(f'{volumen:,.0f}')} m³"
+        return _t(
+            "{plan}\n{ecken_m} Ecken, Volumen {volumen} m³",
+            plan=bauen.saaltext(plan),
+            ecken_m=len(plan.ecken_m),
+            volumen=zahlentext(f"{volumen:,.0f}"),
         )
 
     def _melde(self, text: str, warnt: bool = False):
@@ -306,7 +329,11 @@ class Plandialog(_Dialog):
             self.raum, _ = bauen.baue(self.plan, {})
         except ValueError as fehler:  # etwa zwei Waende, die sich fast beruehren
             self._melde(
-                f"{fehler}. Vielleicht hilft ein größerer Wert bei „Vereinfachen bis“.", True
+                _t(
+                    "{fehler}. Vielleicht hilft ein größerer Wert bei „Vereinfachen bis“.",
+                    fehler=fehlertext(fehler),
+                ),
+                True,
             )
             return
         super().accept()

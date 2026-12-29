@@ -8,6 +8,7 @@ from typing import NamedTuple
 from akufora.groessen import Frequenzwahl
 from akufora.impulsantwort import Impulsantwort
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich, zugehoerige
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 
@@ -26,25 +27,25 @@ class Bildart(NamedTuple):
     ort: str = ""
     einzeln: bool = False
     band: bool = False
-    ohne: str = "Alle"
+    ohne: str = _t("Alle")
     box: bool = False
     bezug: bool = False
 
 
 BILDARTEN = {
-    "frequenzgang": Bildart("Frequenzgang", "platz"),
-    "nachhallzeit": Bildart("Nachhallzeit je Terz", "platz"),
-    "energie_zeit_kurve": Bildart("Energie-Zeit-Kurve", "platz", einzeln=True, band=True),
-    "impulsantwort": Bildart("Impulsantwort", "platz", einzeln=True),
-    "karte": Bildart("Karte", band=True),
-    "ansicht": Bildart("3D-Ansicht mit Karte", band=True),
-    "vergleich": Bildart("Varianten nebeneinander", band=True),
-    "differenz": Bildart("Differenz zu einer Variante", "variante", band=True),
-    "reflektogramm": Bildart("Reflektogramm", "hoerplatz", True, band=True, ohne="A-bewertet"),
-    "wege": Bildart("Reflexionswege im Saal", "hoerplatz", True, True, "A-bewertet", box=True),
-    "ankunftszeit": Bildart("Ankunftszeit (Delays)", "flaeche", box=True, bezug=True),
-    "polar": Bildart("Polardiagramm", "quelle"),
-    "ballon": Bildart("Abstrahlballon", "quelle"),
+    "frequenzgang": Bildart(_t("Frequenzgang"), "platz"),
+    "nachhallzeit": Bildart(_t("Nachhallzeit je Terz"), "platz"),
+    "energie_zeit_kurve": Bildart(_t("Energie-Zeit-Kurve"), "platz", einzeln=True, band=True),
+    "impulsantwort": Bildart(_t("Impulsantwort"), "platz", einzeln=True),
+    "karte": Bildart(_t("Karte"), band=True),
+    "ansicht": Bildart(_t("3D-Ansicht mit Karte"), band=True),
+    "vergleich": Bildart(_t("Varianten nebeneinander"), band=True),
+    "differenz": Bildart(_t("Differenz zu einer Variante"), "variante", band=True),
+    "reflektogramm": Bildart(_t("Reflektogramm"), "hoerplatz", True, band=True, ohne="A-bewertet"),
+    "wege": Bildart(_t("Reflexionswege im Saal"), "hoerplatz", True, True, "A-bewertet", box=True),
+    "ankunftszeit": Bildart(_t("Ankunftszeit (Delays)"), "flaeche", box=True, bezug=True),
+    "polar": Bildart(_t("Polardiagramm"), "quelle"),
+    "ballon": Bildart(_t("Abstrahlballon"), "quelle"),
 }
 KARTEN = {"karte", "ansicht", "vergleich", "differenz"}  # mit waehlbarer Groesse
 OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "ballon"}
@@ -112,7 +113,9 @@ def orte(
         return {name: name for name in projekt.punkte_m}
     if was.ort == "flaeche":
         flaechen = {name: f"flaeche:{name}" for name in projekt.publikum}
-        return flaechen | {f"Schnittebene {name}": f"schnitt:{name}" for name in projekt.schnitte}
+        return flaechen | {
+            _t("Schnittebene {name}", name=name): f"schnitt:{name}" for name in projekt.schnitte
+        }
     if was.ort != "platz":
         return {}
     e = projekt.ergebnisse[ergebnis]
@@ -121,11 +124,11 @@ def orte(
     else:
         punkte = projekt._ort(e.flaeche or None, e.schnitt or None).punkte_m
         plaetze = {
-            zahlentext(f"Platz {i} ({x:.1f}; {y:.1f}; {z:.1f} m)"): i
+            zahlentext(_t("Platz {i} ({x:.1f}; {y:.1f}; {z:.1f} m)", i=i, x=x, y=y, z=z)): i
             for i, (x, y, z) in enumerate(punkte)
         }
     if not was.einzeln and 1 < len(plaetze) <= KURVEN_MAX:
-        return {"Alle Hörplätze" if e.punkte else "Alle Plätze": None, **plaetze}
+        return {_t("Alle Hörplätze") if e.punkte else _t("Alle Plätze"): None, **plaetze}
     return plaetze
 
 

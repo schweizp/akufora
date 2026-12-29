@@ -28,25 +28,28 @@ from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzg
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Tafel, px, reihe_ein, setze_groesse
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
 
 NEU = {
-    "Hochpass": Hochpass(80.0),
-    "Tiefpass": Tiefpass(80.0),
-    "Glocke": Glocke(1000.0, 0.0),
-    "Terz-EQ": TerzEQ([0.0] * len(TERZ_MITTENFREQUENZEN)),
+    _t("Hochpass"): Hochpass(80.0),
+    _t("Tiefpass"): Tiefpass(80.0),
+    _t("Glocke"): Glocke(1000.0, 0.0),
+    _t("Terz-EQ"): TerzEQ([0.0] * len(TERZ_MITTENFREQUENZEN)),
 }
 #: Beschriftung -> Bauart und Ordnung
 FLANKEN = {
-    **{f"Linkwitz-Riley {6 * n} dB/Okt.": ("linkwitz-riley", n) for n in (2, 4, 6, 8)},
-    **{f"Butterworth {6 * n} dB/Okt.": ("butterworth", n) for n in range(1, 9)},
+    **{
+        _t("Linkwitz-Riley {wert} dB/Okt.", wert=6 * n): ("linkwitz-riley", n) for n in (2, 4, 6, 8)
+    },
+    **{_t("Butterworth {wert} dB/Okt.", wert=6 * n): ("butterworth", n) for n in range(1, 9)},
 }
 LINIE, RASTER, TEXT = "#0b5cad", "#d5d9de", "#5a6370"
 
 
 def filtertext(f: Filter) -> str:
-    return _filtertext(f) if isinstance(f, tuple(type(n) for n in NEU.values())) else "Eigener"
+    return _filtertext(f) if isinstance(f, tuple(type(n) for n in NEU.values())) else _t("Eigener")
 
 
 class Kurve(QWidget):
@@ -55,7 +58,7 @@ class Kurve(QWidget):
     def __init__(self):
         super().__init__()
         self.setMinimumSize(px(self, 460), px(self, 220))
-        self.setAccessibleName("Frequenzgang der Filter")
+        self.setAccessibleName(_t("Frequenzgang der Filter"))
         self.frequenz_hz = np.geomspace(20, 20000, 400)
         self.pegel_db = np.zeros(400)
 
@@ -108,19 +111,19 @@ class Filterdialog(QDialog):
 
     def __init__(self, titel: str, filter_: Sequence[Filter], eltern=None):
         super().__init__(eltern)
-        self.setWindowTitle(f"Filter: {titel}")
+        self.setWindowTitle(_t("Filter: {titel}", titel=titel))
         self.filter = tuple(filter_)
         self.felder: dict[str, QWidget] = {}
         self.liste = QListWidget()
         self.liste.setMinimumWidth(px(self.liste, 270))
-        self.liste.setAccessibleName("Filter")
+        self.liste.setAccessibleName(_t("Filter"))
         self.liste.currentRowChanged.connect(self._zeige_felder)
-        dazu = QPushButton("Hinzufügen", autoDefault=False)
+        dazu = QPushButton(_t("Hinzufügen"), autoDefault=False)
         auswahl = QMenu(dazu)
         for name, neu in NEU.items():
             auswahl.addAction(name).triggered.connect(lambda _=False, f=neu: self.fuege_ein(f))
         dazu.setMenu(auswahl)
-        self.weg = QPushButton("Entfernen", autoDefault=False)
+        self.weg = QPushButton(_t("Entfernen"), autoDefault=False)
         self.weg.clicked.connect(self.entferne)
         art = QDialogButtonBox.StandardButton
         knoepfe = QDialogButtonBox(art.Ok | art.Cancel)
@@ -175,20 +178,24 @@ class Filterdialog(QDialog):
         form = QFormLayout(neu)
         f = self.filter[nr] if nr >= 0 else None
         if f is None:
-            form.addRow(QLabel("Noch kein Filter. Die Filter wirken nacheinander.", wordWrap=True))
+            form.addRow(
+                QLabel(_t("Noch kein Filter. Die Filter wirken nacheinander."), wordWrap=True)
+            )
         elif isinstance(f, TerzEQ):
             form.addRow(self._terzen(f))
         elif isinstance(f, Hochpass | Tiefpass | Glocke):
-            self._zahl(form, "frequenz_hz", "Frequenz", f.frequenz_hz, 1, 40000, 1, 5, "Hz")
+            self._zahl(form, "frequenz_hz", _t("Frequenz"), f.frequenz_hz, 1, 40000, 1, 5, "Hz")
             if isinstance(f, Glocke):
-                self._zahl(form, "verstaerkung_db", "Verstärkung", f.verstaerkung_db, -40, 40,
+                self._zahl(form, "verstaerkung_db", _t("Verstärkung"), f.verstaerkung_db, -40, 40,
                            1, 0.5, "dB")  # fmt: skip
-                self._zahl(form, "guete", "Güte Q", f.guete, 0.1, 50, 2, 0.1, "")
-                self.felder["guete"].setToolTip("Eine Oktave breit: 1,4. Eine Terz breit: 4,3")
+                self._zahl(form, "guete", _t("Güte Q"), f.guete, 0.1, 50, 2, 0.1, "")
+                self.felder["guete"].setToolTip(_t("Eine Oktave breit: 1,4. Eine Terz breit: 4,3"))
             else:
                 self._flanke(form, f)
         else:
-            form.addRow(QLabel("Eigener Filter aus Python, hier nicht zu ändern.", wordWrap=True))
+            form.addRow(
+                QLabel(_t("Eigener Filter aus Python, hier nicht zu ändern."), wordWrap=True)
+            )
         self._oben.replaceWidget(self._feld, neu)
         self._feld.hide()
         self._feld.deleteLater()
@@ -212,14 +219,14 @@ class Filterdialog(QDialog):
 
         feld.currentTextChanged.connect(setze)
         self.felder["flanke"] = feld
-        form.addRow("Flanke", feld)
-        hinweis = "Bei Weichen mit 12 oder 36 dB/Okt. (Linkwitz-Riley) einen der Wege umpolen."
+        form.addRow(_t("Flanke"), feld)
+        hinweis = _t("Bei Weichen mit 12 oder 36 dB/Okt. (Linkwitz-Riley) einen der Wege umpolen.")
         form.addRow(QLabel(hinweis, wordWrap=True))
 
     def _terzen(self, f: TerzEQ) -> QTableWidget:
         tafel = Tafel(len(f.pegel_db), 1)
-        tafel.setAccessibleName("Verstärkung je Terz")
-        tafel.setHorizontalHeaderLabels(["Verstärkung in dB"])
+        tafel.setAccessibleName(_t("Verstärkung je Terz"))
+        tafel.setHorizontalHeaderLabels([_t("Verstärkung in dB")])
         tafel.setVerticalHeaderLabels([zahlentext(f"{b:g}") + " Hz" for b in TERZ_MITTENFREQUENZEN])
         tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         werte = list(f.pegel_db)

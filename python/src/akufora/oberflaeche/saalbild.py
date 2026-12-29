@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.bearbeiten import NULLPUNKT
 from akufora.oberflaeche.felder import nebenfarbe, px
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
 
@@ -43,7 +44,7 @@ class Saalbild(QWidget):
         self._zieht = False
         self.setMinimumSize(px(self, 320), px(self, 300))
         self.setMouseTracking(True)
-        self.setAccessibleName("Grundriss und Längsschnitt")
+        self.setAccessibleName(_t("Grundriss und Längsschnitt"))
 
     def sizeHint(self) -> QSize:
         return QSize(px(self, 460), px(self, 520))
@@ -144,9 +145,15 @@ class Saalbild(QWidget):
         maler.setPen(grau)
         laenge, breite = (zahlentext(f"{w:g}") for w in bauen.grundmasse(plan))
         oben, unten = self._titel_y
-        maler.drawText(QPointF(zeile, oben),
-                       f"Grundriss, {laenge} × {breite} m, Stirnwand links im Bild")  # fmt: skip
-        maler.drawText(QPointF(zeile, unten), "Längsschnitt von der Seite")
+        maler.drawText(
+            QPointF(zeile, oben),
+            _t(
+                "Grundriss, {laenge} × {breite} m, Stirnwand links im Bild",
+                laenge=laenge,
+                breite=breite,
+            ),
+        )
+        maler.drawText(QPointF(zeile, unten), _t("Längsschnitt von der Seite"))
         saal_gewaehlt = self.auswahl == bauen.SAAL
         maler.setPen(QPen(betont if saal_gewaehlt else text, 3 if saal_gewaehlt else 2))
         maler.drawPolygon(self._form(GRUND, plan.grundriss_m))
@@ -239,7 +246,7 @@ class Saalbild(QWidget):
     def _benenne_wand(self, maler: QPainter, seite: str, fett: bool, farbe: QColor):
         """Name innen neben der Wand; an kurzen Waenden nur, wenn sie hervorgehoben ist."""
         a, b = self.plan.wand_m(seite)
-        name = bauen.SEITEN.get(seite, f"Wand {seite}")
+        name = bauen.SEITEN.get(seite, _t("Wand {seite}", seite=seite))
         schrift = maler.font()
         maler.save()
         schrift.setBold(fett)
@@ -330,10 +337,10 @@ class Saalbild(QWidget):
         menue, treffer = QMenu(self), self._griff_an(ort)
         if treffer and treffer[0].startswith("ecke"):
             nr = int(treffer[0].split()[1])
-            aktion = menue.addAction(f"Ecke {nr} löschen", lambda: self.ecke_weg.emit(nr))
+            aktion = menue.addAction(_t("Ecke {nr} löschen", nr=nr), lambda: self.ecke_weg.emit(nr))
             aktion.setEnabled(1 < nr < len(self.plan.ecken_m) and len(self.plan.ecken_m) > 3)
         elif wand := self.wand_an(ort):
-            menue.addAction("Ecke hier einfügen", lambda: self.ecke_gewuenscht.emit(*wand))
+            menue.addAction(_t("Ecke hier einfügen"), lambda: self.ecke_gewuenscht.emit(*wand))
         else:
             return None
         return menue

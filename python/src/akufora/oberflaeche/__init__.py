@@ -12,7 +12,12 @@ def starte() -> int:
     """Oeffnet das Hauptfenster, auf Wunsch mit der Projektdatei aus der Befehlszeile."""
     if sys.platform.startswith("linux"):
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # VTK zeichnet nicht direkt auf Wayland
+    if sys.argv[1:2] == ["--selbsttest"]:
+        os.environ["AKUFORA_SPRACHE"] = "de"  # er vergleicht deutsche Texte
     try:
+        from akufora.oberflaeche import sprache
+
+        sprache.stelle_ein()  # vor allen Modulen mit Texten
         from akufora.oberflaeche.fenster import fuehre_aus
     except ImportError as fehler:
         print(

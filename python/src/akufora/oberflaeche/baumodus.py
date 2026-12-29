@@ -34,23 +34,29 @@ from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
+from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.plandialog import Plandialog
 from akufora.oberflaeche.saalbild import Saalbild
-from akufora.oberflaeche.symbole import BEFEHLE, symbol
+from akufora.oberflaeche.sprache import uebersetze as _t
+from akufora.oberflaeche.symbole import befehlssymbol, symbol
 from akufora.oberflaeche.warten import warte_auf
 from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
 
 #: Modus -> Beschriftung, Erklaerung und Tastenkuerzel
 MODI = {
-    "bauen": ("Saal bauen", "Saal aus Maßen bauen und ändern", "Ctrl+1"),
-    "rechnen": ("Akustik rechnen", "Materialien, Lautsprecher, Plätze und Ergebnisse", "Ctrl+2"),
+    "bauen": (_t("Saal bauen"), _t("Saal aus Maßen bauen und ändern"), "Ctrl+1"),
+    "rechnen": (
+        _t("Akustik rechnen"),
+        _t("Materialien, Lautsprecher, Plätze und Ergebnisse"),
+        "Ctrl+2",
+    ),
 }
 #: Modus -> Bereiche des Fensters, die es nur in ihm gibt
 BEREICHE = {"bauen": ("Grundriss",), "rechnen": ("Rechnen", "Karte", "Hörplätze")}
-NUR_BEIM_RECHNEN = "Zum Ändern oben „Akustik rechnen“ wählen"
-BAUHINWEIS = "Anklicken und ziehen, an den Kästchen die Größe ändern."
-ECKENHINWEIS = (
+NUR_BEIM_RECHNEN = _t("Zum Ändern oben „Akustik rechnen“ wählen")
+BAUHINWEIS = _t("Anklicken und ziehen, an den Kästchen die Größe ändern.")
+ECKENHINWEIS = _t(
     "Ecken und Wände an den Kästchen ziehen. Doppelklick auf eine Wand fügt eine Ecke ein, "
     "Rechtsklick auf eine Ecke löscht sie."
 )
@@ -68,7 +74,7 @@ class Baumodus:
         self._zu_legen: tuple[Teil, bool] | None = None  # sucht eine Flaeche; ob es neu ist
         self._bereich_offen: dict[str, bool] = {}
         self._bereich_gross = {"Grundriss": (440, 700)}  # Breite und Hoehe
-        self.leiste = QToolBar("Werkzeugleiste", self)
+        self.leiste = QToolBar(_t("Werkzeugleiste"), self)
         self.leiste.setObjectName("Werkzeugleiste")
         self.leiste.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(self.leiste)
@@ -90,7 +96,7 @@ class Baumodus:
         self._ansichtsmenue.insertSeparator(erste)
         self.leiste.addSeparator()
 
-        self.teilmenue = QMenu("&Teil des Saals", self)
+        self.teilmenue = QMenu(_t("&Teil des Saals"), self)
         self.teilaktionen = []
         for art, (text, erklaerung) in bauen.ARTEN.items():
             aktion = QAction(text, self, toolTip=erklaerung)
@@ -100,24 +106,24 @@ class Baumodus:
         self.teilmenue.setToolTipsVisible(True)
         self._einfuegemenue.addSeparator()
         self._einfuegemenue.addMenu(self.teilmenue)
-        self.neu_beginnen = QAction("Saal &neu beginnen", self)
-        self.neu_beginnen.setToolTip("Setzt alle Maße zurück und entfernt alle Teile")
+        self.neu_beginnen = QAction(_t("Saal &neu beginnen"), self)
+        self.neu_beginnen.setToolTip(_t("Setzt alle Maße zurück und entfernt alle Teile"))
         self.neu_beginnen.triggered.connect(lambda _=False: self._beginne_neu())
 
-        self.mit_raster = QAction("Raster", self, checkable=True)
-        self.mit_raster.setToolTip("Beim Ziehen mit der Maus rasten die Maße ein")
+        self.mit_raster = QAction(_t("Raster"), self, checkable=True)
+        self.mit_raster.setToolTip(_t("Beim Ziehen mit der Maus rasten die Maße ein"))
         an, weite = merkliste.bauraster() or (True, bauen.RASTER_M)
         self.mit_raster.setChecked(an)
         self.rasterweite = zahlenfeld(weite, 0.01, 5, schritt=0.05, einheit="m")
-        self.rasterweite.setAccessibleName("Weite des Bearbeitungsrasters")
-        self.rasterweite.setToolTip("Schrittweite beim Ziehen mit der Maus")
+        self.rasterweite.setAccessibleName(_t("Weite des Bearbeitungsrasters"))
+        self.rasterweite.setToolTip(_t("Schrittweite beim Ziehen mit der Maus"))
         self.mit_raster.toggled.connect(self._stelle_raster_um)
         self.rasterweite.valueChanged.connect(self._stelle_raster_um)
-        blicke = QMenu("Blick", self)
+        blicke = QMenu(_t("Blick"), self)
         blicke.addActions(self._blickaktionen)
-        teil = _menueknopf("Teil hinzufügen", self.teilmenue)
-        objekt = _menueknopf("Einfügen", self._einfuegemenue)
-        blick = _menueknopf("Blick", blicke)
+        teil = _menueknopf(_t("Teil hinzufügen"), self.teilmenue)
+        objekt = _menueknopf(_t("Einfügen"), self._einfuegemenue)
+        blick = _menueknopf(_t("Blick"), blicke)
         self._leistenteile = {
             "bauen": [
                 self.leiste.addWidget(teil),
@@ -139,7 +145,7 @@ class Baumodus:
             *zip(self.teilaktionen, bauen.ARTEN, strict=True),
         ]
         for aktion in self.findChildren(QAction, options=Qt.FindChildOption.FindDirectChildrenOnly):
-            if name := BEFEHLE.get(aktion.text().replace("&", "").removesuffix(" …")):
+            if name := befehlssymbol(aktion.text()):
                 self._bebildert.append((aktion, name))
         for aktion in (*self.modi.values(), self.mit_raster, self.messen):
             # Nach jeder Aenderung uebernimmt der Knopf wieder das Symbol der Aktion
@@ -172,10 +178,10 @@ class Baumodus:
         self.wahlknoepfe = QWidget(visible=False)
         zeile = QHBoxLayout(self.wahlknoepfe)
         zeile.setContentsMargins(0, 0, 0, 0)
-        self.ohne_wahl = QPushButton("Ohne Anklicken einfügen")
-        self.ohne_wahl.setToolTip("An einen üblichen Ort, danach verschiebbar")
+        self.ohne_wahl = QPushButton(_t("Ohne Anklicken einfügen"))
+        self.ohne_wahl.setToolTip(_t("An einen üblichen Ort, danach verschiebbar"))
         self.ohne_wahl.clicked.connect(lambda: self._nimm_stelle(None, vorgabe=True))
-        self.wahl_abbrechen = QPushButton("Abbrechen", toolTip="Taste Esc")
+        self.wahl_abbrechen = QPushButton(_t("Abbrechen"), toolTip=_t("Taste Esc"))
         self.wahl_abbrechen.clicked.connect(lambda: self._beende_wahl())
         zeile.addWidget(self.ohne_wahl)
         zeile.addWidget(self.wahl_abbrechen)
@@ -188,7 +194,7 @@ class Baumodus:
             if bild is not None:
                 bild.stelle_gezeigt.connect(self._zeige_stelle)
                 bild.stelle_gewaehlt.connect(self._nimm_stelle)
-        self._dock("Grundriss", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
+        self._dock("Grundriss", _t("Grundriss"), inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
 
     @property
     def baut(self) -> bool:
@@ -214,8 +220,10 @@ class Baumodus:
         self._zeige_projekt()
         if self.baut:
             self.statusBar().showMessage(
-                "Teil anklicken, dann ziehen. Die Würfel ändern Größe und Höhe. Weiter mit "
-                "„Akustik rechnen“ in der Werkzeugleiste",
+                _t(
+                    "Teil anklicken, dann ziehen. Die Würfel ändern Größe und Höhe. Weiter mit "
+                    "„Akustik rechnen“ in der Werkzeugleiste"
+                ),
                 15_000,
             )
         if neu:  # erst danach hat das Bild seine neue Groesse
@@ -271,24 +279,25 @@ class Baumodus:
             if not (weg := bauen.nur_im_raum(plan, alt)):
                 return True
             namen = "\n".join(weg[:8] + (["…"] if len(weg) > 8 else []))
-            frage = (
+            frage = _t(
                 "Diese Schichten sind durch Umgruppieren oder Umbenennen entstanden und fallen "
-                f"bei der ersten Änderung am Saal weg:\n\n{namen}\n\nTrotzdem den Saal ändern?"
+                "bei der ersten Änderung am Saal weg:\n\n{namen}\n\nTrotzdem den Saal ändern?",
+                namen=namen,
             )
             return QMessageBox.question(self, PROGRAMM, frage) == ja
         if alt is not None:
-            frage = (
+            frage = _t(
                 "Der Raum kommt aus einem 3D-Modell, seine Form lässt sich hier nicht ändern.\n\n"
                 "Stattdessen einen neuen Saal aus Maßen beginnen? Er ersetzt das Modell; "
                 "Rückgängig holt es zurück."
             )
             if QMessageBox.question(self, PROGRAMM, frage) != ja:
                 return False
-        plan = Saalplan()
+        plan = Saalplan(schichten=bauen.SCHICHTEN)
         try:
             raum, _ = bauen.baue(plan, {})
         except ValueError as fehler:  # manifold3d fehlt
-            self._melde(str(fehler))
+            self._melde(fehlertext(fehler))
             return False
         self._setze_raum(self._mit_materialien(raum), plan=plan)
         return True
@@ -297,7 +306,7 @@ class Baumodus:
 
     def _waehle_plan(self):
         pfad, _ = QFileDialog.getOpenFileName(
-            self, "Grundriss aus DXF-Plan", "", "CAD-Zeichnungen (*.dxf)"
+            self, _t("Grundriss aus DXF-Plan"), "", _t("CAD-Zeichnungen (*.dxf)")
         )
         if pfad:
             self.lade_plan(pfad)
@@ -307,16 +316,23 @@ class Baumodus:
         self.eigenschaften.uebernimm_eingabe()
         name = Path(pfad).name
         try:
-            zeichnung = warte_auf(self, f"Plan wird eingelesen: {name}", lies_plan, pfad)
+            zeichnung = warte_auf(
+                self, _t("Plan wird eingelesen: {name}", name=name), lies_plan, pfad
+            )
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
-            self._melde_datei("Der Plan lässt sich nicht lesen", pfad, fehler)
+            self._melde_datei(_t("Der Plan lässt sich nicht lesen"), pfad, fehler)
             return
         alt, ersetzt = self.projekt.saalplan, ""
         if self.projekt.raum is not None:
-            ersetzt = "Der Grundriss ersetzt "
-            ersetzt += "das 3D-Modell" if alt is None else "den jetzigen Saal mit seinen Teilen"
-            ersetzt += ". Rückgängig holt alles zurück."
-        dialog = Plandialog(zeichnung, name, alt.hoehe_m if alt else 6.0, einheit_m, ersetzt, self)
+            ersetzt = _t("Der Grundriss ersetzt ")
+            ersetzt += (
+                _t("das 3D-Modell") if alt is None else _t("den jetzigen Saal mit seinen Teilen")
+            )
+            ersetzt += _t(". Rückgängig holt alles zurück.")
+        namen = alt.schichten if alt else bauen.SCHICHTEN
+        dialog = Plandialog(
+            zeichnung, name, alt.hoehe_m if alt else 6.0, einheit_m, ersetzt, self, namen
+        )
         if not dialog.exec():
             return
         raum = dialog.raum
@@ -330,7 +346,7 @@ class Baumodus:
             self.waehle(*bauen.SAAL)
         else:
             self.setze_modus("bauen")
-        self.statusBar().showMessage(f"Übernommen: {bauen.saaltext(dialog.plan)}")
+        self.statusBar().showMessage(_t("Übernommen: {plan}", plan=bauen.saaltext(dialog.plan)))
 
     # Aendern
 
@@ -354,7 +370,7 @@ class Baumodus:
         self._stoffe |= {n: s.material for n, s in bearbeiten.schichten(self.projekt.raum).items()}
         stoffe = dict(self._stoffe)
         if umbenannt:
-            for zusatz in ("", bauen.OBERSEITE):
+            for zusatz in ("", plan.schichten[3]):
                 alt, neu = (name + zusatz for name in umbenannt)
                 if alt in stoffe:
                     stoffe[neu] = bearbeiten.umbenannt(stoffe[alt], neu)
@@ -369,7 +385,7 @@ class Baumodus:
             try:
                 self._gebaut = plan, bauen.baue(plan, {})[1]
             except ValueError as fehler:  # Datei von Hand geaendert
-                self._gebaut = plan, [str(fehler)]
+                self._gebaut = plan, [fehlertext(fehler)]
         return self._gebaut[1]
 
     def _fuege_ecke_ein(self, wand: int, anteil: float):
@@ -379,7 +395,7 @@ class Baumodus:
         try:
             plan = aendere(self.projekt.saalplan)
         except ValueError as fehler:
-            self._melde(str(fehler))
+            self._melde(fehlertext(fehler))
             return
         self._setze_plan(plan, auswahl=bauen.SAAL)
 
@@ -402,7 +418,7 @@ class Baumodus:
         self._zu_legen = teil, neu
         self.ohne_wahl.setVisible(neu)
         self._schalte_wahl(teil.art)
-        self.statusBar().showMessage(f"{self._wahltext()} Esc bricht ab.")
+        self.statusBar().showMessage(_t("{wahltext} Esc bricht ab.", wahltext=self._wahltext()))
         self._zeige_stelle(None)
 
     def _beende_wahl(self):
@@ -428,15 +444,22 @@ class Baumodus:
 
     def _wahltext(self) -> str:
         teil, neu = self._zu_legen
-        ziel = "die Wand" if teil.art in bauen.AN_WAND else "die Stelle auf dem Boden"
-        return f"{bauen.ARTEN[teil.art][0] if neu else f'„{teil.name}“'}: {ziel} anklicken."
+        ziel = _t("die Wand") if teil.art in bauen.AN_WAND else _t("die Stelle auf dem Boden")
+        return _t(
+            "{neu}: {ziel} anklicken.",
+            neu=bauen.ARTEN[teil.art][0] if neu else f"„{teil.name}“",
+            ziel=ziel,
+        )
 
     def _zeige_bauhinweis(self):
         schrift = self.bauhinweis.font()
         schrift.setBold(self._zu_legen is not None)
         self.bauhinweis.setFont(schrift)
         if self._zu_legen:
-            text = f"{self._wahltext()} Das geht im Grundriss, im Längsschnitt und im 3D-Bild."
+            text = _t(
+                "{wahltext} Das geht im Grundriss, im Längsschnitt und im 3D-Bild.",
+                wahltext=self._wahltext(),
+            )
         else:
             text = ECKENHINWEIS if self.projekt.saalplan.ecken_m else BAUHINWEIS
         self.bauhinweis.setText(text)
@@ -468,8 +491,10 @@ class Baumodus:
             return
         teil, neu = self._zu_legen
         if stelle is None and not vorgabe:
-            was = "keine passende Wand" if teil.art in bauen.AN_WAND else "kein Boden"
-            self.statusBar().showMessage(f"Dort ist {was}. {self._wahltext()} Esc bricht ab.")
+            was = _t("keine passende Wand") if teil.art in bauen.AN_WAND else _t("kein Boden")
+            self.statusBar().showMessage(
+                _t("Dort ist {was}. {wahltext} Esc bricht ab.", was=was, wahltext=self._wahltext())
+            )
             return
         plan = self.projekt.saalplan
         if stelle is not None:
@@ -488,7 +513,7 @@ class Baumodus:
 
     def _lege_teil_daneben(self, teil: Teil):
         plan, name = bauen.lege_daneben(self.projekt.saalplan, teil)
-        for zusatz in ("", bauen.OBERSEITE):  # die Kopie bekommt das Material des Vorbilds
+        for zusatz in ("", plan.schichten[3]):  # die Kopie bekommt das Material des Vorbilds
             schicht = bearbeiten.schichten(self.projekt.raum).get(teil.name + zusatz)
             if schicht and name != teil.name:
                 self._stoffe[name + zusatz] = bearbeiten.umbenannt(schicht.material, name + zusatz)
@@ -499,7 +524,7 @@ class Baumodus:
 
     def _vergiss_stoffe(self, name: str):
         """Ein neues Teil soll nicht das Material eines geloeschten erben."""
-        for zusatz in ("", bauen.OBERSEITE):
+        for zusatz in ("", self.projekt.saalplan.schichten[3]):
             self._stoffe.pop(name + zusatz, None)
 
     def _benenne_teil_um(self, alt: str, neu: str):
@@ -509,7 +534,7 @@ class Baumodus:
 
     def _beginne_neu(self):
         self._stoffe = {}
-        self._setze_plan(Saalplan(), auswahl=bauen.SAAL)
+        self._setze_plan(Saalplan(schichten=bauen.SCHICHTEN), auswahl=bauen.SAAL)
 
     def _ziehe_im_bau(self, griff: str, weg_m):
         """Ein Schritt mit gedrueckter Maustaste; gerechnet wird immer ab dem Beginn des Zugs."""
@@ -530,7 +555,7 @@ class Baumodus:
                 return  # noch im selben Rasterschritt
             raum = self._raum_zu(plan)
         except ValueError as fehler:  # so geht es nicht, der letzte gueltige Stand bleibt
-            self.statusBar().showMessage(str(fehler))
+            self.statusBar().showMessage(fehlertext(fehler))
             return
         self.verlauf.merke(self.projekt, ("bauen", self.auswahl, griff))
         self.projekt.raum, self.projekt.saalplan = raum, plan
@@ -566,13 +591,15 @@ class Baumodus:
         if hinweise:
             palette.setColor(QPalette.ColorRole.WindowText, warnfarbe(palette))
         self.saalstand.setPalette(palette)
-        volumen = f"Volumen {zahlentext(f'{self.projekt.raum.volumen_m3:,.0f}')} m³"
+        volumen = _t(
+            "Volumen {volumen_m3} m³", volumen_m3=zahlentext(f"{self.projekt.raum.volumen_m3:,.0f}")
+        )
         self.saalstand.setText("\n".join([volumen, *hinweise]))
 
     def _fuelle_bauteile(self, zweig: QTreeWidgetItem):
         """Saal und Teile zum Bearbeiten, vor den uebrigen Angaben zum Raum."""
         plan = self.projekt.saalplan
-        eintrag = self._eintrag(zweig, "Saal", "saal")
+        eintrag = self._eintrag(zweig, _t("Saal"), "saal")
         eintrag.setText(0, bauen.saaltext(plan))
         eintrag.setIcon(0, symbol("saal"))
         fehlt = bauen.verdeckte(plan, self.projekt.raum)
@@ -581,7 +608,7 @@ class Baumodus:
             eintrag.setIcon(0, symbol(teil.art))
             eintrag.setToolTip(0, bauen.ARTEN[teil.art][0])
             if teil.name in fehlt:
-                eintrag.setText(0, f"{teil.name} (außerhalb oder verdeckt)")
+                eintrag.setText(0, _t("{name} (außerhalb oder verdeckt)", name=teil.name))
                 eintrag.setIcon(0, symbol("warnung"))
                 eintrag.setForeground(0, warnfarbe(self.palette()))
 
@@ -590,7 +617,7 @@ class Baumodus:
         for i in range(self.baum.topLevelItemCount()):
             zweig = self.baum.topLevelItem(i)
             kinder = [zweig.child(j) for j in range(zweig.childCount())]
-            if zweig.text(0) == "Raum":
+            if zweig.text(0) == _t("Raum"):
                 grau = [
                     k for k in kinder if k.data(0, self.GRUPPE) not in {"saal", "teil", "nullpunkt"}
                 ]
@@ -604,7 +631,7 @@ class Baumodus:
     def _bauplatzmenue(self, eintrag: QTreeWidgetItem) -> list[list[QAction]]:
         """Rechtsklick im Projektbaum, solange gebaut wird."""
         zweig = eintrag.parent() or eintrag
-        if eintrag.isDisabled() or zweig.text(0) != "Raum":
+        if eintrag.isDisabled() or zweig.text(0) != _t("Raum"):
             return []
         self._schalte_bearbeiten()
         if eintrag.data(0, self.GRUPPE) == "nullpunkt":

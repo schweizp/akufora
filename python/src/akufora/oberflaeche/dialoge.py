@@ -37,12 +37,19 @@ from akufora.oberflaeche.felder import (
     setze_groesse,
 )
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
 from akufora.texte import zahlentext
 
 LISTE_MAX = 30  # laengere Auswahllisten sind nicht mehr zu ueberblicken
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Hz -> Nummer der Terz
-EINHEITEN = {"Meter": 1.0, "Zentimeter": 0.01, "Millimeter": 0.001, "Zoll": 0.0254, "Fuß": 0.3048}
+EINHEITEN = {
+    _t("Meter"): 1.0,
+    _t("Zentimeter"): 0.01,
+    _t("Millimeter"): 0.001,
+    _t("Zoll"): 0.0254,
+    _t("Fuß"): 0.3048,
+}
 
 
 def zahlenfeld(wert: float, von: float, bis: float, stellen=2, schritt=0.1, einheit="") -> (
@@ -69,20 +76,22 @@ class Luftangaben(_Dialog):
     """Temperatur, Feuchte und Druck der Luft im Saal."""
 
     def __init__(self, luft: Luft, eltern=None):
-        super().__init__("Temperatur und Feuchte", eltern)
+        super().__init__(_t("Temperatur und Feuchte"), eltern)
         self.temperatur = zahlenfeld(luft.temperatur_c, -30, 60, 1, 1, "°C")
         self.feuchte = zahlenfeld(luft.feuchte_prozent, 0, 100, 0, 5, "%")
         self.druck = zahlenfeld(luft.druck_kpa * 10, 500, 1100, 1, 10, "hPa")
-        self.druck.setToolTip("Auf Meereshöhe rund 1013 hPa, je 100 m Höhe rund 12 hPa weniger")
-        self.alle = QCheckBox("Gilt für alle Varianten")
-        hinweis = "Trockene Luft dämpft hohe Töne stärker, die Temperatur bestimmt die Laufzeiten. "
-        hinweis += "Vorhandene Ergebnisse sind nach einer Änderung veraltet."
+        self.druck.setToolTip(_t("Auf Meereshöhe rund 1013 hPa, je 100 m Höhe rund 12 hPa weniger"))
+        self.alle = QCheckBox(_t("Gilt für alle Varianten"))
+        hinweis = _t(
+            "Trockene Luft dämpft hohe Töne stärker, die Temperatur bestimmt die Laufzeiten. "
+        )
+        hinweis += _t("Vorhandene Ergebnisse sind nach einer Änderung veraltet.")
         self._luft, self._felder = luft, (self.temperatur, self.feuchte, self.druck)
         self._vorher = [feld.value() for feld in self._felder]
         self._form = form = QFormLayout(self)
-        form.addRow("Temperatur", self.temperatur)
-        form.addRow("Relative Feuchte", self.feuchte)
-        form.addRow("Luftdruck", self.druck)
+        form.addRow(_t("Temperatur"), self.temperatur)
+        form.addRow(_t("Relative Feuchte"), self.feuchte)
+        form.addRow(_t("Luftdruck"), self.druck)
         form.addRow(QLabel(hinweis, wordWrap=True))
         form.addRow(self.alle)
         form.setRowVisible(self.alle, False)
@@ -108,11 +117,11 @@ class Objangaben(_Dialog):
     """OBJ-Dateien nennen weder ihre Einheit noch die Richtung nach oben."""
 
     def __init__(self, eltern=None):
-        super().__init__("OBJ-Datei importieren", eltern)
+        super().__init__(_t("OBJ-Datei importieren"), eltern)
         form = QFormLayout(self)
         self.einheit = _einheitswahl()
-        self.y_oben = QCheckBox("y-Achse zeigt nach oben (statt z)")
-        form.addRow("Eine Einheit ist ein", self.einheit)
+        self.y_oben = QCheckBox(_t("y-Achse zeigt nach oben (statt z)"))
+        form.addRow(_t("Eine Einheit ist ein"), self.einheit)
         form.addRow(self.y_oben)
         form.addRow(self.knoepfe)
 
@@ -121,13 +130,15 @@ class Dxfangaben(_Dialog):
     """Einheit einer Zeichnung, die selbst keine nennt."""
 
     def __init__(self, datei: str, eltern=None):
-        super().__init__(f"{datei} importieren", eltern)
+        super().__init__(_t("{datei} importieren", datei=datei), eltern)
         form = QFormLayout(self)
         self.einheit = _einheitswahl()
-        hinweis = "Die Zeichnung nennt keine Einheit. Mit der falschen wird der Saal zu groß oder "
-        hinweis += "zu klein; die Maße stehen nach dem Import unten im Fenster."
+        hinweis = _t(
+            "Die Zeichnung nennt keine Einheit. Mit der falschen wird der Saal zu groß oder "
+        )
+        hinweis += _t("zu klein; die Maße stehen nach dem Import unten im Fenster.")
         form.addRow(QLabel(hinweis, wordWrap=True))
-        form.addRow("Eine Einheit ist ein", self.einheit)
+        form.addRow(_t("Eine Einheit ist ein"), self.einheit)
         form.addRow(self.knoepfe)
 
 
@@ -142,46 +153,48 @@ class Boxangaben(_Dialog):
     """Name und Hersteller fehlen in SOFA-Dateien oft."""
 
     def __init__(self, datei: str, eltern=None):
-        super().__init__(f"{datei} importieren", eltern)
+        super().__init__(_t("{datei} importieren", datei=datei), eltern)
         form = QFormLayout(self)
         self.name, self.hersteller = QLineEdit(), QLineEdit()
-        form.addRow("Name", self.name)
-        form.addRow("Hersteller", self.hersteller)
-        form.addRow(QLabel("Leere Felder: Es gelten die Angaben der Datei."))
+        form.addRow(_t("Name"), self.name)
+        form.addRow(_t("Hersteller"), self.hersteller)
+        form.addRow(QLabel(_t("Leere Felder: Es gelten die Angaben der Datei.")))
         form.addRow(self.knoepfe)
 
 
 class Arrayangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
-        super().__init__("Line-Array einfügen", eltern)
+        super().__init__(_t("Line-Array einfügen"), eltern)
         form = QFormLayout(self)
         self.typ = Typwahl(typen)
         self.anzahl = Ganzzahlfeld(minimum=1, maximum=64, value=8)
         self.hoehe = zahlenfeld(0.28, 0.05, 3, stellen=3, schritt=0.01, einheit="m")
-        form.addRow("Element", self.typ.mit_knopf())
-        form.addRow("Anzahl", self.anzahl)
-        form.addRow("Höhe eines Elements", self.hoehe)
-        hinweis = "Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays."
+        form.addRow(_t("Element"), self.typ.mit_knopf())
+        form.addRow(_t("Anzahl"), self.anzahl)
+        form.addRow(_t("Höhe eines Elements"), self.hoehe)
+        hinweis = _t(
+            "Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays."
+        )
         form.addRow(QLabel(hinweis, wordWrap=True))
         form.addRow(self.knoepfe)
 
 
 class Subangaben(_Dialog):
     def __init__(self, typen: dict[str, object], eltern=None):
-        super().__init__("Sub-Array einfügen", eltern)
+        super().__init__(_t("Sub-Array einfügen"), eltern)
         form = QFormLayout(self)
         self.typ, self.anordnung = Typwahl(typen), Auswahl()
-        self.anordnung.addItem("Nebeneinander", "reihe")
-        self.anordnung.addItem("Niere: zwei hintereinander", "niere")
+        self.anordnung.addItem(_t("Nebeneinander"), "reihe")
+        self.anordnung.addItem(_t("Niere: zwei hintereinander"), "niere")
         self.anzahl = Ganzzahlfeld(minimum=2, maximum=64, value=4)
         self.abstand = zahlenfeld(1.2, 0.1, 20, einheit="m")
         self.anordnung.currentIndexChanged.connect(
             lambda _: self.anzahl.setEnabled(self.anordnung.currentData() == "reihe")
         )
-        form.addRow("Sub", self.typ.mit_knopf())
-        form.addRow("Anordnung", self.anordnung)
-        form.addRow("Anzahl", self.anzahl)
-        form.addRow("Abstand der Mitten", self.abstand)
+        form.addRow(_t("Sub"), self.typ.mit_knopf())
+        form.addRow(_t("Anordnung"), self.anordnung)
+        form.addRow(_t("Anzahl"), self.anzahl)
+        form.addRow(_t("Abstand der Mitten"), self.abstand)
         form.addRow(self.knoepfe)
 
 
@@ -205,8 +218,8 @@ class Typwahl(Auswahl):
 
     def mit_knopf(self) -> QWidget:
         """Die Auswahl und daneben der Knopf zur Datenbank."""
-        rahmen, knopf = QWidget(), QPushButton("Datenbank …")
-        knopf.setToolTip("Unter allen importierten Lautsprechern suchen")
+        rahmen, knopf = QWidget(), QPushButton(_t("Datenbank …"))
+        knopf.setToolTip(_t("Unter allen importierten Lautsprechern suchen"))
         knopf.setAutoDefault(False)
         knopf.clicked.connect(self.frage)
         reihe = QHBoxLayout(rahmen)
@@ -240,25 +253,27 @@ class Reportangaben(_Dialog):
     """Was im Report steht. ergebnisse: Name und ob es noch zum Projekt passt."""
 
     def __init__(self, titel: str, ergebnisse: dict[str, bool], eltern=None, sprache="de"):
-        super().__init__("Report erstellen", eltern)
+        super().__init__(_t("Report erstellen"), eltern)
         form = QFormLayout(self)
         self.titel, self.bearbeiter = QLineEdit(titel), QLineEdit()
         self.sprache = Auswahl()
-        self.sprache.addItem("Deutsch", "de")
-        self.sprache.addItem("Englisch", "en")
+        self.sprache.addItem(_t("Deutsch"), "de")
+        self.sprache.addItem(_t("Englisch"), "en")
         self.sprache.setCurrentIndex(self.sprache.findData(sprache))
         self.liste = QListWidget()
         for name, aktuell in ergebnisse.items():
-            eintrag = QListWidgetItem(name if aktuell else f"{name} (veraltet)", self.liste)
+            eintrag = QListWidgetItem(
+                name if aktuell else _t("{name} (veraltet)", name=name), self.liste
+            )
             eintrag.setData(Qt.ItemDataRole.UserRole, name)
             eintrag.setCheckState(Qt.CheckState.Checked if aktuell else Qt.CheckState.Unchecked)
             if not aktuell:
                 eintrag.setFlags(Qt.ItemFlag.NoItemFlags)
-        self.flatterechos = QCheckBox("Flatterechos suchen (dauert bis zu einer Minute)")
-        form.addRow("Titel", self.titel)
-        form.addRow("Bearbeitet von", self.bearbeiter)
-        form.addRow("Sprache", self.sprache)
-        form.addRow("Ergebnisse", self.liste)
+        self.flatterechos = QCheckBox(_t("Flatterechos suchen (dauert bis zu einer Minute)"))
+        form.addRow(_t("Titel"), self.titel)
+        form.addRow(_t("Bearbeitet von"), self.bearbeiter)
+        form.addRow(_t("Sprache"), self.sprache)
+        form.addRow(_t("Ergebnisse"), self.liste)
         form.addRow(self.flatterechos)
         form.addRow(self.knoepfe)
         setze_groesse(self, 480, 360)
@@ -285,18 +300,18 @@ class Materialwahl(_Dialog):
     """Sucht in der mitgelieferten und der eigenen Materialdatenbank."""
 
     def __init__(self, schicht: str, eltern=None):
-        super().__init__(f"Material für „{schicht}“", eltern)
+        super().__init__(_t("Material für „{schicht}“", schicht=schicht), eltern)
         setze_groesse(self, 900, 560)
-        self.suche = QLineEdit(placeholderText="Suchen, z. B. Vorhang")
+        self.suche = QLineEdit(placeholderText=_t("Suchen, z. B. Vorhang"))
         self.kategorie = Auswahl()
         self.hersteller = Auswahl()
         self.liste = Tafel(0, 2 + len(OKTAVEN))
-        self.suche.setAccessibleName("Material suchen")
-        self.kategorie.setAccessibleName("Kategorie")
-        self.hersteller.setAccessibleName("Hersteller")
-        self.liste.setAccessibleName("Materialien")
+        self.suche.setAccessibleName(_t("Material suchen"))
+        self.kategorie.setAccessibleName(_t("Kategorie"))
+        self.hersteller.setAccessibleName(_t("Hersteller"))
+        self.liste.setAccessibleName(_t("Materialien"))
         koepfe = [f"{f} Hz" if f < 1000 else f"{f // 1000} kHz" for f in OKTAVEN]
-        self.liste.setHorizontalHeaderLabels(["Material", "Kategorie", *koepfe])
+        self.liste.setHorizontalHeaderLabels([_t("Material"), _t("Kategorie"), *koepfe])
         self.liste.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.liste.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.liste.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -305,7 +320,7 @@ class Materialwahl(_Dialog):
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         kopf.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.herkunft = QLabel(wordWrap=True)
-        importieren = QPushButton("Eigene Materialien importieren …")
+        importieren = QPushButton(_t("Eigene Materialien importieren …"))
         oben, unten, alles = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
         oben.addWidget(self.suche, 2)
         oben.addWidget(self.kategorie, 1)
@@ -335,8 +350,8 @@ class Materialwahl(_Dialog):
     def _lade(self):
         self._datenbank = {e.kennung: e for e in Benutzerdatenbank().alle_materialien().suche()}
         for wahl, alle, feld in (
-            (self.kategorie, "Alle Kategorien", "kategorie"),
-            (self.hersteller, "Alle Hersteller", "hersteller"),
+            (self.kategorie, _t("Alle Kategorien"), "kategorie"),
+            (self.hersteller, _t("Alle Hersteller"), "hersteller"),
         ):
             werte = {getattr(e, feld).strip() for e in self._datenbank.values()} - {""}
             with QSignalBlocker(wahl):
@@ -372,44 +387,55 @@ class Materialwahl(_Dialog):
     def _zeige_herkunft(self):
         e = self.eintrag
         self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setEnabled(e is not None)
-        text = "Werte: Absorptionsgrad je Terz"
+        text = _t("Werte: Absorptionsgrad je Terz")
         if e is not None:
             von, bis = (zahlentext(f"{f:g}") for f in e.bereich_hz)
-            text = f"Gemessen von {von} bis {bis} Hz. Quelle: {e.herkunft}"
-            text += ", aus Oktaven übertragen" if e.aus_oktaven else ""
+            text = _t(
+                "Gemessen von {von} bis {bis} Hz. Quelle: {herkunft}",
+                von=von,
+                bis=bis,
+                herkunft=e.herkunft,
+            )
+            text += _t(", aus Oktaven übertragen") if e.aus_oktaven else ""
             text += f"\n{e.bemerkung}" if e.bemerkung else ""
         elif not self._treffer:
             text = self._keine_treffer()
         self.herkunft.setText(text)
 
     def _keine_treffer(self) -> str:
-        suchtext, text = self.suche.text().strip(), "Kein Material gefunden"
+        suchtext, text = self.suche.text().strip(), _t("Kein Material gefunden")
         if suchtext:
-            text += f" zu „{suchtext}“"
+            text += _t(" zu „{suchtext}“", suchtext=suchtext)
         if self.kategorie.currentData() is not None:
-            text += f" in der Kategorie „{self.kategorie.currentText()}“"
+            text += _t(
+                " in der Kategorie „{currenttext}“", currenttext=self.kategorie.currentText()
+            )
         if self.hersteller.currentData() is not None:
-            text += f" von „{self.hersteller.currentText()}“"
-        return (
-            f"{text}. Einen kürzeren oder anderen Suchbegriff versuchen, „Alle Kategorien“ wählen "
-            "oder eigene Materialien importieren."
+            text += _t(" von „{currenttext}“", currenttext=self.hersteller.currentText())
+        return _t(
+            "{text}. Einen kürzeren oder anderen Suchbegriff versuchen, „Alle Kategorien“ "
+            "wählen oder eigene Materialien importieren.",
+            text=text,
         )
 
     def _importiere(self):
         pfad, _ = QFileDialog.getOpenFileName(
-            self, "Materialien importieren", "", "Materialien (*.csv *.json)"
+            self, _t("Materialien importieren"), "", _t("Materialien (*.csv *.json)")
         )
         if not pfad:
             return
         try:
-            text = f"Materialien werden eingelesen: {Path(pfad).name}"
+            text = _t("Materialien werden eingelesen: {name}", name=Path(pfad).name)
             warte_auf(self, text, Benutzerdatenbank().importiere_materialien, pfad)
         except Vorhanden as fehler:
-            text = f"Nichts importiert: {fehler}. Jede Kennung darf es nur einmal geben."
+            text = _t(
+                "Nichts importiert: {fehler}. Jede Kennung darf es nur einmal geben.",
+                fehler=fehlertext(fehler),
+            )
             QMessageBox.warning(self, self.windowTitle(), text)
             return
         except (OSError, ValueError, KeyError) as fehler:
-            text = f"Die Materialien lassen sich nicht importieren:\n{pfad}\n\n"
+            text = _t("Die Materialien lassen sich nicht importieren:\n{pfad}\n\n", pfad=pfad)
             QMessageBox.warning(self, self.windowTitle(), text + fehlertext(fehler, pfad))
             return
         self._lade()
