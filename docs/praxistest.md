@@ -113,7 +113,7 @@ zählt eure Erfahrung.
 
 1. **Erwartung zuerst aufschreiben,** bevor ihr rechnet: Wie hallig ist der Saal, wo ist es zu leise, wo schwer
    verständlich? Sonst passt man die Erinnerung leicht ans Ergebnis an.
-2. **Raum:** 3D-Modell importieren oder *Datei → Rechtecksaal anlegen*. Links muss *Hülle geschlossen* stehen.
+2. **Raum:** 3D-Modell importieren oder *Datei → Saal bauen* (bis 0.1.1 *Rechtecksaal anlegen*). Links muss *Hülle geschlossen* stehen.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
    raten musstet. Nach dem Import der Herstellermaterialien (siehe Teil 1) findet die Suche auch Hersteller und Produktnamen.
 4. **Lautsprecher:** Nach dem Import unter *Eigenschaften* mit *Aus der Datenbank wählen* nach eurer Box suchen. Eigene Daten gehen

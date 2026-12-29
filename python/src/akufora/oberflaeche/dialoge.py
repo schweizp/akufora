@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Dialoge: Material waehlen, Rechtecksaal, Angaben zu Importen und zum Report."""
+"""Dialoge: Material waehlen, Angaben zu Importen und zum Report."""
 
 from pathlib import Path
 
@@ -63,19 +63,6 @@ class _Dialog(QDialog):
         self.knoepfe = QDialogButtonBox(art.Ok | art.Cancel)
         self.knoepfe.accepted.connect(self.accept)
         self.knoepfe.rejected.connect(self.reject)
-
-
-class Rechtecksaal(_Dialog):
-    def __init__(self, eltern=None):
-        super().__init__("Rechtecksaal anlegen", eltern)
-        form = QFormLayout(self)
-        self.masse = [zahlenfeld(w, 1, 200, schritt=0.5, einheit="m") for w in (20, 12, 6)]
-        for text, feld in zip(("Länge", "Breite", "Höhe"), self.masse, strict=True):
-            form.addRow(text, feld)
-        form.addRow(self.knoepfe)
-
-    def masse_m(self) -> tuple[float, ...]:
-        return tuple(feld.value() for feld in self.masse)
 
 
 class Luftangaben(_Dialog):

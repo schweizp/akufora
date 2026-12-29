@@ -11,7 +11,7 @@ from akufora.oberflaeche.felder import px
 SCHRITTE = {  # Name -> Beschriftung und Erklaerung
     "beispiel": ("Beispielsaal laden", "Fertiger Saal zum Ausprobieren"),
     "modell": ("Raummodell importieren …", "OBJ, glTF, DXF, IFC oder SKP aus dem 3D-Programm"),
-    "saal": ("Rechtecksaal anlegen …", "Einfacher Saal aus Länge, Breite und Höhe"),
+    "saal": ("Saal bauen …", "Aus Maßen, mit Dach, Bühne, Rang und Stützen"),
     "projekt": ("Projekt öffnen …", "Eine gespeicherte Projektdatei"),
 }
 ZULETZT = 3  # mehr nennt das Menue Datei

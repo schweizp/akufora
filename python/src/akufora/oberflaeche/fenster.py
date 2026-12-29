@@ -92,7 +92,6 @@ from akufora.oberflaeche.dialoge import (
     Luftangaben,
     Materialwahl,
     Objangaben,
-    Rechtecksaal,
     Reportangaben,
     Subangaben,
     frage_box,
@@ -123,12 +122,14 @@ from akufora.oberflaeche.rechnung import (
     empfangsradius_m,
     pruefe_abstand,
 )
+from akufora.oberflaeche.saaldialog import Saaldialog, nur_im_raum
 from akufora.oberflaeche.sprachdialog import Sprachangaben
 from akufora.oberflaeche.startseite import Startseite
 from akufora.oberflaeche.wachhalten import Wachhalter
 from akufora.oberflaeche.warten import warte_auf, wartezeiger
 from akufora.projekt import Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
+from akufora.saalplan import Saalplan
 from akufora.sprache import Sprachsituation
 from akufora.texte import zahlentext
 
@@ -292,7 +293,7 @@ class Fenster(QMainWindow):
         taste = QKeySequence.StandardKey
         self.zuletzt = QMenu("&Zuletzt geöffnet", self)
         self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
-        *_, modell, saal, anlage, _ = self._menue(
+        *_, modell, self.saal, anlage, _ = self._menue(
             "&Datei",
             ("&Neu", taste.New, self._neu),
             ("&Öffnen …", taste.Open, self._oeffne),
@@ -303,7 +304,7 @@ class Fenster(QMainWindow):
             ("Kopie zum &Weitergeben …", None, self._gib_weiter),
             None,
             ("Raummodell &importieren …", None, self._importiere_modell),
-            ("&Rechtecksaal anlegen …", None, self._lege_saal_an),
+            ("Saa&l bauen …", None, self._baue_saal),
             ("&Anlage aus EASE Focus importieren (XLD) …", None, self._importiere_anlage),
             None,
             ("B&eenden", taste.Quit, self.close),
@@ -356,7 +357,7 @@ class Fenster(QMainWindow):
         self.platzblick.triggered.connect(lambda _=False: self._blicke_vom_platz(self.auswahl[1]))
         # Titel im Projektbaum -> was ein Rechtsklick dort einfuegt
         self.einfuegen = {
-            "Raum": [saal, modell],
+            "Raum": [self.saal, modell],
             "Lautsprecher": [box, array, subs, anlage],
             "Hörplätze": [platz],
             "Publikumsflächen": [flaeche],
@@ -869,7 +870,7 @@ class Fenster(QMainWindow):
     def _beginne_mit(self, schritt: str):
         {
             "beispiel": self._lade_beispiel, "modell": self._importiere_modell,
-            "saal": self._lege_saal_an, "projekt": self._oeffne,
+            "saal": self._baue_saal, "projekt": self._oeffne,
         }[schritt]()  # fmt: skip
 
     def _ist_leer(self) -> bool:
@@ -878,6 +879,7 @@ class Fenster(QMainWindow):
         return p.raum is None and not any(inhalt) and len(self.staende()) == 1
 
     def _zeige_projekt(self):
+        self.saal.setText("Saa&l ändern …" if self.projekt.saalplan else "Saa&l bauen …")
         if self.flaechenwahl is not None:  # nach Rueckgaengig, anderer Variante oder neuem Raum
             self.flaechenwahl.setze_raum(self.projekt.raum)
         self._mitte.setCurrentIndex(0 if self._ist_leer() else 1)
@@ -1848,10 +1850,24 @@ class Fenster(QMainWindow):
         if texte:
             self._melde("Das Modell braucht eine Nacharbeit im 3D-Programm:\n\n" + _kurz(texte))
 
-    def _lege_saal_an(self):
-        dialog = Rechtecksaal(self)
-        if dialog.exec():
-            self._setze_raum(self._mit_materialien(bearbeiten.rechtecksaal(*dialog.masse_m())))
+    def _baue_saal(self):
+        """Neuer Saal aus Massen; einer, der so entstand, laesst sich hier auch aendern."""
+        plan, alt = self.projekt.saalplan, self.projekt.raum
+        if plan and alt and (weg := nur_im_raum(plan, alt)):
+            frage = (
+                "Diese Schichten sind durch Umgruppieren oder Umbenennen entstanden und fallen "
+                f"weg, wenn der Saal neu gebaut wird:\n\n{_kurz(weg)}\n\nTrotzdem den Saal ändern?"
+            )
+            if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+                return
+        dialog = Saaldialog(plan, self)
+        if not dialog.exec() or (plan and dialog.plan == plan):
+            return
+        if plan:  # derselbe Saal, seine Materialien bleiben
+            raum = mit_materialien(dialog.raum, bearbeiten.gleichnamige(dialog.raum, alt))
+        else:
+            raum = self._mit_materialien(dialog.raum)
+        self._setze_raum(raum, plan=dialog.plan)
 
     def _mit_materialien(self, raum: Raum) -> Raum:
         """Bietet an, die Materialien gleichnamiger Schichten vom bisherigen Raum zu uebernehmen."""
@@ -1867,9 +1883,9 @@ class Fenster(QMainWindow):
             return raum
         return mit_materialien(raum, gleiche)
 
-    def _setze_raum(self, raum: Raum, name: str = ""):
+    def _setze_raum(self, raum: Raum, name: str = "", plan: Saalplan | None = None):
         with self._aenderung():
-            self.projekt.raum = raum
+            self.projekt.raum, self.projekt.saalplan = raum, plan
             if name and self.projekt.name == OHNE_NAMEN:
                 self.projekt.name = self._freier_name(name, self.projekt)
             self.auswahl = None

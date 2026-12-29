@@ -14,8 +14,8 @@ unter *Karte* die Größe wechseln.
 
 ## Einen eigenen Saal anlegen
 
-1. **Raum:** *Datei → Raummodell importieren* (OBJ, glTF, DXF, IFC, mit Zusatzpaket SKP) oder *Rechtecksaal
-   anlegen*. Links steht danach, ob die Hülle geschlossen ist. Eine offene Hülle lässt sich nur mit dem
+1. **Raum:** *Datei → Raummodell importieren* (OBJ, glTF, DXF, IFC, mit Zusatzpaket SKP) oder den Saal
+   [aus Maßen bauen](#einen-saal-ohne-3d-modell-bauen). Links steht danach, ob die Hülle geschlossen ist. Eine offene Hülle lässt sich nur mit dem
    Direktschall rechnen; sie muss im 3D-Programm geschlossen werden.
 2. **Materialien:** Jede Schicht des Modells steht links unter *Materialien*. Anklicken, dann *Material
    zuweisen*. Bis dahin gilt ein Platzhalter mit Absorptionsgrad 0,10, die Schicht ist rot markiert.
@@ -26,6 +26,25 @@ unter *Karte* die Größe wechseln.
    Lautsprecherdaten (SOFA, CSV) lassen sich dort importieren, viele auf einmal über das Menü [*Datenbank*](#lautsprecher-und-materialien-sammeln). Zu Arrays siehe unten.
 4. **Verschieben in 3D:** Lautsprecher, Array oder Hörplatz anklicken, dann ziehen: auf gleicher Höhe, mit der
    Umschalttaste nur nach oben und unten, in Schritten von 10 cm. Der Direktschall folgt dabei laufend, siehe unten.
+
+### Einen Saal ohne 3D-Modell bauen
+
+*Datei → Saal bauen* macht aus Maßen vom Grundriss oder vom Laser einen geschlossenen Raum. Grundriss und Längsschnitt
+daneben zeigen jede Eingabe sofort, das gewählte Teil ist hervorgehoben. Darunter stehen das Volumen und, was nicht passt.
+
+- **Saal:** Länge, Breite und Höhe, auf Wunsch hinten breiter oder schmaler als vorn. Die Decke ist eben, schräg oder ein
+  Satteldach mit niedrigster und höchster Stelle.
+- **Teil hinzufügen:** Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand oder Seite, ansteigende Tribüne, Stütze. Felder
+  auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster oder Bestuhlung.
+- **Links und rechts** gelten vom Publikum aus mit Blick zur Stirnwand. Eine negative Zahl bei *Aus der Mitte nach rechts*
+  schiebt nach links.
+- **Materialien:** Jedes Teil wird eine Schicht mit seinem Namen. Bei Rang und Tribüne ist die Oberseite eine eigene
+  Schicht, damit dort das Publikum liegen kann.
+- **Später ändern:** *Datei → Saal ändern*. Zugewiesene Materialien bleiben, Ergebnisse sind danach veraltet. Hörplätze und
+  Lautsprecher bleiben, wo sie sind. Umgruppierte Flächen und umbenannte Schichten fallen dabei weg, Akufora fragt vorher.
+
+Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für freie Grundrisse gibt es den
+[Baukasten in Python](baukasten.md) oder ein 3D-Programm.
 
 **Kopieren und bearbeiten:** Ein Rechtsklick auf einen Lautsprecher, Hörplatz, eine Publikumsfläche oder Schnittebene bietet
 an, was damit geht; dasselbe steht im Menü *Bearbeiten*.

@@ -614,6 +614,7 @@ class Verlauf:
 
     FELDER = (
         "name", "raum", "quellen", "gruppen", "punkte_m", "publikum", "schnitte", "stumm", "luft",
+        "saalplan",
     )  # fmt: skip
     LAENGE = 100
 

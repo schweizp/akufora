@@ -135,7 +135,7 @@ def test_felder():
 def test_abgetrennter_teil():
     bau = saal()
     bau.koerper("Trennwand", rechteck(15, -1, 0.2, 14), 0, 10, W)
-    with pytest.warns(UserWarning, match="trennen 345.6 m3"):
+    with pytest.warns(UserWarning, match="trennen 345,6 m³"):
         assert bau.raum().volumen_m3 == pytest.approx(15 * 72)
 
 

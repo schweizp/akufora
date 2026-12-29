@@ -92,7 +92,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |
 | Ausschneiden, Kopieren, Einfügen, Verdoppeln, Umbenennen und Löschen im Menü und per Rechtsklick | Soll | teilweise | fertig | In 0.1.0 im Menü *Bearbeiten* nur Verdoppeln (Lautsprecher und Hörplätze) und Löschen; umbenennen unter *Eigenschaften* |
 | Temperatur und Luftfeuchte | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Temperatur und Feuchte*. 0.1.0 rechnet immer mit 20 °C und 50 % |
-| Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | im Fenster nur Rechtecksaal; Ränge, Dächer und Bühnen in Python |
+| Einfacher Modellierer für Säle ohne 3D-Modell | ohne Angabe | teilweise | teilweise | Im Fenster nur Rechtecksaal. Ab 0.1.2 *Datei → Saal bauen* mit Dächern, Bühne, Rängen, Tribünen und Stützen; freie Grundrisse nur in Python |
 
 ## Genauigkeit und Technik
 

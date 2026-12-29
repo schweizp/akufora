@@ -8,6 +8,12 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 
+### Neu
+
+- **Säle ohne 3D-Modell bauen:** *Datei → Saal bauen* ersetzt *Rechtecksaal anlegen*. Mit Satteldach oder schräger Decke, Bühne,
+  Bühnenhaus, Rängen, Tribünen, Stützen und Feldern für Vorhänge, Fenster oder Bestuhlung. Grundriss und Längsschnitt zeigen
+  jede Eingabe sofort, und der Saal lässt sich später ändern.
+
 ### Behoben
 
 - Um die Erklärung unter *Verfahren* und die Texte unter *Karte* blieb unnötig viel Leerraum, vor allem auf dem Mac.

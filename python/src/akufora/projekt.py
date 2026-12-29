@@ -70,6 +70,7 @@ from akufora.materialien import eintrag_als_json, eintrag_aus_json
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 from akufora.richtbild import zeichne_ballon, zeichne_polar
+from akufora.saalplan import Saalplan, saalplan_aus_json
 from akufora.schnitt import Schnittebene, Schnittraster
 from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
 from akufora.sprache import Sprachsituation, mittelwerte, sprachpegel_dba
@@ -174,6 +175,8 @@ class Projekt:
     sprache: Sprachpegel und Stoergeraeusch fuer den STI in Karten, Tabellen und Report. Eine
         Aenderung braucht keine neue Rechnung.
     varianten: weitere Staende, die mit in dieselbe Projektdatei gehoeren, siehe `variante`.
+    saalplan: Masse, aus denen der Raum im Fenster gebaut ist, um ihn dort zu aendern; gerechnet
+        wird immer mit `raum`.
     """
 
     name: str
@@ -192,6 +195,7 @@ class Projekt:
     gruppen: dict[str, LineArray | Gruppe] = field(default_factory=dict)
     varianten: list["Projekt"] = field(default_factory=list)
     darstellung: dict[str, Darstellung] = field(default_factory=dict)
+    saalplan: Saalplan | None = None
 
     def alle_quellen(self) -> dict[str, Quelle]:
         """Einzelne Quellen und die Elemente aller Gruppen, etwa "PA links 3"."""
@@ -1250,6 +1254,8 @@ class Projekt:
             kopf["darstellung"] = eigene
         if self.sprache.mit_pegel:
             kopf["sprache"] = asdict(self.sprache)
+        if self.saalplan is not None:
+            kopf["saalplan"] = self.saalplan.als_json()
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1427,6 +1433,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         farbskalen={s["name"]: Farbskala(**s) for s in daten.get("farbskalen", ())},
         varianten=varianten,
         darstellung={n: darstellung_aus_json(d) for n, d in daten.get("darstellung", {}).items()},
+        saalplan=saalplan_aus_json(daten["saalplan"]) if daten.get("saalplan") else None,
     )
 
 

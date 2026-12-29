@@ -15,6 +15,7 @@ import numpy as np
 from akufora.geometrie import FANG_M, Material, Raum
 from akufora.import_ifc import _schneide
 from akufora.import_obj import baue_raum
+from akufora.texte import zahlentext
 
 BRUESTUNG_DICKE_M = 0.1
 SAAL = "Saal"
@@ -292,9 +293,9 @@ class Saal:
             raise ValueError("Die Körper füllen den Raum ganz aus")
         verloren = sum(k.volume() for k in inseln[1:])
         if verloren > 1e-6:
+            volumen = zahlentext(f"{verloren:.1f}")
             warnings.warn(
-                f"Körper trennen {verloren:.1f} m3 vom Raum ab; gerechnet wird nur mit dem "
-                "größten Teil",
+                f"Körper trennen {volumen} m³ vom Raum ab; gerechnet wird nur mit dem größten Teil",
                 stacklevel=2,
             )
         netz = inseln[0].to_mesh64()
@@ -312,7 +313,9 @@ class Saal:
                 stuecke, kennzahl, ziele, zellen, len(stoffe) - 1
             )
             if not getroffen:
-                raise ValueError(f"Das Feld '{name}' liegt nicht auf '{teil} {seite}'")
+                raise ValueError(
+                    f"Das Feld '{name}' liegt nicht auf '{teil} {seite}' oder ist dort verdeckt"
+                )
         grenzen = np.cumsum([len(ecken)] + [len(s) for s in stuecke])
         ergebnis = baue_raum(
             np.concatenate([ecken, *stuecke]),
