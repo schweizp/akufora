@@ -180,6 +180,26 @@ void binde_beugung(py::module_& m, py::class_<Raum>& raum) {
         py::arg("druck"), py::arg("zeit_s"), py::arg("filter"), py::arg("gang"),
         py::arg("teilmitte_hz"), py::arg("teilbreite_hz"));
     m.def(
+        "spektrum_kohaerent",
+        [](const Komplexe& druck, const Felder& zeit, const Nummern& filter, const Komplexe& gang,
+           const Nummern& band, const Felder& gewicht, double beginn, double abstand) {
+            if (druck.ndim() != 3) {
+                throw py::value_error("druck braucht drei Achsen");
+            }
+            Komplexe summe({druck.shape(1), band.size()});
+            const std::span aus(summe.mutable_data(), static_cast<std::size_t>(summe.size()));
+            const akufora::Spektrumanteile a{feld(druck), feld(zeit),    feld(filter), feld(gang),
+                                             feld(band),  feld(gewicht), beginn,       abstand};
+            {
+                py::gil_scoped_release frei;
+                std::fill(aus.begin(), aus.end(), 0.0);
+                akufora::spektrum_kohaerent(a, aus);
+            }
+            return summe;
+        },
+        py::arg("druck"), py::arg("zeit_s"), py::arg("filter"), py::arg("gang"), py::arg("band"),
+        py::arg("gewicht"), py::arg("beginn_hz"), py::arg("abstand_hz"));
+    m.def(
         "beugungsfaktoren",
         [](const Felder& werte, const Wahrheit& zweifach, const Wahrheit& hell, const Felder& k) {
             if (werte.ndim() != 2 || werte.shape(1) != 13 || zweifach.size() != werte.shape(0) ||

@@ -4,6 +4,7 @@
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -187,3 +188,34 @@ def test_doppelklick_auf_das_wiederhergestellte_projekt(f, monkeypatch, tmp_path
     monkeypatch.setattr(QMessageBox, "question", lambda *_: pytest.fail("fragt"))
     wunsch.oeffne()
     assert f.geaendert and len(f.grund.varianten) == 1
+
+
+def test_speichern_zeigt_dass_es_laeuft(f, tmp_path, monkeypatch):
+    """Ein Wartefenster; was inzwischen dazukommt, gilt danach noch als ungespeichert."""
+    from akufora import Projekt
+    from akufora.oberflaeche import fenster, warten
+
+    f.setze_projekt(beispielprojekt())
+    texte, echt = [], Projekt.speichere
+
+    def langsam(projekt, pfad):
+        time.sleep(warten.SOFORT_S + 0.4)
+        echt(projekt, pfad)
+
+    zeige = warten.Wartefenster.show
+    monkeypatch.setattr(Projekt, "speichere", langsam)
+    monkeypatch.setattr(
+        warten.Wartefenster, "show", lambda w: (texte.append(w.text.text()), zeige(w))
+    )
+    f._neuer_platz()
+    assert f.speichere(tmp_path / "Saal.akufora") and not f.geaendert
+    assert texte[0].startswith("Projekt wird gespeichert: Saal.akufora")
+
+    def nebenher(*werte, **angaben):
+        f._neuer_platz()  # wie eine Rechnung, die gerade fertig wird
+        f.sichere()
+        assert f.sicherung._arbeit is None or not f.sicherung._arbeit.is_alive()
+        return warten.warte_auf(*werte, **angaben)
+
+    monkeypatch.setattr(fenster, "warte_auf", nebenher)
+    assert f.speichere(tmp_path / "Saal.akufora") and f.geaendert

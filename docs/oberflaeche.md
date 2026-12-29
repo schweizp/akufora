@@ -164,7 +164,8 @@ Alles Importierte liegt in einer Datenbank auf dem eigenen Rechner und steht in 
 
 ## Speichern und automatische Sicherung
 
-*Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. *Datei → Zuletzt geöffnet* nennt die
+*Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. Bei großen Projekten zeigt ein Fenster,
+dass gespeichert wird und wie lange schon. *Datei → Zuletzt geöffnet* nennt die
 letzten acht Projekte, die Startseite die letzten drei.
 
 Hat jemand anders die geöffnete Projektdatei inzwischen geändert, etwa auf einem Netzlaufwerk, fragt das Speichern nach:
@@ -566,7 +567,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
   braucht eine Blickrichtung. Passt etwas nicht, steht der Grund sofort im Bereich *Karte*, ohne Rechnung.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
-- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen*, *Wellen* und *Kenngrößen* mit Prozent, *Raumgitter* und
+- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen*, *Wellen*, *Impulsantworten* und *Kenngrößen* mit Prozent, *Raumgitter* und
   *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
   die Strahlen mit doppelter Dauer noch einmal.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.

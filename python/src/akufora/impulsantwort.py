@@ -15,7 +15,9 @@ kausaler Hochpass (`hochpass`) entfernt den Gleichanteil, den die FDTD unter 20 
 Grenze: Die FDTD bildet Richtcharakteristiken bis zum Quadrupol ab, siehe `schalldruck_wellen`.
 """
 
+import os
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -23,7 +25,8 @@ import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft
 from scipy.io import wavfile
 
-from akufora.baender import bandgrenzen, exakte_mittenfrequenzen, terzwerte_bei
+from akufora import fortschritt, kern
+from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from akufora.fdtd import schalldruck_wellen
 from akufora.filter import frequenzgang
@@ -36,6 +39,7 @@ from akufora.spiegelquellen import _anteile
 HOCHPASS_HZ = 10.0  # Butterworth 2. Ordnung: -0,3 dB bei 20 Hz, unter -0,1 dB ab 26 Hz
 UEBERGANG = 10.0 ** (0.1)  # Breite des Uebergangs zur Geometrie: eine Terz
 DYNAMIK_DB = 90.0  # leisere Zeitschritte der Energie-Zeit-Kurve gelten als leer
+PLAETZE_JE_BLOCK = 64  # so viele Spektren liegen beim Zusammensetzen zugleich im Speicher
 AUSLAUF_S = 0.2  # Reserve hinter dem Ende gegen Ueberlappung in der FFT
 
 
@@ -129,48 +133,85 @@ def hochpass(frequenz_hz) -> np.ndarray:
     return s**2 / (s**2 + np.sqrt(2) * s + 1)
 
 
-def _nachhall(
-    kurve: EnergieZeitKurve, baender: Sequence[int], laenge: int, abtastrate_hz: int, rng
-) -> np.ndarray:
-    """Spektrum (P, F) von Rauschen, dessen Energie je Terz und Zeitschritt der Kurve folgt."""
-    f = np.fft.rfftfreq(laenge, 1 / abtastrate_hz)
-    punkte, schritte, _ = kurve.energie_pa2.shape
-    schritt = (np.arange(laenge) / abtastrate_hz / kurve.aufloesung_s).astype(int)
-    schritt = np.minimum(schritt, schritte)  # hinter dem Ende: Energie 0
-    je_schritt = np.maximum(np.bincount(schritt, minlength=schritte + 1), 1)
-    # Bandflanken eine halbe Terz breit (steilere schwingen laenger); die Summe der Quadrate
-    # benachbarter Baender ist 1
-    breite = 10 ** (1 / 40)
-    unten, oben = bandgrenzen(exakte_mittenfrequenzen()[list(baender)])
-    spektrum = np.zeros((punkte, len(f)), dtype=complex)
-    # Zwei unabhaengige Folgen, damit sich Nachbarbaender in den Flanken energetisch addieren
-    folgen = rng.choice([-1.0, 1.0], size=(2, punkte, laenge))
-    for i, b in enumerate(baender):
-        gewicht = np.ones(len(f))
-        if i > 0:
-            gewicht *= np.sqrt(_blende(f, unten[i] / breite, unten[i] * breite))
-        if i < len(baender) - 1:
-            gewicht *= np.sqrt(1 - _blende(f, oben[i] / breite, oben[i] * breite))
-        energie = np.pad(kurve.energie_pa2[:, :, b], ((0, 0), (0, 1)))
-        huelle = np.sqrt(energie / je_schritt)[:, schritt]
-        belegt = gewicht > 0
-        spektrum[:, belegt] += rfft(huelle * folgen[i % 2], axis=1)[:, belegt] * gewicht[belegt]
-    return spektrum
+class _Nachhall:
+    """Rauschen, dessen Energie je Terz und Zeitschritt der Kurve folgt."""
+
+    def __init__(self, kurve: EnergieZeitKurve, baender: Sequence[int], laenge: int, rate_hz: int):
+        self.kurve, self.baender, self.laenge = kurve, baender, laenge
+        f = np.fft.rfftfreq(laenge, 1 / rate_hz)
+        schritte = kurve.energie_pa2.shape[1]
+        schritt = (np.arange(laenge) / rate_hz / kurve.aufloesung_s).astype(int)
+        self.schritt = np.minimum(schritt, schritte)  # hinter dem Ende: Energie 0
+        self.je_schritt = np.maximum(np.bincount(self.schritt, minlength=schritte + 1), 1)
+        # Bandflanken eine halbe Terz breit (steilere schwingen laenger); die Summe der Quadrate
+        # benachbarter Baender ist 1
+        breite = 10 ** (1 / 40)
+        unten, oben = bandgrenzen(exakte_mittenfrequenzen()[list(baender)])
+        self.gewichte = []  # je Band der belegte Bereich der Frequenzen und die Gewichte dort
+        for i in range(len(baender)):
+            gewicht = np.ones(len(f))
+            if i > 0:
+                gewicht *= np.sqrt(_blende(f, unten[i] / breite, unten[i] * breite))
+            if i < len(baender) - 1:
+                gewicht *= np.sqrt(1 - _blende(f, oben[i] / breite, oben[i] * breite))
+            belegt = np.flatnonzero(gewicht > 0)
+            bereich = slice(belegt[0], belegt[-1] + 1)
+            self.gewichte.append((bereich, gewicht[bereich]))
+
+    def spektrum(self, platz: int, seed: int) -> np.ndarray:
+        """(F,); jeder Platz hat seine eigene Zufallsfolge, unabhaengig von allen anderen."""
+        rng = np.random.default_rng([seed, 1, platz])
+        # Zwei unabhaengige Folgen, damit sich Nachbarbaender in den Flanken energetisch addieren
+        folgen = rng.integers(0, 2, size=(2, self.laenge), dtype=np.int8).astype(np.float32)
+        folgen = 2 * folgen - 1
+        ergebnis = np.zeros(self.laenge // 2 + 1, dtype=complex)
+        for i, (b, (bereich, gewicht)) in enumerate(zip(self.baender, self.gewichte, strict=True)):
+            energie = np.append(self.kurve.energie_pa2[platz, :, b], 0.0)
+            huelle = np.sqrt(energie / self.je_schritt).astype(np.float32).take(self.schritt)
+            huelle *= folgen[i % 2]
+            ergebnis[bereich] += rfft(huelle, overwrite_x=True)[bereich] * gewicht
+        return ergebnis
 
 
-def _spiegelschall(quellen, punkte, raum, ordnung, frequenz_hz, luft) -> np.ndarray:
-    """Wie `schalldruck_mit_reflexionen`, sparsam fuer viele Frequenzen."""
-    mitten = exakte_mittenfrequenzen()
-    summe = np.zeros((len(punkte), len(frequenz_hz)), dtype=complex)
-    for quelle in quellen:
-        gang = frequenzgang(quelle.filter, frequenz_hz)
-        for sq, amplitude, zeit in _anteile(quelle, punkte, raum, ordnung, mitten, luft):
-            for p in np.flatnonzero(sq.sichtbar):
-                verlauf = terzwerte_bei(amplitude[p].real, frequenz_hz).astype(complex)
-                if np.any(amplitude[p].imag):
-                    verlauf += 1j * terzwerte_bei(amplitude[p].imag, frequenz_hz)
-                summe[p] += gang * verlauf * np.exp(-2j * np.pi * frequenz_hz * zeit[p])
-    return summe
+class _Spiegelschall:
+    """Wie `schalldruck_mit_reflexionen`, fuer viele gleichmaessig verteilte Frequenzen."""
+
+    def __init__(self, quellen, punkte, raum, ordnung, frequenz_hz, luft):
+        self.f, mitten = frequenz_hz, exakte_mittenfrequenzen()
+        self.gang = np.array([frequenzgang(q.filter, frequenz_hz) for q in quellen])
+        druck, zeit, filter_ = [], [], []
+        for nr, quelle in enumerate(quellen):
+            for sq, amplitude, ankunft in _anteile(quelle, punkte, raum, ordnung, mitten, luft):
+                if np.any(sq.sichtbar):
+                    druck.append(amplitude)
+                    zeit.append(ankunft)
+                    filter_.append(nr)
+        self.anteile = druck, zeit, np.array(filter_, dtype=np.int64)
+        # Lage zwischen den Terzmitten, ausserhalb gilt der Randwert
+        lage = np.interp(np.log(frequenz_hz), np.log(mitten), np.arange(len(mitten)))
+        self.band = np.minimum(lage.astype(np.int64), len(mitten) - 2)
+        self.gewicht = lage - self.band
+
+    def spektrum(self, plaetze: slice) -> np.ndarray:
+        """(Plaetze, F)."""
+        druck, zeit, filter_ = self.anteile
+        anzahl = len(range(*plaetze.indices(len(zeit[0])))) if zeit else 0
+        if not anzahl:
+            return np.zeros((1, len(self.f)), dtype=complex)  # nirgends Direktschall
+        druck = np.array([d[plaetze] for d in druck])
+        zeit = np.array([z[plaetze] for z in zeit])
+        if kern.modul:
+            abstand = (self.f[-1] - self.f[0]) / max(len(self.f) - 1, 1)
+            return kern.modul.spektrum_kohaerent(
+                druck, zeit, filter_, self.gang, self.band, self.gewicht, self.f[0], abstand
+            )
+        summe = np.zeros((anzahl, len(self.f)), dtype=complex)
+        for amplitude, ankunft, nr in zip(druck, zeit, filter_, strict=True):
+            for p in np.flatnonzero(amplitude.any(axis=1)):
+                verlauf = (1 - self.gewicht) * amplitude[p, self.band]
+                verlauf += self.gewicht * amplitude[p, self.band + 1]
+                summe[p] += self.gang[nr] * verlauf * np.exp(-2j * np.pi * self.f * ankunft[p])
+        return summe
 
 
 def breitband_impulsantwort(
@@ -226,19 +267,31 @@ def breitband_impulsantwort(
     laenge = next_fast_len(abtastwerte + int(AUSLAUF_S * abtastrate_hz), real=True)
     f = np.fft.rfftfreq(laenge, 1 / abtastrate_hz)
     geometrie = _blende(f, f_unten, f_max_hz)
-    spektrum = np.zeros((len(punkte), len(f)), dtype=complex)
-
-    hoch = geometrie > 0
-    rng = np.random.default_rng([seed, 1])
-    rauschen = _nachhall(kurve, baender.tolist(), laenge, abtastrate_hz, rng)
-    spektrum += rauschen * np.sqrt(1 - (1 - geometrie) ** 2)
-    spektrum[:, hoch] += geometrie[hoch] * _spiegelschall(
-        quellen, punkte, raum, spiegelordnung, f[hoch], luft
-    )
-    tief = (geometrie < 1) & (f > 0)  # den Gleichanteil entfernt der Hochpass
-    spektrum[:, tief] += (1 - geometrie[tief]) * schalldruck_wellen(
+    hoch = np.flatnonzero(geometrie > 0)
+    tief = np.flatnonzero((geometrie < 1) & (f > 0))  # den Gleichanteil entfernt der Hochpass
+    wellen = schalldruck_wellen(
         quellen, punkte, f[tief], raum, dauer_s=dauer_s, f_max_hz=f_max_hz,
         punkte_je_wellenlaenge=punkte_je_wellenlaenge, luft=luft, kerne=kerne,
     )  # fmt: skip
-    druck = irfft(spektrum * hochpass(f), laenge, axis=1)[:, :abtastwerte]
+    fortschritt.melde("Reflexionen")
+    spiegelschall = _Spiegelschall(quellen, punkte, raum, spiegelordnung, f[hoch], luft)
+    nachhall = _Nachhall(kurve, baender.tolist(), laenge, abtastrate_hz)
+    anteil_nachhall, hochpass_ = np.sqrt(1 - (1 - geometrie) ** 2), hochpass(f)
+    # Einfache Genauigkeit reicht weit unter das Grundrauschen und halbiert den Speicherbedarf
+    druck = np.empty((len(punkte), abtastwerte), dtype=np.float32)
+
+    def setze_zusammen(platz: int, spiegel: np.ndarray):
+        spektrum = nachhall.spektrum(platz, seed) * anteil_nachhall
+        spektrum[hoch] += geometrie[hoch] * spiegel
+        spektrum[tief] += (1 - geometrie[tief]) * wellen[platz]
+        druck[platz] = irfft(spektrum * hochpass_, laenge)[:abtastwerte]
+
+    anzahl = min(kerne or os.cpu_count() or 1, os.cpu_count() or 1)
+    with ThreadPoolExecutor(anzahl) as faeden:
+        for ab in range(0, len(punkte), PLAETZE_JE_BLOCK):
+            block = range(ab, min(ab + PLAETZE_JE_BLOCK, len(punkte)))
+            spiegel = spiegelschall.spektrum(slice(block.start, block.stop))
+            spiegel = np.broadcast_to(spiegel, (len(block), len(hoch)))
+            list(faeden.map(setze_zusammen, block, spiegel))
+            fortschritt.melde("Impulsantworten", block.stop / len(punkte))
     return Impulsantwort(druck, abtastrate_hz, f_max_hz)

@@ -50,12 +50,12 @@ def bytes_je_platz(projekt: Projekt, verfahren: str) -> float:
     """Ungefaehrer Speicherbedarf eines Ergebnisses je Hoerplatz.
 
     Die Kurven laufen rund anderthalb Nachhallzeiten: je ms und Terz 4 Byte, bei der
-    Impulsantwort 8 Byte je Abtastwert (48 kHz). Reine Pegel zaehlen kaum.
+    Impulsantwort 4 Byte je Abtastwert (48 kHz). Reine Pegel zaehlen kaum.
     """
     if verfahren not in {"energie_zeit_kurve", "impulsantwort"} or projekt.raum is None:
         return 28 * 8
     dauer_s = 1.5 * (sabine_s(projekt.raum) or 2.0)
-    return dauer_s * (48_000 * 8 if verfahren == "impulsantwort" else 1000 * 28 * 4)
+    return dauer_s * (48_000 * 4 if verfahren == "impulsantwort" else 1000 * 28 * 4)
 
 
 def pruefe_abstand(projekt: Projekt, flaeche: str | None = None, schnitt: str | None = None):

@@ -115,6 +115,19 @@ Raum laufen, solange die Werte noch im Cache liegen: Zeitschritt n + 1 folgt ein
 Größe dieses Fensters (`kFensterBytes` in `cpp/src/fdtd.cpp`) ist auf dem i5-13500 mit 24 MB L3-Cache gemessen. Auf
 anderen Prozessoren kann ein anderer Wert schneller sein, das Ergebnis ändert er nicht.
 
+Breitband-Impulsantwort im Stadtsaal (2.963 m³, sechs Lautsprecher, 100.000 Strahlen, Spiegelquellen 2. Ordnung,
+4,1 s), gemessen am 29.12.2026: Vor der Umstellung summierte Python die Reflexionen, das brauchte allein rund 2,1 s je
+Platz. Im Kern (`spektrum_kohaerent`) sind es 0,006 s, die Spektren weichen um höchstens 10⁻¹² des größten Werts ab. Eine Fläche mit
+2.576 Plätzen braucht damit 317 s:
+
+| Schritt | Dauer |
+| --- | --- |
+| Ray Tracing | 166 s |
+| Kenngrößen | 63 s |
+| Nachhall und Zusammensetzen | 42 s |
+| Reflexionen und Beugung suchen und summieren | 24 s |
+| FDTD bis 250 Hz | 21 s |
+
 Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadtsaal mit 168 Plätzen: Vorher kostete jede
 Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je
 Platz) am Ende der Rechnung, das Umschalten dauert unter 0,1 s.

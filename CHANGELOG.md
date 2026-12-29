@@ -37,6 +37,11 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 
 - **Schnittebenen** halten beim Anlegen 0,2 m Abstand zu Wänden, Boden, Decke und Einbauten. Damit gehen auf ihnen auch Nachhall
   und Kennwerte. Der Abstand steht unter *Eigenschaften*. Solche Projekte lassen sich in 0.1.1 und älter nicht öffnen.
+- **Breitband-Impulsantwort viel schneller:** Bei vielen Plätzen rechnet sie ein Vielfaches schneller, vor allem mit mehreren
+  Lautsprechern. Ein Saal mit 3.000 m³, sechs Lautsprechern und 2.576 Plätzen (Raster 0,25 m) braucht rund 5 Minuten, vorher
+  über eine Stunde. Dazu braucht sie deutlich weniger Arbeitsspeicher.
+- **Speichern zeigt, dass es läuft:** Dauert es länger, erscheint ein Fenster mit der verstrichenen Zeit. Große Projekte
+  speichern außerdem deutlich schneller.
 - **Karten wechseln sofort:** Stärkemaß G, C80, STI und alle anderen Größen entstehen jetzt gleich bei der Rechnung. Bisher
   rechnete Akufora sie erst beim Umschalten, bei Impulsantworten auf vielen Plätzen mehrere Minuten je Größe. Bei Ergebnissen
   aus älteren Projekten holt es das einmal nach, danach das Projekt speichern.

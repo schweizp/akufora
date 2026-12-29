@@ -158,9 +158,40 @@ void beugung() {
     }
     pruefung::wahr(ueber_boden, "Beugung: Boden davor und danach");
 }
+
+/// Zwei Anteile mit linearem Verlauf und eigenem Filter gegen die direkt berechnete Summe.
+void spektrum() {
+    const std::size_t n = 2500;
+    const double beginn = 100, abstand = 0.25;
+    const std::vector<std::complex<double>> druck{{1, 0.5}, {2, 0}, {0, 1}, {0.3, 0}, {0, 0}, {1, 1}};
+    const std::vector<double> zeit{0.0123, 0.456};
+    const std::vector<Index> filter{0, 1};
+    std::vector<std::complex<double>> gang(2 * n, 1.0), summe(n);
+    std::fill(gang.begin() + n, gang.end(), std::complex<double>(0, 2));
+    std::vector<Index> band(n);
+    std::vector<double> gewicht(n);
+    for (std::size_t k = 0; k < n; ++k) {
+        band[k] = k < 1003 ? 0 : 1;
+        gewicht[k] = static_cast<double>(k % 1003) / 1003;
+    }
+    akufora::spektrum_kohaerent({druck, zeit, filter, gang, band, gewicht, beginn, abstand}, summe);
+    double fehler = 0;
+    for (std::size_t k = 0; k < n; ++k) {
+        std::complex<double> soll = 0;
+        for (std::size_t a = 0; a < 2; ++a) {
+            const auto b = static_cast<std::size_t>(band[k]);
+            const auto d = (1 - gewicht[k]) * druck[3 * a + b] + gewicht[k] * druck[3 * a + b + 1];
+            const double f = beginn + static_cast<double>(k) * abstand;
+            soll += d * gang[a * n + k] * std::polar(1.0, -2 * kPi * f * zeit[a]);
+        }
+        fehler = std::max(fehler, std::abs(summe[k] - soll));
+    }
+    pruefung::nahe(fehler, 0, 1e-11, "Spektrum der Summe");
+}
 }  // namespace
 
 int main() {
+    spektrum();
     bilder_im_quader();
     verdeckt();
     summe();

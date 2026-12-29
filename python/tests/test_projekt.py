@@ -261,3 +261,27 @@ def test_fehler(tmp_path):
         lade_projekt(pfad)
     with pytest.raises(FileNotFoundError):
         lade_projekt(tmp_path / "fehlt.akufora")
+
+
+def test_grosse_felder_auf_allen_kernen_gepackt(tmp_path, monkeypatch):
+    """HDF5 liest sie wie selbst gepackte zurueck, auch mit angefangenem letzten Stueck."""
+    import h5py
+
+    from akufora import projekt
+
+    monkeypatch.setattr(projekt, "PACKEN_AB_BYTES", 1)
+    monkeypatch.setattr(projekt, "PACKSTUECK_BYTES", 3000)
+    rng = np.random.default_rng(1)
+    felder = {
+        "druck": rng.normal(size=(23, 200)).astype(np.float32),
+        "kurve": rng.normal(size=(5, 40, 28)).astype(np.float32),
+        "lang": rng.normal(size=(3, 5000)).astype(np.float32),
+        "komplex": (rng.normal(size=(7, 21, 15)) + 1j).astype(np.complex64),
+    }
+    with h5py.File(tmp_path / "f.h5", "w") as datei:
+        for name, wert in felder.items():
+            projekt._schreibe_gepackt(datei, name, wert)
+    with h5py.File(tmp_path / "f.h5") as datei:
+        for name, wert in felder.items():
+            assert datei[name].compression == "gzip" and datei[name].dtype == wert.dtype
+            np.testing.assert_array_equal(datei[name][()], wert)

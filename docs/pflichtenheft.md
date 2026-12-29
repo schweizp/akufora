@@ -333,7 +333,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Nach einem Absturz bietet der nächste Start die Sicherung an. Die Projektdatei bleibt unverändert, bis der Nutzer selbst speichert | Muss |
 | Ist keine Sicherung möglich, bleibt eine Warnung sichtbar | Muss |
 | Wurde die Projektdatei inzwischen anderswo geändert, fragt das Speichern nach, statt sie zu überschreiben | Muss |
-| Das Speichern wird mit dem Speicherort bestätigt | Soll |
+| Das Speichern wird mit dem Speicherort bestätigt. Dauert es länger, steht da, dass gespeichert wird | Soll |
 | Vor endgültigem Löschen und vor dem Verwerfen ungespeicherter Änderungen fragt die Applikation nach | Muss |
 
 ### Zugänglichkeit

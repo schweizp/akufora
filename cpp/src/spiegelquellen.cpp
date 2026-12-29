@@ -264,4 +264,98 @@ void bandenergie_kohaerent(const Schallanteile& a, std::span<double> energie) {
     });
 }
 
+void spektrum_kohaerent(const Spektrumanteile& a, std::span<std::complex<double>> summe) {
+    constexpr std::size_t kSpur = 8;     // Frequenzen, deren Zeiger zusammen weiterdrehen
+    constexpr std::size_t kBlock = 1024;  // danach beginnen sie wieder mit dem genauen Winkel
+    const std::size_t anteile = a.filter.size(), frequenzen = a.band.size();
+    verlange(frequenzen > 0 && a.gewicht.size() == frequenzen && summe.size() % frequenzen == 0,
+             "Felder der Frequenzen passen nicht");
+    const std::size_t punkte = summe.size() / frequenzen;
+    if (anteile * punkte == 0) {
+        return;
+    }
+    verlange(a.zeit_s.size() == anteile * punkte && a.druck.size() % (anteile * punkte) == 0,
+             "Druck und Zeiten passen nicht zu den Plaetzen");
+    const std::size_t baender = a.druck.size() / (anteile * punkte);
+    verlange(std::is_sorted(a.band.begin(), a.band.end()) && a.band.front() >= 0 &&
+                 static_cast<std::size_t>(a.band.back()) + 1 < baender,
+             "band muss aufsteigen und einen Nachbarn haben");
+    verlange(std::is_sorted(a.filter.begin(), a.filter.end()) && a.filter.front() >= 0 &&
+                 (static_cast<std::size_t>(a.filter.back()) + 1) * frequenzen <= a.gang.size(),
+             "filter muss aufsteigen und in gang liegen");
+    oneapi::tbb::parallel_for(std::size_t{0}, punkte, [&](std::size_t p) {
+        std::vector<std::size_t> aktiv;
+        for (std::size_t n = 0; n < anteile; ++n) {
+            const auto ab = a.druck.begin() + static_cast<std::ptrdiff_t>((n * punkte + p) * baender);
+            if (std::any_of(ab, ab + static_cast<std::ptrdiff_t>(baender),
+                            [](const std::complex<double>& d) { return d != 0.0; })) {
+                aktiv.push_back(n);
+            }
+        }
+        std::array<double, kBlock + kSpur> re, im;
+        const auto lege_ab = [&](std::size_t filter, std::size_t von, std::size_t bis) {
+            const std::complex<double>* gang = a.gang.data() + filter * frequenzen;
+            std::complex<double>* ziel = summe.data() + p * frequenzen;
+            for (std::size_t k = von; k < bis; ++k) {
+                const double r = re[k - von], i = im[k - von];
+                ziel[k] += std::complex<double>(r * gang[k].real() - i * gang[k].imag(),
+                                                r * gang[k].imag() + i * gang[k].real());
+            }
+        };
+        for (std::size_t von = 0; von < frequenzen;) {
+            // Ein Abschnitt liegt ganz zwischen zwei Baendern
+            const auto band = static_cast<std::size_t>(a.band[von]);
+            std::size_t bis = std::min(von + kBlock, frequenzen);
+            bis = static_cast<std::size_t>(
+                std::upper_bound(a.band.begin() + static_cast<std::ptrdiff_t>(von),
+                                 a.band.begin() + static_cast<std::ptrdiff_t>(bis), a.band[von]) -
+                a.band.begin());
+            re.fill(0);
+            im.fill(0);
+            for (std::size_t nr = 0; nr < aktiv.size(); ++nr) {
+                const std::size_t lage = aktiv[nr] * punkte + p;
+                const std::complex<double> d0 = a.druck[lage * baender + band];
+                const std::complex<double> dd = a.druck[lage * baender + band + 1] - d0;
+                const double je_hz = -2 * kPi * a.zeit_s[lage];
+                std::array<double, kSpur> zr, zi;
+                for (std::size_t j = 0; j < kSpur; ++j) {
+                    const double f = a.beginn_hz + static_cast<double>(von + j) * a.abstand_hz;
+                    zr[j] = std::cos(je_hz * f);
+                    zi[j] = std::sin(je_hz * f);
+                }
+                const double winkel = je_hz * a.abstand_hz * static_cast<double>(kSpur);
+                const double dreh_r = std::cos(winkel), dreh_i = std::sin(winkel);
+                const double r0 = d0.real(), i0 = d0.imag(), dr = dd.real(), di = dd.imag();
+                std::size_t k = von;
+                for (; k + kSpur <= bis; k += kSpur) {
+                    const double* __restrict g = a.gewicht.data() + k;
+                    double* __restrict sr = re.data() + (k - von);
+                    double* __restrict si = im.data() + (k - von);
+                    for (std::size_t j = 0; j < kSpur; ++j) {
+                        const double ar = r0 + g[j] * dr, ai = i0 + g[j] * di;
+                        sr[j] += ar * zr[j] - ai * zi[j];
+                        si[j] += ar * zi[j] + ai * zr[j];
+                        const double alt = zr[j];
+                        zr[j] = alt * dreh_r - zi[j] * dreh_i;
+                        zi[j] = alt * dreh_i + zi[j] * dreh_r;
+                    }
+                }
+                for (std::size_t j = 0; k + j < bis; ++j) {
+                    const double g = a.gewicht[k + j];
+                    const double ar = r0 + g * dr, ai = i0 + g * di;
+                    re[k + j - von] += ar * zr[j] - ai * zi[j];
+                    im[k + j - von] += ar * zi[j] + ai * zr[j];
+                }
+                const auto filter = a.filter[aktiv[nr]];
+                if (nr + 1 == aktiv.size() || a.filter[aktiv[nr + 1]] != filter) {
+                    lege_ab(static_cast<std::size_t>(filter), von, bis);
+                    re.fill(0);
+                    im.fill(0);
+                }
+            }
+            von = bis;
+        }
+    });
+}
+
 }  // namespace akufora

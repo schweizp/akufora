@@ -13,10 +13,13 @@ import hashlib
 import inspect
 import io
 import json
+import os
 import re
 import warnings
 import zipfile
+import zlib
 from collections.abc import Callable, Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
 from importlib import metadata
@@ -92,6 +95,9 @@ _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 # 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen;
 # geschrieben wird die niedrigste, die reicht
 VERSION = 6
+PACKEN_AB_BYTES = 4_000_000  # kleinere Felder packt HDF5 selbst
+PACKSTUECK_BYTES = 2_000_000
+PACKSTUFE = 1  # Rauschen wird auch mit hoeheren Stufen kaum kleiner
 AUSWERTUNG = "auswertung "  # dahinter die Nummer des Ergebnisses in ergebnisse.h5
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
@@ -1681,10 +1687,37 @@ def _schreibe_felder(gruppe: h5py.Group, daten):
             continue
         if np.ndim(wert) > 1:
             art = np.complex64 if np.iscomplexobj(wert) else np.float32
-            wert = np.asarray(wert, dtype=art)
-            gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
+            _schreibe_gepackt(gruppe, feld, np.asarray(wert).astype(art, copy=False))
         else:
             gruppe[feld] = wert
+
+
+def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray):
+    """Wie `create_dataset` mit gzip und shuffle, aber auf allen Prozessorkernen gepackt."""
+    if wert.nbytes < PACKEN_AB_BYTES:
+        gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
+        return
+    plaetze = max(1, PACKSTUECK_BYTES // wert[:1].nbytes)
+    stueck = (min(plaetze, len(wert)), *wert.shape[1:])
+    ziel = gruppe.create_dataset(
+        feld, wert.shape, wert.dtype, chunks=stueck, compression="gzip", shuffle=True
+    )
+
+    def packe(ab: int) -> bytes:
+        teil = wert[ab : ab + stueck[0]]
+        if len(teil) < stueck[0]:  # das letzte Stueck ist aufgefuellt
+            teil = np.concatenate(
+                [teil, np.zeros((stueck[0] - len(teil), *stueck[1:]), teil.dtype)]
+            )
+        folge = np.ascontiguousarray(teil).view(np.uint8).reshape(-1, wert.itemsize)
+        return zlib.compress(folge.T.tobytes(), PACKSTUFE)
+
+    anzahl = os.cpu_count() or 1
+    with ThreadPoolExecutor(anzahl) as faeden:
+        for ab in range(0, len(wert), anzahl * stueck[0]):  # fertige Stuecke sammeln sich nicht
+            orte = range(ab, min(ab + anzahl * stueck[0], len(wert)), stueck[0])
+            for ort, inhalt in zip(orte, faeden.map(packe, orte), strict=True):
+                ziel.id.write_direct_chunk((ort, *[0] * (wert.ndim - 1)), inhalt)
 
 
 def _lies_felder(gruppe: h5py.Group) -> dict:

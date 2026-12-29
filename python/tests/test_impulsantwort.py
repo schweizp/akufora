@@ -3,14 +3,24 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
+from akufora import impulsantwort
 from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, schalldruck
 from akufora.fdtd import schalldruck_wellen
+from akufora.filter import Hochpass
 from akufora.geometrie import Material, quader
-from akufora.impulsantwort import _blende, _nachhall, breitband_impulsantwort, hochpass
+from akufora.impulsantwort import (
+    _blende,
+    _Nachhall,
+    _Spiegelschall,
+    breitband_impulsantwort,
+    hochpass,
+)
 from akufora.kennwerte import kennwerte
+from akufora.luft import Luft
 from akufora.messung import kurve_aus_impulsantworten
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
+from akufora.spiegelquellen import schalldruck_mit_reflexionen
 
 MASSE = (7.0, 5.0, 4.0)
 QUELLE = Quelle((1.7, 1.6, 1.5))
@@ -44,7 +54,8 @@ def test_nachhall_trifft_nachhallzeit_und_energie():
     energie *= gesamt / energie.sum(axis=0)
     kurve = EnergieZeitKurve(np.tile(energie, (40, 1, 1)), 1e-3, np.zeros(40), 0.0)
     laenge = int(2.2 * fs)  # Reserve wie in breitband_impulsantwort
-    laeufe = [_nachhall(kurve, baender, laenge, fs, np.random.default_rng(i)) for i in range(4)]
+    nachhall = _Nachhall(kurve, baender, laenge, fs)
+    laeufe = [np.array([nachhall.spektrum(p, i) for p in range(40)]) for i in range(4)]
     dichte = np.mean([np.mean(np.abs(h) ** 2, axis=0) for h in laeufe], axis=0)
     f = np.fft.rfftfreq(laenge, 1 / fs)
     for b in baender:
@@ -55,6 +66,25 @@ def test_nachhall_trifft_nachhallzeit_und_energie():
         kurve_aus_impulsantworten(np.fft.irfft(laeufe[0][:8], axis=1)[:, : 2 * fs], fs)
     ).t30_s.mean(axis=0)
     np.testing.assert_allclose(t30[BAENDER], t60[BAENDER], rtol=0.05)
+
+
+def test_spiegelschall_wie_schalldruck_mit_reflexionen(raum):
+    """Zwei Quellen mit Filter und Verzoegerung, an den Terzmitten gegen die direkte Summe."""
+    quellen = [QUELLE, Quelle((3.0, 1.0, 2.0), 85, verzoegerung_s=0.01, filter=[Hochpass(300)])]
+    f = np.arange(200, 9000, 0.25)
+    ist = _Spiegelschall(quellen, PUNKTE, raum, 2, f, Luft()).spektrum(slice(None))
+    for mitte in exakte_mittenfrequenzen()[12:26:4]:
+        k = int(np.argmin(np.abs(f - mitte)))
+        soll = schalldruck_mit_reflexionen(quellen, PUNKTE, f[k], raum, 2)
+        np.testing.assert_allclose(ist[:, k], soll[:, 0], rtol=2e-3)
+
+
+def test_plaetze_haengen_nicht_voneinander_ab(raum, antwort, monkeypatch):
+    """Die Aufteilung in Bloecke aendert nichts."""
+    monkeypatch.setattr(impulsantwort, "PLAETZE_JE_BLOCK", 1)
+    ist = breitband_impulsantwort([QUELLE], PUNKTE, raum, **OPTION).druck_pa
+    np.testing.assert_allclose(ist, antwort.druck_pa, atol=1e-6 * np.abs(ist).max())
+    assert ist.dtype == np.float32
 
 
 def test_unten_gilt_die_fdtd(raum, antwort):

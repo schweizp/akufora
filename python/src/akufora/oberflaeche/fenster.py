@@ -193,6 +193,7 @@ class Fenster(Baumodus, QMainWindow):
         self.pfad: Path | None = None
         self._stand = 0  # zaehlt die Aenderungen
         self._gesichert = 0  # Stand der letzten Sicherung
+        self._speichert = False
         self.sicherung = sicherung.Sicherung(self)
         self.sicherung.fehlgeschlagen.connect(self._sicherung_scheitert)
         self.sicherung.gesichert.connect(self._sicherung_gelingt)
@@ -665,11 +666,20 @@ class Fenster(Baumodus, QMainWindow):
         if self.grund.name == OHNE_NAMEN:
             self.grund.name = self._freier_name(Path(pfad).stem, self.grund)
         try:
-            self.grund.speichere(pfad)
+            text = f"Projekt wird gespeichert: {Path(pfad).name}"
+            if any(p.ergebnisse for p in self.staende()):
+                text += "\nMit vielen Ergebnissen kann das einige Minuten dauern."
+            # Die Kopie haelt still, auch wenn inzwischen eine Rechnung fertig wird
+            stand, self._speichert = self._stand, True
+            warte_auf(self, text, sicherung.kopie(self.grund).speichere, pfad)
         except (OSError, ValueError) as fehler:
             self._melde_datei("Die Datei lässt sich nicht speichern", pfad, fehler)
             return False
-        self.pfad, self.geaendert = Path(pfad), False
+        finally:
+            self._speichert = False
+        self.pfad = Path(pfad)
+        if self._stand == stand:
+            self.geaendert = False
         self._dateistand = sicherung.dateistand(pfad)
         merkliste.merke(pfad)
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
@@ -690,7 +700,7 @@ class Fenster(Baumodus, QMainWindow):
         if pfad is not None and pfad == self.pfad:
             self.speichere(pfad)  # keine Kopie, sondern die offene Datei
         else:
-            self._schreibe(pfad, self.grund.speichere, pfad)
+            self._schreibe(pfad, sicherung.kopie(self.grund).speichere, pfad)
 
     def _darf_weitergeben(self, daten: list[str]) -> bool:
         text = (
@@ -809,6 +819,7 @@ class Fenster(Baumodus, QMainWindow):
         """Sichert, was seit der letzten Sicherung geaendert wurde."""
         if (
             self.geaendert
+            and not self._speichert
             and self._gesichert != self._stand
             and self.sicherung.sichere(self.grund, self.pfad, self._dateistand)
         ):
