@@ -52,6 +52,73 @@ def test_griff_folgt_der_maus(art, dach, breite_hinten_m):
             )
 
 
+L_FORM = ((0, 0), (20, 0), (20, 12), (12, 12), (12, 18), (0, 18))
+
+
+@pytest.mark.parametrize("art", ["saal", *TEILE])
+@pytest.mark.parametrize("dach", ["", "sattel", "pult_hinten"])
+def test_griff_folgt_der_maus_im_freien_grundriss(art, dach):
+    plan = Saalplan(hoehe_m=6, dach=dach, first_m=8, ecken_m=L_FORM)
+    auswahl, seiten = bauen.SAAL, [None]
+    if art != "saal":
+        plan, name = bauen.fuege_ein(plan, art)
+        auswahl = "teil", name
+        if "seite" in TEILE[art]:
+            seiten = plan.waende[1 if art == "rang" else 0 :]
+    for seite in seiten:
+        if seite:
+            masse = {**plan.teile[0].masse, "seite": seite, "abstand_m": 0.5, "laenge_m": 2}
+            masse |= {"ende_m": 0.5} if art == "rang" else {}
+            plan = bauen.setze_teil(plan, name, masse=masse)
+        griffe = bauen.griffe(plan, auswahl)
+        assert griffe
+        for griff_name, griff in griffe.items():
+            for i, achse in enumerate(griff.achsen):
+                d = 0.2 if achse.wert + 0.2 <= achse.bis else -0.2
+                if achse.wert + d < achse.von:
+                    continue
+                weg = [d if j == i else 0.0 for j in range(len(griff.achsen))]
+                neu = bauen.ziehe(plan, auswahl, griff_name, weg, None)
+                danach = bauen.griffe(neu, auswahl)[griff_name]
+                np.testing.assert_allclose(danach.achsen[i].wert, achse.wert + d, atol=1e-6)
+                if griff_name.startswith(("ecke", "wand")) or art != "saal":
+                    np.testing.assert_allclose(
+                        (danach.ort_m - griff.ort_m) @ achse.richtung, d, atol=1e-6
+                    )
+
+
+def test_ecken_und_waende_ziehen():
+    plan = Saalplan(hoehe_m=6, ecken_m=L_FORM)
+    assert bauen.ziehe(plan, bauen.SAAL, "ecke 4", [1.04, -2], 0.5).ecken_m[3] == (13, 10)
+    # Die Wand nimmt beide Ecken mit, die Nachbarn bleiben im rechten Winkel
+    neu = bauen.ziehe(plan, bauen.SAAL, "wand 2", [3], 0.1).ecken_m
+    assert neu == ((0, 0), (23, 0), (23, 12), (12, 12), (12, 18), (0, 18))
+    assert bauen.ziehe(plan, bauen.SAAL, "ecke 1", [1], 0.1).ecken_m[0] == (0, 1)
+    # Vor die Stirnwand geht es nicht
+    assert bauen.ziehe(plan, bauen.SAAL, "ecke 2", [-50, 0], 0.1).ecken_m[1] == (0, 0)
+    assert "Ecke 4" in bauen.masstext(plan.setze_ecke(4, 13, 10), bauen.SAAL, plan)
+    assert bauen.saaltext(plan) == "Saal, 20 × 18 × 6 m"
+
+
+def test_rasterlinien_im_freien_grundriss():
+    linien = bauen.rasterlinien(Saalplan(ecken_m=L_FORM), 1.0)
+    assert len(linien) == 19 + 17
+    mitte = linien.mean(axis=1)
+    assert not np.any((mitte[:, 0] > 12) & (mitte[:, 1] > 12))
+    laengs = linien[np.isclose(linien[:, 0, 1], linien[:, 1, 1])]
+    assert {round(float(np.ptp(a[:, 0]))) for a in laengs} == {20, 12}
+
+
+def test_teil_aus_anderem_saal_bekommt_eine_wand():
+    frei = Saalplan(ecken_m=L_FORM)
+    plan, name = bauen.lege_daneben(frei, Teil("rang", "R", {"seite": "links"}))
+    assert plan.teile[0].masse["seite"] == "2"
+    plan, _ = bauen.lege_daneben(PLAN, Teil("wandfeld", "V", {"seite": "5", "abstand_m": 30}))
+    assert plan.teile[0].masse["seite"] == "vorn" and not bauen.verdeckte(
+        plan, bauen.baue(plan, {})[0]
+    )
+
+
 def test_rand_ziehen_laesst_den_gegenueber_stehen():
     plan = mit("buehne", abstand_m=1, versatz_m=0, laenge_m=5, breite_m=8, hoehe_m=0.8)
     m = zieh(plan, "rechts", [1.0])

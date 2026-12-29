@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QWidget,
 )
 
@@ -523,7 +524,7 @@ class Eigenschaften(QScrollArea):
         self._zeile("name", "Name", feld)
         self._form.addRow("Art", QLabel(bauen.ARTEN[teil.art][0]))
         for schluessel, wert in teil.masse.items():
-            self._teilmass(teil, schluessel, wert)
+            self._teilmass(plan, teil, schluessel, wert)
 
     def _saal(self, plan: Saalplan):
         von, bis = bauen.SAALMASS_M
@@ -532,8 +533,76 @@ class Eigenschaften(QScrollArea):
             self._zahl(schluessel, text, wert, lambda x: bauen.setze_masse(plan, **{feld: x}),
                        von, bis, schritt=0.5, einheit="m")  # fmt: skip
 
-        mass("laenge", "Länge", plan.laenge_m, "laenge_m")
-        mass("breite", "Breite", plan.breite_m, "breite_m")
+        frei = QCheckBox("frei, mit einzelnen Ecken", checked=bool(plan.ecken_m))
+        frei.setToolTip(
+            "Zurück zum Rechteck gelten wieder Länge und Breite von vorher"
+            if plan.ecken_m
+            else "Für L-förmige, schräge oder verwinkelte Säle. Beginnt mit dem jetzigen Grundriss"
+        )
+        frei.toggled.connect(
+            lambda an: self._aendere("frei", plan.mit_ecken if an else plan.ohne_ecken)
+        )
+        self._zeile("frei", "Grundriss", frei)
+        if plan.ecken_m:
+            self._saalecken(plan)
+        else:
+            mass("laenge", "Länge", plan.laenge_m, "laenge_m")
+            mass("breite", "Breite", plan.breite_m, "breite_m")
+            self._hinten(plan, mass)
+        self._decke(plan, mass)
+
+    def _saalecken(self, plan: Saalplan):
+        """Tabelle der Ecken; die beiden an der Stirnwand bleiben bei 0 m."""
+        weit, letzte = bauen.GROESSTE_LAGE_M, len(plan.ecken_m)
+        inhalt = QWidget()
+        gitter = QGridLayout(inhalt)
+        gitter.setContentsMargins(0, 0, 0, 0)
+        gitter.setHorizontalSpacing(px(self, 4))
+        gitter.setColumnStretch(5, 1)
+        gitter.addWidget(QLabel("ab Stirn, m"), 0, 1)
+        gitter.addWidget(QLabel("rechts, m"), 0, 2)
+        for nr, ort in enumerate(plan.ecken_m, 1):
+            gitter.addWidget(QLabel(str(nr)), nr, 0)
+            for i, (achse, wort) in enumerate((("x", "ab Stirnwand"), ("y", "nach rechts"))):
+                feld = zahlenfeld(ort[i], -weit * i, weit, schritt=0.5)
+                feld.setMinimumWidth(px(self, 74))
+                feld.setMaximumWidth(px(self, 90))
+                feld.setAccessibleName(f"Ecke {nr} {wort} in m")
+                feld.setEnabled(i == 1 or 1 < nr < letzte)
+                schluessel = f"{achse}{nr}"
+                feld.valueChanged.connect(
+                    lambda wert, nr=nr, i=i, ort=ort, schluessel=schluessel: self._aendere(
+                        schluessel,
+                        lambda: plan.setze_ecke(
+                            nr, *((wert, ort[1]) if i == 0 else (ort[0], wert))
+                        ),
+                    )
+                )
+                self.felder[schluessel] = feld
+                gitter.addWidget(feld, nr, i + 1)
+            if nr < letzte:
+                self._eckknopf(plan, gitter, nr, 3, "+", f"Neue Ecke zwischen {nr} und {nr + 1}",
+                               lambda nr=nr: plan.fuege_ecke_ein(nr))  # fmt: skip
+            if 1 < nr < letzte:
+                weg = self._eckknopf(plan, gitter, nr, 4, "−", f"Ecke {nr} löschen",
+                                     lambda nr=nr: plan.loesche_ecke(nr))  # fmt: skip
+                weg.setEnabled(letzte > 3)
+        self._form.addRow(inhalt)
+        text = "Ecke 1 ist das linke Ende der Stirnwand, die letzte das rechte. Beide liegen fest "
+        text += "bei 0 m und lassen sich seitlich schieben."
+        self._form.addRow(QLabel(text, wordWrap=True))
+
+    def _eckknopf(self, plan, gitter, zeile: int, spalte: int, zeichen: str, text: str, baue):
+        knopf = QToolButton(text=zeichen, toolTip=text)
+        knopf.setAccessibleName(text)
+        # Mit der Zahl der Ecken ist jeder Druck ein eigener Schritt fuer Rueckgaengig
+        schluessel = f"{zeichen}{zeile} von {len(plan.ecken_m)}"
+        knopf.clicked.connect(lambda: self._aendere(schluessel, baue))
+        self.felder[f"{zeichen}{zeile}"] = knopf
+        gitter.addWidget(knopf, zeile, spalte)
+        return knopf
+
+    def _hinten(self, plan: Saalplan, mass):
         trapez = plan.breite_hinten_m is not None
         haken = QCheckBox("anders breit als vorn", checked=trapez)
         haken.toggled.connect(
@@ -544,6 +613,8 @@ class Eigenschaften(QScrollArea):
         self._zeile("trapez", "Hinten", haken)
         if trapez:
             mass("hinten", "Breite hinten", plan.breite_hinten_m, "breite_hinten_m")
+
+    def _decke(self, plan: Saalplan, mass):
         dach = Auswahl()
         for kennung, text in bauen.DAECHER.items():
             dach.addItem(text, kennung)
@@ -558,16 +629,16 @@ class Eigenschaften(QScrollArea):
         if plan.dach:
             mass("first", "Höchste Stelle", plan.first_m, "first_m")
 
-    def _teilmass(self, teil: Teil, schluessel: str, wert):
+    def _teilmass(self, plan: Saalplan, teil: Teil, schluessel: str, wert):
         def setze(neu):
             return replace(teil, masse={**teil.masse, schluessel: neu})
 
         seite = teil.masse.get("seite")
         if schluessel == "seite":
             feld = Auswahl()
-            for kennung, text in bauen.SEITEN.items():
+            for kennung in plan.waende:
                 if teil.art == "wandfeld" or kennung != "vorn":
-                    feld.addItem(text, kennung)
+                    feld.addItem(bauen.wandname(plan, kennung), kennung)
             feld.setCurrentIndex(feld.findData(wert))
             feld.currentIndexChanged.connect(
                 lambda _: self._aendere(schluessel, lambda: setze(feld.currentData()))
@@ -577,8 +648,14 @@ class Eigenschaften(QScrollArea):
             feld = QCheckBox("rund", checked=wert)
             feld.toggled.connect(lambda an: self._aendere(schluessel, lambda: setze(an)))
             self._zeile(schluessel, "Form", feld)
-        elif not (teil.art == "rang" and schluessel == "abstand_m" and seite == "hinten"):
+        elif schluessel not in ("abstand_m", "ende_m") or teil.art != "rang" or seite != "hinten":
             text, von, bis = bauen.MASSE[schluessel]
+            if (
+                plan.ecken_m
+                and seite not in (None, "vorn")
+                and schluessel in ("abstand_m", "ende_m")
+            ):
+                text = f"Abstand von Ecke {int(seite) + (schluessel == 'ende_m')}"
             if teil.art == "wandfeld":  # was ein Feld bedeutet, haengt an Art und Wand
                 if schluessel == "abstand_m" and seite in ("vorn", "hinten"):
                     text = "Abstand von links"

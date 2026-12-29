@@ -4,7 +4,7 @@
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPalette, QPen, QPolygonF
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QMenu, QWidget
 
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.felder import nebenfarbe, px
@@ -25,6 +25,8 @@ class Saalbild(QWidget):
     angeklickt = Signal(str, str)  # Art und Name, beide leer neben dem Saal
     gezogen = Signal(str, object)  # Griff und Weg in m je Achse seit dem Druecken der Taste
     losgelassen = Signal()
+    ecke_gewuenscht = Signal(int, float)  # neue Ecke auf einer Wand, bei diesem Anteil
+    ecke_weg = Signal(int)
 
     def __init__(self):
         super().__init__()
@@ -58,7 +60,7 @@ class Saalbild(QWidget):
     def _schnitt_m(self) -> np.ndarray:
         """Umriss des Saals im Schnitt durch die Mitte, als x und z."""
         p = self.plan
-        tief, hoch, x = p.hoehe_m, max(p.first_m, p.hoehe_m), p.laenge_m
+        tief, hoch, x = p.hoehe_m, max(p.first_m, p.hoehe_m), p.tiefe_m
         decke = {
             "": [(0, tief), (x, tief)], "sattel": [(0, hoch), (x, hoch)],
             "sattel_quer": [(0, tief), (x / 2, hoch), (x, tief)],
@@ -121,7 +123,7 @@ class Saalbild(QWidget):
             for a, b in bauen.rasterlinien(plan, self.raster_m):
                 maler.drawLine(self._punkt(GRUND, a), self._punkt(GRUND, b))
         maler.setPen(grau)
-        laenge, breite = (zahlentext(f"{w:g}") for w in (plan.laenge_m, plan.breite_m))
+        laenge, breite = (zahlentext(f"{w:g}") for w in bauen.grundmasse(plan))
         oben, unten = self._titel_y
         maler.drawText(QPointF(zeile, oben),
                        f"Grundriss, {laenge} × {breite} m, Stirnwand links im Bild")  # fmt: skip
@@ -158,6 +160,73 @@ class Saalbild(QWidget):
                 ort = self._punkt(achsen, griff.ort_m[achsen])
                 ecke = QPointF(GRIFF_PX / 2, GRIFF_PX / 2)
                 maler.drawRect(QRectF(ort - ecke, ort + ecke))
+
+        if saal_gewaehlt and plan.ecken_m:
+            self._nummeriere(maler, text)
+
+    def _nummeriere(self, maler: QPainter, farbe: QColor):
+        """Nummern der Ecken, innen neben dem Griff."""
+        ecken, zeile = self.plan.grundriss_m, self.fontMetrics().height()
+        maler.setPen(farbe)
+        for i, ecke in enumerate(ecken):
+            wege = ecken[[i - 1, (i + 1) % len(ecken)]] - ecke
+            wege /= np.linalg.norm(wege, axis=1)[:, None]
+            innen = wege.sum(axis=0)
+            if np.linalg.norm(innen) < 0.1:  # liegt auf einer geraden Wand
+                innen = np.array([wege[0, 1], -wege[0, 0]])
+            elif wege[1, 0] * wege[0, 1] - wege[1, 1] * wege[0, 0] < 0:  # springt vor
+                innen = -innen
+            innen *= zeile / np.linalg.norm(innen)
+            ort = self._punkt(GRUND, ecke) + QPointF(innen[0], -innen[1])
+            feld = QRectF(ort.x() - zeile, ort.y() - zeile, 2 * zeile, 2 * zeile)
+            maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, str(i + 1))
+
+    # Ecken eines freien Grundrisses
+
+    def wand_an(self, ort: QPointF) -> tuple[int, float] | None:
+        """Nummer der Wand unter der Maus und Anteil ihrer Laenge; ohne die Stirnwand."""
+        if not self.plan.ecken_m or self._bild_an(ort) != GRUND:
+            return None
+        ecken = [self._punkt(GRUND, e) for e in self.plan.grundriss_m]
+        nahe = []
+        for nr, (a, b) in enumerate(zip(ecken, ecken[1:], strict=False), 1):
+            weg, zu = b - a, ort - a
+            anteil = QPointF.dotProduct(zu, weg) / max(QPointF.dotProduct(weg, weg), 1e-9)
+            rest = zu - weg * min(max(anteil, 0.0), 1.0)
+            nahe.append((np.hypot(rest.x(), rest.y()), nr, anteil))
+        weite, nr, anteil = min(nahe)
+        return (nr, anteil) if weite <= FANG_PX and 0 < anteil < 1 else None
+
+    def mouseDoubleClickEvent(self, ereignis):
+        self._passe_ein()
+        if ereignis.button() == Qt.MouseButton.LeftButton and self.auswahl == bauen.SAAL:
+            treffer = self._griff_an(ereignis.position())
+            if treffer and treffer[0].startswith("ecke"):
+                return
+            if wand := self.wand_an(ereignis.position()):
+                self._zug = None
+                self.ecke_gewuenscht.emit(*wand)
+
+    def eckenmenue(self, ort: QPointF) -> QMenu | None:
+        """Was sich an einer Ecke oder Wand aendern laesst."""
+        self._passe_ein()
+        if self.auswahl != bauen.SAAL or not self.plan.ecken_m:
+            return None
+        menue, treffer = QMenu(self), self._griff_an(ort)
+        if treffer and treffer[0].startswith("ecke"):
+            nr = int(treffer[0].split()[1])
+            aktion = menue.addAction(f"Ecke {nr} löschen", lambda: self.ecke_weg.emit(nr))
+            aktion.setEnabled(1 < nr < len(self.plan.ecken_m) and len(self.plan.ecken_m) > 3)
+        elif wand := self.wand_an(ort):
+            menue.addAction("Ecke hier einfügen", lambda: self.ecke_gewuenscht.emit(*wand))
+        else:
+            return None
+        return menue
+
+    def contextMenuEvent(self, ereignis):
+        if menue := self.eckenmenue(QPointF(ereignis.pos())):
+            menue.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            menue.popup(ereignis.globalPos())
 
     # Maus
 

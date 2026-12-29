@@ -222,6 +222,68 @@ def test_jedes_teil_passt_in_kleine_und_grosse_saele(bau, meldungen):
                 bau.loeschen.trigger()
 
 
+def test_freier_grundriss_im_fenster(bau, meldungen):
+    bau._neues_teil("rang")
+    bau.waehle("saal", "Saal")
+    felder = bau.eigenschaften.felder
+    felder["frei"].setChecked(True)
+    bau.eigenschaften.erledige()
+    assert "laenge" not in bau.eigenschaften.felder and len(bau.projekt.saalplan.ecken_m) == 4
+    assert not bau.eigenschaften.felder["x1"].isEnabled()
+    bau.eigenschaften.felder["+2"].click()
+    bau.eigenschaften.erledige()
+    setze(bau, "x3", 15)
+    assert bau.projekt.saalplan.ecken_m == ((0, 0), (20, 0), (15, 6), (20, 12), (0, 12))
+    assert bau.projekt.raum.volumen_m3 == pytest.approx((240 - 30) * 6, rel=0.05)
+    assert not bau.saalbild.grab().isNull() and not meldungen
+    setze(bau, "x3", 0)  # Ecke auf der Stirnwand trennt den Saal
+    assert meldungen and bau.projekt.saalplan.ecken_m[2] == (15, 6)
+    bau.waehle("teil", "Rang")
+    seite = bau.eigenschaften.felder["seite"]
+    assert [seite.itemData(i) for i in range(seite.count())] == ["1", "2", "3", "4"]
+    seite.setCurrentIndex(0)
+    bau.eigenschaften.erledige()
+    assert {"abstand_m", "ende_m"} <= set(bau.eigenschaften.felder)
+    bau.waehle("saal", "Saal")
+    bau.eigenschaften.felder["−3"].click()
+    bau.eigenschaften.erledige()
+    assert len(bau.projekt.saalplan.ecken_m) == 4
+    bau.eigenschaften.felder["frei"].setChecked(False)
+    bau.eigenschaften.erledige()
+    assert not bau.projekt.saalplan.ecken_m and teil(bau, "Rang")["seite"] == "links"
+
+
+def test_ecken_mit_der_maus(bau):
+    bau._setze_plan(bau.projekt.saalplan.mit_ecken(), auswahl=bauen.SAAL)
+    bild = bau.saalbild
+    bild.resize(600, 600)
+    bild._passe_ein()
+    ort = bild._punkt(GRUND, (5, 0))
+    links, keine = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    bild.mouseDoubleClickEvent(
+        QMouseEvent(QEvent.Type.MouseButtonDblClick, ort, ort, links, links, keine)
+    )
+    ecken = bau.projekt.saalplan.ecken_m
+    assert len(ecken) == 5 and ecken[1] == pytest.approx((5, 0), abs=0.1)
+    bild._passe_ein()
+    ort, ziel = bild._punkt(GRUND, ecken[1]), bild._punkt(GRUND, (5, 3))
+    maus(bild, [ort, ziel])
+    assert bau.projekt.saalplan.ecken_m[1] == pytest.approx((5, 3), abs=0.051)
+    bild._passe_ein()
+    menue = bild.eckenmenue(bild._punkt(GRUND, bau.projekt.saalplan.ecken_m[1]))
+    assert [a.text() for a in menue.actions()] == ["Ecke 2 löschen"]
+    menue.actions()[0].trigger()
+    assert len(bau.projekt.saalplan.ecken_m) == 4
+    assert not bild.eckenmenue(bild._punkt(GRUND, (0, 0))).actions()[0].isEnabled()
+    assert bild.eckenmenue(bild._punkt(GRUND, (10, 6))) is None
+    # Im 3D-Bild an der Wand ziehen, die Nachbarn bleiben rechtwinklig
+    griff = bau._ansicht.szene.griffe["wand 2"].ort_m
+    maus(bau._ansicht, bildorte(bau, [griff, griff + [2, 0, 0]]))
+    assert bau.projekt.saalplan.ecken_m == ((0, 0), (22, 0), (22, 12), (0, 12))
+    bau.zurueck.trigger()
+    assert bau.projekt.saalplan.ecken_m[1] == (20, 0)
+
+
 def test_seite_eines_rangs(bau):
     bau._neues_teil("rang")
     assert "abstand_m" not in bau.eigenschaften.felder

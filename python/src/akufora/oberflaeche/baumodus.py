@@ -37,6 +37,11 @@ MODI = {
 #: Modus -> Bereiche des Fensters, die es nur in ihm gibt
 BEREICHE = {"bauen": ("Grundriss",), "rechnen": ("Rechnen", "Karte", "Hörplätze")}
 NUR_BEIM_RECHNEN = "Zum Ändern oben „Akustik rechnen“ wählen"
+BAUHINWEIS = "Anklicken und ziehen, an den Kästchen die Größe ändern."
+ECKENHINWEIS = (
+    "Ecken und Wände an den Kästchen ziehen. Doppelklick auf eine Wand fügt eine Ecke ein, "
+    "Rechtsklick auf eine Ecke löscht sie."
+)
 
 
 class Baumodus:
@@ -141,12 +146,16 @@ class Baumodus:
         self.saalbild.angeklickt.connect(self._waehle_im_bild)
         self.saalbild.gezogen.connect(self._ziehe_im_bau)
         self.saalbild.losgelassen.connect(self._losgelassen)
+        self.saalbild.ecke_gewuenscht.connect(self._fuege_ecke_ein)
+        self.saalbild.ecke_weg.connect(
+            lambda nr: self._aendere_ecken(lambda plan: plan.loesche_ecke(nr))
+        )
         inhalt = QWidget()
         spalte = QVBoxLayout(inhalt)
         spalte.addWidget(self.saalbild, 1)
         spalte.addWidget(self.saalstand)
-        hinweis = QLabel("Anklicken und ziehen, an den Kästchen die Größe ändern.", wordWrap=True)
-        spalte.addWidget(hinweis)
+        self.bauhinweis = QLabel(wordWrap=True)
+        spalte.addWidget(self.bauhinweis)
         self._dock("Grundriss", inhalt, Qt.DockWidgetArea.RightDockWidgetArea)
 
     @property
@@ -286,6 +295,17 @@ class Baumodus:
                 self._gebaut = plan, [str(fehler)]
         return self._gebaut[1]
 
+    def _fuege_ecke_ein(self, wand: int, anteil: float):
+        self._aendere_ecken(lambda plan: plan.fuege_ecke_ein(wand, anteil))
+
+    def _aendere_ecken(self, aendere):
+        try:
+            plan = aendere(self.projekt.saalplan)
+        except ValueError as fehler:
+            self._melde(str(fehler))
+            return
+        self._setze_plan(plan, auswahl=bauen.SAAL)
+
     def _neues_teil(self, art: str):
         plan, name = bauen.fuege_ein(self.projekt.saalplan, art)
         self._vergiss_stoffe(name)
@@ -353,6 +373,7 @@ class Baumodus:
             szene.zeige(self.projekt)
             self._ansicht.aktualisiere()
         self.saalbild.zeige(plan, self.auswahl, self.raster_m)
+        self.bauhinweis.setText(ECKENHINWEIS if plan.ecken_m else BAUHINWEIS)
         hinweise = self._hinweise()
         palette = self.palette()
         if hinweise:

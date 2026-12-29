@@ -36,6 +36,11 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
 
 - **Saal:** Länge, Breite und Höhe, auf Wunsch hinten breiter oder schmaler als vorn. Die Decke ist eben, schräg oder ein
   Satteldach mit niedrigster und höchster Stelle.
+- **Freier Grundriss:** *frei, mit einzelnen Ecken* unter *Eigenschaften*, für L-förmige, schräge oder verwinkelte Säle. Er
+  beginnt mit dem jetzigen Grundriss. Die Ecken stehen als Tabelle da, mit **+** kommt eine dazu, mit **−** fällt sie weg. Im
+  *Grundriss* lassen sich Ecken und ganze Wände ziehen; ein Doppelklick auf eine Wand fügt eine Ecke ein, ein Rechtsklick auf
+  eine Ecke löscht sie. Die Stirnwand bleibt gerade und bei 0 m, ihre beiden Enden lassen sich seitlich schieben. Ohne den Haken
+  gelten wieder Länge und Breite von vorher. Bogen lassen sich mit mehreren Ecken annähern.
 - **Teil hinzufügen** (Werkzeugleiste oder Rechtsklick auf *Raum*): Bühne, Bühnenhaus hinter einem Portal, Rang an Rückwand
   oder Seite, ansteigende Tribüne, Stütze. Felder auf Wand oder Boden bekommen ein eigenes Material, etwa Vorhang, Fenster
   oder Bestuhlung.
@@ -47,6 +52,9 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
   gilt 1 cm. Eingetippte Zahlen gelten immer genau.
 - **Rechtsklick auf ein Teil:** ausschneiden, kopieren, einfügen, verdoppeln, umbenennen, löschen. Ausgegraute Einträge
   im Projektbaum lassen sich erst unter *Akustik rechnen* wieder ändern.
+- **Teile an Wänden:** Rang und Wandfeld liegen an einer Wand nach Wahl, beim freien Grundriss mit der Nummer ihrer Ecken. Ein
+  Rang muss nicht über die ganze Wand gehen. Kommt eine Ecke dazu, bleibt ein Teil auf dem Stück, auf dem es überwiegend liegt;
+  ein Rang endet dann dort, für das andere Stück braucht es einen zweiten.
 - **Links und rechts** gelten vom Publikum aus mit Blick zur Stirnwand. Eine negative Zahl bei *Aus der Mitte nach rechts*
   schiebt nach links.
 - **Materialien:** Jedes Teil wird eine Schicht mit seinem Namen. Bei Rang und Tribüne ist die Oberseite eine eigene
@@ -55,8 +63,8 @@ Längsschnitt mit dem Volumen und dem, was nicht passt. Jeder Schritt lässt sic
   Lautsprecher bleiben, wo sie sind. Umgruppierte Flächen und umbenannte Schichten fallen dabei weg, Akufora fragt vorher.
 - **Importierte Modelle** lassen sich hier nicht umbauen. Akufora fragt, ob ein neuer Saal das Modell ersetzen soll.
 
-Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für freie Grundrisse gibt es den
-[Baukasten in Python](baukasten.md) oder ein 3D-Programm.
+Stufen werden nicht nachgebildet, ihre Wirkung gehört in den Streugrad. Für Raumteile mit verschiedenen Höhen oder Grundrisse
+aus einem DXF-Plan gibt es den [Baukasten in Python](baukasten.md) oder ein 3D-Programm.
 
 **Kopieren und bearbeiten:** Ein Rechtsklick auf einen Lautsprecher, Hörplatz, eine Publikumsfläche oder Schnittebene bietet
 an, was damit geht; dasselbe steht im Menü *Bearbeiten*.
