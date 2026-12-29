@@ -26,6 +26,9 @@ Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
 - **Fläche für ein Teil anklicken:** Wandfelder, Ränge, Bodenfelder, Tribünen und Stützen kommen dorthin, wo man klickt, im
   Grundriss, im Längsschnitt oder im 3D-Bild. Schon vorher zeigt Akufora, welche Wand es ist und wo das Teil liegen wird. Die
   Wand des gewählten Teils ist in allen drei Bildern hervorgehoben, auch wenn sie aus der Liste kommt.
+- **Publikumsflächen als Rechteck zeichnen:** *Einfügen → Publikumsfläche als Rechteck*, zwei Ecken auf dem Boden anklicken,
+  fertig. So lassen sich auch in verwinkelten Sälen einzelne Bereiche rechnen. Jede Publikumsfläche lässt sich danach im
+  3D-Bild an Würfeln verschieben und in der Größe ändern, Rechtecke auch über Länge, Breite und Drehung.
 - **Werkzeugleiste** mit den häufigsten Befehlen und dem Wechsel zwischen *Saal bauen* und *Akustik rechnen*.
 - **Eigene Symbole** in Werkzeugleiste, Menüs und Projektbaum, passend zum hellen und dunklen Farbschema. Was fehlt, außerhalb
   des Raums liegt oder veraltet ist, erkennt man im Projektbaum jetzt auch am Symbol.

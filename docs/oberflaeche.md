@@ -287,6 +287,24 @@ Luft im Saal ein, vorgegeben sind 20 °C, 50 % und 1013 hPa. Davon hängen die
 Dämpfung hoher Töne und die Laufzeiten ab. Der angezeigte Direktschall rechnet danach neu, andere Ergebnisse sind veraltet.
 Die Nachhallzeiten nach Sabine und Eyring links unter *Raum* berücksichtigen die Luft nicht, sie dienen nur zum Vergleich.
 
+## Publikumsflächen anlegen und ändern
+
+*Einfügen → Publikumsfläche als Rechteck*, dann im 3D-Bild zwei gegenüberliegende Ecken auf dem Boden anklicken. Der Umriss
+folgt der Maus, seine Größe steht in der Statuszeile, Esc bricht ab. Das passt auch in verwinkelte Säle: Das Rechteck liegt
+parallel zur nächsten Wand und in der Neigung des Bodens. Von oben geht es am einfachsten (*Ansicht*).
+*Publikumsfläche auf ganzem Boden* belegt wie bisher eine ganze Bodenfläche.
+
+Eine gewählte Publikumsfläche hat Würfel, an denen die Maus zieht:
+
+- **Mitte:** verschiebt die Fläche.
+- **Kante oder Ecke eines Rechtecks:** ändert die Größe, die gegenüberliegende Seite bleibt stehen.
+- **Ecke einer anderen Form:** verschiebt nur diese Ecke. Aus einem Rechteck wird eine andere Form, wenn unter *Eigenschaften*
+  *Ecke einfügen* gewählt oder ein Eckpunkt geändert wird.
+
+Maße und Orte rasten auf 0,1 m ein. Genauer geht es unter *Eigenschaften*: Länge, Breite, Mitte und Drehung eines Rechtecks oder
+jeder Eckpunkt. Gezogen wird immer in der Ebene der Fläche. Für eine andere Ebene, etwa einen Rang, dort eine neue Fläche
+einfügen. Ein gezeigter Direktschall rechnet beim Ziehen mit, andere Ergebnisse sind danach veraltet.
+
 ## Mehrere Publikumsflächen
 
 *Orte → Alle Publikumsflächen* rechnet Parkett, Rang und weitere Flächen nacheinander. Die Karte zeigt alle Flächen
@@ -592,6 +610,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
 | `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
+| `publikumsbau.py`, `publikumsmodus.py` | Publikumsflächen als Rechteck zeichnen und an Griffen ziehen, ohne und mit Fenster |
 | `szene.py`, `ansicht3d.py` | 3D-Szene und ihr Fensterteil |
 | `karte.py` | Farben, Legende und Tabelle zu einem Ergebnis, auch als Differenz zu einer Variante |
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |

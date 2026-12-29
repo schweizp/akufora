@@ -122,6 +122,7 @@ from akufora.oberflaeche.karte import (
 )
 from akufora.oberflaeche.kenngroessenfenster import Kenngroessenfenster
 from akufora.oberflaeche.meldungen import fehlertext
+from akufora.oberflaeche.publikumsmodus import Publikumsmodus
 from akufora.oberflaeche.rechnung import (
     Rechnung,
     Reportlauf,
@@ -179,7 +180,7 @@ ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
 
-class Fenster(Baumodus, QMainWindow):
+class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     """ansicht: 3D-Ansicht mit `szene`, `aktualisiere` und `schliesse`; None ohne 3D."""
 
     GRUPPE = GRUPPE
@@ -253,6 +254,7 @@ class Fenster(Baumodus, QMainWindow):
         self._baue_rechnen()
         self._baue_ergebnis()
         self._baue_grundriss()
+        self._baue_publikumsmodus()
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
         if ansicht is not None:
             ansicht.szene.sichtbarkeit = self.sichtbarkeit
@@ -369,13 +371,14 @@ class Fenster(Baumodus, QMainWindow):
         self.umgruppieren, self.solo, self.alle_an, *aktionen = aktionen
         self.delays, self.ausrichten, _, self.luft, *_ = aktionen
         self.neu_gezeigtes, self.neu_veraltete, self.neu_alle = aktionen[-3:]
-        box, array, subs, platz, flaeche, waagrecht, senkrecht = self._menue(
+        box, array, subs, platz, rechteck, flaeche, waagrecht, senkrecht = self._menue(
             "&Einfügen",
             ("&Lautsprecher", None, self._neue_quelle),
             ("Line-&Array …", None, self._neues_array),
             ("S&ub-Array …", None, self._neues_subarray),
             ("&Hörplatz", None, self._neuer_platz),
-            ("&Publikumsfläche …", None, self._neue_flaeche),
+            ("&Publikumsfläche als Rechteck", None, self._beginne_rechteck),
+            ("Publikumsfläche auf ganzem &Boden …", None, self._neue_flaeche),
             ("&Schnittebene, waagrecht", None, lambda: self._neuer_schnitt(True)),
             ("Schnittebene, sen&krecht", None, lambda: self._neuer_schnitt(False)),
         )
@@ -396,7 +399,7 @@ class Fenster(Baumodus, QMainWindow):
             "Raum": [self.saal, modell],
             "Lautsprecher": [box, array, subs, anlage],
             "Hörplätze": [platz],
-            "Publikumsflächen": [flaeche],
+            "Publikumsflächen": [rechteck, flaeche],
             "Schnittebenen": [waagrecht, senkrecht],
         }
         self._menue(
@@ -1800,7 +1803,7 @@ class Fenster(Baumodus, QMainWindow):
         self._fuelle_tabelle()
 
     def _losgelassen(self):
-        self._zugplan = None
+        self._zugplan = self._zugflaeche = None
         self.verlauf.schliesse_schritt()
         weg_m, self._nullzug_m = self._nullzug_m, np.zeros(2)
         if self._ansicht is not None:

@@ -113,8 +113,11 @@ def impulsantworten(ordner: Path, szene: Szene) -> tuple[int, np.ndarray]:
     antworten = []
     for quelle in (1, 2):
         for punkt in range(1, 6):
-            pfad = ordner / szene.name / "RIRs" / (
-                f"{szene.name}_RIR_LS{quelle}_MP{punkt}_Dodecahedron.wav"
+            pfad = (
+                ordner
+                / szene.name
+                / "RIRs"
+                / (f"{szene.name}_RIR_LS{quelle}_MP{punkt}_Dodecahedron.wav")
             )
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", wavfile.WavFileWarning)

@@ -24,7 +24,7 @@ from akufora.ansicht import ANSICHTEN
 from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
-from akufora.oberflaeche import bauen
+from akufora.oberflaeche import bauen, publikumsbau
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG, NULLPUNKT
 from akufora.projekt import Projekt
@@ -136,7 +136,11 @@ class Szene:
         self.bau: bauen.Bauplatz | None = None
         #: Wand und Teil, die beim Waehlen einer Flaeche unter der Maus liegen
         self.vorschau: tuple[str | None, Teil] | None = None
-        self.griffe: dict[str, bauen.Griff] = {}  # des Gewaehlten im Baumodus, Orte im Projekt
+        #: Beim Zeichnen einer Publikumsflaeche: erste Ecke und Umriss (E, 3) bis zur Maus
+        self.anfang: publikumsbau.Anfang | None = None
+        self.umriss_m: np.ndarray | None = None
+        #: Des gewaehlten Teils im Baumodus oder der gewaehlten Publikumsflaeche, Orte im Projekt
+        self.griffe: dict[str, bauen.Griff] = {}
         self.nullzug_m = np.zeros(2)  # wohin der Nullpunkt gerade gezogen wird, sonst 0
 
     @property
@@ -179,7 +183,7 @@ class Szene:
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
         self._zeichne_schnitte(projekt)
         self._zeichne_nullpunkt(projekt)
-        self._zeichne_bauplatz()
+        self._zeichne_bauplatz(projekt)
         self._zeichne_messung()
 
     def verschiebe(self, weg_m):
@@ -301,14 +305,15 @@ class Szene:
         Publikumsflaeche, Schicht.
 
         Ist die Publikumsflaeche schon gewaehlt, gilt der Treffer der Schicht darunter.
-        Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel". Im Baumodus sind es nur
+        Am Zielpunkt des gewaehlten Lautsprechers ist die Art "ziel", an den `griffe` einer
+        gewaehlten Publikumsflaeche "griff". Im Baumodus sind es nur
         "griff", "teil", "saal" und "nullpunkt".
         """
+        namen = [n for n in self.griffe if n != "lage"]
+        orte = [self.griffe[n].ort_m for n in namen]
+        if (nr := self._fang(orte, x, y, seitenverhaeltnis)) is not None:
+            return "griff", namen[nr]
         if self.bau is not None:
-            namen = [n for n in self.griffe if n != "lage"]
-            orte = [self.griffe[n].ort_m for n in namen]
-            if (nr := self._fang(orte, x, y, seitenverhaeltnis)) is not None:
-                return "griff", namen[nr]
             null = [self._ziele[NULLPUNKT]] if NULLPUNKT in self._ziele else []
             if self._fang(null, x, y, seitenverhaeltnis) is not None:
                 return NULLPUNKT
@@ -329,10 +334,19 @@ class Szene:
         return None if nr is None else int(self._flaeche[nr])
 
     def stelle(self, x: float, y: float, seitenverhaeltnis: float, art: str):
-        """Im Baumodus: `bauen.Stelle` an einem Bildpunkt fuer ein Teil dieser Art oder None."""
+        """Im Baumodus: `bauen.Stelle` an einem Bildpunkt fuer ein Teil dieser Art oder None.
+
+        Fuer art "publikum" Nummer der Raumflaeche und Ort, nach dem Setzen von `anfang` der Weg
+        von dort laengs und quer.
+        """
+        if art == "publikum" and self.anfang is not None:
+            a = self.anfang
+            return self.zieh_weg(a.ort_m, (a.laengs, a.quer), x, y, seitenverhaeltnis)
         nr, ort = self._wand(x, y, seitenverhaeltnis)
         if nr is None:
             return None
+        if art == "publikum":
+            return int(self._flaeche[nr]), ort
         plan, (a, b, c) = self.bau.plan, self._dreiecke[nr]
         gewaehlt = bauen.auswahl_an(plan, self._schicht[nr])
         if art in bauen.AM_BODEN and gewaehlt != bauen.SAAL:
@@ -765,11 +779,17 @@ class Szene:
         self._lege("projekt", flaeche)
         self._lege("projekt", _koerper(_netz(np.stack([rand, naechster], axis=1), 2), KEGEL, 2))
 
-    def _zeichne_bauplatz(self):
+    def _zeichne_bauplatz(self, projekt: Projekt):
         """Raster auf dem Boden und Griffe am Gewaehlten."""
         self.griffe = {}
         self.zeichne_wahl()
+        halb = max(0.12, 0.005 * self.groesse_m)
         if self.bau is None:
+            art, name = self.auswahl or ("", "")
+            if art == "flaeche" and name in projekt.publikum:
+                self.griffe = publikumsbau.griffe(projekt.publikum[name])
+            for griff in self.griffe.values():
+                self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
             return
         null = np.array([*self.bau.null_m, 0.0])
         if self.bau.raster_m:
@@ -780,7 +800,6 @@ class Szene:
             self._lege("projekt", koerper)
         griffe = bauen.griffe(self.bau.plan, self.auswahl, self.bau.null_m)
         self.griffe = {n: replace(g, ort_m=g.ort_m - null) for n, g in griffe.items()}
-        halb = max(0.12, 0.005 * self.groesse_m)
         for name, griff in self.griffe.items():
             if name not in ("lage", "nullpunkt"):  # den zeichnet `_zeichne_nullpunkt`
                 self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
@@ -788,6 +807,12 @@ class Szene:
     def zeichne_wahl(self):
         """Wand, an der das Gewaehlte liegt, und die `vorschau` beim Waehlen einer Flaeche."""
         self._ersetze("wahl", [])
+        if self.anfang is not None:
+            kante_m = max(0.2, 0.008 * self.groesse_m)
+            self._lege_vorn(self.anfang.ort_m, kante_m, GEWAEHLT, "wahl")
+        if self.umriss_m is not None:
+            strecken = np.stack([self.umriss_m, np.roll(self.umriss_m, -1, axis=0)], axis=1)
+            self._lege("wahl", _nach_vorn(_koerper(_netz(strecken, 2), GEWAEHLT, 3), -66_000))
         if self.bau is None:
             return
         plan, null = self.bau.plan, np.array([*self.bau.null_m, 0.0])
@@ -810,7 +835,7 @@ class Szene:
             kanten = bauen.kanten_m(plan, teil) - null
             self._lege("wahl", _nach_vorn(_koerper(_netz(kanten, 2), GEWAEHLT, 3), -66_000))
 
-    def _lege_vorn(self, ort_m, kante_m: float, farbe: str):
+    def _lege_vorn(self, ort_m, kante_m: float, farbe: str, gruppe: str = "projekt"):
         """Wuerfel vor allem anderen, auch hinter einer Wand."""
         wuerfel = _quader(_WUERFEL * kante_m, _SEITEN)[0].reshape(-1, 3) + ort_m
         koerper = _koerper(_netz(wuerfel, 3), farbe)
@@ -819,7 +844,7 @@ class Szene:
         abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(0, -66_000)
         koerper.GetProperty().SetAmbient(0.7)
         koerper.GetProperty().SetDiffuse(0.4)
-        self._lege("projekt", koerper)
+        self._lege(gruppe, koerper)
 
     def _zeichne_nullpunkt(self, projekt: Projekt):
         """Wuerfel mit den Achsen x und y am Boden.

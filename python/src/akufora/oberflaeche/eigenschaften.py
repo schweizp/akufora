@@ -41,6 +41,7 @@ from akufora.oberflaeche.erklaerungen import hinweis
 from akufora.oberflaeche.felder import Auswahl, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.karte import flaechenwerte
+from akufora.oberflaeche.publikumsbau import KLEINSTE_M, Rechteck
 from akufora.projekt import Projekt
 from akufora.publikum import Publikumsflaeche
 from akufora.saalplan import Saalplan, Teil
@@ -414,8 +415,25 @@ class Eigenschaften(QScrollArea):
         self._zahl("raster", "Raster", f.raster_m, lambda x: neu(raster_m=x), 0.1, 20, einheit="m")
         groesse = f"{zahlentext(f'{f.flaeche_m2:.0f}')} m², {len(f.punkte_m)} Plätze"
         self._form.addRow("Größe", QLabel(groesse))
+        if r := Rechteck.aus(f.ecken_m):
+            self._rechteck(r, lambda **masse: neu(ecken_m=r.mit(**masse).ecken_m))
+        self._form.addRow(QLabel("Auch im 3D-Bild: an den Würfeln ziehen.", wordWrap=True))
         self._kennwerte()
         self._ecken(f.ecken_m, lambda ecken: neu(ecken_m=ecken))
+
+    def _rechteck(self, r: Rechteck, setze):
+        """Masse einer rechteckigen Publikumsflaeche; ihre Mitte bleibt dabei stehen."""
+        x, y, _ = r.mitte_m
+        self._zahl("laenge", "Länge", r.laenge_m, lambda w: setze(laenge_m=w), KLEINSTE_M, 1000,
+                   einheit="m")  # fmt: skip
+        self._zahl("breite", "Breite", r.breite_m, lambda w: setze(breite_m=w), KLEINSTE_M, 1000,
+                   einheit="m")  # fmt: skip
+        self._zahl("mitte x", "Mitte x", x, lambda w: setze(mitte_m=(w, y)), einheit="m")
+        self._zahl("mitte y", "Mitte y", y, lambda w: setze(mitte_m=(x, w)), einheit="m")
+        if r.waagrecht:
+            self._zahl("drehung", "Drehung", r.drehung_grad, lambda w: setze(drehung_grad=w),
+                       -180, 180, einheit="°")  # fmt: skip
+            self.felder["drehung"].setToolTip("Richtung der Länge, 0° ist längs der x-Achse")
 
     def _kennwerte(self):
         """Boden und Kennwerte einer Publikumsflaeche, nur zum Lesen."""

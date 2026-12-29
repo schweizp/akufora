@@ -406,6 +406,7 @@ class Baumodus:
         self._zeige_stelle(None)
 
     def _beende_wahl(self):
+        self._beende_rechteck()
         if self._zu_legen is None:
             return
         self._zu_legen = None
@@ -512,6 +513,9 @@ class Baumodus:
 
     def _ziehe_im_bau(self, griff: str, weg_m):
         """Ein Schritt mit gedrueckter Maustaste; gerechnet wird immer ab dem Beginn des Zugs."""
+        if not self.baut:
+            self._ziehe_publikum(griff, weg_m)
+            return
         if self.auswahl == bearbeiten.NULLPUNKT:
             p = self.projekt
             self._ziehe_nullpunkt(

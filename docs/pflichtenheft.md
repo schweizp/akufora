@@ -87,7 +87,7 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F04 | Materialdatenbank mit Absorption und Streuung in Terzbändern (Oktavwerte daraus abgeleitet) | Muss |
 | F05 | Lautsprecherdatenbank, Import der offenen Formate CLF und SOFA (AES69) | Muss |
 | F06 | Platzieren und Ausrichten von Lautsprechern, Pegel, Delay, Polarität, einfacher EQ | Muss |
-| F07 | Definition von Publikumsflächen und Einzel-Hörplätzen | Muss |
+| F07 | Definition von Publikumsflächen und Einzel-Hörplätzen. Publikumsflächen auch als Rechteck mit der Maus zeichnen und danach mit Maus oder Zahlen ändern, für Säle mit verwinkeltem Grundriss | Muss |
 | F08 | Direktschall-Mapping (SPL, Frequenzgang) mit komplexer Summation | Muss |
 | F09 | Raumimpulsantworten und Energie-Zeit-Kurven per Hybridverfahren | Muss |
 | F10 | Kennwerte T20/T30, EDT, C50, C80, D50, STI | Muss |
