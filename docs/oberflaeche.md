@@ -305,6 +305,9 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 
 ## Sprachverständlichkeit mit Störgeräusch
 
+**Für den STI mindestens mit *Standard* rechnen:** In großen, halligen Sälen zeigt die *Vorschau* ihn bis rund 0,03 zu gut,
+wenn ein Hörplatz nahe an einer Wand oder am Boden liegt. An einzelnen Plätzen kann es mehr sein.
+
 Ohne weitere Angaben zeigt der STI nur den Einfluss von Hall und Echos und fällt im besetzten Saal zu gut aus.
 *Bearbeiten → Sprache und Störgeräusch …* ergänzt, was noch dazugehört. Derselbe Knopf steht unter der Karte, wenn
 der STI zu sehen ist. Eine neue Rechnung ist nicht nötig.

@@ -1,6 +1,6 @@
 # Akufora: Umsetzungsstand
 
-Stand: 28.12.2026 · **Zum Testen: Version 0.1.1** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 29.12.2026 · **Zum Testen: Version 0.1.1** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
@@ -100,7 +100,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | --- | --- | --- | --- | --- |
 | Nachhallzeit ab 500 Hz | höchstens 5 % Abweichung | teilweise | teilweise | Ohne Anpassung der Materialien rund 15 % (drei gemessene Räume). In der Nikolauskapelle Aachen 4,3 % (125 Hz bis 4 kHz), dort waren die Materialien angepasst |
 | C80 | höchstens 1 dB | teilweise | teilweise | 1,1 bis 2,2 dB ohne Anpassung |
-| STI | höchstens 0,03 | offen | offen | noch nicht an Messungen geprüft |
+| STI | höchstens 0,03 | teilweise | teilweise | In vier gemessenen Räumen im Mittel 0,01 bis 0,03, an einzelnen Plätzen bis 0,08. Geprüft ohne Störgeräusch und mit einer Quelle, noch nicht mit einer Anlage |
 | Bass bis 250 Hz | wie oben | teilweise | teilweise | In einem gemessenen Seminarraum im Mittel 20 % zu lang, obwohl die Materialien angepasst waren |
 | Karte folgt beim Ziehen | unter 1 s | fertig | fertig | 17 ms im Beispielsaal, rund 0,1 s als Vorschau bei zwei großen Arrays |
 | Ganzer Saal mit 2.000 Flächen | unter 10 min | fertig | fertig | rund 37 s mit einem Lautsprecher und 100 Hörplätzen |

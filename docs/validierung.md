@@ -1,6 +1,6 @@
 # Validierung mit gemessenen Räumen
 
-Stand: 25.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
+Stand: 29.12.2026. Analytische Fälle und der Vergleich mit pyroomacoustics stehen in den Tests
 unter `python/tests`.
 
 ## Räume aus BRAS
@@ -396,6 +396,51 @@ Mittel je Quelle bei 1 kHz:
   BRAS-Räumen CR2 bis CR4 ist kein Direktschall verdeckt.
 - **Die Energie des gebeugten Schalls verbessert C80 hier nicht:** Bei S3 rückt er von −11,5 auf −10,8 dB, also
   näher an ODEON und weiter weg von der Messung (−11,6 dB). Ohne sie glichen sich zwei Fehler teilweise aus.
+
+### Sprachverständlichkeit (STI)
+
+`validierung/sti_messung.py` vergleicht den STI an 75 gemessenen Wegen in vier Räumen, mit 100.000 Strahlen und
+ohne Störgeräusch, Verdeckung und Hörschwelle. Ziel laut Pflichtenheft: höchstens 0,03 Abweichung.
+
+**Auswertung:** Aus denselben 45 Impulsantworten der Nikolauskapelle haben die Autoren den STI mit dem Programm
+IRIS bestimmt. Unsere Auswertung weicht davon im Mittel um 0,002 ab, höchstens um 0,006.
+
+**Simulation gegen Messung:**
+
+| Raum | Materialsatz | STI Messung | STI Simulation | mittlerer Betrag der Abweichung | größte Abweichung | Plätze im Ziel |
+| --- | --- | --- | --- | --- | --- | --- |
+| CR2 | initial | 0,49 | 0,51 | 0,018 | 0,034 | 8 von 10 |
+| CR3 | initial | 0,56 | 0,57 | 0,013 | 0,032 | 9 von 10 |
+| CR4 | initial | 0,49 | 0,52 | 0,029 | 0,055 | 5 von 10 |
+| CR2 | fitted | 0,49 | 0,47 | 0,018 | 0,032 | 9 von 10 |
+| CR3 | fitted | 0,56 | 0,55 | 0,018 | 0,033 | 8 von 10 |
+| CR4 | fitted | 0,49 | 0,47 | 0,028 | 0,055 | 6 von 10 |
+| Nikolauskapelle | angepasst | 0,39 | 0,39 | 0,018 | 0,077 | 35 von 45 |
+
+- **Im Mittel ist das Ziel in allen vier Räumen erreicht**, auch mit den nicht angepassten Materialdaten („initial“).
+  In CR4 nur knapp, und **an einzelnen Plätzen nicht**.
+- **Fehler je Oktave gleichen sich teilweise aus:** Mit „initial“ ist die Modulation in CR2 und CR4 bei 125 Hz zu
+  niedrig (um 0,10 bis 0,15) und ab 4 kHz zu hoch (um 0,05 bis 0,07). Das passt zu den Abweichungen beim Nachhall.
+- **Nicht geprüft** sind Störgeräusch, Pegel und Verdeckung an Messungen sowie Lautsprecheranlagen: Gemessen wurde
+  immer mit einer einzelnen Quelle, die in alle Richtungen strahlt. Die Rechenvorschrift selbst ist an einem
+  veröffentlichten Beispiel zur Norm geprüft (`test_sprache.py`).
+
+**Zu wenige Strahlen heben den STI an.** Zufällige Schwankungen der Energie-Zeit-Kurve wirken wie zusätzliche
+Modulation. In der Nikolauskapelle (Empfangsradius 0,3 m) ergibt sich für Quelle S3 im Mittel:
+
+| Strahlen | 1.000 | 3.000 | 10.000 | 30.000 | 100.000 | Messung |
+| --- | --- | --- | --- | --- | --- | --- |
+| STI | 0,456 | 0,372 | 0,327 | 0,312 | 0,299 | 0,295 |
+
+Die Oberfläche rechnet mit bis zu 1 m Radius, bei Plätzen nahe an einer Fläche mit weniger, mindestens 0,2 m. Mittlerer
+Fehler in Quadersälen durch die Zahl der Strahlen, gegen eine Rechnung mit 1 Mio. Strahlen und 1 m Radius:
+
+| Saal | Radius | Vorschau (20.000) | Standard (100.000) | Genau (500.000) |
+| --- | --- | --- | --- | --- |
+| 3.000 m³, T30 2,7 s | 0,2 m | +0,002 | 0,000 | −0,001 |
+| 12.000 m³, T30 4,1 s | 1 m | +0,002 | +0,001 | 0,000 |
+| 12.000 m³, T30 4,1 s | 0,2 m | +0,025 | +0,008 | +0,001 |
+| 12.000 m³, T30 7,5 s | 0,2 m | +0,028 | +0,012 | +0,004 |
 
 ### Breitband-Impulsantwort in CR2
 

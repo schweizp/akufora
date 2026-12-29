@@ -40,7 +40,10 @@ from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
 
 ADRESSE = "https://zenodo.org/records/23312556/files/{}?download=1"
 DATEIEN = ("README.md", "LICENSE.txt", "positions.csv", "materials.csv",
-           "simulation_parameters.csv", "impulse_responses.zip")  # fmt: skip
+           "simulation_parameters.csv", "impulse_responses.zip",
+           "Nikolauskapelle_Source1_Results_20260205.xlsx",
+           "Nikolauskapelle-Source2_Results_20260205.xlsx",
+           "Nikolauskapelle_Source3_Results_20260205.xlsx")  # fmt: skip
 LUFT = Luft(temperatur_c=14.0, feuchte_prozent=60.0)
 VOLUMEN_M3 = 3050.0
 EMPORE_M, EMPORE_UNTEN_M = 5.94, 5.2  # Unterseite: Annahme, mittlere Hoehe der Gewoelbe
@@ -176,7 +179,7 @@ def _baue(stoffe: dict[str, Material], hoehe_m: float) -> Raum:
     return saal.raum()
 
 
-def messung(pfad: Path) -> dict[tuple[str, str], EnergieZeitKurve]:
+def messung(pfad: Path, wege=WEGE) -> dict[tuple[str, str], EnergieZeitKurve]:
     """Energie-Zeit-Kurven aus dem Kanal W (Kugelmikrofon) der Impulsantworten."""
     kurven = {}
     with zipfile.ZipFile(pfad / "impulse_responses.zip") as archiv:
@@ -185,7 +188,7 @@ def messung(pfad: Path) -> dict[tuple[str, str], EnergieZeitKurve]:
             if not name.endswith(".wav") or "_R" not in stamm:
                 continue
             quelle, punkt = stamm.split("-Do_")
-            if punkt == "R23":  # Ort nicht angegeben
+            if (quelle, punkt) not in wege:  # bei R23 ist der Ort nicht angegeben
                 continue
             rate, h = wavfile.read(io.BytesIO(archiv.read(name)))
             kurven[quelle, punkt] = kurve_aus_impulsantworten([h[:, 0].astype(float)], rate)
