@@ -221,7 +221,11 @@ def test_rahmen_um_schalter_und_felder(app):
     assert [karte.contains(o) for o in ort] == [True, False, False]
     assert [dach.contains(o) for o in ort] == [False, True, True]
     assert dach.contains(leiste.widgetForAction(fenster_.dach).geometry())
-    assert not leiste.grab().isNull()
+    # Ueberall gleich breit und mit Luft zum Rand der Leiste und zueinander
+    assert {o.height() for o in ort} == {karte.height() - 2 * leiste.LUFT}
+    assert leiste.rect().adjusted(0, 1, 0, -1).contains(dach) and karte.right() + 3 < dach.left()
+    # Der ganze Rahmen ist gezeichnet, nicht nur der Teil mit dem neuen Feld
+    assert leiste._gemalt == [karte, dach]
     fenster_.resize(900, 700)  # die Felder rutschen in den Ueberlauf
     app.processEvents()
     assert len(leiste.rahmen()) < 2

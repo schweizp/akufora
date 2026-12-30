@@ -68,7 +68,25 @@ ECKENHINWEIS = _t(
 class Leiste(QToolBar):
     """Umrandet eingeschaltete Schalter samt ihren Feldern, damit man sieht, was wozu gehoert."""
 
-    gruppen: tuple[tuple[QAction, list[QAction]], ...] = ()
+    LUFT = 3  # zwischen Rahmen und Inhalt
+
+    def __init__(self, *werte):
+        super().__init__(*werte)
+        self.gruppen: tuple[tuple[QAction, list[QAction]], ...] = ()
+        self._gemalt: list[QRect] = []
+        rand = self.LUFT + 2  # sonst stiesse der Rahmen an den Rand der Leiste
+        self.layout().setContentsMargins(rand, rand, rand, rand)
+
+    def showEvent(self, ereignis):
+        """Felder so hoch wie ihr Schalter: Dann ist der Rahmen ueberall gleich breit.
+
+        Erst hier, vorher steht die Hoehe der Schalter nicht fest.
+        """
+        for schalter, teile in self.gruppen:
+            hoehe = self.widgetForAction(schalter).sizeHint().height()
+            for teil in teile:
+                self.widgetForAction(teil).setFixedHeight(hoehe)
+        super().showEvent(ereignis)
 
     def rahmen(self) -> list[QRect]:
         """Je Gruppe mit sichtbaren Feldern; was im Ueberlauf steckt, zaehlt nicht."""
@@ -80,17 +98,22 @@ class Leiste(QToolBar):
                 umriss = knopf.geometry()
                 for feld in felder:
                     umriss = umriss.united(feld.geometry())
-                alle.append(umriss.adjusted(-2, -2, 2, 2))
+                alle.append(umriss.adjusted(-self.LUFT, -self.LUFT, self.LUFT, self.LUFT))
         return alle
 
     def paintEvent(self, ereignis):
         super().paintEvent(ereignis)
+        rahmen = self.rahmen()
+        if rahmen != self._gemalt:
+            # Qt zeichnet nur, wo sich ein Feld aendert; der uebrige Rahmen bliebe der alte
+            self._gemalt = rahmen
+            self.update()
         maler, farbe = QPainter(self), self.palette().color(QPalette.ColorRole.Highlight)
         maler.setRenderHint(QPainter.RenderHint.Antialiasing)
         maler.setPen(QPen(farbe, 1))
         farbe.setAlpha(45)
         maler.setBrush(farbe)
-        for umriss in self.rahmen():
+        for umriss in rahmen:
             maler.drawRoundedRect(QRectF(umriss).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5)
 
 
@@ -190,9 +213,11 @@ class Baumodus:
         self.leiste.addWidget(blick)
         self.leiste.addActions([self.messen, self.ohrhoehe])
         kartenteil = self.leiste.addWidget(self.deckkraft)
-        strich = self.leiste.addSeparator()  # haelt die Rahmen der beiden auseinander
+        abstand = QWidget()  # haelt die Rahmen der beiden auseinander
+        abstand.setFixedWidth(4 * Leiste.LUFT)
+        luecke = self.leiste.addWidget(abstand)
         self.leiste.addAction(self.dach)
-        self._leistenteile["rechnen"] += [self.ohrhoehe, strich, self.dach]
+        self._leistenteile["rechnen"] += [self.ohrhoehe, luecke, self.dach]
         #: Schalter und ihre Felder; nur bei Bedarf zu sehen, sonst wird die Leiste zu lang
         self._schalterteile = (
             (self.ohrhoehe, [kartenteil]),
