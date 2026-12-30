@@ -62,7 +62,7 @@ def bytes_je_platz(projekt: Projekt, verfahren: str) -> float:
     """
     if verfahren not in {"energie_zeit_kurve", "impulsantwort"} or projekt.raum is None:
         return 28 * 8
-    dauer_s = 1.5 * (sabine_s(projekt.raum) or 2.0)
+    dauer_s = 1.5 * (sabine_s(projekt.rechenraum) or 2.0)
     return dauer_s * (48_000 * 4 if verfahren == "impulsantwort" else 1000 * 28 * 4)
 
 

@@ -32,7 +32,29 @@ projekt.zeichne_karte("Nachhall", "c80.png", groesse="c80")
 - `raster_m`: largest cell size, preset 1 m. The grid follows the longest edge.
 - If the floor is already in the room model: `Publikumsflaeche(raum.flaechen[4].ecken_m)`.
 - Several levels (stalls, circle, balcony) are several areas.
-- The area only defines listening positions. The absorption of the audience still comes from the material of the room surface.
+- `material`: occupancy of the area. Without it, the material of the room surface below applies.
+
+### Occupancy
+
+```python
+from akufora import lade_materialien
+
+materialien = lade_materialien()
+parkett = [(6, 2, 0), (28, 2, 0), (28, 18, 0), (6, 18, 0)]
+projekt.publikum["Parkett"] = Publikumsflaeche(parkett, material=materialien["ptb-456"].material())
+projekt.berechne("Besetzt", flaeche="Parkett")
+
+print(projekt.rechenraum.volumen_m3)                       # the room as it is calculated
+print(projekt.ohne_boden())                                # areas with no floor below them
+```
+
+`ptb-456` is occupied, `ptb-457` empty rows of chairs. Akufora cuts the outline vertically out of the floor and puts the material
+there. `projekt.raum` stays unchanged; calculations use `projekt.rechenraum`, including Sabine and Eyring.
+
+- The floor is searched up to 0.5 m above and below the area. Where areas overlap, the first one applies.
+- The material lies flat on the floor. The sides of an audience block, which also absorb sound, are missing. For small,
+  free-standing blocks the reverberation therefore comes out slightly too long.
+- If the room already has a layer for audience or seating there, leave out `material`.
 
 ## Methods
 

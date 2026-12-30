@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Publikumsflaechen mit der Maus: als Rechteck zeichnen und an Griffen ziehen."""
 
+from dataclasses import replace
+
 import numpy as np
 from PySide6.QtCore import Qt
 
 from akufora.oberflaeche import bearbeiten, publikumsbau
+from akufora.oberflaeche.besetzung import frage_besetzung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.publikum import Publikumsflaeche
@@ -92,6 +95,10 @@ class Publikumsmodus:
             self.statusBar().showMessage(f"{fehlertext(fehler)}. {ZWEITE_ECKE}")
             return
         self._beende_rechteck()
+        ja, material = frage_besetzung(self.projekt.raum, flaeche, self)
+        if not ja:
+            return
+        flaeche = replace(flaeche, material=material)
         self._fuege_ein("flaeche", _t("Publikum"), flaeche)
         self.statusBar().showMessage(
             _t(
@@ -112,7 +119,7 @@ class Publikumsmodus:
         if np.allclose(ecken, alt.ecken_m):
             return  # noch im selben 10-cm-Schritt
         try:
-            neu = Publikumsflaeche(ecken, alt.hoehe_m, alt.raster_m)
+            neu = replace(alt, ecken_m=ecken)
         except ValueError as fehler:  # so geht es nicht, der letzte gueltige Stand bleibt
             self.statusBar().showMessage(fehlertext(fehler))
             return

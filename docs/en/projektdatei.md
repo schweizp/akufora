@@ -43,7 +43,7 @@ Whether they may be passed on must be clarified first. Project files do not belo
 ## File format
 
 ZIP archive, format `akufora-projekt`, version 1; with groups version 2; with variants version 3; with contour lines, target range or histogram in `darstellung` version 4; with its own `stufenzahl` there version 5; with `abstand_m` for a
-section plane version 6. The program rejects newer versions.
+section plane version 6, with `material` for an audience area version 7. The program rejects newer versions.
 
 | File in the archive | Content |
 | --- | --- |
@@ -62,7 +62,7 @@ section plane version 6. The program rejects newer versions.
 | `flaechen` | list with `name`, `material` (number in `materialien`, from 0) and `ecken_m`, counterclockwise seen from inside |
 | `quellen` | per name: location, level, aiming, gain, delay, `invertiert`, optionally `filter` (list, see [EQ](eq.md)) and either `lautsprecher` (number of the file) or `richtcharakteristik` (`kugel`, `niere`) |
 | `punkte_m` | the location of the listening position per name |
-| `publikum` | per name `ecken_m`, `hoehe_m` and `raster_m` of the audience area; may be missing |
+| `publikum` | per name `ecken_m`, `hoehe_m` and `raster_m` of the audience area, plus `material` (like an entry in `materialien`) if an occupancy is chosen; may be missing |
 | `schnitte` | per name `raster_m` and either `hoehe_m` or `von_m` and `bis_m` of the section plane, optionally `abstand_m` to the room surfaces; may be missing |
 | `sprache` | `stoerpegel_db` (7 octave values or `null`) and `sprachpegel_1m_dba` (number or `null`) for the [STI](publikum.md#speech-intelligibility-with-background-noise); may be missing |
 | `gruppen` | per name `art` (`line_array` or `gruppe`) and the settings as in [Line arrays](line-arrays.md); `element` and `quellen` are structured like `quellen`; may be missing |

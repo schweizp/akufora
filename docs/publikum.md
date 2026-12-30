@@ -33,8 +33,29 @@ projekt.zeichne_karte("Nachhall", "c80.png", groesse="c80")
 - `raster_m`: größte Zellengröße, voreingestellt 1 m. Das Raster folgt der längsten Kante.
 - Liegt der Boden schon im Raummodell: `Publikumsflaeche(raum.flaechen[4].ecken_m)`.
 - Mehrere Ebenen (Parkett, Rang, Balkon) sind mehrere Flächen.
-- Die Fläche legt nur Hörplätze fest. Die Absorption des Publikums kommt weiterhin vom Material der
-  Raumfläche.
+- `material`: Besetzung der Fläche. Ohne Angabe gilt das Material der Raumfläche darunter.
+
+### Besetzung
+
+```python
+from akufora import lade_materialien
+
+materialien = lade_materialien()
+parkett = [(6, 2, 0), (28, 2, 0), (28, 18, 0), (6, 18, 0)]
+projekt.publikum["Parkett"] = Publikumsflaeche(parkett, material=materialien["ptb-456"].material())
+projekt.berechne("Besetzt", flaeche="Parkett")
+
+print(projekt.rechenraum.volumen_m3)                       # Raum, wie er gerechnet wird
+print(projekt.ohne_boden())                                # Flächen, unter denen kein Boden liegt
+```
+
+`ptb-456` sind besetzte, `ptb-457` leere Stuhlreihen. Akufora schneidet den Umriss senkrecht aus dem Boden aus und setzt dort das
+Material ein. `projekt.raum` bleibt dabei unverändert, gerechnet wird mit `projekt.rechenraum`, auch bei Sabine und Eyring.
+
+- Gesucht wird der Boden bis 0,5 m über und unter der Fläche. Bei überlappenden Flächen gilt die erste.
+- Das Material liegt eben auf dem Boden. Die Seiten eines Publikumsblocks, die zusätzlich Schall schlucken, fehlen. Bei kleinen,
+  frei stehenden Blöcken fällt der Nachhall deshalb etwas zu lang aus.
+- Hat der Raum dort schon eine Schicht für Publikum oder Bestuhlung, `material` weglassen.
 
 ## Verfahren
 

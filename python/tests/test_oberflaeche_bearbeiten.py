@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QDialog, QInputDialog, QMessageBox  
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
 from akufora import Projekt, Quelle, kugel, lade_materialien, lade_projekt  # noqa: E402
-from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche import bearbeiten, besetzung, fenster  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.dialoge import Materialwahl  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
@@ -175,6 +175,7 @@ def test_objekte_einfuegen_aendern_loeschen(app, f, meldungen):
 def test_publikum_auf_bodenflaeche(app, f, meldungen, monkeypatch):
     f.setze_projekt(Projekt("x", raum=bearbeiten.rechtecksaal(10, 8, 4)))
     monkeypatch.setattr(QInputDialog, "getItem", lambda *a: (a[3][0], True))
+    monkeypatch.setattr(besetzung, "frage_besetzung", lambda *a: (True, None))
     f._neue_flaeche()
     assert f.auswahl == ("flaeche", "Boden") and len(f.projekt.publikum["Boden"].punkte_m) == 80
     assert f.ort.currentText() == "Boden" and "ein Lautsprecher" in f._erklaerung.text()

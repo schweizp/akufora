@@ -8,7 +8,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ## 0.1.3 (in Arbeit)
 
-Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
+Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen. Umgekehrt öffnet 0.1.2 Projekte nicht, in denen eine Besetzung
+gewählt ist.
 
 ### Neu
 
@@ -40,6 +41,11 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   gilt für alle Boxen dieses Typs und auch in neuen Projekten.
 - **Gehäuse für viele Lautsprecher auf einmal:** *Datenbank → … aus Ordner importieren* nimmt auch Gehäusedaten (JSON) und
   ordnet sie den Lautsprechern in der Datenbank zu. Was sich nicht eindeutig zuordnen lässt, steht am Ende in der Liste.
+- **Besetzung der Publikumsflächen:** Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. Unter *Eigenschaften →
+  Besetzung* steht jetzt, womit Akufora in der Fläche rechnet: besetzte oder leere Stuhlreihen, ein anderes Material aus der
+  Datenbank oder wie der Boden. Neue Flächen auf hartem Boden fragen gleich danach. So lassen sich leer und besetzt auch als
+  Varianten vergleichen. **Bitte vorhandene Projekte prüfen:** Bisher galt immer der Boden darunter. Ist er blank und hat keine
+  eigene Schicht für Bestuhlung, war der Nachhall für den besetzten Saal zu lang. Akufora weist jetzt vor dem Rechnen darauf hin.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente
   für Anwender gibt es jetzt auch auf Englisch. Mit englischer Oberfläche öffnet das Menü *Hilfe* die englische Fassung.
 

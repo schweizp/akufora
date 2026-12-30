@@ -84,6 +84,7 @@ from akufora.oberflaeche import (
     ausrichtung,
     bauen,
     bearbeiten,
+    besetzung,
     einstellungen,
     erklaerungen,
     hilfe,
@@ -586,6 +587,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.box_gewuenscht.connect(self._waehle_box)
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
         self.eigenschaften.gehaeuse_gewuenscht.connect(self._aendere_gehaeuse)
+        self.eigenschaften.besetzung_gewuenscht.connect(self._setze_besetzung)
+        self._blank_bestaetigt: set[tuple[str, str]] = set()  # Projekt und Flaeche
         self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
@@ -1315,9 +1318,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             ]
             if not fehler:
                 texte.append(f"{zahlentext(f'{p.raum.volumen_m3:,.0f}')} m³")
-                if (t := bearbeiten.sabine_s(p.raum)) is not None:
+                raum = p.rechenraum  # mit Stuehlen und Publikum
+                if (t := bearbeiten.sabine_s(raum)) is not None:
                     texte.append(_t("Nachhall nach Sabine: {wert} s", wert=zahlentext(f"{t:.1f}")))
-                if (t := bearbeiten.eyring_s(p.raum)) is not None:
+                if (t := bearbeiten.eyring_s(raum)) is not None:
                     texte.append(_t("Nachhall nach Eyring: {wert} s", wert=zahlentext(f"{t:.1f}")))
             grad, feuchte = p.luft.temperatur_c, p.luft.feuchte_prozent
             texte.append(
@@ -2157,7 +2161,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             except ValueError as fehler:
                 self._melde(fehlertext(fehler))
                 return
-            self._fuege_ein("flaeche", _t("Publikum"), flaeche, boden.name or None)
+            ja, material = besetzung.frage_besetzung(self.projekt.raum, flaeche, self)
+            if ja:
+                flaeche = replace(flaeche, material=material)
+                self._fuege_ein("flaeche", _t("Publikum"), flaeche, boden.name or None)
 
     def _neuer_schnitt(self, waagrecht: bool):
         if self.projekt.raum is None:
@@ -2387,6 +2394,19 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if dialog.exec() and dialog.eintrag is not None:
             with self._aenderung():
                 self.projekt.raum = bearbeiten.weise_zu(self.projekt.raum, schicht, dialog.eintrag)
+
+    def _setze_besetzung(self, name: str, wahl: str):
+        if name not in self.projekt.publikum:
+            return
+        material = None
+        if wahl != besetzung.WIE_BODEN:
+            material = besetzung.frage_material(wahl, name, self)
+            if material is None:  # abgebrochen, die Auswahl zeigt wieder den alten Stand
+                self._zeige_projekt()
+                return
+        with self._aenderung():
+            flaeche = self.projekt.publikum[name]
+            self.projekt.publikum[name] = replace(flaeche, material=material)
 
     def _setze_streugrad(self, schicht: str, streugrad: float):
         with self._aenderung(("schicht", schicht, "streugrad")):
@@ -3119,6 +3139,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 "\n\nAchtung: {offen} Materialien nicht zugewiesen, es gelten Platzhalter.",
                 offen=offen,
             )
+        if self.verfahren.currentData() != "direktschall":
+            if leer := besetzung.blanke(self.projekt):
+                text += _t(
+                    "\n\nAchtung, ohne Stühle und Publikum gerechnet: {namen}. "
+                    "Ändern: Fläche anklicken, dann „Besetzung“.",
+                    namen=_reihe(leer),
+                )
         if aussen := self._ausserhalb(self.projekt):
             text += _t(
                 "\n\nAchtung, außerhalb des Raums: {values}.", values=_reihe(list(aussen.values()))
@@ -3140,7 +3167,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 self.brich_ab()
             return
         self.eigenschaften.uebernimm_eingabe()
-        if self._auch_ausserhalb():
+        if self._auch_ausserhalb() and self._auch_blank():
             self.rechne()
             self._gedrueckt_s = time.monotonic()
 
@@ -3167,6 +3194,31 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             )
         )
         return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
+
+    def _auch_blank(self) -> bool:
+        """Fragt einmal je Flaeche nach, wenn unter dem Publikum blanker Boden gerechnet wuerde."""
+        if self.verfahren.currentData() == "direktschall":
+            return True
+        alle = self.alle.isChecked() and len(self.staende()) > 1
+        neu = {
+            (p.name, n): (_t("In „{name}“: ", name=p.name) if alle else "") + n
+            for p in (self.staende() if alle else [self.projekt])
+            for n in besetzung.blanke(p)
+            if (p.name, n) not in self._blank_bestaetigt
+        }
+        if not neu:
+            return True
+        frage = _t(
+            "Hier rechnet Akufora mit dem blanken Boden, ohne Stühle und Publikum:\n\n{namen}\n\n"
+            "Das gilt nur für den leeren Saal. Besetzt ist der Nachhall meist deutlich kürzer. "
+            "Zum Ändern die Fläche anklicken und unter Eigenschaften die „Besetzung“ wählen.\n\n"
+            "Trotzdem rechnen?",
+            namen="\n".join(neu.values()),
+        )
+        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+            return False
+        self._blank_bestaetigt |= neu.keys()
+        return True
 
     def _gewaehlte_orte(self, projekt: Projekt) -> list[tuple[str, dict]]:
         """Name und Angaben je Ort; Sammelwahlen meinen alle Orte des genannten Stands."""

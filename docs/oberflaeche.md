@@ -338,6 +338,24 @@ Maße und Orte rasten auf 0,1 m ein. Genauer geht es unter *Eigenschaften*: Län
 jeder Eckpunkt. Gezogen wird immer in der Ebene der Fläche. Für eine andere Ebene, etwa einen Rang, dort eine neue Fläche
 einfügen. Ein gezeigter Direktschall rechnet beim Ziehen mit, andere Ergebnisse sind danach veraltet.
 
+### Besetzung
+
+Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. In vielen Sälen entscheidet das über den Nachhall. Unter
+*Eigenschaften → Besetzung* steht deshalb, womit Akufora innerhalb der Fläche rechnet:
+
+- **Besetzte Stuhlreihen** und **Leere Stuhlreihen:** dasselbe Gestühl aus der Materialdatenbank, mit und ohne Personen.
+- **Anderes Material …:** jedes Material aus der Datenbank, etwa Polsterstühle oder stehendes Publikum.
+- **Wie der Boden:** das Material der Schicht darunter. Richtig ist das, wenn der Raum dort schon eine Schicht für Bestuhlung oder
+  Publikum hat; sonst zählte sie doppelt oder gar nicht.
+
+Beim Anlegen auf hartem Boden (α unter 0,3) fragt Akufora gleich danach. Bleibt es beim blanken Boden, steht im Bereich *Rechnen*
+ein Hinweis, und vor dem Rechnen kommt einmal eine Rückfrage. Projekte aus älteren Versionen rechnen unverändert weiter,
+bekommen aber denselben Hinweis.
+
+Das Material gilt genau im Umriss, auch bei importierten Modellen, und auch für Sabine und Eyring links unter *Raum*. Der Raum selbst
+ändert sich nicht. Zum Vergleich von leer und besetzt eine Variante anlegen, dort nur die Besetzung umstellen und beide rechnen.
+Liegt unter der Fläche kein Boden, etwa weil sie schwebt, meldet Akufora das und rechnet dort ohne das Material.
+
 ## Mehrere Publikumsflächen
 
 *Orte → Alle Publikumsflächen* rechnet Parkett, Rang und weitere Flächen nacheinander. Die Karte zeigt alle Flächen
@@ -391,6 +409,7 @@ oder 0,1 m. Dahinter steht, wie viele Plätze das ergibt. Zwischenwerte: Fläche
 
 Eine Publikumsfläche im 3D-Bild anklicken. Unter *Eigenschaften* stehen dann:
 
+- **Besetzung:** womit in der Fläche gerechnet wird, siehe [oben](#besetzung).
 - **Boden:** die Schicht darunter mit ihrem Absorptionsgrad α bei 500 Hz und 1 kHz.
 - **Kennwerte** zu jedem Ergebnis auf dieser Fläche: Mittel und Bereich von Pegel, T30, EDT, C80, D50 und STI, ohne unter
   *Karte* die Größe umzuschalten. Beim Direktschall, mit *Reflexionen* und im Bassbereich gibt es nur den Pegel.
@@ -730,4 +749,5 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `aufraeumen.py` | Pythons Speicherbereinigung nur im Hauptfaden, sonst stürzt Qt ab |
 | `felder.py`, `meldungen.py` | Eingabefelder, die sich nicht unbemerkt verstellen; Fehler in verständlichen Worten |
 | `sicherung.py`, `merkliste.py` | automatische Sicherung; zuletzt geöffnete Projekte und Fensteraufteilung |
+| `besetzung.py` | Besetzung der Publikumsflächen: Auswahl, Nachfrage beim Anlegen, Hinweis auf blanken Boden |
 | `beispiel.py` | Beispielsaal |

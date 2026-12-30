@@ -2185,4 +2185,57 @@ ENGLISCH = {
     "Die Datei nennt weder Maße noch ein Modell.": (
         "The file contains neither dimensions nor a model."
     ),
+    "Besetzte Stuhlreihen": "Occupied rows of chairs",
+    "Leere Stuhlreihen": "Empty rows of chairs",
+    "Besetzung der Publikumsfläche": "Occupancy of the audience area",
+    (
+        "Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. "
+        "Womit soll Akufora in dieser Fläche rechnen?"
+    ): (
+        "Chairs and audience absorb much more sound than a bare floor. "
+        "What should Akufora use in this area?"
+    ),
+    "Anderes Material aus der Datenbank …": "Other material from the database …",
+    "Wie der Boden darunter: {boden}": "Same as the floor below: {boden}",
+    "Später änderbar unter Eigenschaften, je Variante eigens.": (
+        "Can be changed later under Properties, separately for each variant."
+    ),
+    "Wie der Boden": "Same as the floor",
+    "Anderes Material …": "Other material …",
+    "Womit Akufora innerhalb der Fläche rechnet, statt mit dem Boden": (
+        "What Akufora uses inside the area instead of the floor"
+    ),
+    "Besetzung": "Occupancy",
+    (
+        "Achtung: Darunter liegt kein freier Boden, das Material lässt sich nicht "
+        "einsetzen. Fläche verschieben oder „Wie der Boden“ wählen."
+    ): (
+        "Attention: There is no free floor below, the material cannot be applied. "
+        "Move the area or choose “Same as the floor”."
+    ),
+    (
+        "Achtung: Gerechnet wird mit dem blanken Boden. Das gilt nur für den leeren Saal "
+        "ohne Stühle."
+    ): (
+        "Attention: The bare floor is used for the calculation. This only applies to the empty "
+        "hall without chairs."
+    ),
+    (
+        "\n\nAchtung, ohne Stühle und Publikum gerechnet: {namen}. "
+        "Ändern: Fläche anklicken, dann „Besetzung“."
+    ): (
+        "\n\nAttention, calculated without chairs and audience: {namen}. "
+        "To change: click the area, then “Occupancy”."
+    ),
+    (
+        "Hier rechnet Akufora mit dem blanken Boden, ohne Stühle und Publikum:\n\n{namen}\n\n"
+        "Das gilt nur für den leeren Saal. Besetzt ist der Nachhall meist deutlich kürzer. "
+        "Zum Ändern die Fläche anklicken und unter Eigenschaften die „Besetzung“ wählen.\n\n"
+        "Trotzdem rechnen?"
+    ): (
+        "Here Akufora calculates with the bare floor, without chairs and audience:\n\n{namen}\n\n"
+        "This only applies to the empty hall. When occupied, reverberation is usually much "
+        "shorter. To change this, click the area and choose the “Occupancy” under "
+        "Properties.\n\nCalculate anyway?"
+    ),
 }

@@ -36,7 +36,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F04 | Material database in third-octave bands | Must | done | done | Click a layer, *Assign material*. Your own materials as CSV or JSON |
 | F05 | Loudspeaker database, CLF and SOFA | Must | partly | partly | SOFA and CSV work. **CLF is missing** because the format description is not yet available |
 | F06 | Place loudspeakers, level, delay, polarity, EQ | Must | done | done | *Insert → Loudspeaker*, then drag or use *Properties* |
-| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.1.3 optionally at ear height in the 3D view |
+| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.1.3 optionally at ear height in the 3D view and with occupancy (occupied or empty rows of chairs, other material) |
 | F08 | Direct sound map | Must | done | done | *Method: Direct sound*, follows while dragging |
 | F09 | Impulse responses and energy-time curves | Must | done | done | *Method: Broadband impulse response* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Must | done | done | *Method: Reverberation and parameters* |

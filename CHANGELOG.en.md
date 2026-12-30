@@ -8,7 +8,8 @@ What already works overall and what is missing is listed in the
 
 ## 0.1.3 (in progress)
 
-Project files from 0.1.0 to 0.1.2 can still be opened.
+Project files from 0.1.0 to 0.1.2 can still be opened. The other way round, 0.1.2 cannot open projects in which an occupancy is
+chosen.
 
 ### New
 
@@ -41,6 +42,11 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
   all loudspeakers of this type and in new projects too.
 - **Enclosures for many loudspeakers at once:** *Database → … from folder* also takes enclosure data (JSON) and assigns it to
   the loudspeakers in the database. Anything that cannot be assigned clearly is listed at the end.
+- **Occupancy of audience areas:** Chairs and audience absorb much more sound than a bare floor. *Properties → Occupancy* now
+  shows what Akufora uses inside the area: occupied or empty rows of chairs, another material from the database, or the same as
+  the floor. New areas on a hard floor ask for it at once. Empty and occupied can thus be compared as variants. **Please check
+  existing projects:** Until now the floor below always applied. If it is bare and has no layer of its own for seating, the
+  reverberation was too long for the occupied hall. Akufora now points this out before calculating.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the
   other user documents are now available in English as well. With the English user interface, the *Help* menu opens the
   English versions.

@@ -16,7 +16,7 @@ from PySide6.QtGui import QMouseEvent  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import Material, Polygon, Projekt, Publikumsflaeche, Quelle, Raum, extrusion  # noqa: E402
-from akufora.oberflaeche import publikumsbau  # noqa: E402
+from akufora.oberflaeche import publikumsbau, publikumsmodus  # noqa: E402
 from akufora.oberflaeche.ansicht3d import Ansicht3D  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 from akufora.oberflaeche.publikumsbau import Rechteck  # noqa: E402
@@ -30,6 +30,7 @@ ECKEN = np.array([(2, 3, 0), (8, 3, 0), (8, 7, 0), (2, 7, 0)], dtype=float)
 @pytest.fixture
 def f(monkeypatch):
     monkeypatch.setattr(QMessageBox, "warning", lambda *a: None)
+    monkeypatch.setattr(publikumsmodus, "frage_besetzung", lambda *a: (True, None))
     app = QApplication.instance() or QApplication([])
     f = Fenster(Projekt("P", raum=RAUM), Ansicht3D())
     f._ansicht.szene.blicke("schraeg")
@@ -85,6 +86,18 @@ def test_rechteck_mit_zwei_klicks_zeichnen(f):
     assert szene.anfang is None and szene.umriss_m is None and f._ansicht.platziert is None
     f._zurueck()
     assert not f.projekt.publikum
+
+
+def test_besetzung_beim_zeichnen(f, monkeypatch):
+    stuhl = Material("Stuhl", 0.6)
+    for antwort, flaechen in (((False, None), 0), ((True, stuhl), 1)):
+        monkeypatch.setattr(publikumsmodus, "frage_besetzung", lambda *a, w=antwort: w)
+        f._beginne_rechteck()
+        klicke(f, (4, 3, 0))
+        klicke(f, (10, 7, 0))
+        assert len(f.projekt.publikum) == flaechen and not f._zeichnet_rechteck
+    ziehe(f, "mitte", (1, 0, 0))
+    assert f.projekt.publikum["Publikum 1"].material is stuhl
 
 
 def test_zeichnen_abbrechen_und_daneben_klicken(f):

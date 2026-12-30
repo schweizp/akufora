@@ -447,8 +447,11 @@ def _ueber_dach(ecken, unten_m: float, dach: Dach, kennzahl: int) -> list:
     return ergebnis
 
 
-def _lege_feld(stuecke, kennzahl, ziele: set[int], zellen, neu: int):
-    """Schneidet die Zellen (je Zeile: Normale nach innen, Abstand) aus den Zielflaechen aus."""
+def _lege_feld(stuecke, kennzahl, ziele: set[int], zellen, neu: int, rand_m: float = 0.0):
+    """Schneidet die Zellen (je Zeile: Normale nach innen, Abstand) aus den Zielflaechen aus.
+
+    rand_m: Ecken, die naeher an einer Ebene liegen, gelten als auf ihr.
+    """
     fertig, nummern, getroffen = [], [], False
     for stueck, k in zip(stuecke, kennzahl, strict=True):
         offen = [stueck] if k in ziele else []
@@ -462,6 +465,7 @@ def _lege_feld(stuecke, kennzahl, ziele: set[int], zellen, neu: int):
                 draussen = []
                 for ebene in zelle:
                     abstand = innen @ ebene[:3] + ebene[3]
+                    abstand = np.where(np.abs(abstand) < rand_m, 0.0, abstand)
                     aussen, innen = _schneide(innen, -abstand), _schneide(innen, abstand)
                     if aussen is not None:
                         draussen.append(aussen)

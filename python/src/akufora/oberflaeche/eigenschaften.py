@@ -25,7 +25,7 @@ from akufora.gehaeuse import kennungen_von
 from akufora.geometrie import Raum
 from akufora.gruppe import Gruppe, LineArray
 from akufora.materialien import aus_oktaven
-from akufora.oberflaeche import bauen, bearbeiten
+from akufora.oberflaeche import bauen, bearbeiten, besetzung
 from akufora.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
     FELDER,
@@ -80,6 +80,7 @@ class Eigenschaften(QScrollArea):
     box_gewuenscht = Signal(str, str)  # Art und Name
     box_import_gewuenscht = Signal(str)
     gehaeuse_gewuenscht = Signal(str, str)  # Art und Name
+    besetzung_gewuenscht = Signal(str, str)  # Name der Flaeche und Wahl, siehe `besetzung`
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
     filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
@@ -517,9 +518,9 @@ class Eigenschaften(QScrollArea):
         f: Publikumsflaeche = self._wert
 
         def neu(**angaben):
-            alt = {"ecken_m": f.ecken_m, "hoehe_m": f.hoehe_m, "raster_m": f.raster_m}
-            return Publikumsflaeche(**{**alt, **angaben})
+            return replace(f, **angaben)
 
+        self._besetzung(f)
         self._zahl("hoehe", _t("Ohrhöhe"), f.hoehe_m, lambda x: neu(hoehe_m=x), 0, 3, einheit="m")
         self._zahl(
             "raster", _t("Raster"), f.raster_m, lambda x: neu(raster_m=x), 0.1, 20, einheit="m"
@@ -535,6 +536,47 @@ class Eigenschaften(QScrollArea):
         self._form.addRow(QLabel(_t("Auch im 3D-Bild: an den Würfeln ziehen."), wordWrap=True))
         self._kennwerte()
         self._ecken(f.ecken_m, lambda ecken: neu(ecken_m=ecken))
+
+    def _besetzung(self, f: Publikumsflaeche):
+        """Womit im Umriss gerechnet wird; ohne Raum ist das ohne Bedeutung."""
+        p, name = self._projekt, self._name
+        if p.raum is None:
+            return
+        wahl, jetzt = Auswahl(), besetzung.kennung(f.material)
+        wahl.addItem(_t("Wie der Boden"), besetzung.WIE_BODEN)
+        for kennung, text in besetzung.STUHLREIHEN.items():
+            wahl.addItem(text, kennung)
+        if jetzt == besetzung.ANDERES:
+            wahl.addItem(f.material.name, "jetzt")
+            wahl.setCurrentIndex(wahl.count() - 1)
+        else:
+            wahl.setCurrentIndex(wahl.findData(jetzt))
+        wahl.addItem(_t("Anderes Material …"), besetzung.ANDERES)
+        wahl.setToolTip(_t("Womit Akufora innerhalb der Fläche rechnet, statt mit dem Boden"))
+        wahl.activated.connect(
+            lambda nr: (
+                wahl.itemData(nr) != "jetzt"
+                and self._spaeter(self.besetzung_gewuenscht, name, wahl.itemData(nr))
+            )
+        )
+        self._zeile("besetzung", _t("Besetzung"), wahl)
+        text = ""
+        if name in p.ohne_boden():
+            text = _t(
+                "Achtung: Darunter liegt kein freier Boden, das Material lässt sich nicht "
+                "einsetzen. Fläche verschieben oder „Wie der Boden“ wählen."
+            )
+        elif besetzung.auf_blankem_boden(p.raum, f):
+            text = _t(
+                "Achtung: Gerechnet wird mit dem blanken Boden. Das gilt nur für den leeren Saal "
+                "ohne Stühle."
+            )
+        elif f.material is not None:
+            text = f"{f.material.name}, {besetzung.alphatext(f.material)}"
+        if text:
+            feld = QLabel(text, wordWrap=True)
+            self.felder["besetzungstext"] = feld
+            self._form.addRow(feld)
 
     def _rechteck(self, r: Rechteck, setze):
         """Masse einer rechteckigen Publikumsflaeche; ihre Mitte bleibt dabei stehen."""

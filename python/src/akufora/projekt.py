@@ -41,6 +41,7 @@ from akufora.ansicht import zeichne_ansicht
 from akufora.auswertung import Auswertung, pruefe_groesse, waehle, werte_aus
 from akufora.baender import TERZ_MITTENFREQUENZEN, oktavenergie, oktavmitten
 from akufora.benutzerdatenbank import Benutzerdatenbank, _ersetze
+from akufora.besetzung import besetze, stoffnamen
 from akufora.darstellung import Darstellung
 from akufora.darstellung import aus_json as darstellung_aus_json
 from akufora.diagramm import (
@@ -101,7 +102,7 @@ _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 # 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`,
 # 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen;
 # geschrieben wird die niedrigste, die reicht
-VERSION = 6
+VERSION = 7
 PACKEN_AB_BYTES = 4_000_000  # kleinere Felder packt HDF5 selbst
 PACKSTUECK_BYTES = 2_000_000
 PACKSTUFE = 1  # Rauschen wird auch mit hoeheren Stufen kaum kleiner
@@ -424,9 +425,24 @@ class Projekt:
             raise ValueError(f"Keine Terzmittenfrequenzen: {', '.join(map(str, sorted(fremd)))}")
         soll = [nachhallzeit_s.get(f, np.nan) for f in TERZ_MITTENFREQUENZEN]
         stand = kalibriere(
-            [(self.raum, soll)], quellen, list(self.punkte_m.values()), self.luft, **angaben
+            [(self.rechenraum, soll)], quellen, list(self.punkte_m.values()), self.luft, **angaben
         )
-        return self.variante(name, raum=stand.auf(self.raum)), stand
+        publikum = dict(self.publikum)
+        for flaeche, stoff in stoffnamen(self.raum, publikum).items():
+            alt = publikum[flaeche].material
+            if (neu := stand.materialien.get(stoff)) is not None:
+                neu = replace(neu, name=alt.name)
+                publikum[flaeche] = replace(publikum[flaeche], material=neu)
+        return self.variante(name, raum=stand.auf(self.raum), publikum=publikum), stand
+
+    @property
+    def rechenraum(self) -> Raum | None:
+        """Raum, mit dem gerechnet wird: `raum` mit den Materialien der Publikumsflaechen."""
+        return None if self.raum is None else besetze(self.raum, self.publikum)[0]
+
+    def ohne_boden(self) -> tuple[str, ...]:
+        """Publikumsflaechen, deren Material fehlt, weil darunter kein freier Boden liegt."""
+        return () if self.raum is None else besetze(self.raum, self.publikum)[1]
 
     def berechne(
         self,
@@ -462,9 +478,14 @@ class Projekt:
         if "verbuende" in signatur.parameters:
             eingaben["verbuende"] = self._verbuende()
         if "raum" in signatur.parameters:
-            eingaben["raum"] = self.raum
+            eingaben["raum"] = self.rechenraum
             if self.raum is None:
                 raise ValueError(f"Verfahren '{verfahren}' braucht einen Raum")
+            if ohne := self.ohne_boden():
+                raise ValueError(
+                    f"Unter {', '.join(ohne)} liegt kein freier Boden, das Material der "
+                    "Publikumsfläche lässt sich dort nicht einsetzen"
+                )
         if not eingaben["quellen"] or not len(punkte):
             raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hörplätze")
         aufruf = signatur.bind(**eingaben, **angaben)
@@ -563,13 +584,14 @@ class Projekt:
         Von den Plaetzen zaehlt nur die Publikumsflaeche oder Schnittebene; ohne Angabe die
         Hoerplaetze.
         """
-        struktur, boxen = self._eingaben(self.aktive_quellen())
+        struktur, boxen = self._eingaben(self.aktive_quellen(), self.rechenraum)
         if verbuende := self._verbuende():
             struktur["verbuende"] = verbuende
         for material in struktur["materialien"]:
             material.pop("eintrag", None)  # Herkunft, ohne Einfluss auf die Rechnung
         publikum, schnitte = struktur.pop("publikum"), struktur.pop("schnitte")
         if flaeche is not None:
+            publikum[flaeche].pop("material", None)  # steckt schon im Raum
             struktur["punkte_m"] = publikum[flaeche]
         elif schnitt is not None:
             struktur["punkte_m"] = schnitte[schnitt]
@@ -839,7 +861,7 @@ class Projekt:
         """
         if self.raum is None:
             raise ValueError("Flatterechos brauchen einen Raum")
-        return flatterechos(self.raum, self.luft, ab_db)
+        return flatterechos(self.rechenraum, self.luft, ab_db)
 
     def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
         if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
@@ -1115,7 +1137,7 @@ class Projekt:
             e.punkte.index(platz),
             list(self.aktive_quellen().values()),
             punkt,
-            self.raum,
+            self.rechenraum,
             e.angaben["spiegelordnung"],
             np.mean(orte, axis=0) - punkt,
             kopf,
@@ -1293,7 +1315,7 @@ class Projekt:
         angaben: band_hz, bis_ms, bereich_db, anzahl, ab_ms und relativ wie bei `wege.waehle_wege`.
         """
         ankuenfte = self._ankuenfte(platz, ordnung, quellen)
-        return waehle_wege(ankuenfte, self.raum, **angaben).wege
+        return waehle_wege(ankuenfte, self.rechenraum, **angaben).wege
 
     def _ankuenfte(self, platz: str, ordnung: int, quellen) -> dict[str, list[Ankunft]]:
         if self.raum is None:
@@ -1301,7 +1323,7 @@ class Projekt:
         if platz not in self.punkte_m:
             raise ValueError(f"Hörplatz '{platz}' gibt es nicht")
         return {
-            name: reflektogramm(q, self.punkte_m[platz], self.raum, ordnung, self.luft)
+            name: reflektogramm(q, self.punkte_m[platz], self.rechenraum, ordnung, self.luft)
             for name, q in self._gewaehlte(quellen).items()
         }
 
@@ -1365,7 +1387,7 @@ class Projekt:
             self._ankuenfte(platz, ordnung, quellen),
             pfad,
             titel,
-            raum=self.raum,
+            raum=self.rechenraum,
             **angaben,
         )
 
@@ -1446,8 +1468,10 @@ class Projekt:
                 g = self.gehaeuse_von(box)
                 if g is not None and g.modell is not None:
                     zeilen.append(f"3D-Modell zu {box.name} ({g.herkunft or 'unbekannt'})")
-        for f in self.raum.flaechen if self.raum else ():
-            e = f.material.eintrag
+        stoffe = [f.material for f in self.raum.flaechen] if self.raum else []
+        stoffe += [p.material for p in self.publikum.values() if p.material is not None]
+        for material in stoffe:
+            e = material.eintrag
             if e is not None and (e.hersteller or e.originaldatei or e.importdatum):
                 zeilen.append(f"Material {e.name} (Hersteller: {e.hersteller or 'unbekannt'})")
         return list(dict.fromkeys(zeilen))
@@ -1480,7 +1504,7 @@ class Projekt:
 
         mit_gehaeusen: False fuer Varianten, deren Gehaeuse schon beim Projekt stehen.
         """
-        struktur, boxen = self._eingaben(self.quellen)
+        struktur, boxen = self._eingaben(self.quellen, self.raum)
         if self.gruppen:
             self.alle_quellen()  # prueft die Namen
             struktur["gruppen"] = {
@@ -1504,6 +1528,8 @@ class Projekt:
             version = 5
         if any(s.abstand_m for s in self.schnitte.values()):
             version = 6
+        if any(p.material is not None for p in self.publikum.values()):
+            version = 7  # fruehere wuerden sonst mit dem blanken Boden rechnen
         kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}
@@ -1567,11 +1593,11 @@ class Projekt:
         self._schreibe(puffer)
         return puffer.getbuffer().nbytes
 
-    def _eingaben(self, aktive: dict[str, Quelle]) -> tuple[dict, list[bytes]]:
+    def _eingaben(self, aktive: dict[str, Quelle], raum: Raum | None) -> tuple[dict, list[bytes]]:
         """Eingaben als JSON-Struktur und die Dateien der verwendeten Lautsprecher."""
         materialien, flaechen, boxen, quellen = [], [], [], {}
         nummern: dict[int, int] = {}
-        for f in self.raum.flaechen if self.raum else ():
+        for f in raum.flaechen if raum else ():
             if id(f.material) not in nummern:
                 daten = _material_als_json(f.material)
                 if daten not in materialien:
@@ -1594,6 +1620,7 @@ class Projekt:
             "punkte_m": {name: _zahlen(ort) for name, ort in self.punkte_m.items()},
             "publikum": {
                 name: {k: _zahlen(getattr(p, k)) for k in ("ecken_m", "hoehe_m", "raster_m")}
+                | ({} if p.material is None else {"material": _material_als_json(p.material)})
                 for name, p in self.publikum.items()
             },
             "schnitte": {
@@ -1729,7 +1756,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         luft=Luft(**daten["luft"]),
         beschreibung=daten["beschreibung"],
         ergebnisse=ergebnisse,
-        publikum={n: Publikumsflaeche(**p) for n, p in daten.get("publikum", {}).items()},
+        publikum={n: _publikum_aus_json(p) for n, p in daten.get("publikum", {}).items()},
         schnitte={n: Schnittebene(**s) for n, s in daten.get("schnitte", {}).items()},
         farbskala=daten.get("farbskala"),
         gruppen={n: _gruppe_aus_json(g, boxen) for n, g in daten.get("gruppen", {}).items()},
@@ -1816,6 +1843,13 @@ def _material_als_json(m: Material) -> dict:
     if m.eintrag is not None:
         daten["eintrag"] = eintrag_als_json(m.eintrag)
     return daten
+
+
+def _publikum_aus_json(daten: dict) -> Publikumsflaeche:
+    material = daten.get("material")
+    return Publikumsflaeche(
+        **{**daten, "material": None if material is None else _material_aus_json(material)}
+    )
 
 
 def _material_aus_json(daten: dict) -> Material:

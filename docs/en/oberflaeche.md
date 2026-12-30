@@ -318,6 +318,23 @@ Dimensions and locations snap to 0.1 m. *Properties* allows more precise values:
 point. Dragging always stays in the plane of the area. For another plane, such as a balcony, insert a new area there. A direct sound map on display is
 recalculated while you drag, other results are out of date afterwards.
 
+### Occupancy
+
+Chairs and audience absorb much more sound than a bare floor. In many halls this decides the reverberation. *Properties → Occupancy*
+therefore shows what Akufora uses inside the area:
+
+- **Occupied rows of chairs** and **Empty rows of chairs:** the same seating from the material database, with and without people.
+- **Other material …:** any material from the database, such as upholstered chairs or a standing audience.
+- **Same as the floor:** the material of the layer below. This is right if the room already has a layer for seating or audience
+  there; otherwise it would count twice or not at all.
+
+When you create an area on a hard floor (α below 0.3), Akufora asks for it at once. If the floor stays bare, a note appears in the
+*Calculate* panel, and Akufora asks once before calculating. Projects from older versions calculate as before but show the same note.
+
+The material applies exactly inside the outline, also with imported models, and also for Sabine and Eyring on the left under *Room*. The
+room itself does not change. To compare empty and occupied, create a variant, change only the occupancy there and calculate both.
+If there is no floor below the area, for example because it floats, Akufora says so and calculates without the material there.
+
 ## Several audience areas
 
 *Places → All audience areas* calculates stalls, balcony and further areas one after the other. The map shows all areas together with one colour scale;
@@ -370,6 +387,7 @@ positions this gives is shown next to it. For values in between, click the area 
 
 Click an audience area in the 3D view. *Properties* then shows:
 
+- **Occupancy:** what is used inside the area, see [above](#occupancy).
 - **Floor:** the layer below with its absorption coefficient α at 500 Hz and 1 kHz.
 - **Parameters** for each result on this area: mean and range of level, T30, EDT, C80, D50 and STI, without switching the quantity under *Map*. For direct
   sound, with *Reflections* and in the bass range there is only the level.
@@ -670,4 +688,5 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `aufraeumen.py` | Python's garbage collection only in the main thread, otherwise Qt crashes |
 | `felder.py`, `meldungen.py` | input fields that do not change unnoticed; errors in understandable words |
 | `sicherung.py`, `merkliste.py` | automatic backup; recently opened projects and window layout |
+| `besetzung.py` | occupancy of the audience areas: choice, question when creating, note on a bare floor |
 | `beispiel.py` | example hall |

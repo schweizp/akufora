@@ -87,7 +87,7 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F04 | Materialdatenbank mit Absorption und Streuung in Terzbändern (Oktavwerte daraus abgeleitet) | Muss |
 | F05 | Lautsprecherdatenbank, Import der offenen Formate CLF und SOFA (AES69) | Muss |
 | F06 | Platzieren und Ausrichten von Lautsprechern, Pegel, Delay, Polarität, einfacher EQ | Muss |
-| F07 | Definition von Publikumsflächen und Einzel-Hörplätzen. Publikumsflächen auch als Rechteck mit der Maus zeichnen und danach mit Maus oder Zahlen ändern, für Säle mit verwinkeltem Grundriss | Muss |
+| F07 | Definition von Publikumsflächen und Einzel-Hörplätzen. Publikumsflächen auch als Rechteck mit der Maus zeichnen und danach mit Maus oder Zahlen ändern, für Säle mit verwinkeltem Grundriss. Je Fläche ist die Besetzung wählbar (besetzte oder leere Stuhlreihen, anderes Material, wie der Boden); bei blankem Boden warnt das Programm vor dem Rechnen | Muss |
 | F08 | Direktschall-Mapping (SPL, Frequenzgang) mit komplexer Summation | Muss |
 | F09 | Raumimpulsantworten und Energie-Zeit-Kurven per Hybridverfahren | Muss |
 | F10 | Kennwerte T20/T30, EDT, C50, C80, D50, STI | Muss |
@@ -195,7 +195,7 @@ Die Materialdaten bestimmen die Genauigkeit stärker als der Algorithmus. Jedes 
 - Absorptionsgrad α je Terzband, gemessen nach ISO 354; liegen nur Oktavwerte vor (meist 63 Hz–8 kHz), gilt jeder Wert für die drei Terzen seines Oktavbands, und die Herkunft wird als „aus Oktaven übertragen“ vermerkt
 - Streugrad s je Terzband nach ISO 17497-1 (Oktavwerte wie beim Absorptionsgrad übertragen); fehlt er, Default nach Oberflächentyp (z. B. 0,05 glatt, 0,3–0,7 Publikum)
 - Optional Einzahlwerte αw und Absorberklasse nach ISO 11654, nur zur Anzeige
-- Zustand: besetzt/unbesetzt (Publikum, Gestühl)
+- Zustand: besetzt/unbesetzt (Publikum, Gestühl), im Projekt je Publikumsfläche wählbar und damit als Variante vergleichbar
 - Herkunft: Quelle, Messnorm, Montageart (z. B. Wandabstand), Datum
 
 | Quelle | Inhalt | Lizenz / Zugang | Eignung |

@@ -117,11 +117,12 @@ def test_ausserhalb_des_raums(f, monkeypatch):
     assert "Rechts" in fragen[0] and "Parkett (38 von 168 Plätzen)" in fragen[0] and not gerechnet
     antwort = QMessageBox.StandardButton.Yes
     f.knopf.click()
-    assert gerechnet
+    # Der neue Saal hat blanken Boden, danach fragt das Fenster auch
+    assert gerechnet and "Rechts" in fragen[1] and "blanken Boden" in fragen[2]
     # Zurueck im Raum gibt es weder Frage noch Markierung
     f._zurueck()
     f.knopf.click()
-    assert len(fragen) == 2 and not rote(f)
+    assert len(fragen) == 3 and not rote(f)
 
 
 def test_offene_huelle_und_gruppen(f):

@@ -35,7 +35,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F04 | Materialdatenbank in Terzen | Muss | fertig | fertig | Schicht anklicken, *Material zuweisen*. Eigene Materialien als CSV oder JSON |
 | F05 | Lautsprecherdatenbank, CLF und SOFA | Muss | teilweise | teilweise | SOFA und CSV gehen. **CLF fehlt**, weil die Formatbeschreibung noch nicht vorliegt |
 | F06 | Lautsprecher platzieren, Pegel, Delay, Polarität, EQ | Muss | fertig | fertig | *Einfügen → Lautsprecher*, dann ziehen oder *Eigenschaften* |
-| F07 | Publikumsflächen und Hörplätze | Muss | fertig | fertig | *Einfügen*. Ab 0.1.2 Publikumsflächen auch als Rechteck zeichnen und mit der Maus ändern. Ab 0.1.3 im 3D-Bild wahlweise in Ohrhöhe |
+| F07 | Publikumsflächen und Hörplätze | Muss | fertig | fertig | *Einfügen*. Ab 0.1.2 Publikumsflächen auch als Rechteck zeichnen und mit der Maus ändern. Ab 0.1.3 im 3D-Bild wahlweise in Ohrhöhe und mit Besetzung (besetzte oder leere Stuhlreihen, anderes Material) |
 | F08 | Direktschall-Karte | Muss | fertig | fertig | *Verfahren: Direktschall*, folgt beim Ziehen |
 | F09 | Impulsantworten und Energie-Zeit-Kurven | Muss | fertig | fertig | *Verfahren: Breitband-Impulsantwort* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Muss | fertig | fertig | *Verfahren: Nachhall und Kennwerte* |

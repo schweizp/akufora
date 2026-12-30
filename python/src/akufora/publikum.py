@@ -21,6 +21,8 @@ class Publikumsflaeche:
     hoehe_m: Ohrhoehe, senkrecht ueber dem Boden.
     raster_m: groesste Seitenlaenge der Rasterzellen. Das Raster liegt in der Bodenebene entlang
         der laengsten Kante. Eine Zelle zaehlt ganz, wenn ihre Mitte in der Flaeche liegt.
+    material: Bestuhlung oder Publikum. In der Rechnung ersetzt es im Umriss das Material des
+        Bodens (`Projekt.rechenraum`); None: Es bleibt beim Boden.
 
     punkte_m (P, 3): Hoerplaetze ueber den Zellmitten. zellen_m (P, 4, 3): Ecken der Zellen.
     """
@@ -28,6 +30,7 @@ class Publikumsflaeche:
     ecken_m: np.ndarray
     hoehe_m: float = HOEHE_SITZEND_M
     raster_m: float = 1.0
+    material: Material | None = None
     punkte_m: np.ndarray = field(init=False, repr=False)
     zellen_m: np.ndarray = field(init=False, repr=False)
     flaeche_m2: float = field(init=False)

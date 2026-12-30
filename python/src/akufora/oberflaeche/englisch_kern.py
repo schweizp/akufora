@@ -649,4 +649,11 @@ MELDUNGEN = {
     "3D-Modell zu {} ({})": ("3D model for {0} ({1})"),
     "{} nennt Ecken, die es nicht gibt": "{0} refers to corners that do not exist",
     "{} enthält keine Gehäusedaten": "{0} contains no enclosure data",
+    (
+        "Unter {} liegt kein freier Boden, das Material der Publikumsfläche lässt sich dort "
+        "nicht einsetzen"
+    ): (
+        "There is no free floor below {0}, the material of the audience area cannot be applied "
+        "there"
+    ),
 }

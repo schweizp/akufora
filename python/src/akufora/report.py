@@ -160,7 +160,7 @@ def erstelle_report(
         _deckblatt(seiten, projekt, titel, bearbeiter, wahl, dict(ansicht or {}))
         _lautsprecher(seiten, projekt)
         if projekt.raum:
-            _materialien(seiten, projekt.raum)
+            _materialien(seiten, projekt.rechenraum)
         if flatterechos:
             _flatterechos(seiten, projekt)
         _flaechen(seiten, projekt, wahl, karten)

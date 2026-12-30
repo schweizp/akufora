@@ -231,8 +231,9 @@ class Detailauswertung(QWidget):
         """
         self.projekt, self._gezeigt, self._karte = projekt, tuple(gezeigt), (groesse, band_hz)
         vorher, self.was = self.was, details.gegenstand(projekt, auswahl, next(iter(gezeigt), None))
-        if projekt.raum is not self._raum:  # die Nummern der Flaechen gelten nicht mehr
-            self._raum, self.feld.schluessel = projekt.raum, frozenset()
+        raum = projekt.rechenraum
+        if raum is not self._raum:  # die Nummern der Flaechen gelten nicht mehr
+            self._raum, self.feld.schluessel = raum, frozenset()
         platz = self.was.name if self.was and self.was.art == "platz" else self.platz.currentData()
         _fuelle(self.platz, {n: n for n in projekt.punkte_m}, platz)
         if self.offen:
