@@ -11,7 +11,8 @@ im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*.
 
 - Ohne Konto ist nichts zu sehen. Konten legt nur die Verwaltung an, eine Selbstanmeldung gibt es nicht.
 - **Projektdateien können Daten von Herstellern enthalten.** Herunterladen lassen sie sich erst ab dem Recht `lesen`.
-- Auch die Verwaltung sieht fremde Projekte nur, wenn sie freigegeben sind. Wer den Server selbst betreut, kommt an alle Dateien.
+- Auch die Verwaltung sieht fremde Projekte nur, wenn sie freigegeben sind. **Sie kann aber jedem Konto ein neues Passwort geben und
+  sich dann damit anmelden.** Dieses Recht bekommen daher nur wenige. Wer den Server selbst betreut, kommt an alle Dateien.
 
 | Recht | erlaubt |
 | --- | --- |
@@ -74,12 +75,33 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 
 ## Sicherung
 
-- **Datenbank:** `sicherung.sh` täglich per cron, behält 14 Tage.
+- **Datenbank:** `sicherung.sh` täglich per cron, behält 14 Tage. Immer zuerst sie, dann die Projektdateien: So fehlt zu keinem
+  Eintrag die Datei.
 - **Projektdateien** ändern sich nach dem Hochladen nie. Sie gehören auf einen anderen Rechner, denn eine Kopie auf derselben
   Platte hilft bei einem Ausfall nicht: `docker compose exec -T web tar -C /ablage -c . > ablage.tar` über SSH.
 - **Zurückspielen:** `docker compose stop web`, dann
   `docker compose exec -T db pg_restore -U akufora -d akufora --clean --if-exists < akufora-<Datum>.dump`, Dateien mit
   `docker compose run --rm -T web tar -C /ablage -x < ablage.tar`, zuletzt `docker compose start web`.
+
+Die CI probt beides bei jeder Änderung: sichern, löschen, zurückspielen.
+
+## Aktualisieren
+
+`sh aktualisieren.sh` in `web/betrieb` sichert die Datenbank, holt die neue Fassung, baut mit den neuesten Grundbildern und startet
+neu; die Plattform ist dabei kurz nicht erreichbar, andere Dienste laufen weiter. Mindestens einmal im Monat ausführen, auch ohne neue
+Fassung von Akufora: Nur so kommen Sicherheitsaktualisierungen von Python, PostgreSQL und den Bibliotheken in die Container. Die
+automatischen Aktualisierungen des Betriebssystems erreichen sie nicht. PostgreSQL bleibt dabei in der Hauptversion 17.
+
+Startet die neue Fassung nicht: `docker compose logs web`, zurück mit `git switch --detach <alter Stand>` und
+`OHNE_GIT=1 sh aktualisieren.sh`. Hat die neue Fassung die Tabellen geändert, davor die Datenbank zurückspielen.
+
+## Schutz
+
+- Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten.
+- Grenzen für Speicher, Rechenzeit, Dateigröße und Platz, damit andere Dienste desselben Servers weiterlaufen.
+- Hochgeladene Dateien werden nie ausgeführt und nur geprüft weitergegeben. Aus der 3D-Ansicht gibt der Server nur Modelle und Bilder
+  mit festen Namen heraus.
+- Verdacht auf ein fremdes Konto: unter *Konten* sperren, das beendet alle seine Anmeldungen sofort.
 
 ## Lizenzen der Bausteine
 

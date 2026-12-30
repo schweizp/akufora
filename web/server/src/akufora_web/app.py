@@ -3,6 +3,7 @@
 
 import asyncio
 import hashlib
+import re
 import shutil
 import uuid
 from datetime import datetime
@@ -12,7 +13,7 @@ from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Res
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
@@ -22,8 +23,21 @@ from akufora_web import ablage, anmeldung
 from akufora_web.datenbank import Benutzer, Fassung, Projekt, Recht, Rolle, stelle_um, verbinde
 from akufora_web.einstellungen import Einstellungen, aus_umgebung
 
-Text200 = Annotated[str, Field(min_length=1, max_length=200)]
-Text5000 = Annotated[str, Field(max_length=5000)]
+RUMPF_MAX_BYTE = 64 * 1024  # alles ausser dem Hochladen
+STILLE_S = 60.0  # so lange darf beim Hochladen nichts ankommen
+
+
+def _sauber(text: str) -> str:
+    """Ohne Steuerzeichen, mit denen die Datenbank oder die Anzeige nicht umgehen kann."""
+    if any(not (z.isprintable() or z in "\n\r\t") for z in text):
+        raise ValueError("Der Text enthält unerlaubte Zeichen.")
+    return text
+
+
+Sauber = AfterValidator(_sauber)
+Text200 = Annotated[str, Field(min_length=1, max_length=200), Sauber]
+Text5000 = Annotated[str, Field(max_length=5000), Sauber]
+Text100 = Annotated[str, Field(min_length=1, max_length=100), Sauber]
 Anmeldename = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{1,63}$")]
 
 # Der Browser laedt und startet nur, was von der Plattform selbst kommt
@@ -45,13 +59,13 @@ class Passwortwechsel(BaseModel):
 
 class NeuerBenutzer(BaseModel):
     name: Anmeldename
-    anzeigename: Annotated[str, Field(min_length=1, max_length=100)]
+    anzeigename: Text100
     passwort: str
     verwaltung: bool = False
 
 
 class Benutzeraenderung(BaseModel):
-    anzeigename: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    anzeigename: Text100 | None = None
     passwort: str | None = None
     verwaltung: bool | None = None
     aktiv: bool | None = None
@@ -146,6 +160,12 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         herkunft = anfrage.headers.get("origin")
         if anfrage.method not in {"GET", "HEAD"} and herkunft not in {None, e.adresse}:
             return JSONResponse({"detail": "Anfrage von fremder Seite."}, 403)
+        if not anfrage.url.path.endswith("/fassungen"):  # Hochladen hat eigene Grenzen
+            laenge = anfrage.headers.get("content-length", "0")
+            if "transfer-encoding" in anfrage.headers or not laenge.isdigit():
+                return JSONResponse({"detail": "Die Länge der Anfrage fehlt."}, 411)
+            if int(laenge) > RUMPF_MAX_BYTE:
+                return JSONResponse({"detail": "Die Anfrage ist zu groß."}, 413)
         antwort = await weiter(anfrage)
         antwort.headers["X-Content-Type-Options"] = "nosniff"
         antwort.headers["Referrer-Policy"] = "same-origin"
@@ -201,15 +221,15 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     @app.post("/api/anmeldung")
     def melde_an(daten: Anmeldedaten, anfrage: Request, antwort: Response, db: Db) -> Konto:
-        rechner = anfrage.client.host if anfrage.client else ""
+        rechner = anmeldung.anschluss(anfrage.client.host if anfrage.client else "")
         konto = daten.name.strip().lower()
-        if je_rechner.zu_viele(rechner) or je_konto.zu_viele(konto):
+        if not je_rechner.beginne(rechner) or not je_konto.beginne(konto):
             raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
         benutzer = anmeldung.pruefe(db, konto, daten.passwort)
         if benutzer is None:
-            je_rechner.fehlversuch(rechner)
-            je_konto.fehlversuch(konto)
             raise HTTPException(401, "Name oder Passwort stimmt nicht.")
+        je_rechner.gelungen(rechner)
+        je_konto.gelungen(konto)
         schluessel = anmeldung.beginne(db, benutzer, e.sitzung_tage)
         db.commit()
         antwort.set_cookie(
@@ -236,11 +256,11 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     @app.put("/api/ich/passwort", status_code=204)
     def aendere_passwort(daten: Passwortwechsel, ich: Ich, db: Db, schluessel: Schluessel = None):
-        if je_konto.zu_viele(ich.name):
+        if not je_konto.beginne(ich.name):
             raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
         if not anmeldung.stimmt(ich.passwort, daten.bisher):
-            je_konto.fehlversuch(ich.name)
             raise HTTPException(403, "Das bisherige Passwort stimmt nicht.")
+        je_konto.gelungen(ich.name)
         ich.passwort = verschluesselt(daten.neu)
         anmeldung.beende_alle(db, ich.id, ausser=schluessel)
         db.commit()
@@ -399,10 +419,13 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         anfrage: Request,
         ich: Ich,
         db: Db,
-        dateiname: Annotated[str, Query(min_length=1, max_length=200)],
-        kommentar: Annotated[str, Query(max_length=1000)] = "",
+        dateiname: Annotated[str, Query(max_length=200), Sauber],
+        kommentar: Annotated[str, Query(max_length=1000), Sauber] = "",
     ) -> FassungAus:
         """Der Inhalt der Anfrage ist die Projektdatei selbst."""
+        # Nur diese Endungen: Sonst liesse sich ein Programm als Projekt verteilen
+        if not re.fullmatch(r"(?i)[^/\\]+\.(akufora|raumakustik)", dateiname):
+            raise HTTPException(422, "Das ist keine lesbare Akufora-Projektdatei.")
         await run_in_threadpool(projekt_mit, db, ich, projekt_id, Rolle.BEARBEITEN)
         await run_in_threadpool(db.rollback)  # keine offene Transaktion waehrend der Uebertragung
         laenge = anfrage.headers.get("content-length", "")
@@ -416,7 +439,13 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             try:
                 pruefsumme, groesse = hashlib.sha256(), 0
                 with teil.open("wb") as ziel:
-                    async for stueck in anfrage.stream():
+                    strom = anfrage.stream()
+                    while True:
+                        # Sonst hielte ein zugeklapptes Notebook alle anderen auf
+                        async with asyncio.timeout(STILLE_S):
+                            stueck = await anext(strom, None)
+                        if stueck is None:
+                            break
                         groesse += len(stueck)
                         if groesse > int(laenge):
                             raise HTTPException(400, "Die Übertragung ist unvollständig.")
@@ -434,7 +463,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                     kommentar,
                     pruefsumme.hexdigest(),
                 )
-            except ClientDisconnect as abbruch:  # vom Nutzer abgebrochen, kein Fehler im Protokoll
+            except (ClientDisconnect, TimeoutError) as abbruch:
                 raise HTTPException(400, "Die Übertragung ist unvollständig.") from abbruch
             finally:
                 teil.unlink(missing_ok=True)

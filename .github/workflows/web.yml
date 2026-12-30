@@ -49,6 +49,24 @@ jobs:
           docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/ | grep -q /assets/
           ZIEL="$PWD/ziel" sh sicherung.sh
           test -s ziel/akufora-*.dump
+      - name: Sicherung zurueckspielen und aktualisieren wie in web/README.md
+        working-directory: web/betrieb
+        run: |
+          sql() { docker compose exec -T db psql -U akufora -d akufora -tAc "$1"; }
+          sql "INSERT INTO benutzer (name, anzeigename, passwort, verwaltung, aktiv, erstellt) VALUES ('probe', 'Probe', 'x', false, true, now())"
+          ZIEL="$PWD/zurueck" sh sicherung.sh
+          docker compose exec -T web tar -C /ablage -c . > ablage.tar
+          sql "DELETE FROM benutzer"
+          docker compose exec -T web rm /ablage/probe
+          docker compose stop web
+          docker compose exec -T db pg_restore -U akufora -d akufora --clean --if-exists < zurueck/akufora-*.dump
+          docker compose run --rm -T web tar -C /ablage -x < ablage.tar
+          docker compose start web
+          test "$(sql "SELECT name FROM benutzer")" = probe
+          docker compose exec -T web test -e /ablage/probe
+          OHNE_GIT=1 ZIEL="$PWD/neu" sh aktualisieren.sh
+          test "$(sql "SELECT name FROM benutzer")" = probe
+          docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/api/zustand
       - if: failure()
         working-directory: web/betrieb
         run: docker compose logs

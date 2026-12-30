@@ -49,6 +49,7 @@ services:
       timeout: 5s
       retries: 6
     mem_limit: 512m
+    security_opt: ["no-new-privileges:true"]
     logging: *protokoll
 
 networks:

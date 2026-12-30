@@ -2,6 +2,7 @@
 """Passwoerter, Sitzungen und Bremse gegen Durchprobieren."""
 
 import hashlib
+import ipaddress
 import secrets
 import threading
 import time
@@ -17,6 +18,8 @@ from akufora_web.datenbank import Benutzer, Sitzung, jetzt
 PASSWORT_MIN = 12
 PASSWORT_MAX = 200
 _argon = PasswordHasher()
+# Jede Pruefung belegt 64 MB. Ohne Grenze legten viele Anmeldungen zugleich den Server lahm
+_plaetze = threading.BoundedSemaphore(2)
 # Unbekannte Namen brauchen gleich lang wie falsche Passwoerter, sonst waeren Namen zu erraten
 _ERSATZ = _argon.hash(secrets.token_urlsafe())
 
@@ -24,12 +27,14 @@ _ERSATZ = _argon.hash(secrets.token_urlsafe())
 def verschluessle(passwort: str) -> str:
     if not PASSWORT_MIN <= len(passwort) <= PASSWORT_MAX:
         raise ValueError(f"Das Passwort braucht {PASSWORT_MIN} bis {PASSWORT_MAX} Zeichen.")
-    return _argon.hash(passwort)
+    with _plaetze:
+        return _argon.hash(passwort)
 
 
 def stimmt(verschluesselt: str, passwort: str) -> bool:
     try:
-        return _argon.verify(verschluesselt, passwort)
+        with _plaetze:
+            return _argon.verify(verschluesselt, passwort)
     except (VerificationError, InvalidHashError):
         return False
 
@@ -77,23 +82,41 @@ def beende_alle(db: Session, benutzer_id: int, ausser: str = ""):
     )
 
 
+def anschluss(adresse: str) -> str:
+    """Bei IPv6 das Netz /64: So viele Adressen hat ein einzelner Anschluss."""
+    try:
+        ip = ipaddress.ip_address(adresse)
+    except ValueError:
+        return adresse
+    if ip.version == 4:
+        return str(ip)
+    return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
+
+
 class Bremse:
-    """Hoechstens so viele Fehlversuche je Schluessel in einem Zeitraum (nur im Speicher)."""
+    """Hoechstens so viele Fehlversuche je Schluessel in einem Zeitraum (nur im Speicher).
+
+    Ein Versuch zaehlt ab seinem Beginn, sonst kaemen viele zugleich an der Grenze vorbei.
+    """
 
     def __init__(self, versuche: int, zeitraum_s: float = 900.0):
         self.versuche, self.zeitraum_s = versuche, zeitraum_s
         self._fehler: dict[str, list[float]] = {}
         self._sperre = threading.Lock()
 
-    def zu_viele(self, schluessel: str) -> bool:
+    def beginne(self, schluessel: str) -> bool:
+        """False, wenn es schon zu viele waren; sonst nach dem Gelingen `gelungen` aufrufen."""
         with self._sperre:
-            return len(self._frische(schluessel)) >= self.versuche
-
-    def fehlversuch(self, schluessel: str):
-        with self._sperre:
+            if len(self._frische(schluessel)) >= self.versuche:
+                return False
             if len(self._fehler) > 10_000:
                 self._fehler = {k: f for k in list(self._fehler) if (f := self._frische(k))}
             self._fehler[schluessel] = [*self._frische(schluessel), time.monotonic()]
+            return True
+
+    def gelungen(self, schluessel: str):
+        with self._sperre:
+            self._fehler[schluessel] = self._frische(schluessel)[:-1]
 
     def _frische(self, schluessel: str) -> list[float]:
         ab = time.monotonic() - self.zeitraum_s

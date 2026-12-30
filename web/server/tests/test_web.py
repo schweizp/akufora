@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Wer darf was, und kommt jede Datei unveraendert zurueck?"""
 
+import asyncio
 import io
 import json
 import os
 import re
+import threading
+import tracemalloc
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -151,11 +154,11 @@ def test_bremse_vergisst(monkeypatch):
     uhr = [0.0]
     monkeypatch.setattr(anmeldung.time, "monotonic", lambda: uhr[0])
     bremse = anmeldung.Bremse(2, 10.0)
-    bremse.fehlversuch("a")
-    bremse.fehlversuch("a")
-    assert bremse.zu_viele("a") and not bremse.zu_viele("b")
+    assert bremse.beginne("a")
+    assert bremse.beginne("a")
+    assert not bremse.beginne("a") and bremse.beginne("b")
     uhr[0] = 11.0
-    assert not bremse.zu_viele("a")
+    assert bremse.beginne("a")
 
 
 def test_anfragen_von_fremden_seiten(haus):
@@ -378,3 +381,114 @@ def test_tabellen_passen_zum_programm(einstellungen):
     stelle_um(maschine)  # ein zweiter Start aendert nichts
     with maschine.connect() as v:
         assert compare_metadata(MigrationContext.configure(v), Basis.metadata) == []
+
+
+def archiv(dateien) -> bytes:
+    puffer = io.BytesIO()
+    with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, inhalt in dateien:
+            z.writestr(name, inhalt)
+    return puffer.getvalue()
+
+
+def test_kleine_datei_belegt_nicht_viel_speicher(haus):
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    listen = '{"format":"akufora-projekt","a":[' + "[]," * 3_000_000 + "0]}"
+    viele = [(f"{i}", "") for i in range(120_000)]
+    for inhalt in (archiv([("projekt.json", listen)]), archiv(viele)):
+        tracemalloc.start()
+        try:
+            antwort = lade_hoch(c, p, inhalt)
+            spitze = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        assert antwort.status_code == 422 and "umfangreich" in antwort.json()["detail"]
+        assert spitze < 60e6
+    assert not list(haus.einstellungen.ablage.glob("*.teil"))
+
+
+def test_grosse_anfragen_ohne_konto(haus):
+    c = haus.fremd()
+    assert c.post("/api/anmeldung", content=b"x" * 100_000).status_code == 413
+    assert c.post("/api/anmeldung", content=iter([b"x"])).status_code == 411
+
+
+def test_bremse_haelt_auch_bei_vielen_zugleich(haus, monkeypatch):
+    laufend, hoechstens, sperre = [0], [0], threading.Lock()
+    pruefe = anmeldung._argon.verify
+
+    class Zaehler:
+        def verify(self, *a):
+            with sperre:
+                laufend[0] += 1
+                hoechstens[0] = max(laufend[0], hoechstens[0])
+            try:
+                return pruefe(*a)
+            finally:
+                with sperre:
+                    laufend[0] -= 1
+
+    monkeypatch.setattr(anmeldung, "_argon", Zaehler())
+    falsch = {"name": "anna", "passwort": "falsch"}
+    with haus.fremd() as c, ThreadPoolExecutor(30) as faeden:
+        antworten = faeden.map(lambda _: c.post("/api/anmeldung", json=falsch), range(40))
+        zahlen = [a.status_code for a in antworten]
+    assert zahlen.count(401) == 20 and zahlen.count(429) == 20
+    assert hoechstens[0] <= 2
+
+
+def test_gelungene_anmeldungen_zaehlen_nicht(haus):
+    for _ in range(25):
+        haus.als("anna")
+
+
+def test_anschluss():
+    a = anmeldung.anschluss
+    assert a("2001:db8:1:2:3::4") == a("2001:db8:1:2:ffff::1") != a("2001:db8:1:3::1")
+    assert a("::ffff:192.0.2.1") == a("192.0.2.1") != a("192.0.2.2")
+    assert a("testclient") == "testclient"
+
+
+@pytest.mark.parametrize("name", ["Setup.exe", "a/b.akufora", "a\0.akufora", ".akufora", ""])
+def test_nur_projektdateien_als_name(haus, name):
+    c = haus.als("anna")
+    assert lade_hoch(c, neues_projekt(c), dateiname=name).status_code == 422
+
+
+def test_steuerzeichen(haus):
+    c = haus.als("anna")
+    for name in ("a\0b", "a\x1bb", "a\u202eb"):
+        assert c.post("/api/projekte", json={"name": name}).status_code == 422
+    assert c.post("/api/projekte", json={"name": "Säle", "beschreibung": "a\nb"}).status_code == 201
+
+
+def test_stillstand_gibt_das_hochladen_frei(haus, monkeypatch):
+    monkeypatch.setattr("akufora_web.app.STILLE_S", 0.2)
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    schluessel = "; ".join(f"{k}={v}" for k, v in c.cookies.items())
+    gesendet = []
+
+    async def empfange():
+        if not gesendet:
+            gesendet.append(1)
+            return {"type": "http.request", "body": b"PK", "more_body": True}
+        await asyncio.sleep(30)
+
+    antworten = []
+
+    async def sende(nachricht):
+        antworten.append(nachricht)
+
+    kopf = {"host": "akufora.test", "content-length": "1000", "cookie": schluessel}
+    anfrage = {
+        "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST",
+        "scheme": "https", "path": f"{p}/fassungen", "raw_path": f"{p}/fassungen".encode(),
+        "query_string": b"dateiname=a.akufora", "root_path": "", "client": ("192.0.2.1", 1),
+        "server": ("akufora.test", 443),
+        "headers": [(k.encode(), v.encode()) for k, v in kopf.items()],
+    }  # fmt: skip
+    asyncio.run(asyncio.wait_for(haus.app(anfrage, empfange, sende), 10))
+    assert antworten[0]["status"] == 400
+    assert lade_hoch(c, p).status_code == 201
