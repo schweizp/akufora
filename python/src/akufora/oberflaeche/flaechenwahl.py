@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QPushButton,
     QTableWidgetItem,
     QVBoxLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 from akufora.geometrie import Raum
 from akufora.oberflaeche.bearbeiten import ebene_teile, lagewort, schichten
 from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, setze_groesse
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.sprache import flaechenname
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
@@ -37,7 +37,7 @@ class Flaechenwahl(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.nummern: set[int] = set()
         self._raum: Raum | None = None
-        hinweis = QLabel(
+        hinweis = Beschriftung(
             _t(
                 "Flächen im 3D-Bild anklicken oder in der Liste wählen, dann die Schicht angeben. "
                 "Decken und verdeckte Flächen lassen sich in der Liste wählen oder nach dem "
@@ -66,7 +66,7 @@ class Flaechenwahl(QDialog):
         kopf = self.liste.horizontalHeader()
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         kopf.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        self.stand = QLabel(wordWrap=True)
+        self.stand = Beschriftung(wordWrap=True)
         self.leeren = QPushButton(_t("Auswahl aufheben"))
         self.ziel = Auswahl()
         self.ziel.setEditable(True)
@@ -95,7 +95,7 @@ class Flaechenwahl(QDialog):
         ziel = Formular()
         ziel.addRow(_t("In Schicht"), self.ziel)
         spalte.addLayout(ziel)
-        self.folge = QLabel(wordWrap=True)
+        self.folge = Beschriftung(wordWrap=True)
         spalte.addWidget(self.folge)
         spalte.addLayout(unten)
         setze_groesse(self, 480, 620)

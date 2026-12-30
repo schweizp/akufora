@@ -19,7 +19,7 @@ def konto(db: Session, name: str, anzeigename: str | None, verwaltung: bool, pas
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", name):
         raise ValueError("Der Name braucht 2 bis 64 Zeichen: Buchstaben a-z, Ziffern, Punkt, _ -")
     verschluesselt = anmeldung.verschluessle(passwort)
-    benutzer = db.scalar(select(Benutzer).where(Benutzer.name == name))
+    benutzer = db.scalar(select(Benutzer).where(Benutzer.name == name).with_for_update())
     neu = benutzer is None
     if neu:
         benutzer = Benutzer(name=name, anzeigename=anzeigename or name, verwaltung=False)

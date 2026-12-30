@@ -14,9 +14,7 @@ from PySide6.QtGui import QAction, QActionGroup, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
-    QLabel,
     QMenu,
-    QMessageBox,
     QPushButton,
     QToolBar,
     QToolButton,
@@ -34,6 +32,7 @@ from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import Auswahl, warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
+from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.plandialog import Plandialog
 from akufora.oberflaeche.saalbild import Saalbild
@@ -269,7 +268,7 @@ class Baumodus:
         spalte = QVBoxLayout(inhalt)
         spalte.addWidget(self.saalbild, 1)
         spalte.addWidget(self.saalstand)
-        self.bauhinweis = QLabel(wordWrap=True)
+        self.bauhinweis = Beschriftung(wordWrap=True)
         spalte.addWidget(self.bauhinweis)
         self.wahlknoepfe = QWidget(visible=False)
         zeile = QHBoxLayout(self.wahlknoepfe)
@@ -375,7 +374,7 @@ class Baumodus:
         Ein neuer Saal ist ein Schritt, den Rueckgaengig zuruecknimmt.
         """
         plan, alt = self.projekt.saalplan, self.projekt.raum
-        ja = QMessageBox.StandardButton.Yes
+        ja = Meldung.StandardButton.Yes
         if plan and alt:
             if not (weg := bauen.nur_im_raum(plan, alt)):
                 return True
@@ -385,14 +384,14 @@ class Baumodus:
                 "bei der ersten Änderung am Saal weg:\n\n{namen}\n\nTrotzdem den Saal ändern?",
                 namen=namen,
             )
-            return QMessageBox.question(self, PROGRAMM, frage) == ja
+            return Meldung.question(self, PROGRAMM, frage) == ja
         if alt is not None:
             frage = _t(
                 "Der Raum kommt aus einem 3D-Modell, seine Form lässt sich hier nicht ändern.\n\n"
                 "Stattdessen einen neuen Saal aus Maßen beginnen? Er ersetzt das Modell; "
                 "Rückgängig holt es zurück."
             )
-            if QMessageBox.question(self, PROGRAMM, frage) != ja:
+            if Meldung.question(self, PROGRAMM, frage) != ja:
                 return False
         plan = Saalplan(schichten=bauen.SCHICHTEN)
         try:
@@ -707,7 +706,7 @@ class Baumodus:
         for teil in plan.teile:
             eintrag = self._eintrag(zweig, teil.name, "teil")
             eintrag.setIcon(0, symbol(teil.art))
-            eintrag.setToolTip(0, bauen.ARTEN[teil.art][0])
+            eintrag.setToolTip(0, klar(bauen.ARTEN[teil.art][0]))
             if teil.name in fehlt:
                 eintrag.setText(0, _t("{name} (außerhalb oder verdeckt)", name=teil.name))
                 eintrag.setIcon(0, symbol("warnung"))
@@ -727,7 +726,7 @@ class Baumodus:
             for eintrag in grau:
                 eintrag.setDisabled(True)
                 eintrag.setData(0, Qt.ItemDataRole.ForegroundRole, None)  # auch Warnungen grau
-                eintrag.setToolTip(0, f"{eintrag.text(0)}\n{NUR_BEIM_RECHNEN}")
+                eintrag.setToolTip(0, klar(f"{eintrag.text(0)}\n{NUR_BEIM_RECHNEN}"))
 
     def _bauplatzmenue(self, eintrag: QTreeWidgetItem) -> list[list[QAction]]:
         """Rechtsklick im Projektbaum, solange gebaut wird."""

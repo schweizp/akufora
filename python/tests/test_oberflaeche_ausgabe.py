@@ -188,7 +188,7 @@ def test_exporte(f, meldungen, monkeypatch, tmp_path):
     monkeypatch.setattr(QInputDialog, "getItem", lambda *a: (a[3][-1], True))
     antworte(tmp_path / "werte", tmp_path / "antwort.sofa", tmp_path / "saal.glb")
     f._exportiere_csv()
-    assert (tmp_path / "werte.csv").read_text("utf-8-sig").startswith("Frequenz in Hz;A, Pegel")
+    assert (tmp_path / "werte.csv").read_text("utf-8-sig").startswith('"Frequenz in Hz";"A, Pegel')
     f._exportiere_wav()
     (ordner,) = (p for p in tmp_path.iterdir() if p.is_dir())
     assert len(list(ordner.glob("*.wav"))) == 2

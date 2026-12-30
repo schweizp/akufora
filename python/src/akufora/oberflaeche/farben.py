@@ -4,10 +4,11 @@
 import numpy as np
 from PySide6.QtCore import QEvent, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QColorDialog, QLabel, QPushButton, QToolTip, QWidget
+from PySide6.QtWidgets import QColorDialog, QPushButton, QToolTip, QWidget
 
 from akufora.farbskala import Farbskala, _verlauf
 from akufora.karte import jede_wievielte
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 
@@ -48,7 +49,7 @@ def streifen(skala: Farbskala | str, breite: int, hoehe: int) -> QPixmap:
     return QPixmap.fromImage(daten.copy())
 
 
-class Textfeld(QLabel):
+class Textfeld(Beschriftung):
     """Umbrochener Text, der immer die Hoehe aller Zeilen bekommt, auch in einem vollen Feld."""
 
     def __init__(self):
@@ -114,6 +115,6 @@ class Stufenlegende(QWidget):
     def event(self, ereignis):
         if ereignis.type() == QEvent.Type.ToolTip:
             nr = min(max(ereignis.pos().y() // self._zeile, 0), len(self._stufen) - 1)
-            QToolTip.showText(ereignis.globalPos(), self.text(nr), self)
+            QToolTip.showText(ereignis.globalPos(), klar(self.text(nr)), self)
             return True
         return super().event(ereignis)

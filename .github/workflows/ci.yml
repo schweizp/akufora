@@ -6,6 +6,9 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   cpp:
     strategy:
@@ -15,8 +18,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: seanmiddleditch/gha-setup-ninja@v5
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: seanmiddleditch/gha-setup-ninja@96bed6edff20d1dd61ecff9b75cc519d516e6401  # v5
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
         if: runner.os == 'Windows'
       - name: Konfigurieren, bauen, testen (Linux/macOS)
         if: runner.os != 'Windows'
@@ -52,8 +55,8 @@ jobs:
       - run: ruff check python
       - name: Tests ohne Rechenkern
         run: pytest python/tests
-      - uses: seanmiddleditch/gha-setup-ninja@v5
-      - uses: ilammy/msvc-dev-cmd@v1
+      - uses: seanmiddleditch/gha-setup-ninja@96bed6edff20d1dd61ecff9b75cc519d516e6401  # v5
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756  # v1
         if: runner.os == 'Windows'
       - name: Rechenkern bauen
         run: |

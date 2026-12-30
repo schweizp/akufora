@@ -8,9 +8,10 @@ from collections.abc import Callable
 from contextlib import contextmanager
 
 from PySide6.QtCore import QEventLoop, Qt, QTimer
-from PySide6.QtWidgets import QApplication, QDialog, QLabel, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QDialog, QProgressBar, QVBoxLayout, QWidget
 
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 SOFORT_S = 0.15  # was schneller fertig ist, braucht kein Fenster
@@ -38,7 +39,7 @@ class Wartefenster(QDialog):
         self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
         self.setModal(True)
         self._text, self._start = text, time.monotonic()
-        self.text = QLabel(wordWrap=True)
+        self.text = Beschriftung(wordWrap=True)
         balken = QProgressBar(minimum=0, maximum=0)
         balken.setAccessibleName(_t("Aufgabe läuft"))
         spalte = QVBoxLayout(self)

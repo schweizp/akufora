@@ -5,13 +5,13 @@ import numpy as np
 from PySide6.QtWidgets import (
     QCheckBox,
     QGridLayout,
-    QLabel,
     QVBoxLayout,
 )
 
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, px
 from akufora.oberflaeche.karte import hat_kurve
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.sprache import OKTAVEN_HZ, Sprachsituation, nr_kurve
@@ -38,7 +38,7 @@ class Sprachangaben(_Dialog):
         self.oktaven = [zahlenfeld(w, -20, 120, 1, 1) for w in nr_kurve(VORGABE_NR)]
         gitter = QGridLayout()
         for spalte, (f, feld) in enumerate(zip(OKTAVEN_HZ, self.oktaven, strict=True)):
-            gitter.addWidget(QLabel(f"{f} Hz"), 0, spalte)
+            gitter.addWidget(Beschriftung(f"{f} Hz"), 0, spalte)
             feld.setAccessibleName(_t("Störpegel bei {wert} Hz", wert=f))
             gitter.addWidget(feld, 1, spalte)
         if jetzt.stoerpegel_db is not None:
@@ -47,7 +47,7 @@ class Sprachangaben(_Dialog):
             if passend:
                 self.nr.setValue(passend[0])
             self._setze_oktaven(jetzt.stoerpegel_db)
-        self.summe = QLabel()
+        self.summe = Beschriftung()
         # Sprache
         self.ort = Auswahl()
         self.ort.addItem(_t("nicht angegeben"), OHNE_PEGEL)
@@ -62,7 +62,7 @@ class Sprachangaben(_Dialog):
                 )
         self.pegel = zahlenfeld(AM_PLATZ_DBA, -50, 200, 1, 1, "dB(A)")
         self.pegel.setAccessibleName(_t("Pegel der Sprache in dB(A)"))
-        self.hinweis = QLabel(wordWrap=True)
+        self.hinweis = Beschriftung(wordWrap=True)
         self._ort = OHNE_PEGEL
         if jetzt.sprachpegel_1m_dba is not None:
             self._waehle_ort()

@@ -320,9 +320,9 @@ def test_vergleichswerte_und_tabelle(tmp_path):
 
     leer.exportiere_vergleich("Direkt", leiser, tmp_path / "v.csv")
     kopf, erste, zweite = (tmp_path / "v.csv").read_text(encoding="utf-8-sig").splitlines()
-    assert kopf.split(";")[0] == "Variante" and kopf.endswith("Unterschied zu „Leer“")
-    assert erste.startswith("Leer;Summenpegel dB(A);") and erste.endswith(";0,00")
-    assert zweite.startswith("Leiser;") and zweite.endswith(";-3,00")
+    assert kopf.split(";")[0] == '"Variante"' and kopf.endswith('Unterschied zu „Leer“"')
+    assert erste.startswith('"Leer";"Summenpegel dB(A)";') and erste.endswith(";0,00")
+    assert zweite.startswith('"Leiser";') and zweite.endswith(";-3,00")
 
 
 def test_vergleich_mit_nachhall_und_schnitt(tmp_path):

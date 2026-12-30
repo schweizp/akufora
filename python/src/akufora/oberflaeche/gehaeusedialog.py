@@ -11,8 +11,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
-    QLabel,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -29,6 +27,7 @@ from akufora.import_boxmodell import (
 from akufora.oberflaeche.ballonansicht import PFEIL, TEXT, WEITE, Drehansicht
 from akufora.oberflaeche.dialoge import _Dialog, _einheitswahl, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, px, setze_groesse, warnfarbe
+from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.szene import (
@@ -130,7 +129,7 @@ class Gehaeusedialog(_Dialog):
         namentext = ", ".join(namen[:3])
         if namen[3:]:
             namentext = _t("{namen} und {zahl} weitere", namen=namentext, zahl=len(namen) - 3)
-        kopf = QLabel(namentext, wordWrap=True)
+        kopf = Beschriftung(namentext, wordWrap=True)
         schrift = kopf.font()
         schrift.setBold(True)
         kopf.setFont(schrift)
@@ -149,15 +148,15 @@ class Gehaeusedialog(_Dialog):
         self.laden = QPushButton(_t("3D-Modell laden …"))
         self.laden.setToolTip(_t("glTF/GLB, OBJ, DXF, SKP oder Gehäusedaten als JSON"))
         self.entfernen = QPushButton(_t("3D-Modell entfernen"))
-        self.modelltext = QLabel(wordWrap=True)
+        self.modelltext = Beschriftung(wordWrap=True)
         self.einheit, self.vorne, self.oben = _einheitswahl(), Auswahl(), Auswahl()
         for wahl in (self.vorne, self.oben):
             for richtung in RICHTUNGEN:
                 wahl.addItem(richtung.replace("-", "\N{MINUS SIGN}"), richtung)
-        self.hinweis = QLabel(wordWrap=True)
+        self.hinweis = Beschriftung(wordWrap=True)
 
         self._form = form = Formular()
-        form.addRow(QLabel(_t("Außenmaße aus dem Datenblatt:"), wordWrap=True))
+        form.addRow(Beschriftung(_t("Außenmaße aus dem Datenblatt:"), wordWrap=True))
         form.addRow(_t("Breite"), self.breite)
         form.addRow(_t("Höhe"), self.hoehe)
         form.addRow(_t("Tiefe"), self.tiefe)
@@ -165,7 +164,7 @@ class Gehaeusedialog(_Dialog):
             "Bezugspunkt der Messung, um ihn dreht sich die Box. Bei 0 ist es die Mitte der "
             "Vorderseite:"
         )
-        form.addRow(QLabel(text, wordWrap=True))
+        form.addRow(Beschriftung(text, wordWrap=True))
         form.addRow(_t("Hinter der Vorderseite"), self.hinten)
         form.addRow(_t("Über der Mitte"), self.ueber)
         form.addRow(_t("Links der Mitte"), self.links)
@@ -192,7 +191,7 @@ class Gehaeusedialog(_Dialog):
         )
         alles.addWidget(kopf)
         alles.addLayout(mitte, 1)
-        alles.addWidget(QLabel(unten, wordWrap=True))
+        alles.addWidget(Beschriftung(unten, wordWrap=True))
         alles.addWidget(self.knoepfe)
         setze_groesse(self, 820 if ansicht is not None else 420, 600)
 
@@ -238,7 +237,7 @@ class Gehaeusedialog(_Dialog):
                             _lies, pfad)  # fmt: skip
         except Exception as fehler:  # fremde Dateien und Bibliotheken: beliebige Fehler
             text = _t("Das 3D-Modell lässt sich nicht laden: {fehler}", fehler=fehlertext(fehler))
-            QMessageBox.warning(self, self.windowTitle(), text)
+            Meldung.warning(self, self.windowTitle(), text)
             return False
         if self._modell is None:
             self._soll = self._eingetippt()

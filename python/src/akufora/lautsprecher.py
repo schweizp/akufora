@@ -18,6 +18,7 @@ from scipy.spatial import ConvexHull, QhullError
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.direktschall import Quelle
 from akufora.geometrie import gleiche_punkte
+from akufora.hdf5 import hole
 
 RASTER_GRAD = 2.5
 RASTERFORM = (round(180 / RASTER_GRAD) + 1, round(360 / RASTER_GRAD))
@@ -145,9 +146,9 @@ def lade_lautsprecher(pfad: str | Path | BinaryIO) -> Lautsprecher:
     with h5py.File(pfad, "r") as datei:
         angaben = _angaben(datei)
         for name, soll in (("pegel_1m_db", form[2:]), ("betrag", form), ("phase_rad", form)):
-            if name not in datei or datei[name].shape != soll:
+            if name not in datei or hole(datei, name).shape != soll:
                 raise ValueError(f"{pfad}: Datensatz {name} fehlt oder hat die falsche Form")
-        pegel, betrag, phase = (datei[n][()] for n in ("pegel_1m_db", "betrag", "phase_rad"))
+        pegel, betrag, phase = (hole(datei, n)[()] for n in ("pegel_1m_db", "betrag", "phase_rad"))
     if not all(np.all(np.isfinite(feld)) for feld in (pegel, betrag, phase)):
         raise ValueError(f"{pfad}: Messdaten enthalten ungültige Zahlen")
     ballon = Ballon(betrag * np.exp(1j * phase))

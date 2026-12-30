@@ -11,9 +11,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QGroupBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
 )
@@ -27,6 +25,7 @@ from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.farben import Farbknopf, streifen
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld
+from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.skalendialog import Skalendialog
 from akufora.oberflaeche.sprache import groessenname
@@ -90,7 +89,7 @@ class Farbdialog(_Dialog):
         self.aendern.clicked.connect(lambda: self._bearbeite(neu=False))
         self.loeschen.clicked.connect(self._loesche)
         self.standard = QCheckBox(_t("Auch für neue Projekte verwenden"))
-        self.hinweis = QLabel(wordWrap=True)
+        self.hinweis = Beschriftung(wordWrap=True)
         # Stufen
         self.automatisch = QCheckBox(_t("Stufen und Bereich automatisch an die Karte anpassen"))
         self.automatisch.setToolTip(
@@ -101,9 +100,11 @@ class Farbdialog(_Dialog):
         self.stufenzahl = Ganzzahlfeld(minimum=2, maximum=MAX_FESTE_STUFEN)
         self.stufenzahl.setValue(jetzt.stufenzahl or MAX_STUFEN)
         self.stufenzahl.setToolTip(
-            _t(
-                "Bis {max_feste_stufen}; mehr Stufen zeigen feinere Übergänge",
-                max_feste_stufen=MAX_FESTE_STUFEN,
+            klar(
+                _t(
+                    "Bis {max_feste_stufen}; mehr Stufen zeigen feinere Übergänge",
+                    max_feste_stufen=MAX_FESTE_STUFEN,
+                )
             )
         )
         beginn = art.stufe
@@ -111,9 +112,13 @@ class Farbdialog(_Dialog):
             beginn = automatik(self.stufenzahl.value())
         self.stufe = feld(jetzt.stufe or beginn, kleinste)
         self.stufe.setToolTip(
-            _t(
-                "Üblich: {stufe} {einheit}", stufe=zahlentext(f"{art.stufe:g}"), einheit=art.einheit
-            ).rstrip()
+            klar(
+                _t(
+                    "Üblich: {stufe} {einheit}",
+                    stufe=zahlentext(f"{art.stufe:g}"),
+                    einheit=art.einheit,
+                ).rstrip()
+            )
         )
         self.stufenlos = QCheckBox(_t("Fließende Übergänge statt Stufen"))
         self.stufenlos.setChecked(jetzt.stufenlos)
@@ -274,7 +279,7 @@ class Farbdialog(_Dialog):
             if d.farbskala == name and g != self._groesse
         }
         if nutzer:
-            QMessageBox.warning(
+            Meldung.warning(
                 self,
                 self.windowTitle(),
                 _t(
@@ -341,7 +346,7 @@ class Farbdialog(_Dialog):
         try:
             self.darstellung().vorgaben(self._groesse)
         except ValueError as fehler:
-            QMessageBox.warning(self, self.windowTitle(), fehlertext(fehler))
+            Meldung.warning(self, self.windowTitle(), fehlertext(fehler))
             return
         super().accept()
 
@@ -404,7 +409,7 @@ class Farbdialog(_Dialog):
 def _reihe(*teile) -> QHBoxLayout:
     reihe = QHBoxLayout()
     for teil in teile:
-        reihe.addWidget(QLabel(teil) if isinstance(teil, str) else teil)
+        reihe.addWidget(Beschriftung(teil) if isinstance(teil, str) else teil)
     reihe.addStretch(1)
     return reihe
 

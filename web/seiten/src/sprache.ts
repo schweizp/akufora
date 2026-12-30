@@ -102,6 +102,7 @@ const ENGLISCH: Record<string, string> = {
   "Hochladen abgebrochen.": "Upload cancelled.",
   "Mindestens eine Person muss das Projekt besitzen.": "At least one person must own the project.",
   "Name oder Passwort stimmt nicht.": "User name or password is wrong.",
+  "Mehr eigene Projekte sind je Konto nicht möglich.": "No more own projects are possible per account.",
   "Zu viele Versuche. Bitte in 15 Minuten noch einmal.": "Too many attempts. Please try again in 15 minutes.",
   "Auf dem Server ist nicht genug Platz.": "There is not enough space on the server.",
   "Die Projektdatei ist zu umfangreich.": "The project file is too large.",

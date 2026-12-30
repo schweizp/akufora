@@ -6,8 +6,10 @@ set -eu
 cd "$(dirname "$0")"
 sh sicherung.sh
 [ -n "${OHNE_GIT:-}" ] || git pull --ff-only
-docker compose build --pull --no-cache web
+docker compose build --pull --no-cache akufora-web
 docker compose pull db
 # Wartet, bis beide laufen; sonst endet der Befehl mit einem Fehler
 docker compose up -d --wait --wait-timeout 180
 docker compose ps
+# Alte Abbilder belegten sonst mit der Zeit die gemeinsame Platte; nur eigene
+docker image prune -f --filter label=com.docker.compose.project=akufora

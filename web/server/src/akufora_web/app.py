@@ -3,8 +3,10 @@
 
 import asyncio
 import hashlib
+import logging
 import re
 import shutil
+import time
 import uuid
 from datetime import datetime
 from typing import Annotated
@@ -24,7 +26,12 @@ from akufora_web.datenbank import Benutzer, Fassung, Projekt, Recht, Rolle, stel
 from akufora_web.einstellungen import Einstellungen, aus_umgebung
 
 RUMPF_MAX_BYTE = 64 * 1024  # alles ausser dem Hochladen
+HOCHLADEN = re.compile(r"/api/projekte/[^/]+/fassungen")
+RUMPF_S = 20.0  # so lange darf eine gewoehnliche Anfrage unterwegs sein
+ZUGLEICH = 10  # Anfragen in Arbeit; weniger als Verbindungen zur Datenbank (15) und Faeden (40)
 STILLE_S = 60.0  # so lange darf beim Hochladen nichts ankommen
+LANGSAMSTE_BYTE_S = 50_000  # im Mittel, nach einer Schonfrist von STILLE_S
+PROJEKTE_MAX = 200  # eigene je Konto
 
 
 def _sauber(text: str) -> str:
@@ -109,7 +116,8 @@ class FassungAus(_Aus):
     id: str
     nummer: int
     hochgeladen: datetime
-    benutzer: Person
+    # Leer fuer alle, die nur ansehen duerfen
+    benutzer: Person | None
     kommentar: str
     dateiname: str
     groesse_byte: int
@@ -123,6 +131,7 @@ class ProjektKurz(BaseModel):
     name: str
     beschreibung: str
     rolle: Rolle
+    besitzer: list[str]  # Anzeigenamen; leer fuer alle, die nur ansehen duerfen
     fassungen: int
     geaendert: datetime
 
@@ -147,8 +156,14 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     sitzungen = sessionmaker(maschine, expire_on_commit=False)
     # Je Rechner und je Konto; die zweite Grenze ist hoeher, damit Fremde niemanden aussperren
     je_rechner, je_konto = anmeldung.Bremse(20), anmeldung.Bremse(100)
+    je_ich = anmeldung.Bremse(30)  # Fehlversuche Angemeldeter: Passwort wechseln, Namen raten
+    # Von hier hat sich das Konto schon angemeldet: Dafuer gilt die Grenze je Konto nicht, sonst
+    # koennten Fremde es mit falschen Passwoertern aussperren
+    vertraut: dict[tuple[str, str], None] = {}
     # Nur eine Uebertragung auf einmal: So zaehlt der Platz richtig, und der Server bleibt frei
     uebertragung = asyncio.Lock()
+    # Sonst warten Faeden auf Verbindungen und deren Besitzer auf Faeden
+    in_arbeit = asyncio.Semaphore(ZUGLEICH)
     cookie = "__Host-akufora" if e.sicher else "akufora"
 
     app = FastAPI(title="Akufora Web", docs_url=None, redoc_url=None, openapi_url=None)
@@ -160,13 +175,21 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         herkunft = anfrage.headers.get("origin")
         if anfrage.method not in {"GET", "HEAD"} and herkunft not in {None, e.adresse}:
             return JSONResponse({"detail": "Anfrage von fremder Seite."}, 403)
-        if not anfrage.url.path.endswith("/fassungen"):  # Hochladen hat eigene Grenzen
+        if anfrage.method == "POST" and HOCHLADEN.fullmatch(anfrage.scope["path"]):
+            antwort = await weiter(anfrage)  # hat eigene Grenzen und dauert lange
+        else:
             laenge = anfrage.headers.get("content-length", "0")
             if "transfer-encoding" in anfrage.headers or not laenge.isdigit():
                 return JSONResponse({"detail": "Die Länge der Anfrage fehlt."}, 411)
             if int(laenge) > RUMPF_MAX_BYTE:
                 return JSONResponse({"detail": "Die Anfrage ist zu groß."}, 413)
-        antwort = await weiter(anfrage)
+            try:  # ganz lesen, bevor sie einen Platz belegt
+                async with asyncio.timeout(RUMPF_S):
+                    await anfrage.body()
+            except (TimeoutError, ClientDisconnect):
+                return JSONResponse({"detail": "Die Übertragung ist unvollständig."}, 408)
+            async with in_arbeit:  # bis die Antwort beginnt, nicht bis sie uebertragen ist
+                antwort = await weiter(anfrage)
         antwort.headers["X-Content-Type-Options"] = "nosniff"
         antwort.headers["Referrer-Policy"] = "same-origin"
         antwort.headers["X-Frame-Options"] = "DENY"
@@ -179,16 +202,29 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         with sitzungen() as db:
             yield db
 
-    Db = Annotated[Session, Depends(_db)]
+    # "function": Verbindung vor dem Senden zurueckgeben, sonst halten langsame Empfaenger sie fest
+    Db = Annotated[Session, Depends(_db, scope="function")]
     Schluessel = Annotated[str | None, Cookie(alias=cookie)]
 
     def _ich(db: Db, schluessel: Schluessel = None) -> Benutzer:
         benutzer = anmeldung.finde(db, schluessel) if schluessel else None
+        db.commit()  # die Verbindung nicht bis zum naechsten Schritt behalten
         if benutzer is None:
             raise HTTPException(401, "Bitte anmelden.")
         return benutzer
 
     Ich = Annotated[Benutzer, Depends(_ich)]
+
+    def gesperrt_lesen(db: Session, *benutzer: int) -> list[Benutzer]:
+        """Neuester Stand der Konten; bis zum Speichern kann ihn niemand aendern."""
+        frage = select(Benutzer).where(Benutzer.id.in_(benutzer)).order_by(Benutzer.id)
+        return db.scalars(frage.with_for_update().execution_options(populate_existing=True)).all()
+
+    def noch_verwaltung(db: Session, ich: Benutzer, *andere: int):
+        """Sperrt die Konten und prueft das eigene erneut: Es kann inzwischen herabgestuft sein."""
+        gesperrt_lesen(db, ich.id, *andere)
+        if not (ich.aktiv and ich.verwaltung):
+            raise HTTPException(403, "Das darf nur die Verwaltung.")
 
     def _verwalter(ich: Ich) -> Benutzer:
         if not ich.verwaltung:
@@ -199,12 +235,14 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     def projekt_mit(db: Session, ich: Benutzer, projekt_id: str, noetig: Rolle, sperre=False):
         """Projekt und eigene Rolle. Fremde Projekte verraten nicht, dass es sie gibt."""
-        recht = db.get(Recht, (projekt_id, ich.id))
-        if recht is None:
+        # Erst sperren, dann das Recht lesen: Es kann waehrend des Wartens entzogen worden sein
+        projekt = db.get(Projekt, projekt_id, with_for_update=sperre, populate_existing=sperre)
+        recht = db.get(Recht, (projekt_id, ich.id), populate_existing=True)
+        if projekt is None or recht is None:
             raise HTTPException(404, "Dieses Projekt gibt es nicht, oder es fehlt das Recht dazu.")
         if not recht.rolle.reicht_fuer(noetig):
             raise HTTPException(403, f"Dafür ist das Recht „{noetig.value}“ nötig.")
-        return db.get(Projekt, projekt_id, with_for_update=sperre), recht.rolle
+        return projekt, recht.rolle
 
     def verschluesselt(passwort: str) -> str:
         try:
@@ -223,13 +261,21 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     def melde_an(daten: Anmeldedaten, anfrage: Request, antwort: Response, db: Db) -> Konto:
         rechner = anmeldung.anschluss(anfrage.client.host if anfrage.client else "")
         konto = daten.name.strip().lower()
-        if not je_rechner.beginne(rechner) or not je_konto.beginne(konto):
+        bekannt = (konto, rechner) in vertraut
+        if not je_rechner.beginne(rechner) or not (bekannt or je_konto.beginne(konto)):
             raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
         benutzer = anmeldung.pruefe(db, konto, daten.passwort)
-        if benutzer is None:
+        if benutzer is not None:  # nicht mit einem Passwort, das gerade ersetzt worden ist
+            geprueft = benutzer.passwort
+            gesperrt_lesen(db, benutzer.id)
+        if benutzer is None or benutzer.passwort != geprueft or not benutzer.aktiv:
             raise HTTPException(401, "Name oder Passwort stimmt nicht.")
         je_rechner.gelungen(rechner)
-        je_konto.gelungen(konto)
+        if not bekannt:
+            je_konto.gelungen(konto)
+            vertraut[konto, rechner] = None
+            if len(vertraut) > 10_000:
+                del vertraut[next(iter(vertraut))]
         schluessel = anmeldung.beginne(db, benutzer, e.sitzung_tage)
         db.commit()
         antwort.set_cookie(
@@ -256,12 +302,17 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     @app.put("/api/ich/passwort", status_code=204)
     def aendere_passwort(daten: Passwortwechsel, ich: Ich, db: Db, schluessel: Schluessel = None):
-        if not je_konto.beginne(ich.name):
+        if not je_ich.beginne(ich.name):
             raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
         if not anmeldung.stimmt(ich.passwort, daten.bisher):
             raise HTTPException(403, "Das bisherige Passwort stimmt nicht.")
-        je_konto.gelungen(ich.name)
-        ich.passwort = verschluesselt(daten.neu)
+        je_ich.gelungen(ich.name)
+        geprueft, neu = ich.passwort, verschluesselt(daten.neu)
+        gesperrt_lesen(db, ich.id)
+        # Hat die Verwaltung das Passwort inzwischen ersetzt, gilt ihres
+        if ich.passwort != geprueft or not ich.aktiv or not anmeldung.besteht(db, schluessel):
+            raise HTTPException(401, "Bitte anmelden.")
+        ich.passwort = neu
         anmeldung.beende_alle(db, ich.id, ausser=schluessel)
         db.commit()
 
@@ -272,8 +323,9 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         return db.scalars(select(Benutzer).order_by(Benutzer.name)).all()
 
     @app.post("/api/benutzer", status_code=201)
-    def neuer_benutzer(daten: NeuerBenutzer, _: Verwalter, db: Db) -> Konto:
+    def neuer_benutzer(daten: NeuerBenutzer, ich: Verwalter, db: Db) -> Konto:
         angaben = daten.model_dump() | {"passwort": verschluesselt(daten.passwort)}
+        noch_verwaltung(db, ich)
         benutzer = Benutzer(**angaben)
         db.add(benutzer)
         try:
@@ -286,20 +338,31 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     def aendere_benutzer(
         benutzer_id: int, daten: Benutzeraenderung, ich: Verwalter, db: Db
     ) -> Konto:
+        angaben = daten.model_dump(exclude_none=True)
+        if "passwort" in angaben:
+            angaben["passwort"] = verschluesselt(angaben["passwort"])
+        noch_verwaltung(db, ich, benutzer_id)
         benutzer = db.get(Benutzer, benutzer_id)
         if benutzer is None:
             raise HTTPException(404, "Dieses Konto gibt es nicht.")
         # Sich selbst nicht: So bleibt immer jemand mit Verwaltung uebrig
         if benutzer.id == ich.id and (daten.verwaltung is False or daten.aktiv is False):
             raise HTTPException(409, "Das eigene Konto lässt sich nicht sperren oder herabstufen.")
-        for feld, wert in daten.model_dump(exclude_none=True).items():
-            setattr(benutzer, feld, verschluesselt(wert) if feld == "passwort" else wert)
+        for feld, wert in angaben.items():
+            setattr(benutzer, feld, wert)
         if daten.passwort is not None or daten.aktiv is False:
             anmeldung.beende_alle(db, benutzer.id)
         db.commit()
         return benutzer
 
     # --- Projekte ---
+
+    def als_fassung(fassung: Fassung, rolle: Rolle) -> FassungAus:
+        aus = FassungAus.model_validate(fassung)
+        if rolle == Rolle.ANSEHEN:
+            leer = {"benutzer": None, "kommentar": "", "dateiname": "", "sha256": ""}
+            return aus.model_copy(update=leer)
+        return aus
 
     def als_projekt(ich: Benutzer, projekt: Projekt, rolle: Rolle) -> ProjektAus:
         return ProjektAus(
@@ -308,9 +371,9 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             beschreibung=projekt.beschreibung,
             erstellt=projekt.erstellt,
             rolle=rolle,
-            # Wer nur ansieht, etwa ein Veranstalter, erfaehrt nicht, wer sonst Zugriff hat
+            # Wer nur ansieht, etwa ein Veranstalter, erfaehrt nicht, wer daran arbeitet
             rechte=[r for r in projekt.rechte if rolle != Rolle.ANSEHEN or r.benutzer == ich],
-            fassungen=projekt.fassungen,
+            fassungen=[als_fassung(f, rolle) for f in projekt.fassungen],
         )
 
     @app.get("/api/projekte")
@@ -322,13 +385,23 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             .outerjoin(Fassung, Fassung.projekt_id == Projekt.id)
             .where(Recht.benutzer_id == ich.id)
             .group_by(Projekt.id, Recht.rolle)
-        )
+        ).all()
+        besitzer: dict[str, list[str]] = {}
+        for kennung, name in db.execute(
+            select(Recht.projekt_id, Benutzer.anzeigename)
+            .join(Benutzer, Benutzer.id == Recht.benutzer_id)
+            .where(Recht.rolle == Rolle.BESITZEN)
+            .where(Recht.projekt_id.in_([p.id for p, r, *_ in zeilen if r != Rolle.ANSEHEN]))
+            .order_by(Benutzer.anzeigename)
+        ):
+            besitzer.setdefault(kennung, []).append(name)
         liste = [
             ProjektKurz(
                 id=p.id,
                 name=p.name,
                 beschreibung=p.beschreibung,
                 rolle=rolle,
+                besitzer=besitzer.get(p.id, []),
                 fassungen=n,
                 geaendert=zeit or p.erstellt,
             )
@@ -338,6 +411,12 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     @app.post("/api/projekte", status_code=201)
     def neues_projekt(daten: Projektangaben, ich: Ich, db: Db) -> ProjektAus:
+        gesperrt_lesen(db, ich.id)
+        eigene = select(func.count()).where(
+            Recht.benutzer_id == ich.id, Recht.rolle == Rolle.BESITZEN
+        )
+        if db.scalar(eigene) >= PROJEKTE_MAX:
+            raise HTTPException(409, "Mehr eigene Projekte sind je Konto nicht möglich.")
         projekt = Projekt(name=daten.name, beschreibung=daten.beschreibung)
         projekt.rechte.append(Recht(benutzer=ich, rolle=Rolle.BESITZEN))
         db.add(projekt)
@@ -368,8 +447,12 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         projekt_id: str, name: str, daten: Rechtangabe, ich: Ich, db: Db
     ) -> list[RechtAus]:
         projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BESITZEN, sperre=True)
+        if not je_ich.beginne(ich.name):
+            raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
         benutzer = db.scalar(select(Benutzer).where(Benutzer.name == name.lower()))
-        if benutzer is None:
+        if benutzer is not None:
+            je_ich.gelungen(ich.name)
+        else:
             raise HTTPException(404, "Diesen Anmeldenamen gibt es nicht.")
         recht = db.get(Recht, (projekt_id, benutzer.id))
         if recht is None:
@@ -426,8 +509,14 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         # Nur diese Endungen: Sonst liesse sich ein Programm als Projekt verteilen
         if not re.fullmatch(r"(?i)[^/\\]+\.(akufora|raumakustik)", dateiname):
             raise HTTPException(422, "Das ist keine lesbare Akufora-Projektdatei.")
-        await run_in_threadpool(projekt_mit, db, ich, projekt_id, Rolle.BEARBEITEN)
-        await run_in_threadpool(db.rollback)  # keine offene Transaktion waehrend der Uebertragung
+
+        def pruefe_recht():
+            try:
+                projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN)
+            finally:
+                db.rollback()  # keine offene Transaktion waehrend der Uebertragung
+
+        await run_in_threadpool(pruefe_recht)
         laenge = anfrage.headers.get("content-length", "")
         if not laenge.isdigit():
             raise HTTPException(411, "Die Länge der Datei fehlt.")
@@ -439,7 +528,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             try:
                 pruefsumme, groesse = hashlib.sha256(), 0
                 with teil.open("wb") as ziel:
-                    strom = anfrage.stream()
+                    strom, beginn = anfrage.stream(), time.monotonic()
                     while True:
                         # Sonst hielte ein zugeklapptes Notebook alle anderen auf
                         async with asyncio.timeout(STILLE_S):
@@ -447,6 +536,10 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                         if stueck is None:
                             break
                         groesse += len(stueck)
+                        # Auch wer nur ganz langsam sendet, hielte alle anderen auf
+                        dauer = time.monotonic() - beginn - STILLE_S
+                        if groesse < dauer * LANGSAMSTE_BYTE_S:
+                            raise TimeoutError
                         if groesse > int(laenge):
                             raise HTTPException(400, "Die Übertragung ist unvollständig.")
                         pruefsumme.update(stueck)
@@ -472,12 +565,14 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         db: Session, ich_id: int, projekt_id: str, teil, dateiname: str, kommentar: str, summe: str
     ) -> FassungAus:
         try:
-            kopf, ansicht = ablage.lies_kopf(teil), ablage.lies_ansicht(teil)
+            version = ablage.lies_programmversion(teil)
+            ansicht = ablage.lies_ansicht(teil, pruefe=True)
         except ablage.Abgelehnt as fehler:
             raise HTTPException(422, str(fehler)) from fehler
-        # Noch einmal: Das Recht kann waehrend der Uebertragung entzogen worden sein
-        db.expire_all()
-        ich = db.get(Benutzer, ich_id)
+        # Noch einmal: Konto oder Recht koennen waehrend der Uebertragung gesperrt worden sein
+        ich = db.get(Benutzer, ich_id, populate_existing=True)
+        if not ich.aktiv:
+            raise HTTPException(401, "Bitte anmelden.")
         projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
         fassung = Fassung(
             id=str(uuid.uuid4()),
@@ -487,7 +582,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             dateiname=dateiname,
             groesse_byte=teil.stat().st_size,
             sha256=summe,
-            programmversion=kopf["programmversion"][:40],
+            programmversion=version,
             ansicht=ansicht is not None,
         )
         ziel = ablage.pfad(e.ablage, projekt.id, fassung.id)
@@ -550,5 +645,16 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     return app
 
 
+def _ohne_angaben(zeile: logging.LogRecord) -> bool:
+    """Dateinamen und Kommentare stehen hinter dem ? und gehoeren nicht ins Protokoll."""
+    if isinstance(zeile.args, tuple):
+        zeile.args = tuple(
+            a.split("?", 1)[0] if isinstance(a, str) and a.startswith("/") else a
+            for a in zeile.args
+        )
+    return True
+
+
 def aus_der_umgebung() -> FastAPI:  # fuer uvicorn --factory
+    logging.getLogger("uvicorn.access").addFilter(_ohne_angaben)
     return erstelle_app()

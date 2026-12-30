@@ -4,6 +4,7 @@
 import json
 import re
 import shutil
+import struct
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -12,9 +13,15 @@ from pathlib import Path
 FORMATE = {"akufora-projekt", "raumakustik-projekt"}
 # Grosszuegig: echte Projekte haben unter 1 MB und einige Dutzend Dateien. Ohne Grenzen belegt schon
 # eine kleine, boesartige Datei beim Lesen mehr Speicher, als der Container hat
-STRUKTUR_MAX_BYTE = 16 * 1024**2
-STRUKTUR_MAX_TEILE = 500_000  # Listen und Objekte
-VERZEICHNIS_MAX_BYTE = 4 * 1024**2  # Inhaltsverzeichnis des Archivs, rund 50000 Dateien
+STRUKTUR_MAX_BYTE = 8 * 1024**2
+STRUKTUR_MAX_TEILE = 250_000  # Listen und Objekte
+VERZEICHNIS_MAX_BYTE = 256 * 1024  # Inhaltsverzeichnis des Archivs, einige tausend Dateien
+# Bei bz2 und lzma packt Python alles aus und schneidet erst danach ab
+PACKARTEN = {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}
+MODELL_MAX_KNOTEN = 5000  # Akufora schreibt einige Dutzend; Millionen legen jeden Browser lahm
+MODELL_MAX_KOPF_BYTE = 2 * 1024**2
+MODELL_ERWEITERUNGEN = {"KHR_materials_unlit"}
+BILD_MAX_PIXEL = 4096  # je Seite
 
 
 # Dateien der 3D-Ansicht aus akufora.webansicht; andere Namen gibt der Server nie heraus
@@ -23,7 +30,9 @@ ANSICHT_MAX_BYTE = 200 * 1024**2  # je Datei, ausgepackt
 
 LESEFEHLER = (  # was beschaedigte oder boesartige Archive ausloesen
     zipfile.BadZipFile,
-    KeyError,
+    LookupError,
+    AttributeError,
+    struct.error,
     ValueError,
     TypeError,
     RuntimeError,
@@ -44,7 +53,7 @@ def pfad(ablage: Path, projekt_id: str, fassung_id: str) -> Path:
     return ablage / projekt_id / f"{fassung_id}.akufora"
 
 
-def _pruefe_verzeichnis(datei: Path):
+def _pruefe_archiv(datei: Path):
     """Vor dem Oeffnen: ZipFile liest das ganze Inhaltsverzeichnis in den Speicher."""
     with datei.open("rb") as quelle:
         ende = zipfile._EndRecData(quelle)  # dieselbe Stelle, die auch ZipFile benutzt
@@ -52,12 +61,15 @@ def _pruefe_verzeichnis(datei: Path):
         raise zipfile.BadZipFile
     if ende[zipfile._ECD_SIZE] > VERZEICHNIS_MAX_BYTE:
         raise Abgelehnt("Die Projektdatei ist zu umfangreich.")
+    with zipfile.ZipFile(datei) as archiv:
+        if any(i.compress_type not in PACKARTEN for i in archiv.infolist()):
+            raise zipfile.BadZipFile
 
 
-def lies_kopf(datei: Path) -> dict:
-    """Name, Beschreibung und Programmversion; entpackt nur projekt.json und die nur begrenzt."""
+def lies_programmversion(datei: Path) -> str:
+    """Prueft die Datei auf dem Weg dorthin; entpackt nur projekt.json und die nur begrenzt."""
     try:
-        _pruefe_verzeichnis(datei)
+        _pruefe_archiv(datei)
         with zipfile.ZipFile(datei) as archiv, archiv.open("projekt.json") as struktur:
             inhalt = struktur.read(STRUKTUR_MAX_BYTE + 1)
         teile = inhalt.count(b"[") + inhalt.count(b"{")
@@ -66,16 +78,44 @@ def lies_kopf(datei: Path) -> dict:
         daten = json.loads(inhalt)
         if daten["format"] not in FORMATE:
             raise ValueError
+        version = daten.get("programmversion")
     except Abgelehnt:
         raise
     except LESEFEHLER as e:
         raise Abgelehnt("Das ist keine lesbare Akufora-Projektdatei.") from e
-    kopf = {k: str(daten.get(k) or "") for k in ("name", "beschreibung", "programmversion")}
-    return {k: "".join(z for z in wert if z.isprintable()) for k, wert in kopf.items()}
+    # Erst kuerzen: Zeichenweise saeubern braucht ein Vielfaches an Speicher
+    return "".join(z for z in version[:40] if z.isprintable()) if isinstance(version, str) else ""
 
 
-def lies_ansicht(datei: Path) -> dict | None:
-    """Verzeichnis der 3D-Ansicht; None, wenn die Projektdatei keine hat."""
+def _pruefe_modell(archiv: zipfile.ZipFile, name: str):
+    """Nur, was Akufora selbst schreibt: keine Verweise nach aussen, begrenzte Zahl von Teilen."""
+    with archiv.open(name) as quelle:
+        marke, _, _, laenge, art = struct.unpack("<4sIII4s", quelle.read(20))
+        if marke != b"glTF" or art != b"JSON" or laenge > MODELL_MAX_KOPF_BYTE:
+            raise ValueError
+        kopf = json.loads(quelle.read(laenge))
+    if len(kopf["nodes"]) > MODELL_MAX_KNOTEN or len(kopf["meshes"]) > MODELL_MAX_KNOTEN:
+        raise ValueError
+    if any(len(n.get("children", ())) for n in kopf["nodes"]):
+        raise ValueError
+    if any("uri" in teil for teil in [*kopf.get("buffers", ()), *kopf.get("images", ())]):
+        raise ValueError
+    if set(kopf.get("extensionsUsed", ())) - MODELL_ERWEITERUNGEN:
+        raise ValueError
+
+
+def _pruefe_bild(archiv: zipfile.ZipFile, name: str):
+    with archiv.open(name) as quelle:
+        marke, _, breite, hoehe = struct.unpack(">8s8sII", quelle.read(24))
+    if marke != b"\x89PNG\r\n\x1a\n" or max(breite, hoehe) > BILD_MAX_PIXEL:
+        raise ValueError
+
+
+def lies_ansicht(datei: Path, pruefe: bool = False) -> dict | None:
+    """Verzeichnis der 3D-Ansicht; None, wenn die Projektdatei keine hat.
+
+    pruefe: beim Hochladen auch in Modelle und Bilder sehen.
+    """
     try:
         with zipfile.ZipFile(datei) as archiv:
             groessen = {i.filename: i.file_size for i in archiv.infolist()}
@@ -104,6 +144,11 @@ def lies_ansicht(datei: Path) -> dict | None:
         for name in dateien:
             if not ANSICHT_DATEI.fullmatch(name) or groessen[f"web/{name}"] > ANSICHT_MAX_BYTE:
                 raise ValueError
+        if pruefe:
+            with zipfile.ZipFile(datei) as archiv:
+                for name in set(dateien):
+                    pruefer = _pruefe_modell if name.endswith(".glb") else _pruefe_bild
+                    pruefer(archiv, f"web/{name}")
     except LESEFEHLER as e:
         raise Abgelehnt("Die 3D-Ansicht in der Datei ist nicht lesbar.") from e
     return {"staende": staende}
@@ -118,7 +163,10 @@ def stuecke(datei: Path, name: str) -> Iterator[bytes]:
     """Inhalt einer Datei der 3D-Ansicht, ohne sie ganz in den Speicher zu holen."""
     rest = ANSICHT_MAX_BYTE
     with zipfile.ZipFile(datei) as archiv, archiv.open(f"web/{name}") as quelle:
-        while rest > 0 and (stueck := quelle.read(1024**2)):
+        # Das Verzeichnis wird nicht mehr gebraucht und bliebe sonst je Abruf im Speicher
+        archiv.filelist.clear()
+        archiv.NameToInfo.clear()
+        while rest > 0 and (stueck := quelle.read(256 * 1024)):
             rest -= len(stueck)
             yield stueck
 

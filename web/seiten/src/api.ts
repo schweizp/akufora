@@ -6,10 +6,10 @@ export type Person = { id: number; name: string; anzeigename: string };
 export type Konto = Person & { verwaltung: boolean; aktiv: boolean };
 export type Recht = { benutzer: Person; rolle: Rolle };
 export type ProjektKurz = {
-  id: string; name: string; beschreibung: string; rolle: Rolle; fassungen: number; geaendert: string;
+  id: string; name: string; beschreibung: string; rolle: Rolle; besitzer: string[]; fassungen: number; geaendert: string;
 };
 export type Fassung = {
-  id: string; nummer: number; hochgeladen: string; benutzer: Person; kommentar: string;
+  id: string; nummer: number; hochgeladen: string; benutzer: Person | null; kommentar: string;
   dateiname: string; groesse_byte: number; sha256: string; programmversion: string; ansicht: boolean;
 };
 export type Karte = { titel: string; text: string; modell: string; legende: string };

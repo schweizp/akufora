@@ -17,6 +17,7 @@ from typing import BinaryIO
 import h5py
 import numpy as np
 
+from akufora.hdf5 import hole
 from akufora.lautsprecher import Lautsprecher
 
 FORMAT, VERSION = "akufora-gehaeuse", 1
@@ -215,6 +216,6 @@ def lade_gehaeuse(pfad: str | Path | BinaryIO) -> Gehaeuse:
             raise ValueError(f"Format {version} ist neuer als dieses Programm ({VERSION})")
         modell = None
         if "dreiecke" in datei:
-            modell = Modell(*(datei[n][()] for n in _MODELLFELDER))
+            modell = Modell(*(hole(datei, n)[()] for n in _MODELLFELDER))
         masse, bezug = datei.attrs["masse_m"], datei.attrs["bezug_m"]
         return Gehaeuse(masse, bezug, modell, str(datei.attrs["herkunft"]))

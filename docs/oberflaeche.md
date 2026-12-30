@@ -239,8 +239,8 @@ noch in Arbeit; Adresse und Konto bekommst du, sobald sie läuft.
 
 1. Beim ersten Mal mit Adresse, Anmeldename und Passwort anmelden. Akufora merkt sich Adresse und Name, aber nie das Passwort, und
    du bleibst angemeldet, bis du Akufora beendest.
-2. Ziel wählen: ein neues Projekt oder eines, in dem du das Recht *bearbeiten* hast. Gibt es dort genau eines mit demselben Namen, ist es
-   schon gewählt. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
+2. Ziel wählen: ein neues Projekt oder eines, in dem du das Recht *bearbeiten* hast. Gehört dir genau eines mit demselben
+   Namen, ist es schon gewählt. Bei Projekten anderer steht dabei, wem sie gehören. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
 3. Inhalt wählen wie bei der Kopie zum Weitergeben. Die 3D-Ansicht für den Browser ist hier vorgewählt.
 
 Ein neues Projekt siehst zuerst nur du. Freigeben kannst du es im Browser. Enthält das Projekt importierte Daten, können alle mit dem

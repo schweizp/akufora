@@ -5,8 +5,6 @@ CSV fuer Excel und LibreOffice: UTF-8 mit Kennung, auf Deutsch mit Semikolon und
 Englisch mit Komma und Dezimalpunkt. Fehlende Werte und Plaetze ohne Schall sind leere Zellen.
 """
 
-import csv
-import io
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import fields, replace
@@ -184,19 +182,23 @@ def _ort(punkt_m) -> list[str]:
 
 def _schreibe(pfad: str | Path, zeilen: Iterable[list[str]], sprache: str):
     """zeilen: erste mit den Ueberschriften, Zahlen aus `_zelle`."""
-    puffer = io.StringIO()
-    tabelle = csv.writer(puffer, delimiter=";" if sprache == "de" else ",")
-    for zeile in zeilen:
-        tabelle.writerow([_sichere(feld, sprache) for feld in zeile])
-    inhalt = puffer.getvalue().encode("utf-8-sig")
+    trenner = ";" if sprache == "de" else ","
+    text = "".join(trenner.join(_feld(f, sprache) for f in z) + "\r\n" for z in zeilen)
+    inhalt = text.encode("utf-8-sig")
     _ersetze(Path(pfad), lambda ziel: ziel.write_bytes(inhalt))
 
 
-def _sichere(feld: str, sprache: str) -> str:
+def _feld(feld: str, sprache: str) -> str:
     if isinstance(feld, _Zahl):
         return feld.replace(".", ",") if sprache == "de" else feld
+    if not feld:
+        return ""
     # Namen wie "=1+1" aus fremden Projekten soll die Tabellenkalkulation nicht ausrechnen
-    return f"'{feld}" if feld.startswith(("=", "+", "-", "@", "\t", "\r")) else feld
+    if feld.startswith(("=", "+", "-", "@", "\t", "\r")):
+        feld = f"'{feld}"
+    # Immer in Anfuehrungszeichen: So bleibt "a;=1+1" auch bei anderem Trennzeichen ein Feld. Das
+    # Modul csv kann das nicht, weil es die Zahlen mit Komma fuer Text haelt
+    return '"' + feld.replace('"', '""') + '"'
 
 
 def _dateinamen(namen: Sequence[str]) -> list[str]:

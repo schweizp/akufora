@@ -5,12 +5,13 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QGroupBox, QPushButton, QVBoxLayout
 
 from akufora import gpu
 from akufora.oberflaeche import merkliste
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, Zahlenfeld, px
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
@@ -123,7 +124,7 @@ class Einstellungen(_Dialog):
 
         form = gruppe("Sprache / Language")  # zu finden, auch wenn gerade die falsche gilt
         form.addRow(_t("Oberfläche"), self.felder["sprache"])
-        form.addRow(QLabel(_t("Die Oberfläche wechselt beim nächsten Start."), wordWrap=True))
+        form.addRow(Beschriftung(_t("Die Oberfläche wechselt beim nächsten Start."), wordWrap=True))
         form.addRow(_t("Report und Tabellen"), self.felder["ausgabesprache"])
         form = gruppe(_t("Darstellung"))
         form.addRow(_t("Farbschema"), self.felder["farbschema"])
@@ -147,7 +148,7 @@ class Einstellungen(_Dialog):
         form.addRow(_t("Dach im 3D-Bild"), dach)
         form.addRow(_t("Durchsichtig ab"), self.dachhoehe)
         form.addRow(_t("Deckkraft des Dachs"), dachkraft)
-        dach.setToolTip(dachhilfe())
+        dach.setToolTip(klar(dachhilfe()))
 
         def schalte_dach():
             an = dach.currentData() == "durchsichtig"
@@ -158,7 +159,10 @@ class Einstellungen(_Dialog):
         schalte_dach()
         form = gruppe(_t("Grafikkarte"))
         form.addRow(_t("Beim Rechnen"), self.felder["grafikkarte"])
-        self.pruefen, self.befund = QPushButton(_t("Grafikkarte prüfen")), QLabel(wordWrap=True)
+        self.pruefen, self.befund = (
+            QPushButton(_t("Grafikkarte prüfen")),
+            Beschriftung(wordWrap=True),
+        )
         self.pruefen.setAutoDefault(False)
         self.pruefen.clicked.connect(self._pruefe)
         form.addRow(self.pruefen)
@@ -175,7 +179,7 @@ class Einstellungen(_Dialog):
                 self.felder["grafikkarte"].findData(os.environ[UMGEBUNG].strip().lower())
             )
             self.felder["grafikkarte"].setToolTip(
-                _t("Festgelegt durch die Variable {umgebung}", umgebung=UMGEBUNG)
+                klar(_t("Festgelegt durch die Variable {umgebung}", umgebung=UMGEBUNG))
             )
         spalte.addStretch()
         spalte.addWidget(self.knoepfe)

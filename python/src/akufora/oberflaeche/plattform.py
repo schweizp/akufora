@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from PySide6.QtCore import QEventLoop, QFile, QIODevice, QUrl
+from PySide6.QtCore import QEventLoop, QFile, QIODevice, QTimer, QUrl
 from PySide6.QtNetwork import (
     QNetworkAccessManager,
     QNetworkProxyFactory,
@@ -22,6 +22,8 @@ from akufora import __version__
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 STILLE_MS = 30_000  # so lange darf gar nichts ankommen oder abgehen
+FRIST_MS = 60_000  # alles ausser dem Hochladen, denn so lange ist das Fenster gesperrt
+ANTWORT_MAX_BYTE = 16 * 1024**2
 DIESER_RECHNER = {"localhost", "127.0.0.1", "::1"}
 _FEHLER = QNetworkReply.NetworkError
 _VERBINDUNG = {
@@ -81,7 +83,8 @@ class Plattform:
 
     def melde_an(self, name: str, passwort: str):
         try:
-            self.ich = self._rufe("POST", "/anmeldung", {"name": name, "passwort": passwort})
+            ich = self._rufe("POST", "/anmeldung", {"name": name, "passwort": passwort})
+            self.ich = _pruefe(ich, "anzeigename")
         except Plattformfehler as fehler:
             if fehler.status == 401:
                 text = _t("Name oder Passwort stimmt nicht.")
@@ -94,14 +97,19 @@ class Plattform:
 
     def projekte(self) -> list[dict]:
         """Projekte, in die das Konto hochladen darf, das zuletzt geaenderte zuerst."""
-        return [p for p in self._rufe("GET", "/projekte") if p["rolle"] in _SCHREIBT]
+        liste = self._rufe("GET", "/projekte")
+        if not isinstance(liste, list):
+            raise _fremd()
+        liste = [_pruefe(p, "id", "name", "rolle") for p in liste]
+        return [p for p in liste if p["rolle"] in _SCHREIBT]
 
     def neues_projekt(self, name: str) -> str:
-        return self._rufe("POST", "/projekte", {"name": name})["id"]
+        return _pruefe(self._rufe("POST", "/projekte", {"name": name}), "id")["id"]
 
     def entferne_leeres(self, projekt: str):
         """Loescht ein Projekt nur, wenn nichts darin liegt."""
-        if not self._rufe("GET", f"/projekte/{quote(projekt)}")["fassungen"]:
+        stand = _pruefe(self._rufe("GET", f"/projekte/{quote(projekt)}"))
+        if stand.get("fassungen") == []:
             self._rufe("DELETE", f"/projekte/{quote(projekt)}")
 
     def pruefe_platz(self, groesse_byte: int):
@@ -138,6 +146,11 @@ class Plattform:
             QNetworkRequest.Attribute.RedirectPolicyAttribute,
             QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
         )
+        # Qt beantwortete sonst eine Aufforderung des Servers von selbst mit der Windows-Anmeldung
+        anfrage.setAttribute(
+            QNetworkRequest.Attribute.AuthenticationReuseAttribute,
+            QNetworkRequest.LoadControl.Manual,
+        )
         anfrage.setTransferTimeout(STILLE_MS)
         inhaltsart = QNetworkRequest.KnownHeaders.ContentTypeHeader
         if isinstance(inhalt, dict):
@@ -158,6 +171,13 @@ class Plattform:
                     antwort.abort()
 
             antwort.uploadProgress.connect(melde)
+        antwort.downloadProgress.connect(
+            lambda da, _: antwort.abort() if da > ANTWORT_MAX_BYTE else None
+        )
+        frist = QTimer(singleShot=True)
+        frist.timeout.connect(antwort.abort)
+        if fortschritt is None:
+            frist.start(FRIST_MS)
         schleife = QEventLoop()
         antwort.finished.connect(schleife.quit)
         if not antwort.isFinished():
@@ -168,6 +188,7 @@ class Plattform:
                 raise Abgebrochen(_t("Das Hochladen wurde abgebrochen."))
             return self._werte_aus(antwort)
         finally:
+            frist.stop()
             antwort.deleteLater()
 
     def _werte_aus(self, antwort: QNetworkReply):
@@ -184,18 +205,27 @@ class Plattform:
                 return None
             try:
                 return json.loads(antwort.readAll().data())
-            except ValueError:
+            except (ValueError, RecursionError):
                 pass  # eine andere Seite unter dieser Adresse
         elif status in _ANTWORTEN:
             raise Plattformfehler(_ANTWORTEN[status], status)
-        raise Plattformfehler(
-            _t(
-                "Unter dieser Adresse antwortet keine Akufora-Plattform, oder sie ist gestört "
-                "(Antwort {status}).",
-                status=status,
-            ),
-            status,
-        )
+        raise _fremd(status)
 
 
 _SCHREIBT = {"bearbeiten", "besitzen"}
+
+
+def _fremd(status: int = 200) -> Plattformfehler:
+    text = _t(
+        "Unter dieser Adresse antwortet keine Akufora-Plattform, oder sie ist gestört "
+        "(Antwort {status}).",
+        status=status,
+    )
+    return Plattformfehler(text, status)
+
+
+def _pruefe(wert, *texte: str) -> dict:
+    """Der Server ist fremd: Nur weiterverwenden, was die erwartete Form hat."""
+    if not isinstance(wert, dict) or not all(isinstance(wert.get(t), str) for t in texte):
+        raise _fremd()
+    return wert

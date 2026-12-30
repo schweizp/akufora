@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Besetzung einer Publikumsflaeche: Auswahl, Nachfrage beim Anlegen, Hinweis auf blanken Boden."""
 
-from PySide6.QtWidgets import QLabel, QRadioButton, QVBoxLayout
+from PySide6.QtWidgets import QRadioButton, QVBoxLayout
 
 from akufora.benutzerdatenbank import Benutzerdatenbank
 from akufora.geometrie import Material, Raum
@@ -9,6 +9,7 @@ from akufora.materialien import KATEGORIE_PUBLIKUM
 from akufora.oberflaeche.bearbeiten import boden_unter, mittelwert, schichten
 from akufora.oberflaeche.dialoge import Materialwahl, _Dialog
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.publikum import Publikumsflaeche
@@ -69,7 +70,7 @@ class Besetzungsdialog(_Dialog):
             "Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. "
             "Womit soll Akufora in dieser Fläche rechnen?"
         )
-        aufbau.addWidget(QLabel(text, wordWrap=True))
+        aufbau.addWidget(Beschriftung(text, wordWrap=True))
         texte = {
             **STUHLREIHEN,
             ANDERES: _t("Anderes Material aus der Datenbank …"),
@@ -80,7 +81,9 @@ class Besetzungsdialog(_Dialog):
             aufbau.addWidget(knopf)
         next(iter(self.wahlen.values())).setChecked(True)
         aufbau.addWidget(
-            QLabel(_t("Später änderbar unter Eigenschaften, je Variante eigens."), wordWrap=True)
+            Beschriftung(
+                _t("Später änderbar unter Eigenschaften, je Variante eigens."), wordWrap=True
+            )
         )
         aufbau.addWidget(self.knoepfe)
         self.setMinimumWidth(px(self, 420))

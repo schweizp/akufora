@@ -12,11 +12,9 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
-    QMessageBox,
     QPushButton,
     QRadioButton,
     QTableWidgetItem,
@@ -37,6 +35,7 @@ from akufora.oberflaeche.felder import (
     px,
     setze_groesse,
 )
+from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
@@ -122,11 +121,11 @@ class Weitergabe(_Dialog):
                 (self.mit, _t("Karten und Kennwerte sind nach dem Öffnen sofort da.")),
             ):
                 aufbau.addWidget(knopf)
-                hinweis = QLabel(text, wordWrap=True)
+                hinweis = Beschriftung(text, wordWrap=True)
                 hinweis.setContentsMargins(px(self, 22), 0, 0, px(self, 6))
                 aufbau.addWidget(hinweis)
             aufbau.addWidget(
-                QLabel(
+                Beschriftung(
                     _t("Dein geöffnetes Projekt und seine Ergebnisse bleiben, wie sie sind."),
                     wordWrap=True,
                 )
@@ -137,7 +136,9 @@ class Weitergabe(_Dialog):
             self._zeige_web(aufbau, karten)
         if daten:
             aufbau.addWidget(
-                QLabel(_t("Die Kopie enthält diese importierten Daten vollständig:"), wordWrap=True)
+                Beschriftung(
+                    _t("Die Kopie enthält diese importierten Daten vollständig:"), wordWrap=True
+                )
             )
             liste = QListWidget()
             liste.addItems(daten)
@@ -145,7 +146,7 @@ class Weitergabe(_Dialog):
             liste.setFixedHeight(zeilen + px(self, 4))
             aufbau.addWidget(liste)
             aufbau.addWidget(
-                QLabel(
+                Beschriftung(
                     _t(
                         "Wer die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie "
                         "weitergeben darfst. Auch ein Report nennt die Absorptionsgrade der "
@@ -175,7 +176,7 @@ class Weitergabe(_Dialog):
             if karten
             else _t("Karten kommen dazu, sobald es aktuelle Ergebnisse für eine Fläche gibt.")
         )
-        hinweis = QLabel(text, wordWrap=True)
+        hinweis = Beschriftung(text, wordWrap=True)
         hinweis.setContentsMargins(px(self, 22), 0, 0, 0)
         aufbau.addWidget(hinweis)
         if not karten:
@@ -227,7 +228,7 @@ class Luftangaben(_Dialog):
         form.addRow(_t("Temperatur"), self.temperatur)
         form.addRow(_t("Relative Feuchte"), self.feuchte)
         form.addRow(_t("Luftdruck"), self.druck)
-        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(Beschriftung(hinweis, wordWrap=True))
         form.addRow(self.alle)
         form.setRowVisible(self.alle, False)
         form.addRow(self.knoepfe)
@@ -272,7 +273,7 @@ class Dxfangaben(_Dialog):
             "Die Zeichnung nennt keine Einheit. Mit der falschen wird der Saal zu groß oder "
         )
         hinweis += _t("zu klein; die Maße stehen nach dem Import unten im Fenster.")
-        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(Beschriftung(hinweis, wordWrap=True))
         form.addRow(_t("Eine Einheit ist ein"), self.einheit)
         form.addRow(self.knoepfe)
 
@@ -293,7 +294,7 @@ class Boxangaben(_Dialog):
         self.name, self.hersteller = QLineEdit(), QLineEdit()
         form.addRow(_t("Name"), self.name)
         form.addRow(_t("Hersteller"), self.hersteller)
-        form.addRow(QLabel(_t("Leere Felder: Es gelten die Angaben der Datei.")))
+        form.addRow(Beschriftung(_t("Leere Felder: Es gelten die Angaben der Datei.")))
         form.addRow(self.knoepfe)
 
 
@@ -310,7 +311,7 @@ class Arrayangaben(_Dialog):
         hinweis = _t(
             "Nötig sind die Messdaten eines einzelnen Elements, nicht die des ganzen Arrays."
         )
-        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(Beschriftung(hinweis, wordWrap=True))
         form.addRow(self.knoepfe)
 
 
@@ -454,7 +455,7 @@ class Materialwahl(_Dialog):
         kopf = self.liste.horizontalHeader()
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         kopf.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.herkunft = QLabel(wordWrap=True)
+        self.herkunft = Beschriftung(wordWrap=True)
         importieren = QPushButton(_t("Eigene Materialien importieren …"))
         oben, unten, alles = QHBoxLayout(), QHBoxLayout(), QVBoxLayout(self)
         oben.addWidget(self.suche, 2)
@@ -567,10 +568,10 @@ class Materialwahl(_Dialog):
                 "Nichts importiert: {fehler}. Jede Kennung darf es nur einmal geben.",
                 fehler=fehlertext(fehler),
             )
-            QMessageBox.warning(self, self.windowTitle(), text)
+            Meldung.warning(self, self.windowTitle(), text)
             return
         except (OSError, ValueError, KeyError) as fehler:
             text = _t("Die Materialien lassen sich nicht importieren:\n{pfad}\n\n", pfad=pfad)
-            QMessageBox.warning(self, self.windowTitle(), text + fehlertext(fehler, pfad))
+            Meldung.warning(self, self.windowTitle(), text + fehlertext(fehler, pfad))
             return
         self._lade()

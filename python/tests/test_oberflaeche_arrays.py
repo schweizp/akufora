@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QDialog, QLabel, QMessageBox  # noqa: E402
 from vtkmodules.vtkRenderingCore import vtkRenderWindow  # noqa: E402
 
 from akufora import (  # noqa: E402
@@ -136,7 +136,7 @@ def test_array_im_fenster(app, f, meldungen, monkeypatch, tmp_path):
     array = f.projekt.gruppen["Line-Array 1"]
     assert array.filter == (Hochpass(120.0),) == array.filter_je_element[4]
     assert "Hochpass 120" in " ".join(
-        w.text() for w in f.eigenschaften.widget().findChildren(fenster.QLabel)
+        w.text() for w in f.eigenschaften.widget().findChildren(QLabel)
     )
     f._verdoppele()
     assert f.projekt.gruppen["Line-Array 2"].position_m[1] == array.position_m[1] + 1

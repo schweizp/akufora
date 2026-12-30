@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QPushButton,
     QTableWidgetItem,
@@ -28,6 +27,7 @@ from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.bilder import Bildfeld
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, px, setze_groesse
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
@@ -151,7 +151,7 @@ class Messung(_Dialog):
             self.stoffe.setItem(zeile, 1, _nur_lesen(schicht.materialtext))
             flaeche = zahlentext(f"{schicht.flaeche_m2:.0f}")
             self.stoffe.setItem(zeile, 2, _nur_lesen(f"{flaeche} m²"))
-        self.bild, self.stand = Bildfeld(), QLabel(wordWrap=True)
+        self.bild, self.stand = Bildfeld(), Beschriftung(wordWrap=True)
         self.ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
         self.ok.setText(_t("Rechnen"))
 
@@ -170,7 +170,7 @@ class Messung(_Dialog):
         rechts = QVBoxLayout()
         rechts.addWidget(self.bild, 3)
         rechts.addWidget(
-            QLabel(
+            Beschriftung(
                 _t(
                     "Bei Materialien, deren Werte sicher stimmen, den Haken entfernen. Die "
                     "Messung legt nur die Summe fest: Je weniger angehakt sind, desto klarer "
@@ -186,7 +186,7 @@ class Messung(_Dialog):
         spalten.addLayout(rechts, 3)
         aufbau = QVBoxLayout(self)
         aufbau.addWidget(
-            QLabel(
+            Beschriftung(
                 _t(
                     "Akufora ändert die Absorptionsgrade so lange, bis die gerechnete "
                     "Nachhallzeit zur gemessenen passt. Gerechnet wird an den Hörplätzen des "
@@ -353,7 +353,7 @@ class Anpassung(_Dialog):
             for spalte, b in enumerate(SPALTEN.values(), 1):
                 text = zahlentext(f"{vorher[b]:.2f} → {nachher[b]:.2f}")
                 self.stoffe.setItem(zeile, spalte, _nur_lesen(text))
-        self.stand = QLabel("\n\n".join(befund(projekt, stand)), wordWrap=True)
+        self.stand = Beschriftung("\n\n".join(befund(projekt, stand)), wordWrap=True)
         self.knoepfe.button(QDialogButtonBox.StandardButton.Ok).setText(
             _t("Als Variante übernehmen")
         )

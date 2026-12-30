@@ -3,7 +3,8 @@
 # Veroeffentlicht keine Ports: Caddy erreicht den Dienst ueber das Netz "akufora".
 name: akufora
 services:
-  web:
+  # Nicht "web": Der Name gilt auch im gemeinsamen Netz und koennte eine andere Seite umleiten
+  akufora-web:
     build:
       context: ..
       dockerfile: server/Dockerfile
@@ -20,7 +21,6 @@ services:
     networks:
       intern:
       akufora:
-        aliases: [akufora-web]
     depends_on:
       db:
         condition: service_healthy

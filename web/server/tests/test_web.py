@@ -4,9 +4,12 @@
 import asyncio
 import io
 import json
+import logging
 import os
 import re
+import struct
 import threading
+import time
 import tracemalloc
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -228,12 +231,26 @@ def test_rechte_je_projekt(haus):
     assert anna.get(p).json()["rolle"] == "besitzen"
 
 
-def mit_ansicht(saal="saal_0.glb", **mehr) -> bytes:
+def modell(name="", **mehr) -> bytes:
+    kopf = json.dumps({"nodes": [{"name": name}], "meshes": []} | mehr).encode()
+    laenge = 20 + len(kopf)
+    return struct.pack("<4sIII4s", b"glTF", 2, laenge, len(kopf), b"JSON") + kopf
+
+
+def bild(breite=10, hoehe=10) -> bytes:
+    return struct.pack(">8sI4sII", b"\x89PNG\r\n\x1a\n", 13, b"IHDR", breite, hoehe)
+
+
+def mit_ansicht(saal="saal_0.glb", modell_=None, bild_=None, **mehr) -> bytes:
     karte = {"titel": "Pegel", "text": "dB(A)", "modell": "karte_0.glb", "legende": "legende_0.png"}
     stand = {"name": "Saal", "saal": saal, "karten": [karte]}
     kopf = {"format": "akufora-ansicht", "version": 1, "staende": [stand]} | mehr
-    dateien = {"web/saal_0.glb": b"glTF saal", "web/karte_0.glb": b"glTF karte"}
-    dateien |= {"web/legende_0.png": b"PNG", "web/geheim.h5": b"x", "lautsprecher/0.h5": b"Messung"}
+    dateien = {"web/saal_0.glb": modell_ or modell("saal"), "web/karte_0.glb": modell()}
+    dateien |= {
+        "web/legende_0.png": bild_ or bild(),
+        "web/geheim.h5": b"x",
+        "lautsprecher/0.h5": b"Messung",
+    }
     return projektdatei(dateien=dateien | {"web/ansicht.json": json.dumps(kopf)})
 
 
@@ -250,15 +267,19 @@ def test_nur_ansehen(haus):
     anna.put(f"{p}/rechte/ben", json={"rolle": "ansehen"})
     stand = ben.get(f"{pfad}/ansicht").json()["staende"][0]
     assert stand["saal"] == "saal_0.glb" and stand["karten"][0]["modell"] == "karte_0.glb"
-    modell = ben.get(f"{pfad}/ansicht/saal_0.glb")
-    assert modell.content == b"glTF saal" and modell.headers["content-type"] == "model/gltf-binary"
+    saal = ben.get(f"{pfad}/ansicht/saal_0.glb")
+    assert saal.content == modell("saal") and saal.headers["content-type"] == "model/gltf-binary"
     assert ben.get(f"{pfad}/ansicht/legende_0.png").headers["content-type"] == "image/png"
     assert ben.get(f"{pfad}/datei").status_code == 403
     assert lade_hoch(ben, p).status_code == 403
     for name in ("geheim.h5", "ansicht.json", "saal_9.glb", "..%2Flautsprecher%2F0.h5", "0.h5"):
         assert ben.get(f"{pfad}/ansicht/{name}").status_code == 404, name
     assert ben.get(f"{p}/fassungen/{ohne['id']}/ansicht").status_code == 404
-    assert [r["benutzer"]["name"] for r in ben.get(p).json()["rechte"]] == ["ben"]
+    gesehen = ben.get(p)
+    assert [r["benutzer"]["name"] for r in gesehen.json()["rechte"]] == ["ben"]
+    assert "anna" not in gesehen.text.lower() and "saal.akufora" not in gesehen.text
+    assert ben.get("/api/projekte").json()[0]["besitzer"] == []
+    assert anna.get("/api/projekte").json()[0]["besitzer"] == ["Anna"]
     assert ben.delete(f"{p}/rechte/ben").status_code == 204
 
 
@@ -269,6 +290,12 @@ def test_nur_ansehen(haus):
         mit_ansicht(saal="saal_7.glb"),  # genannt, aber nicht dabei
         mit_ansicht(version=99),
         mit_ansicht(staende=5),
+        mit_ansicht(modell_=b"kein Modell"),
+        mit_ansicht(modell_=modell(nodes=[{}] * 6000)),
+        mit_ansicht(modell_=modell(nodes=[{"children": [0, 0]}])),
+        mit_ansicht(modell_=modell(images=[{"uri": "/api/ich"}])),
+        mit_ansicht(modell_=modell(extensionsUsed=["EXT_mesh_gpu_instancing"])),
+        mit_ansicht(bild_=bild(100_000, 100_000)),
     ],
 )
 def test_unlesbare_ansicht(haus, inhalt):
@@ -383,9 +410,9 @@ def test_tabellen_passen_zum_programm(einstellungen):
         assert compare_metadata(MigrationContext.configure(v), Basis.metadata) == []
 
 
-def archiv(dateien) -> bytes:
+def archiv(dateien, art=zipfile.ZIP_DEFLATED) -> bytes:
     puffer = io.BytesIO()
-    with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as z:
+    with zipfile.ZipFile(puffer, "w", art) as z:
         for name, inhalt in dateien:
             z.writestr(name, inhalt)
     return puffer.getvalue()
@@ -394,8 +421,8 @@ def archiv(dateien) -> bytes:
 def test_kleine_datei_belegt_nicht_viel_speicher(haus):
     c = haus.als("anna")
     p = neues_projekt(c)
-    listen = '{"format":"akufora-projekt","a":[' + "[]," * 3_000_000 + "0]}"
-    viele = [(f"{i}", "") for i in range(120_000)]
+    listen = '{"format":"akufora-projekt","a":[' + "[]," * 2_000_000 + "0]}"
+    viele = [(f"{i}", "") for i in range(8_000)]
     for inhalt in (archiv([("projekt.json", listen)]), archiv(viele)):
         tracemalloc.start()
         try:
@@ -463,7 +490,8 @@ def test_steuerzeichen(haus):
     assert c.post("/api/projekte", json={"name": "Säle", "beschreibung": "a\nb"}).status_code == 201
 
 
-def test_stillstand_gibt_das_hochladen_frei(haus, monkeypatch):
+@pytest.mark.parametrize("pause", [30, 0.05], ids=["stillstand", "troepfelnd"])
+def test_wer_nicht_sendet_gibt_das_hochladen_frei(haus, monkeypatch, pause):
     monkeypatch.setattr("akufora_web.app.STILLE_S", 0.2)
     c = haus.als("anna")
     p = neues_projekt(c)
@@ -471,10 +499,10 @@ def test_stillstand_gibt_das_hochladen_frei(haus, monkeypatch):
     gesendet = []
 
     async def empfange():
-        if not gesendet:
-            gesendet.append(1)
-            return {"type": "http.request", "body": b"PK", "more_body": True}
-        await asyncio.sleep(30)
+        if gesendet:
+            await asyncio.sleep(pause)
+        gesendet.append(1)
+        return {"type": "http.request", "body": b"P", "more_body": True}
 
     antworten = []
 
@@ -492,3 +520,211 @@ def test_stillstand_gibt_das_hochladen_frei(haus, monkeypatch):
     asyncio.run(asyncio.wait_for(haus.app(anfrage, empfange, sende), 10))
     assert antworten[0]["status"] == 400
     assert lade_hoch(c, p).status_code == 201
+
+
+@pytest.mark.parametrize("art", [zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA])
+def test_nur_begrenzbare_packarten(haus, art):
+    c = haus.als("anna")
+    kopf = json.dumps({"format": "akufora-projekt", "programmversion": "1"})
+    antwort = lade_hoch(c, neues_projekt(c), archiv([("projekt.json", kopf)], art))
+    assert antwort.status_code == 422
+
+
+def test_lange_programmversion(haus):
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    assert lade_hoch(c, p, projektdatei(programmversion="1\0" * 99)).json()["programmversion"] == (
+        "1" * 20
+    )
+    assert lade_hoch(c, p, projektdatei(programmversion=["x"])).json()["programmversion"] == ""
+
+
+@pytest.mark.parametrize(
+    "art, weg",
+    [
+        ("PUT", "/api/projekte/x/rechte/fassungen"),
+        ("PATCH", "/api/projekte/fassungen"),
+        ("POST", "/api/anmeldung?x=/fassungen"),
+        ("POST", "/api/projekte/x/y/fassungen"),
+    ],
+)
+def test_groessengrenze_ohne_umweg(haus, art, weg):
+    assert haus.fremd().request(art, weg, content=b"x" * 100_000).status_code == 413
+
+
+def laufende(haus, wege, schluessel):
+    """Beginnt Abrufe, deren Empfaenger nach dem Anfang nichts mehr abnimmt."""
+
+    async def hole(weg):
+        async def empfange():
+            if not getattr(empfange, "gelesen", False):
+                empfange.gelesen = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            await asyncio.sleep(30)
+
+        async def sende(nachricht):
+            if nachricht["type"] == "http.response.body" and nachricht.get("body"):
+                await asyncio.sleep(30)
+
+        kopf = {"host": "akufora.test", "cookie": schluessel}
+        await haus.app(
+            {
+                "type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
+                "scheme": "https", "path": weg, "raw_path": weg.encode(), "query_string": b"",
+                "root_path": "", "client": ("192.0.2.1", 1), "server": ("akufora.test", 443),
+                "headers": [(k.encode(), v.encode()) for k, v in kopf.items()],
+            },
+            empfange,
+            sende,
+        )  # fmt: skip
+
+    return [asyncio.ensure_future(hole(w)) for w in wege]
+
+
+@pytest.mark.parametrize("ziel", ["datei", "ansicht/saal_0.glb"])
+def test_langsame_empfaenger_halten_niemanden_auf(haus, ziel):
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    f = lade_hoch(c, p, mit_ansicht()).json()["id"]
+    schluessel = "; ".join(f"{k}={v}" for k, v in c.cookies.items())
+
+    async def ablauf():
+        laeuft = laufende(haus, [f"{p}/fassungen/{f}/{ziel}"] * 25, schluessel)
+        await asyncio.sleep(1.5)
+        assert not any(a.done() for a in laeuft)
+        frei = await asyncio.wait_for(asyncio.to_thread(c.get, "/api/ich"), 5)
+        for a in laeuft:
+            a.cancel()
+        await asyncio.gather(*laeuft, return_exceptions=True)
+        return frei.status_code
+
+    assert asyncio.run(ablauf()) == 200
+
+
+def test_viele_anfragen_zugleich(haus):
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    wege = ["/api/ich", "/api/projekte", p] * 50
+    beginn = time.monotonic()
+    with c, ThreadPoolExecutor(150) as faeden:
+        zahlen = {a.status_code for a in faeden.map(c.get, wege)}
+    assert zahlen == {200} and time.monotonic() - beginn < 20
+
+
+def zwischen(monkeypatch, ziel, name, tue):
+    """Fuehrt tue() einmal aus, unmittelbar nachdem ziel.name fertig ist."""
+    vorher, offen = getattr(ziel, name), [tue]
+
+    def danach(*a, **k):
+        ergebnis = vorher(*a, **k)
+        if offen:
+            offen.pop()()
+        return ergebnis
+
+    monkeypatch.setattr(ziel, name, danach)
+
+
+def test_ruecksetzen_gewinnt_gegen_laufende_anmeldung(haus, monkeypatch):
+    chef, fremd = haus.als("chef"), haus.fremd()
+    anna = next(b["id"] for b in chef.get("/api/benutzer").json() if b["name"] == "anna")
+    neu = {"passwort": "ein ganz neues Wort"}
+    setze = lambda: chef.patch(f"/api/benutzer/{anna}", json=neu)  # noqa: E731
+    zwischen(monkeypatch, anmeldung, "pruefe", setze)
+    alt = {"name": "anna", "passwort": GEHEIM}
+    assert fremd.post("/api/anmeldung", json=alt).status_code == 401
+    assert fremd.post("/api/anmeldung", json=alt | neu).status_code == 200
+
+
+def test_ruecksetzen_gewinnt_gegen_laufenden_wechsel(haus, monkeypatch):
+    chef, dieb = haus.als("chef"), haus.als("anna")
+    anna = next(b["id"] for b in chef.get("/api/benutzer").json() if b["name"] == "anna")
+    neu = {"passwort": "ein ganz neues Wort"}
+    zwischen(
+        monkeypatch, anmeldung, "stimmt", lambda: chef.patch(f"/api/benutzer/{anna}", json=neu)
+    )
+    wechsel = {"bisher": GEHEIM, "neu": "das Wort des Diebes"}
+    assert dieb.put("/api/ich/passwort", json=wechsel).status_code == 401
+    richtig = {"name": "anna"} | neu
+    assert haus.fremd().post("/api/anmeldung", json=richtig).status_code == 200
+
+
+def test_gesperrtes_konto_legt_nichts_mehr_ab(haus, monkeypatch):
+    chef, anna = haus.als("chef"), haus.als("anna")
+    p = neues_projekt(anna)
+    nr = next(b["id"] for b in chef.get("/api/benutzer").json() if b["name"] == "anna")
+    from akufora_web import ablage
+
+    sperre = lambda: chef.patch(f"/api/benutzer/{nr}", json={"aktiv": False})  # noqa: E731
+    zwischen(monkeypatch, ablage, "lies_ansicht", sperre)
+    assert lade_hoch(anna, p).status_code == 401
+    assert not list(haus.einstellungen.ablage.rglob("*.akufora"))
+
+
+@pytest.mark.skipif(
+    not os.environ.get("AKUFORA_WEB_TESTDATENBANK"), reason="SQLite kennt keine Zeilensperren"
+)
+def test_entzogenes_recht_wirkt_sofort(haus):
+    """Ben wartet auf die Sperre des Projekts, waehrend ihm Anna das Recht nimmt."""
+    anna, ben = haus.als("anna"), haus.als("ben")
+    p = neues_projekt(anna)
+    anna.put(f"{p}/rechte/ben", json={"rolle": "besitzen"})
+    kennung = p.rsplit("/", 1)[1]
+    with haus.app.state.sitzungen() as db, ThreadPoolExecutor(1) as faden:
+        db.execute(text("SELECT id FROM projekt WHERE id = :k FOR UPDATE"), {"k": kennung})
+        loescht = faden.submit(ben.delete, p)
+        time.sleep(1)
+        db.execute(
+            text("DELETE FROM recht WHERE projekt_id = :k AND benutzer_id = "
+                 "(SELECT id FROM benutzer WHERE name = 'ben')"), {"k": kennung},
+        )  # fmt: skip
+        db.commit()
+        assert loescht.result(10).status_code == 404
+    assert anna.get(p).status_code == 200
+
+
+def test_fremde_sperren_niemanden_aus(haus, monkeypatch):
+    monkeypatch.setattr(anmeldung, "pruefe", lambda db, name, wort: None)
+    app = haus.app
+    falsch = {"name": "anna", "passwort": "falsch"}
+    for i in range(6):
+        c = TestClient(app, base_url=ADRESSE, client=(f"192.0.2.{i}", 1))
+        for _ in range(20):
+            c.post("/api/anmeldung", json=falsch)
+    monkeypatch.undo()
+    fremd = TestClient(app, base_url=ADRESSE, client=("192.0.2.99", 1))
+    richtig = {"name": "anna", "passwort": GEHEIM}
+    assert fremd.post("/api/anmeldung", json=richtig).status_code == 429
+
+
+def test_vertrauter_anschluss_bleibt_offen(haus, monkeypatch):
+    haus.als("anna")  # von "testclient"
+    for i in range(6):
+        c = TestClient(haus.app, base_url=ADRESSE, client=(f"192.0.2.{i}", 1))
+        with monkeypatch.context() as m:
+            m.setattr(anmeldung, "pruefe", lambda db, name, wort: None)
+            for _ in range(20):
+                c.post("/api/anmeldung", json={"name": "anna", "passwort": "falsch"})
+    haus.als("anna")
+
+
+def test_namen_raten_wird_gebremst(haus):
+    c = haus.als("anna")
+    p = neues_projekt(c)
+    recht = {"rolle": "lesen"}
+    zahlen = [c.put(f"{p}/rechte/x{i}", json=recht).status_code for i in range(35)]
+    assert zahlen.count(404) == 30 and zahlen[-1] == 429
+
+
+def test_zahl_der_projekte(haus, monkeypatch):
+    monkeypatch.setattr("akufora_web.app.PROJEKTE_MAX", 2)
+    c = haus.als("anna")
+    zahlen = [c.post("/api/projekte", json={"name": "x"}).status_code for _ in range(3)]
+    assert zahlen == [201, 201, 409]
+
+
+def test_protokoll_ohne_dateinamen():
+    from akufora_web.app import _ohne_angaben
+
+    werte = ("192.0.2.1:1", "POST", "/api/x?dateiname=geheim", "1.1", 201)
+    zeile = logging.LogRecord("a", 20, "", 0, "%s %s %s %s %d", werte, None)
+    assert _ohne_angaben(zeile) and zeile.getMessage() == "192.0.2.1:1 POST /api/x 1.1 201"

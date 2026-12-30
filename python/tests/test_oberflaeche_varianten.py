@@ -153,7 +153,7 @@ def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_, **__: (str(ziel), ""))
     f._exportiere_vergleich()
     zeilen = ziel.read_text(encoding="utf-8-sig").splitlines()
-    assert zeilen[1].startswith("Saal") and zeilen[2].startswith("Lauter")
+    assert zeilen[1].startswith('"Saal"') and zeilen[2].startswith('"Lauter"')
 
     # Eine Datei fuer alles, geoeffnet ist danach der Grundstand
     assert f.speichere(tmp_path / "s.akufora") and not f.geaendert

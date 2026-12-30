@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QPushButton,
     QScrollArea,
@@ -44,6 +43,7 @@ from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, p
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.gehaeusedialog import masstext
 from akufora.oberflaeche.karte import flaechenwerte
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.publikumsbau import KLEINSTE_M, Rechteck
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -130,7 +130,7 @@ class Eigenschaften(QScrollArea):
             self._raum(projekt)
         else:
             text = _t("Links oder im 3D-Bild ein Objekt wählen, um es zu ändern.")
-            self._form.addRow(QLabel(text, wordWrap=True))
+            self._form.addRow(Beschriftung(text, wordWrap=True))
         self.setWidget(inhalt)
         reihe_ein(self, inhalt)
         if gleich and vorher in self.felder:  # weiter mit Tabulator oder Pfeiltasten
@@ -150,11 +150,11 @@ class Eigenschaften(QScrollArea):
             text = _t(
                 "Noch kein Raum. Oben „Saal bauen“ wählen oder unter Datei ein Modell importieren."
             )
-            self._form.addRow(QLabel(text, wordWrap=True))
+            self._form.addRow(Beschriftung(text, wordWrap=True))
             return
 
         def zeile(schluessel, text, wert):
-            feld = QLabel(wert, wordWrap=True)
+            feld = Beschriftung(wert, wordWrap=True)
             feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self._zeile(schluessel, text, feld)
 
@@ -182,10 +182,10 @@ class Eigenschaften(QScrollArea):
                 "Ursprungsprogramm ändern, danach neu importieren. „Saal bauen“ oben beginnt "
                 "stattdessen einen neuen Saal."
             )
-            self._form.addRow(QLabel(text, wordWrap=True))
+            self._form.addRow(Beschriftung(text, wordWrap=True))
             return
         text = _t("Hier nur zum Nachsehen. Maße und Teile ändern geht im Modus „Saal bauen“.")
-        self._form.addRow(QLabel(text, wordWrap=True))
+        self._form.addRow(Beschriftung(text, wordWrap=True))
         self._knopf("bauen", _t("Saal bauen"), lambda: self._spaeter(self.bau_gewuenscht))
 
     def _saalmasse(self, plan: Saalplan, zeile, zahl):
@@ -320,7 +320,7 @@ class Eigenschaften(QScrollArea):
         self._form.addRow(importieren)
         if len(muster) == 1 and q.lautsprecher and kennungen_von(q.lautsprecher):
             text = masstext(self._projekt.gehaeuse_von(q.lautsprecher))
-            self._zeile("masse", _t("Gehäuse"), QLabel(text, wordWrap=True))
+            self._zeile("masse", _t("Gehäuse"), Beschriftung(text, wordWrap=True))
             self._knopf(
                 "gehaeuse", _t("Gehäuse und 3D-Modell …"),
                 lambda: self._spaeter(self.gehaeuse_gewuenscht, self._art, name),
@@ -368,7 +368,7 @@ class Eigenschaften(QScrollArea):
         )
         self._zeile("polung", _t("Polarität"), polung)
         texte = "\n".join(filtertext(f) for f in objekt.filter) or _t("keine")
-        self._form.addRow(_t("Filter"), QLabel(texte, wordWrap=True))
+        self._form.addRow(_t("Filter"), Beschriftung(texte, wordWrap=True))
         self._knopf("filter", _t("EQ und Weichen …"), lambda: self._wuensche_filter(ALLE))
 
     def _knopf(self, schluessel: str, text: str, ziel) -> QPushButton:
@@ -397,7 +397,7 @@ class Eigenschaften(QScrollArea):
         self._ort(g.position_m, lambda ort: replace(g, position_m=ort))
         self._winkel("azimut_grad", _t("Drehung"))
         self._ansteuerung()
-        self._form.addRow(QLabel(_t("Boxen, Orte ab dem Nullpunkt der Gruppe, x ist vorne:"),
+        self._form.addRow(Beschriftung(_t("Boxen, Orte ab dem Nullpunkt der Gruppe, x ist vorne:"),
                                  wordWrap=True))  # fmt: skip
         namen, boxen = list(g.quellen), list(g.quellen.values())
         zeilen = [
@@ -450,7 +450,7 @@ class Eigenschaften(QScrollArea):
         self._winkel("azimut_grad", _t("Drehung"))
         self._winkel("neigung_grad", _t("Neigung oben"))
         unten = zahlentext(f"{a.unterkante_m:.2f}")
-        self._form.addRow(_t("Unterkante"), QLabel(_t("{unten} m hoch", unten=unten)))
+        self._form.addRow(_t("Unterkante"), Beschriftung(_t("{unten} m hoch", unten=unten)))
         gains = a.gain_je_element_db or (0.0,) * a.anzahl
         folgen = a.filter_je_element or ((),) * a.anzahl
         zeilen = [
@@ -464,7 +464,7 @@ class Eigenschaften(QScrollArea):
             return bearbeiten.mit_element(a, i, **{"splay_grad" if j == 0 else "gain_db": wert})
 
         self._form.addRow(
-            QLabel(_t("Elemente von oben, Winkel zum Element darüber:"), wordWrap=True)
+            Beschriftung(_t("Elemente von oben, Winkel zum Element darüber:"), wordWrap=True)
         )
         tafel = self._tafel(
             "elemente", [_t("Winkel"), _t("Neigung"), _t("Gain dB"), _t("Filter")], zeilen, setze
@@ -530,10 +530,12 @@ class Eigenschaften(QScrollArea):
             flaeche_m2=zahlentext(f"{f.flaeche_m2:.0f}"),
             punkte_m=len(f.punkte_m),
         )
-        self._form.addRow(_t("Größe"), QLabel(groesse))
+        self._form.addRow(_t("Größe"), Beschriftung(groesse))
         if r := Rechteck.aus(f.ecken_m):
             self._rechteck(r, lambda **masse: neu(ecken_m=r.mit(**masse).ecken_m))
-        self._form.addRow(QLabel(_t("Auch im 3D-Bild: an den Würfeln ziehen."), wordWrap=True))
+        self._form.addRow(
+            Beschriftung(_t("Auch im 3D-Bild: an den Würfeln ziehen."), wordWrap=True)
+        )
         self._kennwerte()
         self._ecken(f.ecken_m, lambda ecken: neu(ecken_m=ecken))
 
@@ -574,7 +576,7 @@ class Eigenschaften(QScrollArea):
         elif f.material is not None:
             text = f"{f.material.name}, {besetzung.alphatext(f.material)}"
         if text:
-            feld = QLabel(text, wordWrap=True)
+            feld = Beschriftung(text, wordWrap=True)
             self.felder["besetzungstext"] = feld
             self._form.addRow(feld)
 
@@ -599,7 +601,7 @@ class Eigenschaften(QScrollArea):
             schicht = schichten(p.raum)
             alpha = {n: mittelwert(schicht[n].material.absorptionsgrad) for n in boden}
             texte = [f"{n} (α = {zahlentext(f'{a:.2f}')})" for n, a in alpha.items()]
-            feld = QLabel(", ".join(texte), wordWrap=True)
+            feld = Beschriftung(", ".join(texte), wordWrap=True)
             feld.setToolTip(_t("Schicht unter dem Publikum, Absorptionsgrad bei 500 Hz und 1 kHz"))
             self._form.addRow(_t("Boden"), feld)
         alle = flaechenwerte(p, self._name, self._gegen)
@@ -608,9 +610,9 @@ class Eigenschaften(QScrollArea):
                 "Noch keine Kennwerte: rechts unter Orte „{name}“ wählen und rechnen.",
                 name=self._name,
             )
-            self._form.addRow(QLabel(text, wordWrap=True))
+            self._form.addRow(Beschriftung(text, wordWrap=True))
         for name, zeilen in alle.items():
-            tafel, titel = QWidget(), QLabel(name, wordWrap=True)
+            tafel, titel = QWidget(), Beschriftung(name, wordWrap=True)
             gitter = QGridLayout(tafel)
             gitter.setContentsMargins(0, 0, 0, 6)
             gitter.setVerticalSpacing(2)
@@ -620,15 +622,15 @@ class Eigenschaften(QScrollArea):
             titel.setFont(schrift)
             gitter.addWidget(titel, 0, 0, 1, 3)
             if zeilen is None:
-                gitter.addWidget(QLabel(_t("Veraltet, bitte neu rechnen.")), 1, 0, 1, 3)
+                gitter.addWidget(Beschriftung(_t("Veraltet, bitte neu rechnen.")), 1, 0, 1, 3)
             for i, zeile in enumerate(
                 [("", _t("Mittel"), _t("Bereich")), *zeilen] if zeilen else []
             ):
                 for j, text in enumerate(zeile):
-                    feld = QLabel(text, wordWrap=j == 0)
+                    feld = Beschriftung(text, wordWrap=j == 0)
                     feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
                     if i:
-                        feld.setToolTip(hinweis(zeile[0].split()[0]))
+                        feld.setToolTip(klar(hinweis(zeile[0].split()[0])))
                     if j:
                         feld.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
                     gitter.addWidget(feld, i + 1, j)
@@ -640,7 +642,7 @@ class Eigenschaften(QScrollArea):
             ecken[i, j] = lies_zahl(text)
             return setze(ecken)
 
-        self._form.addRow(QLabel(_t("Eckpunkte am Boden")))
+        self._form.addRow(Beschriftung(_t("Eckpunkte am Boden")))
         zeilen = [[zahlentext(f"{x:.2f}") for x in ecke] for ecke in ecken_m]
         tafel = self._tafel("ecken", [_t("x in m"), _t("y in m"), _t("z in m")], zeilen, lies)
         tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -691,8 +693,8 @@ class Eigenschaften(QScrollArea):
         self.felder["abstand"].setToolTip(ABSTANDHINWEIS)
         if s.abstand_m < bearbeiten.KLEINSTER_RADIUS_M:
             text = _t("Unter 0,2 m Abstand lassen sich Nachhall und Kennwerte nicht rechnen.")
-            self._form.addRow(QLabel(text, wordWrap=True))
-        hinweis = QLabel(
+            self._form.addRow(Beschriftung(text, wordWrap=True))
+        hinweis = Beschriftung(
             _t("Verschieben auch im 3D-Bild: am Würfel der Ebene ziehen."), wordWrap=True
         )
         self._form.addRow(hinweis)
@@ -718,7 +720,7 @@ class Eigenschaften(QScrollArea):
         text += _t("in den Varianten. Ergebnisse bleiben gültig.")
         if not plan:
             text += _t(" Der vordere Rand ist der mit dem kleinsten x.")
-        self._form.addRow(QLabel(text, wordWrap=True))
+        self._form.addRow(Beschriftung(text, wordWrap=True))
 
     # Baumodus
 
@@ -738,7 +740,7 @@ class Eigenschaften(QScrollArea):
             )
         )
         self._zeile("name", _t("Name"), feld)
-        self._form.addRow(_t("Art"), QLabel(bauen.ARTEN[teil.art][0]))
+        self._form.addRow(_t("Art"), Beschriftung(bauen.ARTEN[teil.art][0]))
         for schluessel, wert in teil.masse.items():
             self._teilmass(plan, teil, schluessel, wert)
 
@@ -778,10 +780,10 @@ class Eigenschaften(QScrollArea):
         gitter.setContentsMargins(0, 0, 0, 0)
         gitter.setHorizontalSpacing(px(self, 4))
         gitter.setColumnStretch(5, 1)
-        gitter.addWidget(QLabel("x, m"), 0, 1)
-        gitter.addWidget(QLabel("y, m"), 0, 2)
+        gitter.addWidget(Beschriftung("x, m"), 0, 1)
+        gitter.addWidget(Beschriftung("y, m"), 0, 2)
         for nr, ort in enumerate(plan.ecken_m, 1):
-            gitter.addWidget(QLabel(str(nr)), nr, 0)
+            gitter.addWidget(Beschriftung(str(nr)), nr, 0)
             for i, achse in enumerate("xy"):
                 von, bis = -weit * i - null[i], weit - null[i]
                 feld = zahlenfeld(ort[i] - null[i], von, bis, schritt=0.5)
@@ -821,7 +823,7 @@ class Eigenschaften(QScrollArea):
         text += _t(
             "Ende der Stirnwand, die letzte das rechte; beide lassen sich nur seitlich schieben."
         )
-        self._form.addRow(QLabel(text, wordWrap=True))
+        self._form.addRow(Beschriftung(text, wordWrap=True))
 
     def _eckknopf(self, plan, gitter, zeile: int, spalte: int, zeichen: str, text: str, baue):
         knopf = QToolButton(text=zeichen, toolTip=text)
@@ -918,7 +920,7 @@ class Eigenschaften(QScrollArea):
             )
         )
         self._zeile("name", _t("Schicht"), feld)
-        self._form.addRow(_t("Fläche"), QLabel(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
+        self._form.addRow(_t("Fläche"), Beschriftung(f"{zahlentext(f'{s.flaeche_m2:,.0f}')} m²"))
         anzeige = Auswahl()
         for wort, deckkraft in SICHTBARKEIT.items():
             anzeige.addItem(wort, deckkraft)
@@ -928,7 +930,7 @@ class Eigenschaften(QScrollArea):
             lambda _: self._spaeter(self.sichtbarkeit_gewuenscht, name, anzeige.currentData())
         )
         self._zeile("anzeige", _t("Anzeige"), anzeige)
-        text = QLabel(s.materialtext, wordWrap=True)
+        text = Beschriftung(s.materialtext, wordWrap=True)
         self._form.addRow(_t("Material"), text)
         knopf = QPushButton(_t("Material zuweisen …"))
         knopf.clicked.connect(lambda: self._spaeter(self.material_gewuenscht, name))
@@ -941,10 +943,10 @@ class Eigenschaften(QScrollArea):
         if s.zugewiesen:
             alpha = np.broadcast_to(s.material.absorptionsgrad, 28)
             zeilen = [f"{f} Hz: {zahlentext(f'{alpha[nr]:.2f}')}" for f, nr in OKTAVEN.items()]
-            self._form.addRow(_t("Absorption"), QLabel("\n".join(zeilen)))
+            self._form.addRow(_t("Absorption"), Beschriftung("\n".join(zeilen)))
         else:
             hinweis = _t("Bis dahin rechnet das Programm mit Absorptionsgrad 0,10.")
-            self._form.addRow(QLabel(hinweis, wordWrap=True))
+            self._form.addRow(Beschriftung(hinweis, wordWrap=True))
         streu = zahlenfeld(mittelwert(s.material.streugrad), 0, 1, schritt=0.05)
         streu.setToolTip(
             _t("0,05 für glatte Flächen, 0,3 bis 0,7 für Publikum und starke Gliederung")
@@ -954,11 +956,11 @@ class Eigenschaften(QScrollArea):
         if np.ndim(s.material.streugrad) and np.ptp(s.material.streugrad) > 0:
             hinweis = _t("Je Terz verschieden, hier das Mittel bei 500 Hz und 1 kHz. ")
             hinweis += _t("Eine Änderung gilt für alle Terzen.")
-            self._form.addRow(QLabel(hinweis, wordWrap=True))
+            self._form.addRow(Beschriftung(hinweis, wordWrap=True))
         if s.material.eintrag and s.zugewiesen:
             text = s.material.eintrag.herkunft
             text += _t(", aus Oktaven übertragen") if aus_oktaven(s.material) else ""
-            quelle = QLabel(text, wordWrap=True)
+            quelle = Beschriftung(text, wordWrap=True)
             quelle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self._form.addRow(_t("Quelle"), quelle)
 

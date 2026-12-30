@@ -2470,6 +2470,7 @@ ENGLISCH = {
     "Angemeldet als {name} bei {adresse}": "Signed in as {name} at {adresse}",
     "Was ist neu? Zum Beispiel: Delays ergänzt": "What is new? For example: delays added",
     "Hochladen in": "Upload to",
+    "{projekt} (gehört {namen})": "{projekt} (owned by {namen})",
     "Kommentar": "Comment",
     "Hochladen": "Upload",
     "Zuerst siehst nur du das Projekt. Freigeben kannst du es danach im Browser.": (

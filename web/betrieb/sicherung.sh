@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Sichert die Datenbank (14 Tage). Projektdateien: siehe README, Abschnitt Sicherung.
+# Sichert die Datenbank (14 Tage). Projektdateien und Kopie auf einen anderen Rechner: siehe README.
 set -eu
 umask 077
 cd "$(dirname "$0")"

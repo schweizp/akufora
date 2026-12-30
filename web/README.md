@@ -16,7 +16,7 @@ im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*.
 
 | Recht | erlaubt |
 | --- | --- |
-| `ansehen` | nur die 3D-Ansicht. Sie enthält keine Messdaten von Lautsprechern, aber geladene 3D-Modelle von Gehäusen. Gedacht für Personen außerhalb des Teams |
+| `ansehen` | nur die 3D-Ansicht, ohne Kommentare, Dateinamen und die Namen der anderen. Sie enthält keine Messdaten von Lautsprechern, aber geladene 3D-Modelle von Gehäusen. Gedacht für Personen außerhalb des Teams |
 | `lesen` | dazu die Projektdatei herunterladen |
 | `bearbeiten` | dazu neue Fassungen hochladen, Name und Beschreibung ändern |
 | `besitzen` | dazu Rechte vergeben, Fassungen und Projekt löschen |
@@ -52,11 +52,12 @@ PostgreSQL. **Diese Datenbank wird dabei geleert.** Neue Tabellen oder Spalten b
 Voraussetzung: Docker mit Compose, und ein Caddy in einem Container, der schon andere Seiten bedient. Akufora
 veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 
-1. **DNS:** Eintrag für die neue Adresse auf den Server.
+1. **DNS:** A-Eintrag für die neue Adresse auf den Server. Einen AAAA-Eintrag (IPv6) nur, wenn auch die Docker-Netze IPv6 können: Sonst
+   sieht Akufora alle diese Besucher unter derselben Adresse, und die Bremse gegen Durchprobieren trifft alle zugleich.
 2. **Gemeinsames Netz:** `docker network create akufora`
 3. **Einstellungen:** `cp .env.example .env`, ausfüllen, `chmod 600 .env` (alles in `web/betrieb`).
-4. **Starten:** `docker compose up -d --build`, dann `docker compose ps`: `web` und `db` müssen `healthy` sein.
-5. **Erstes Konto:** `docker compose exec web akufora-web konto <name> --verwaltung` fragt nach dem Passwort. Derselbe
+4. **Starten:** `docker compose up -d --build`, dann `docker compose ps`: `akufora-web` und `db` müssen `healthy` sein.
+5. **Erstes Konto:** `docker compose exec akufora-web akufora-web konto <name> --verwaltung` fragt nach dem Passwort. Derselbe
    Befehl setzt ein vergessenes Passwort neu.
 6. **Caddy:** In dessen `docker-compose.yml` beim Dienst `caddy` das Netz ergänzen und den Block aus
    `akufora.caddy` in das `Caddyfile` übernehmen:
@@ -64,7 +65,7 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
    ```yaml
    services:
      caddy:
-       networks: [default, akufora]
+       networks: [default, akufora]   # vorhandene Netze behalten, "akufora" nur ergänzen
    networks:
      akufora:
        external: true
@@ -73,15 +74,33 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
    Vor dem Neustart prüfen: `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile`.
    Beim Übernehmen startet der Caddy-Container neu, die anderen Seiten sind dabei einige Sekunden nicht erreichbar.
 
+7. **Prüfen:** Nach der ersten Anmeldung muss in `docker compose logs akufora-web` die echte Adresse des Besuchers stehen, nicht die von
+   Caddy. Steht im Caddyfile `trusted_proxies`, vorher klären, ob sich die Adresse damit vortäuschen lässt.
+
 ## Sicherung
 
-- **Datenbank:** `sicherung.sh` täglich per cron, behält 14 Tage. Immer zuerst sie, dann die Projektdateien: So fehlt zu keinem
-  Eintrag die Datei.
-- **Projektdateien** ändern sich nach dem Hochladen nie. Sie gehören auf einen anderen Rechner, denn eine Kopie auf derselben
-  Platte hilft bei einem Ausfall nicht: `docker compose exec -T web tar -C /ablage -c . > ablage.tar` über SSH.
-- **Zurückspielen:** `docker compose stop web`, dann
-  `docker compose exec -T db pg_restore -U akufora -d akufora --clean --if-exists < akufora-<Datum>.dump`, Dateien mit
-  `docker compose run --rm -T web tar -C /ablage -x < ablage.tar`, zuletzt `docker compose start web`.
+Alles gehört auf einen **anderen Rechner**, auch die Datenbank: Fällt die Platte des Servers aus, sind Kopien auf ihr mit verloren, und
+ohne Datenbank weiß niemand mehr, welche Datei zu welchem Projekt gehört. `sicherung.sh`, `aktualisieren.sh` und alle
+anderen Befehle führt derselbe Benutzer aus, dem der Ordner gehört. Immer zuerst die Datenbank, dann die Projektdateien: So fehlt
+zu keinem Eintrag die Datei.
+
+1. **Datenbank:** `sicherung.sh` täglich per cron, behält 14 Tage in `~/backups/akufora`.
+2. **Von dort abholen,** auf dem anderen Rechner (Linux, macOS oder Git Bash). Die vorige Kopie bleibt, bis die neue vollständig ist:
+
+   ```
+   scp -r <Server>:backups/akufora .
+   datei=ablage-$(date +%F).tar
+   ssh <Server> "cd akufora/web/betrieb && docker compose exec -T akufora-web tar -C /ablage --exclude='*.teil' -c ." > $datei.neu && mv $datei.neu $datei
+   ```
+
+**Zurückspielen** ersetzt die ganze Datenbank:
+
+```
+docker compose stop akufora-web
+docker compose exec -T db pg_restore -U akufora -d postgres --clean --if-exists --create --exit-on-error < akufora-<Datum>.dump
+docker compose run --rm -T akufora-web tar -C /ablage -x < ablage-<Datum>.tar
+docker compose start akufora-web
+```
 
 Die CI probt beides bei jeder Änderung: sichern, löschen, zurückspielen.
 
@@ -89,19 +108,32 @@ Die CI probt beides bei jeder Änderung: sichern, löschen, zurückspielen.
 
 `sh aktualisieren.sh` in `web/betrieb` sichert die Datenbank, holt die neue Fassung, baut mit den neuesten Grundbildern und startet
 neu; die Plattform ist dabei kurz nicht erreichbar, andere Dienste laufen weiter. Mindestens einmal im Monat ausführen, auch ohne neue
-Fassung von Akufora: Nur so kommen Sicherheitsaktualisierungen von Python, PostgreSQL und den Bibliotheken in die Container. Die
-automatischen Aktualisierungen des Betriebssystems erreichen sie nicht. PostgreSQL bleibt dabei in der Hauptversion 17.
+Fassung von Akufora: Nur so kommen Sicherheitsaktualisierungen von Python, PostgreSQL und den
+Python-Bibliotheken in die Container, die automatischen Aktualisierungen des Betriebssystems erreichen sie nicht. PostgreSQL bleibt dabei
+in der Hauptversion 17. Die Bibliotheken der Browserseiten stehen fest in `package-lock.json` und kommen mit neuen Fassungen von Akufora.
 
-Startet die neue Fassung nicht: `docker compose logs web`, zurück mit `git switch --detach <alter Stand>` und
-`OHNE_GIT=1 sh aktualisieren.sh`. Hat die neue Fassung die Tabellen geändert, davor die Datenbank zurückspielen.
+Startet die neue Fassung nicht, zeigt `docker compose logs akufora-web` den Grund. Zurück zur alten, in dieser Reihenfolge:
+
+1. `docker compose stop akufora-web`
+2. Hat die neue Fassung die Tabellen geändert: Datenbank zurückspielen wie oben, aber **ohne** `start`. Sonst stellt die neue Fassung sie
+   sofort wieder um.
+3. `git switch --detach <alter Stand>`, dann `OHNE_GIT=1 sh aktualisieren.sh`
+4. Vor der nächsten Aktualisierung: `git switch main`
 
 ## Schutz
 
-- Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten.
+- Wer nur `ansehen` darf, bekommt vom Server weder die Projektdatei noch Namen, Kommentare oder Dateinamen.
+- Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten. Von einem
+  Anschluss, an dem das Konto schon angemeldet war, gilt nur die erste Grenze: So sperren Fremde niemanden aus.
 - Grenzen für Speicher, Rechenzeit, Dateigröße und Platz, damit andere Dienste desselben Servers weiterlaufen.
-- Hochgeladene Dateien werden nie ausgeführt und nur geprüft weitergegeben. Aus der 3D-Ansicht gibt der Server nur Modelle und Bilder
+- Hochgeladene Dateien werden nie ausgeführt und nur geprüft weitergegeben. Wer nach einer Minute im Schnitt unter 50 kB/s
+  sendet, wird getrennt, denn es lädt immer nur einer hoch. Aus der 3D-Ansicht gibt der Server nur Modelle und Bilder
   mit festen Namen heraus.
-- Verdacht auf ein fremdes Konto: unter *Konten* sperren, das beendet alle seine Anmeldungen sofort.
+- Verdacht auf ein fremdes Konto: unter *Konten* sperren. Das beendet alle seine Anmeldungen sofort, und auch ein laufendes
+  Hochladen kommt nicht mehr an.
+
+**Noch nicht begrenzt:** Jedes Konto darf Projekte anlegen, höchstens 200, und den gemeinsamen Platz (`ABLAGE_MAX_GB`) allein füllen. Konten
+deshalb nur an bekannte Personen vergeben.
 
 ## Lizenzen der Bausteine
 

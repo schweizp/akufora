@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QListWidget,
     QMenu,
     QPushButton,
@@ -27,6 +26,7 @@ from akufora.filter import Filter, Glocke, Hochpass, TerzEQ, Tiefpass, frequenzg
 from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, px, reihe_ein, setze_groesse
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.report import _filtertext
 from akufora.texte import zahlentext
@@ -178,7 +178,7 @@ class Filterdialog(QDialog):
         f = self.filter[nr] if nr >= 0 else None
         if f is None:
             form.addRow(
-                QLabel(_t("Noch kein Filter. Die Filter wirken nacheinander."), wordWrap=True)
+                Beschriftung(_t("Noch kein Filter. Die Filter wirken nacheinander."), wordWrap=True)
             )
         elif isinstance(f, TerzEQ):
             form.addRow(self._terzen(f))
@@ -193,7 +193,7 @@ class Filterdialog(QDialog):
                 self._flanke(form, f)
         else:
             form.addRow(
-                QLabel(_t("Eigener Filter aus Python, hier nicht zu ändern."), wordWrap=True)
+                Beschriftung(_t("Eigener Filter aus Python, hier nicht zu ändern."), wordWrap=True)
             )
         self._oben.replaceWidget(self._feld, neu)
         self._feld.hide()
@@ -220,7 +220,7 @@ class Filterdialog(QDialog):
         self.felder["flanke"] = feld
         form.addRow(_t("Flanke"), feld)
         hinweis = _t("Bei Weichen mit 12 oder 36 dB/Okt. (Linkwitz-Riley) einen der Wege umpolen.")
-        form.addRow(QLabel(hinweis, wordWrap=True))
+        form.addRow(Beschriftung(hinweis, wordWrap=True))
 
     def _terzen(self, f: TerzEQ) -> QTableWidget:
         tafel = Tafel(len(f.pegel_db), 1)

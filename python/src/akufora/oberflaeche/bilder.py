@@ -14,8 +14,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QHBoxLayout,
-    QLabel,
-    QMessageBox,
     QPushButton,
     QSizePolicy,
     QWidget,
@@ -35,6 +33,7 @@ from akufora.oberflaeche.ausgabe import (
 )
 from akufora.oberflaeche.felder import Auswahl, Formular, Terzwahl, px, setze_groesse
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
+from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import groessenname
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -48,7 +47,7 @@ RELATIV = _t(
 FORMATE = _t("PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)")
 
 
-class Bildfeld(QLabel):
+class Bildfeld(Beschriftung):
     """Zeigt ein Bild so gross, wie das Fenster es erlaubt."""
 
     def __init__(self):
@@ -164,7 +163,7 @@ class Bilder(QDialog):
                 pfad=pfad,
                 fehler=fehlertext(fehler, pfad),
             )
-            QMessageBox.warning(self, self.windowTitle(), text)
+            Meldung.warning(self, self.windowTitle(), text)
             return False
         return True
 

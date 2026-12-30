@@ -14,7 +14,7 @@ from akufora import (
     kennwerte,
     quader,
 )
-from akufora.export_daten import _dateinamen
+from akufora.export_daten import _dateinamen, _schreibe, _zelle
 from akufora.projekt import Ergebnis
 from akufora.sprache import einzahlwerte
 
@@ -164,3 +164,13 @@ def test_fehler(projekt, tmp_path):
     with pytest.raises(ValueError, match="veraltet"):
         projekt.exportiere_csv("Direkt", ziel)
     assert not ziel.exists()
+
+
+@pytest.mark.parametrize("sprache, zahl_", [("de", "1,5"), ("en", "1.5")])
+def test_nur_texte_in_anfuehrungszeichen(tmp_path, sprache, zahl_):
+    zahl, leer = _zelle(1.5, None), _zelle(float("nan"), 1)
+    zeilen = [['a;=1+1,"b"', "=2"], [zahl, leer]]
+    _schreibe(tmp_path / "x.csv", zeilen, sprache)
+    trenner = ";" if sprache == "de" else ","
+    erwartet = '"a;=1+1,""b"""' + trenner + '"\'=2"\r\n' + zahl_ + trenner + "\r\n"
+    assert (tmp_path / "x.csv").read_bytes().decode("utf-8-sig") == erwartet

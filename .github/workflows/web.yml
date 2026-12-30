@@ -29,7 +29,7 @@ jobs:
         with: {node-version: "24"}
       - name: Browserseiten pruefen und bauen
         working-directory: web/seiten
-        run: npm ci --no-audit --no-fund && npm test && npm run build
+        run: npm ci --no-audit --no-fund && npm audit --omit=dev --audit-level=high && npm test && npm run build
       - run: pip install -e "web/server[dev]"
       - run: ruff check . && ruff format --check .
         working-directory: web/server
@@ -44,7 +44,7 @@ jobs:
           printf 'DOMAIN=akufora.test\nDB_PASSWORT=%s\n' "$(openssl rand -hex 32)" > .env
           docker network create akufora
           docker compose up -d --build --wait --wait-timeout 120
-          docker compose exec -T web python -c "import pathlib; pathlib.Path('/ablage/probe').touch()"
+          docker compose exec -T akufora-web python -c "import pathlib; pathlib.Path('/ablage/probe').touch()"
           docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/api/zustand
           docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/ | grep -q /assets/
           ZIEL="$PWD/ziel" sh sicherung.sh
@@ -55,15 +55,18 @@ jobs:
           sql() { docker compose exec -T db psql -U akufora -d akufora -tAc "$1"; }
           sql "INSERT INTO benutzer (name, anzeigename, passwort, verwaltung, aktiv, erstellt) VALUES ('probe', 'Probe', 'x', false, true, now())"
           ZIEL="$PWD/zurueck" sh sicherung.sh
-          docker compose exec -T web tar -C /ablage -c . > ablage.tar
+          docker compose exec -T akufora-web tar -C /ablage --exclude='*.teil' -c . > ablage.tar
           sql "DELETE FROM benutzer"
-          docker compose exec -T web rm /ablage/probe
-          docker compose stop web
-          docker compose exec -T db pg_restore -U akufora -d akufora --clean --if-exists < zurueck/akufora-*.dump
-          docker compose run --rm -T web tar -C /ablage -x < ablage.tar
-          docker compose start web
+          # Wie nach einer Umstellung, die eine Tabelle ergaenzt hat: Sie muss danach fort sein
+          sql "CREATE TABLE spaeter (id integer REFERENCES benutzer (id))"
+          docker compose exec -T akufora-web rm /ablage/probe
+          docker compose stop akufora-web
+          docker compose exec -T db pg_restore -U akufora -d postgres --clean --if-exists --create --exit-on-error < zurueck/akufora-*.dump
+          docker compose run --rm -T akufora-web tar -C /ablage -x < ablage.tar
+          docker compose start akufora-web
           test "$(sql "SELECT name FROM benutzer")" = probe
-          docker compose exec -T web test -e /ablage/probe
+          test -z "$(sql "SELECT to_regclass('spaeter')")"
+          docker compose exec -T akufora-web test -e /ablage/probe
           OHNE_GIT=1 ZIEL="$PWD/neu" sh aktualisieren.sh
           test "$(sql "SELECT name FROM benutzer")" = probe
           docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/api/zustand

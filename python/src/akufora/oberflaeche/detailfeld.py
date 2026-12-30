@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
-    QLabel,
     QTabBar,
     QToolTip,
     QVBoxLayout,
@@ -25,6 +24,7 @@ from akufora.oberflaeche import ausgabe, details
 from akufora.oberflaeche.bilder import RELATIV, Bildfeld, _fuelle
 from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px
 from akufora.oberflaeche.karte import hat_kurve
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
@@ -94,7 +94,9 @@ class Wegbild(Bildfeld):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         gleiche = gleiche_ankunft([w for w, _, _ in self.marken], weg)
         QToolTip.showText(
-            ereignis.globalPosition().toPoint(), self._text({w.schluessel for w in gleiche}), self
+            ereignis.globalPosition().toPoint(),
+            klar(self._text({w.schluessel for w in gleiche})),
+            self,
         )
 
     def keyPressEvent(self, ereignis):
@@ -186,7 +188,7 @@ class Detailauswertung(QWidget):
         self.platz.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.platz.setMaximumWidth(px(self, 180))
         self.platz.currentIndexChanged.connect(self._zeichne_gleich)
-        self.titel = QLabel()
+        self.titel = Beschriftung()
         self.wege = QCheckBox(_t("Wege im Saal"))
         self.wege.setToolTip(
             _t(

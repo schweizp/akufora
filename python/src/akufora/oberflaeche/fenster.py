@@ -42,11 +42,9 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
-    QLabel,
     QLineEdit,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -148,6 +146,7 @@ from akufora.oberflaeche.karte import (
     zugehoerige,
 )
 from akufora.oberflaeche.kenngroessenfenster import Kenngroessenfenster
+from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.publikumsmodus import Publikumsmodus
 from akufora.oberflaeche.rechnung import (
@@ -231,7 +230,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.sicherung.fehlgeschlagen.connect(self._sicherung_scheitert)
         self.sicherung.gesichert.connect(self._sicherung_gelingt)
         # Eigenes Feld: Andere Meldungen der Statuszeile sollen die Warnung nicht verdraengen
-        self._sicherungswarnung = QLabel(
+        self._sicherungswarnung = Beschriftung(
             _t("Automatische Sicherung nicht möglich, selbst speichern!")
         )
         self._faerbe_sicherungswarnung()
@@ -280,7 +279,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._mitte = QStackedWidget()
         self._mitte.addWidget(self.startseite)
-        self._mitte.addWidget(ansicht or QLabel(_t("Ohne 3D-Ansicht")))
+        self._mitte.addWidget(ansicht or Beschriftung(_t("Ohne 3D-Ansicht")))
         self.setCentralWidget(self._mitte)
         self._docks: dict[str, QDockWidget] = {}
         self._baue_menue()
@@ -513,7 +512,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._ansichtsmenue.addAction(self.ohrhoehe)
         self.dach = QAction(_t("&Dach durchsichtig"), self, checkable=True)
         self.dach.setIconText(_t("Dach"))
-        self.dach.setToolTip(einstellungen.dachhilfe())
+        self.dach.setToolTip(klar(einstellungen.dachhilfe()))
         self.dach.toggled.connect(self._stelle_dach_um)
         self._ansichtsmenue.addAction(self.dach)
         self._ansichtsmenue.addSeparator()
@@ -664,7 +663,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._rechenform = form
         form.addRow(self.knopf)
         form.addRow(self._balken)
-        self._stand_text = QLabel(wordWrap=True)
+        self._stand_text = Beschriftung(wordWrap=True)
         form.addRow(self._stand_text)
         form.setRowVisible(self._stand_text, False)
         self._rechendock = self._dock(
@@ -948,8 +947,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             "„Speichern unter …“ behält beide Fassungen.",
             pfad=self.pfad,
         )
-        frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
-        rolle = QMessageBox.ButtonRole
+        frage = Meldung(Meldung.Icon.Warning, PROGRAMM, text, parent=self)
+        rolle = Meldung.ButtonRole
         unter = frage.addButton(_t("Speichern unter …"), rolle.AcceptRole)
         ueber = frage.addButton(_t("Überschreiben"), rolle.DestructiveRole)
         frage.setEscapeButton(frage.addButton(_t("Abbrechen"), rolle.RejectRole))
@@ -1014,7 +1013,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _speichere_unter(self) -> bool:
         self.eigenschaften.uebernimm_eingabe()
-        vorschlag = str(self.pfad or f"{self.grund.name}.akufora")
+        vorschlag = str(self.pfad or _dateinamen([self.grund.name])[0] + ".akufora")
         pfad, _ = QFileDialog.getSaveFileName(self, _t("Projekt speichern"), vorschlag, DATEIEN)
         if not pfad:
             return False
@@ -1048,7 +1047,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _sicherung_scheitert(self, grund: str):
         self._gesichert = 0  # beim naechsten Takt noch einmal
         if self.geaendert:  # sonst inzwischen gespeichert
-            self._sicherungswarnung.setToolTip(grund)
+            self._sicherungswarnung.setToolTip(klar(grund))
             self._sicherungswarnung.show()
             self.statusBar().showMessage(
                 _t("Automatische Sicherung nicht möglich: {grund}", grund=grund)
@@ -1062,10 +1061,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         funde = sicherung.finde()
         while funde:
             fund = funde.pop(0)
-            frage = QMessageBox(
-                QMessageBox.Icon.Question, PROGRAMM, _sicherungstext(fund), parent=self
-            )
-            rolle = QMessageBox.ButtonRole
+            frage = Meldung(Meldung.Icon.Question, PROGRAMM, _sicherungstext(fund), parent=self)
+            rolle = Meldung.ButtonRole
             ja = frage.addButton(_t("Wiederherstellen"), rolle.AcceptRole)
             nein = frage.addButton(_t("Sicherung löschen"), rolle.DestructiveRole)
             spaeter = frage.addButton(_t("Später"), rolle.RejectRole)
@@ -1100,15 +1097,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _darf_verwerfen(self) -> bool:
         """Fragt nach laufender Rechnung und ungespeicherten Aenderungen."""
         self.eigenschaften.uebernimm_eingabe()
-        knopf = QMessageBox.StandardButton
+        knopf = Meldung.StandardButton
         if self.rechnung is not None:
-            wahl = QMessageBox.question(self, PROGRAMM, _t("Die laufende Rechnung abbrechen?"))
+            wahl = Meldung.question(self, PROGRAMM, _t("Die laufende Rechnung abbrechen?"))
             if wahl != knopf.Yes:
                 return False
             self.brich_ab()
         if not self.geaendert:
             return True
-        wahl = QMessageBox.question(
+        wahl = Meldung.question(
             self, PROGRAMM, _t("Änderungen an „{name}“ speichern?", name=self.grund.name),
             knopf.Save | knopf.Discard | knopf.Cancel,
         )  # fmt: skip
@@ -1404,7 +1401,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 if text.startswith(_t("Luft:")):
                     hinweis = _t("Ändern: Doppelklick oder Rechtsklick")
                 eintrag = QTreeWidgetItem(zweig, [text])
-                eintrag.setToolTip(0, hinweis)
+                eintrag.setToolTip(0, klar(hinweis))
                 if text.startswith(_t("Luft:")):
                     eintrag.setIcon(0, symbol("luft"))
             eintrag = self._eintrag(zweig, bearbeiten.NULLPUNKT[1], "nullpunkt")
@@ -1460,14 +1457,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             hinweis = _t("Starten: Rechtsklick oder rechts unter „Rechnen“")
             if strahlen := p.offen[name].get("strahlen"):
                 hinweis = _t("{strahlen} Strahlen", strahlen=_anzahl(strahlen)) + "\n" + hinweis
-            eintrag.setToolTip(0, hinweis)
+            eintrag.setToolTip(0, klar(hinweis))
         for i in range(self.baum.topLevelItemCount()):
             zweig = self.baum.topLevelItem(i)
             if self._alle and self.auswahl is None and zweig.data(0, ZWEIGART) == self._alle:
                 self.baum.setCurrentItem(zweig)
             for eintrag in (zweig.child(j) for j in range(zweig.childCount())):
                 hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
-                eintrag.setToolTip(0, "\n".join(filter(None, (eintrag.text(0), hinweis))))
+                eintrag.setToolTip(0, klar("\n".join(filter(None, (eintrag.text(0), hinweis)))))
         if self.baut:
             self._graue_aus()
         self.baum.expandAll()
@@ -1912,7 +1909,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             "rückgängig machen.",
             name=p.name,
         )
-        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+        if Meldung.question(self, PROGRAMM, frage) != Meldung.StandardButton.Yes:
             return
         self.waehle_variante(self.grund)
         self.gegen = None if self.gegen is p else self.gegen
@@ -2407,7 +2404,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         frage = _t(
             "Das Ergebnis „{name}“ löschen? Das lässt sich nicht rückgängig machen.", name=name
         )
-        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+        if Meldung.question(self, PROGRAMM, frage) != Meldung.StandardButton.Yes:
             return
         del self.projekt.ergebnisse[name]
         self._ergebnis = None
@@ -2470,7 +2467,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 "übernehmen?",
                 name=Path(pfad).name,
             )
-            if QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes:
+            if Meldung.question(self, PROGRAMM, frage) == Meldung.StandardButton.Yes:
                 self.lade_plan(pfad, **angaben)
             return
         except Exception as fehler:  # fremde Dateien koennen auf jede Art kaputt sein
@@ -2494,7 +2491,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             "übernehmen? Bei einem anderen Saal besser „Nein“.",
             wert=_kurz([f"{n}: {_materialname(m)}" for n, m in gleiche.items()]),
         )
-        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+        if Meldung.question(self, PROGRAMM, frage) != Meldung.StandardButton.Yes:
             return raum
         return mit_materialien(raum, gleiche)
 
@@ -2815,7 +2812,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.tafel.setRowCount(len(zeilen))
         self.tafel.setHorizontalHeaderLabels(koepfe)
         for j, kopf in enumerate(koepfe):
-            self.tafel.horizontalHeaderItem(j).setToolTip(erklaerungen.hinweis(kopf.split()[0]))
+            self.tafel.horizontalHeaderItem(j).setToolTip(
+                klar(erklaerungen.hinweis(kopf.split()[0]))
+            )
         for i, zeile in enumerate(zeilen):
             for j, text in enumerate(zeile):
                 feld = QTableWidgetItem(text)
@@ -2845,7 +2844,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 return
             text = _t("{currenttext} wird berechnet …", currenttext=self.groesse.currentText())
             self.beschriftung.setStyleSheet(RECHNET)
-            QLabel.setText(self.beschriftung, text)  # Hoehe bleibt, sonst springt das Feld
+            Beschriftung.setText(self.beschriftung, text)  # Hoehe bleibt, sonst springt das Feld
             self.statusBar().showMessage(text)
             self._kartenform.setRowVisible(self._groessentext, True)
             self._groessentext.setText(self._zur_groesse())
@@ -2964,7 +2963,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _zeige_wert(self, nr: int | None, bildschirmort):
         """Wert und Ort neben der Maus, solange sie ueber einer Zelle der Karte steht."""
         text = "" if nr is None or self._bild is None else self._bild.ablesung(nr)
-        QToolTip.showText(bildschirmort, text, self._ansicht)
+        QToolTip.showText(bildschirmort, klar(text), self._ansicht)
 
     def _stelle_farben_ein(self):
         groesse, band_hz = self.groesse.currentData(), self._band_hz()
@@ -3230,7 +3229,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 "Diesen Ordner gibt es schon, gleichnamige Dateien darin ersetzen?\n{ordner}",
                 ordner=ordner,
             )
-            if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+            if Meldung.question(self, PROGRAMM, frage) != Meldung.StandardButton.Yes:
                 return
         sprache = einstellungen.lies("ausgabesprache")
         self._schreibe(ordner, self.projekt.exportiere_wav, name, ordner, sprache=sprache)
@@ -3360,7 +3359,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 "Trotzdem rechnen?"
             )
         )
-        return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
+        return Meldung.question(self, PROGRAMM, frage) == Meldung.StandardButton.Yes
 
     def _auch_blank(self) -> bool:
         """Fragt einmal je Flaeche nach, wenn unter dem Publikum blanker Boden gerechnet wuerde."""
@@ -3382,7 +3381,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             "Trotzdem rechnen?",
             namen="\n".join(neu.values()),
         )
-        if QMessageBox.question(self, PROGRAMM, frage) != QMessageBox.StandardButton.Yes:
+        if Meldung.question(self, PROGRAMM, frage) != Meldung.StandardButton.Yes:
             return False
         self._blank_bestaetigt |= neu.keys()
         return True
@@ -3455,7 +3454,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._melde(text)
             return False
         frage = text + _t("\n\nDas auslassen und das Übrige rechnen?")
-        return QMessageBox.question(self, PROGRAMM, frage) == QMessageBox.StandardButton.Yes
+        return Meldung.question(self, PROGRAMM, frage) == Meldung.StandardButton.Yes
 
     def _auch_gross(self, schlange: list[tuple[Projekt, str, dict]]) -> bool:
         """Fragt nach, wenn die Ergebnisse den Arbeitsspeicher fuellen koennten."""
@@ -3475,8 +3474,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             values=_anzahl(sum(plaetze.values())),
             bytes=zahlentext(f"{bytes_ / 1e9:.0f}"),
         )
-        knopf = QMessageBox.StandardButton
-        wahl = QMessageBox.question(self, PROGRAMM, frage, knopf.Yes | knopf.No, knopf.No)
+        knopf = Meldung.StandardButton
+        wahl = Meldung.question(self, PROGRAMM, frage, knopf.Yes | knopf.No, knopf.No)
         return wahl == knopf.Yes
 
     def _rechne_gezeigtes_neu(self):
@@ -3702,10 +3701,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _biete_an(self, pfad: Path):
         self.statusBar().showMessage(_t("Gespeichert: {pfad}", pfad=pfad))
-        wahl = QMessageBox.question(
+        wahl = Meldung.question(
             self, PROGRAMM, _t("Der Report ist fertig:\n{pfad}\n\nÖffnen?", pfad=pfad)
         )
-        if wahl == QMessageBox.StandardButton.Yes:
+        if wahl == Meldung.StandardButton.Yes:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(pfad)))
 
     def _beende_rechnung(self):
@@ -3731,14 +3730,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._kenngroessen.activateWindow()
 
     def _zeige_ueber(self):
-        meldung = QMessageBox(self)
+        meldung = Meldung(parent=self)
         meldung.setWindowTitle(_t("Über {programm}", programm=PROGRAMM))
         meldung.setText(hilfe.ueber_text())
         meldung.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         meldung.exec()
 
     def _melde(self, text: str):
-        QMessageBox.warning(self, PROGRAMM, text)
+        Meldung.warning(self, PROGRAMM, text)
 
     def _melde_datei(self, text: str, pfad: str | Path, fehler: Exception):
         self._melde(f"{text}:\n{pfad}\n\n{fehlertext(fehler, pfad)}")
@@ -3815,7 +3814,7 @@ def _kurz(texte: list[str], hoechstens: int = 8) -> str:
 def _legendenzeile(farbe: str, text: str, anteil: float, groesster: float) -> QWidget:
     """Farbe, Wertebereich und der Anteil der Plaetze als Balken und Zahl."""
     zeile = QWidget()
-    kasten, wort = QLabel(), QLabel(text)
+    kasten, wort = Beschriftung(), Beschriftung(text)
     feld = QPixmap(28, 16)
     feld.fill(QColor(farbe))
     kasten.setPixmap(feld)
@@ -3824,7 +3823,7 @@ def _legendenzeile(farbe: str, text: str, anteil: float, groesster: float) -> QW
     reihe.addWidget(kasten)
     reihe.addWidget(wort, 1)
     prozent = "<1" if 0 < anteil < 0.005 else f"{100 * anteil:.0f}"
-    zahl, balken = QLabel(f"{prozent} %"), QLabel()
+    zahl, balken = Beschriftung(f"{prozent} %"), Beschriftung()
     laenge = round(BALKEN_PX * anteil / groesster) if groesster else 0
     feld = QPixmap(BALKEN_PX, 10)
     feld.fill(QColor("transparent"))
@@ -3864,7 +3863,7 @@ def _melde_fehler(art, fehler, verlauf):
         hinweis = text
     if sys.stderr is not None:
         sys.stderr.write(text)
-    QMessageBox.critical(
+    Meldung.critical(
         QApplication.activeWindow(),
         PROGRAMM,
         _t(

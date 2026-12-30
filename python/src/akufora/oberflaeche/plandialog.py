@@ -9,7 +9,6 @@ from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
-    QLabel,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -23,6 +22,7 @@ from akufora.oberflaeche import bauen
 from akufora.oberflaeche.dialoge import EINHEITEN, LISTE_MAX, _Dialog, _einheitswahl, zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, px, setze_groesse, warnfarbe
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.planbild import Planbild, kleinster_um, wand_an
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -81,7 +81,7 @@ class Plandialog(_Dialog):
         self.bild.angeklickt.connect(self._klicke)
         self.bild.gezeichnet.connect(self._nimm_gezeichneten)
         self.bild.zeichnet_neu.connect(self._zeige)
-        self.hinweis = QLabel(WAEHLEN, wordWrap=True)
+        self.hinweis = Beschriftung(WAEHLEN, wordWrap=True)
         ganz = QPushButton(_t("Alles zeigen"), autoDefault=False)
         ganz.clicked.connect(self.bild.passe_ein)
         self.umriss, self.stirnwand = Auswahl(), Auswahl()
@@ -100,7 +100,7 @@ class Plandialog(_Dialog):
         self.nachzeichnen.clicked.connect(
             lambda an: self.bild.beginne_zug() if an else self.bild.beende_zug()
         )
-        self.einheit, self.einheitstext = _einheitswahl(), QLabel(wordWrap=True)
+        self.einheit, self.einheitstext = _einheitswahl(), Beschriftung(wordWrap=True)
         self.genauigkeit = zahlenfeld(ABWEICHUNG_M, 0.01, 2, schritt=0.05, einheit="m")
         self.genauigkeit.setToolTip(
             _t("Kleinere Vorsprünge und Nischen fallen weg, Bogen bekommen weniger Ecken")
@@ -131,11 +131,11 @@ class Plandialog(_Dialog):
         form.addRow(_t("Höhe des Saals"), self.hoehe)
         rechts = QVBoxLayout()
         rechts.addLayout(form)
-        rechts.addWidget(QLabel(_t("Layer im Bild")))
+        rechts.addWidget(Beschriftung(_t("Layer im Bild")))
         rechts.addWidget(self.layer, 1)
         rechts.addWidget(self.stand)
         if ersetzt:
-            rechts.addWidget(QLabel(ersetzt, wordWrap=True))
+            rechts.addWidget(Beschriftung(ersetzt, wordWrap=True))
         links, fuss = QVBoxLayout(), QHBoxLayout()
         links.addWidget(self.bild, 1)
         fuss.addWidget(self.hinweis, 1)

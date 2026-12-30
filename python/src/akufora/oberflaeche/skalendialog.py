@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QGridLayout,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QPushButton,
     QScrollArea,
@@ -22,6 +21,7 @@ from akufora.oberflaeche.bearbeiten import lies_zahl
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.farben import Farbknopf, streifen
 from akufora.oberflaeche.felder import Auswahl, Formular, reihe_ein
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.texte import zahlentext
@@ -96,9 +96,9 @@ class Skalendialog(_Dialog):
         for kennung, text in ARTEN.items():
             self.art.addItem(text, kennung)
         self.art.setCurrentIndex(self.art.findData(art))
-        self.erklaerung, self.hinweis = QLabel(wordWrap=True), QLabel(wordWrap=True)
+        self.erklaerung, self.hinweis = Beschriftung(wordWrap=True), Beschriftung(wordWrap=True)
         self.erklaerung.setMinimumHeight(3 * self.fontMetrics().height())  # laengster Text
-        self.vorschau = QLabel()
+        self.vorschau = Beschriftung()
         umkehren, self.verteilen = (
             QPushButton(_t("Farben umkehren")),
             QPushButton(_t("Aus der Karte")),
@@ -123,7 +123,7 @@ class Skalendialog(_Dialog):
         self._feld.setAccessibleName(_t("Farben und Werte"))
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
-        spalte.addWidget(QLabel(_t("Oben steht der höchste Wert, wie in der Legende.")))
+        spalte.addWidget(Beschriftung(_t("Oben steht der höchste Wert, wie in der Legende.")))
         spalte.addWidget(self._feld, 1)
         spalte.addLayout(knoepfe)
         spalte.addWidget(self.hinweis)
@@ -171,9 +171,9 @@ class Skalendialog(_Dialog):
         gitter = QGridLayout(inhalt)
         self.farbknoepfe, self.wertfelder = {}, {}
         if art == STUFEN:
-            gitter.addWidget(QLabel("bis"), 0, 1)
+            gitter.addWidget(Beschriftung("bis"), 0, 1)
             gitter.addWidget(self._wertfeld(n), 0, 2)
-            gitter.addWidget(QLabel(self._einheit), 0, 3)
+            gitter.addWidget(Beschriftung(self._einheit), 0, 3)
         for nr, farbe in reversed(list(enumerate(self._farben))):  # von oben, auch mit Tabulator
             zeile = n - nr
             knopf = self.farbknoepfe[nr] = Farbknopf(farbe)
@@ -181,9 +181,9 @@ class Skalendialog(_Dialog):
             knopf.geaendert.connect(lambda neue, nr=nr: self._faerbe(nr, neue))
             gitter.addWidget(knopf, zeile, 0)
             if art != BEREICH:
-                gitter.addWidget(QLabel(_t("ab") if art == STUFEN else _t("bei")), zeile, 1)
+                gitter.addWidget(Beschriftung(_t("ab") if art == STUFEN else _t("bei")), zeile, 1)
                 gitter.addWidget(self._wertfeld(nr), zeile, 2)
-                gitter.addWidget(QLabel(self._einheit), zeile, 3)
+                gitter.addWidget(Beschriftung(self._einheit), zeile, 3)
             for spalte, (zeichen, tipp, tun, geht) in enumerate(
                 (
                     ("+", _t("Farbe darüber einfügen"), self._fuege_ein, n < MEISTE_FARBEN),

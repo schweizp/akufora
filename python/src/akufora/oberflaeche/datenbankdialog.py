@@ -16,9 +16,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
-    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -35,6 +33,7 @@ from akufora.materialien import enthaelt, lade_materialien
 from akufora.oberflaeche.dialoge import OKTAVEN, _Dialog
 from akufora.oberflaeche.felder import Auswahl, setze_groesse
 from akufora.oberflaeche.gehaeusedialog import frage_gehaeuse, masstext
+from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.rechnung import Importlauf
 from akufora.oberflaeche.sprache import kerntext
@@ -131,7 +130,7 @@ class Datenbaum(QWidget):
         kopf.setStretchLastSection(False)
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         kopf.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.stand = QLabel(wordWrap=True)
+        self.stand = Beschriftung(wordWrap=True)
         oben, alles = QHBoxLayout(), QVBoxLayout(self)
         alles.setContentsMargins(0, 0, 0, 0)
         oben.addWidget(self.suche, 1)
@@ -173,7 +172,7 @@ class Datenbaum(QWidget):
             for zeile in sorted(zeilen, key=lambda z: (z.texte[0].casefold(), z.kennung)):
                 blatt = QTreeWidgetItem(ast, list(zeile.texte))
                 blatt.setData(0, KENNUNG, zeile.kennung)
-                blatt.setToolTip(0, zeile.texte[0])
+                blatt.setToolTip(0, klar(zeile.texte[0]))
                 self._blaetter[zeile.kennung] = blatt
             aeste.append(ast)
         self.baum.addTopLevelItems(aeste)
@@ -304,9 +303,9 @@ class Datenbankfenster(QDialog):
         )
         self.loeschen = QPushButton(_t("Löschen …"))
         zu = QPushButton(_t("Schließen"))
-        self.angaben = QLabel(wordWrap=True)
+        self.angaben = Beschriftung(wordWrap=True)
         self.angaben.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.ort = QLabel(wordWrap=True)
+        self.ort = Beschriftung(wordWrap=True)
         self.ort.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         unten, alles = QHBoxLayout(), QVBoxLayout(self)
         for knopf in (self.zip, self.ordner, self.gehaeuseknopf, self.loeschen, zu):
@@ -403,7 +402,7 @@ class Datenbankfenster(QDialog):
                 self.boxen.waehle(kennung)
         except OSError as fehler:
             text = _t("Das Gehäuse lässt sich nicht speichern: {fehler}", fehler=fehlertext(fehler))
-            QMessageBox.warning(self, _t("Datenbank"), text)
+            Meldung.warning(self, _t("Datenbank"), text)
         self._zeige()
 
     def _loesche(self):
@@ -412,8 +411,8 @@ class Datenbankfenster(QDialog):
         liste = "\n".join(namen[:8]) + (
             _t("\nund {namen} weitere", namen=len(namen) - 8) if namen[8:] else ""
         )
-        frage = QMessageBox(
-            QMessageBox.Icon.Warning,
+        frage = Meldung(
+            Meldung.Icon.Warning,
             _t("Datenbank"),
             _t(
                 "{namen} {namen2} aus der Datenbank löschen?\n\n{liste}\n\nDas lässt sich nicht "
@@ -425,7 +424,7 @@ class Datenbankfenster(QDialog):
             ),
             parent=self,
         )
-        rolle = QMessageBox.ButtonRole
+        rolle = Meldung.ButtonRole
         ja = frage.addButton(_t("Löschen"), rolle.DestructiveRole)
         nein = frage.addButton(_t("Abbrechen"), rolle.RejectRole)
         frage.setDefaultButton(nein)
@@ -441,7 +440,7 @@ class Datenbankfenster(QDialog):
                 db.entferne_material(*kennungen)
         except (OSError, KeyError) as fehler:
             text = _t("Nicht alles ließ sich löschen: {fehler}", fehler=fehlertext(fehler))
-            QMessageBox.warning(self, _t("Datenbank"), text)
+            Meldung.warning(self, _t("Datenbank"), text)
         self.lade()
 
 
@@ -488,7 +487,7 @@ class Importdialog(QDialog):
         self.gestartet = False
         self.ergebnis: Sammelergebnis | None = None
         namen = ", ".join(q.name for q in quellen[:4]) + (" …" if quellen[4:] else "")
-        self.text = QLabel(
+        self.text = Beschriftung(
             _t(
                 "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5), Gehäuse (JSON) und "
                 "Materialien (CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. "

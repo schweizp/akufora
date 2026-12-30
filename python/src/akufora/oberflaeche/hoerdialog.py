@@ -14,13 +14,13 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QHBoxLayout,
-    QLabel,
     QPushButton,
     QVBoxLayout,
 )
 
 from akufora.impulsantwort import Impulsantwort
 from akufora.oberflaeche.felder import Auswahl, Formular, px
+from akufora.oberflaeche.klartext import Beschriftung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.vorschlagdialog import klingende
@@ -134,14 +134,14 @@ class Hoerfenster(QDialog):
         reihe = QHBoxLayout()
         for knopf in (self.im_saal, self.trocken, self.stopp, self.sichern):
             reihe.addWidget(knopf)
-        self.stand = QLabel(wordWrap=True)
+        self.stand = Beschriftung(wordWrap=True)
         schliessen = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         schliessen.rejected.connect(self.reject)
         spalte = QVBoxLayout(self)
         spalte.addLayout(form)
         spalte.addLayout(reihe)
         spalte.addWidget(self.stand)
-        spalte.addWidget(QLabel(HINWEIS, wordWrap=True))
+        spalte.addWidget(Beschriftung(HINWEIS, wordWrap=True))
         spalte.addWidget(schliessen)
         self.setMinimumWidth(px(self, 560))
 

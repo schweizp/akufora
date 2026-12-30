@@ -29,6 +29,7 @@ from akufora.baender import exakte_mittenfrequenzen, terzwerte_bei
 from akufora.direktschall import Quelle
 from akufora.filter import frequenzgang
 from akufora.geometrie import Raum
+from akufora.hdf5 import pruefe_verweise
 from akufora.impulsantwort import UEBERGANG, Impulsantwort, _blende, hochpass
 from akufora.luft import Luft
 from akufora.spiegelquellen import _anteile
@@ -104,6 +105,7 @@ def lade_kopf(pfad: str | Path) -> Messkopf:
         import sofar
     except ImportError as fehler:
         raise ImportError("Für SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
+    pruefe_verweise(pfad)
     sofa = sofar.read_sofa(str(pfad), verify=False, verbose=False)
     impulse = np.asarray(getattr(sofa, "Data_IR", np.empty(0)), dtype=float)
     if impulse.ndim != 3 or impulse.shape[1] != 2:

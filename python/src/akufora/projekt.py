@@ -75,6 +75,7 @@ from akufora.groessen import (
 )
 from akufora.groessen import groesse as finde_groesse
 from akufora.gruppe import Gruppe, LineArray, fernfeld
+from akufora.hdf5 import hole
 from akufora.import_xld import lade_xld
 from akufora.impulsantwort import Impulsantwort, breitband_impulsantwort
 from akufora.kalibrierung import Kalibrierung, kalibriere
@@ -1969,15 +1970,16 @@ def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray):
 
 
 def _lies_felder(gruppe: h5py.Group) -> dict:
-    return {k: d[()] if d.ndim else d[()].item() for k, d in gruppe.items()}
+    felder = {k: hole(gruppe, k) for k in gruppe}
+    return {k: d[()] if d.ndim else d[()].item() for k, d in felder.items()}
 
 
 def _lies_ergebnis(angaben: dict, datei: h5py.File) -> Ergebnis:
     angaben = dict(angaben)
     nr = angaben.pop("gruppe")
-    werte = _lies_felder(datei[nr])
+    werte = _lies_felder(hole(datei, nr))
     if f"{AUSWERTUNG}{nr}" in datei:
-        angaben["auswertung"] = Auswertung(**_lies_felder(datei[f"{AUSWERTUNG}{nr}"]))
+        angaben["auswertung"] = Auswertung(**_lies_felder(hole(datei, f"{AUSWERTUNG}{nr}")))
     angaben["punkte"] = tuple(angaben["punkte"])
     return Ergebnis(daten=_VERFAHREN[angaben["verfahren"]][1](**werte), **angaben)
 

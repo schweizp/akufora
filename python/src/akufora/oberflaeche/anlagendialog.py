@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -23,6 +22,7 @@ from akufora.import_xld import XldLautsprecher
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.dialoge import _Dialog, frage_box, kurzliste, zahlenfeld
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, setze_groesse
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
@@ -83,7 +83,7 @@ class Anlagenangaben(_Dialog):
                 (_t("Datei …"), _t("Messdaten aus SOFA oder CSV importieren"), self._hole_box),
             ):
                 knopf = QPushButton(text)
-                knopf.setToolTip(hinweis)
+                knopf.setToolTip(klar(hinweis))
                 knopf.setAccessibleName(f"{hinweis}: {modell}")
                 knopf.setAutoDefault(False)
                 knopf.clicked.connect(lambda _=False, z=zeile, ziel=ziel: ziel(z))
@@ -118,7 +118,7 @@ class Anlagenangaben(_Dialog):
             reihe.addWidget(feld)
         for feld in (*self.ursprung, self.drehung):
             feld.valueChanged.connect(self._zeige)
-        self.lage = QLabel(wordWrap=True)
+        self.lage = Beschriftung(wordWrap=True)
         self.ersetzen = QCheckBox()
         self.ersetzen.toggled.connect(self._zeige)
         form = Formular()
@@ -132,7 +132,7 @@ class Anlagenangaben(_Dialog):
             "in der Datei: Zahl und Höhe der Elemente hier eintragen, die Winkel danach in den "
             "Eigenschaften."
         )
-        spalte.addWidget(QLabel(hinweis, wordWrap=True))
+        spalte.addWidget(Beschriftung(hinweis, wordWrap=True))
         spalte.addWidget(self.tafel, 1)
         spalte.addLayout(form)
         spalte.addWidget(self.ersetzen)

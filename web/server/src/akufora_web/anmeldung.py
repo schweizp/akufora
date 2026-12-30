@@ -63,6 +63,13 @@ def beginne(db: Session, benutzer: Benutzer, tage: int) -> str:
     return schluessel
 
 
+def besteht(db: Session, schluessel: str) -> bool:
+    return (
+        db.scalar(select(Sitzung.gueltig_bis).where(Sitzung.schluessel == _streuwert(schluessel)))
+        is not None
+    )
+
+
 def finde(db: Session, schluessel: str) -> Benutzer | None:
     sitzung = db.get(Sitzung, _streuwert(schluessel))
     if sitzung is None or sitzung.gueltig_bis < jetzt() or not sitzung.benutzer.aktiv:

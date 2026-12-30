@@ -4,9 +4,10 @@
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QPushButton, QVBoxLayout, QWidget
 
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.symbole import symbol
 
@@ -36,7 +37,7 @@ class Startseite(QWidget):
         mitte = Qt.AlignmentFlag.AlignHCenter
         spalte = QVBoxLayout(self)
         spalte.addStretch(2)
-        titel = QLabel(_t("Womit beginnen?"))
+        titel = Beschriftung(_t("Womit beginnen?"))
         schrift = titel.font()
         schrift.setPointSizeF(1.6 * schrift.pointSizeF())
         titel.setFont(schrift)
@@ -50,10 +51,10 @@ class Startseite(QWidget):
             self.knoepfe[name] = knopf
             spalte.addSpacing(10)
             spalte.addWidget(knopf, alignment=mitte)
-            spalte.addWidget(QLabel(erklaerung), alignment=mitte)
+            spalte.addWidget(Beschriftung(erklaerung), alignment=mitte)
         self.bebildere()
         spalte.addSpacing(10)
-        self._titel = QLabel(_t("Zuletzt geöffnet"), visible=False)
+        self._titel = Beschriftung(_t("Zuletzt geöffnet"), visible=False)
         spalte.addWidget(self._titel, alignment=mitte)
         self._liste = QVBoxLayout()
         self._liste.setSpacing(2)
@@ -83,7 +84,7 @@ class Startseite(QWidget):
                 breite - px(self, 24),
             )
             knopf.setText(text.replace("&", "&&"))
-            knopf.setToolTip(str(pfad))  # der ganze Ort
+            knopf.setToolTip(klar(str(pfad)))  # der ganze Ort
             knopf.setAccessibleName(_t("{stem} öffnen", stem=pfad.stem))
             knopf.clicked.connect(lambda _=False, p=pfad: self.projekt_gewaehlt.emit(p))
             self._liste.addWidget(knopf, alignment=Qt.AlignmentFlag.AlignHCenter)

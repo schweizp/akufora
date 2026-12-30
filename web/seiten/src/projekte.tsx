@@ -105,8 +105,8 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
             <tbody>{p.fassungen.map((f) => (
               <tr key={f.id}>
                 <td>{f.nummer}</td>
-                <td>{datum(f.hochgeladen)}<small>{f.benutzer.anzeigename}</small></td>
-                <td>{f.kommentar}<small>{f.dateiname}{f.programmversion && ` · Akufora ${f.programmversion}`}</small></td>
+                <td>{datum(f.hochgeladen)}{f.benutzer && <small>{f.benutzer.anzeigename}</small>}</td>
+                <td>{f.kommentar}<small>{[f.dateiname, f.programmversion && `Akufora ${f.programmversion}`].filter(Boolean).join(" · ")}</small></td>
                 <td>{groesse(f.groesse_byte)}</td>
                 <td className="knoepfe">
                   {f.ansicht && f !== ansicht && <button onClick={() => {

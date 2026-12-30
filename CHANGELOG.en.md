@@ -68,6 +68,14 @@ chosen.
   mainly because Akufora evaluates the parameters faster. If you recalculate an old project, individual positions differ slightly,
   because the random part of the reverberation is drawn anew. On average the values stay the same.
 
+### Fixed
+
+- **Opening project files from others safely:** A maliciously prepared project, loudspeaker or SOFA file could pull the contents of
+  other files on your computer into the project, and passing the project on would have included them. Names in a file could also load
+  images from the network or appear as links in messages. Neither is possible any more. Until you have this version, only open
+  files from people you trust.
+- **CSV export:** Texts are in quotation marks, so columns stay in place even if a name contains a comma or semicolon.
+
 ## 0.1.2, 30 December 2026
 
 Project files from 0.1.0 and 0.1.1 can still be opened.

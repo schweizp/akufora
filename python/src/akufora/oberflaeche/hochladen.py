@@ -11,9 +11,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
-    QMessageBox,
     QProgressDialog,
     QPushButton,
     QVBoxLayout,
@@ -23,6 +21,7 @@ from PySide6.QtWidgets import (
 from akufora.oberflaeche import merkliste
 from akufora.oberflaeche.dialoge import _Dialog, groessentext
 from akufora.oberflaeche.felder import Auswahl, Formular, px
+from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.plattform import Abgebrochen, Plattform, Plattformfehler
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf, wartezeiger
@@ -42,14 +41,14 @@ class Anmeldung(_Dialog):
         formular.addRow(_t("Adresse"), self.adresse)
         formular.addRow(_t("Anmeldename"), self.name)
         formular.addRow(_t("Passwort"), self.passwort)
-        hinweis = QLabel(
+        hinweis = Beschriftung(
             _t(
                 "Konten legt an, wer die Plattform betreut. Akufora merkt sich Adresse und Name, "
                 "aber nicht das Passwort. Du bleibst angemeldet, bis du Akufora beendest."
             ),
             wordWrap=True,
         )
-        self.meldung = QLabel(wordWrap=True, textFormat=Qt.TextFormat.PlainText)
+        self.meldung = Beschriftung(wordWrap=True, textFormat=Qt.TextFormat.PlainText)
         self.meldung.setStyleSheet("font-weight: bold")
         self.meldung.hide()
         self.ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
@@ -99,7 +98,7 @@ class Webziel(QWidget):
         super().__init__()
         self.projekte = projekte
         self.wechseln = False
-        konto = QLabel(
+        konto = Beschriftung(
             _t(
                 "Angemeldet als {name} bei {adresse}",
                 name=plattform.ich["anzeigename"],
@@ -116,7 +115,7 @@ class Webziel(QWidget):
         kopf.addWidget(abmelden)
         self.ziel = Auswahl()
         self.ziel.addItem(_t("Neues Projekt"))
-        self.ziel.addItems([p["name"] for p in projekte])
+        self.ziel.addItems([_mit_besitzer(p) for p in projekte])
         self.name = QLineEdit(name[:200], maxLength=200)
         self.kommentar = QLineEdit(maxLength=1000)
         self.kommentar.setPlaceholderText(_t("Was ist neu? Zum Beispiel: Delays ergänzt"))
@@ -124,14 +123,17 @@ class Webziel(QWidget):
         self.formular.addRow(_t("Hochladen in"), self.ziel)
         self.formular.addRow(_t("Name"), self.name)
         self.formular.addRow(_t("Kommentar"), self.kommentar)
-        self.hinweis = QLabel(wordWrap=True)
+        self.hinweis = Beschriftung(wordWrap=True)
         aufbau = QVBoxLayout(self)
         aufbau.setContentsMargins(0, 0, 0, px(self, 6))
         aufbau.addLayout(kopf)
         aufbau.addLayout(self.formular)
         aufbau.addWidget(self.hinweis)
-        # Vorgewaehlt nur bei genau einem gleichnamigen Projekt, sonst waere es geraten
-        gleich = [i for i, p in enumerate(projekte, 1) if p["name"] == name]
+        # Vorgewaehlt nur ein eigenes, und nur wenn es das einzige gleichnamige ist: Ein fremdes
+        # bekaeme die ganze Projektdatei, und freigeben kann es jeder ohne Rueckfrage
+        gleich = [
+            i for i, p in enumerate(projekte, 1) if p["name"] == name and p["rolle"] == "besitzen"
+        ]
         self.ziel.currentIndexChanged.connect(self._zeige)
         self.name.textChanged.connect(self._zeige)
         self.ziel.setCurrentIndex(gleich[0] if len(gleich) == 1 else 0)
@@ -159,6 +161,14 @@ class Webziel(QWidget):
     def _wechsle(self):
         self.wechseln = True
         self.window().reject()
+
+
+def _mit_besitzer(projekt: dict) -> str:
+    namen = projekt.get("besitzer")
+    if projekt["rolle"] == "besitzen" or not isinstance(namen, list):
+        return projekt["name"]
+    namen = ", ".join(str(n) for n in namen)
+    return _t("{projekt} (gehört {namen})", projekt=projekt["name"], namen=namen)
 
 
 def frage_ziel(fenster, plattform: Plattform | None, name: str, frage_inhalt: Callable):
@@ -254,20 +264,20 @@ class _Fortschritt:
 
 
 def zeige_fertig(fenster, adresse: str):
-    frage = QMessageBox(QMessageBox.Icon.Information, _t("Auf die Web-Plattform hochladen"), "")
+    frage = Meldung(Meldung.Icon.Information, _t("Auf die Web-Plattform hochladen"), "")
     frage.setParent(fenster, frage.windowFlags())
     frage.setText(_t("Das Projekt ist hochgeladen."))
     frage.setInformativeText(
         _t("Im Browser kannst du es ansehen und freigeben. Dort meldest du dich eigens an.")
     )
-    oeffnen = frage.addButton(_t("Im Browser öffnen"), QMessageBox.ButtonRole.AcceptRole)
-    frage.setEscapeButton(frage.addButton(_t("Schließen"), QMessageBox.ButtonRole.RejectRole))
+    oeffnen = frage.addButton(_t("Im Browser öffnen"), Meldung.ButtonRole.AcceptRole)
+    frage.setEscapeButton(frage.addButton(_t("Schließen"), Meldung.ButtonRole.RejectRole))
     frage.exec()
     if frage.clickedButton() is oeffnen:
         QDesktopServices.openUrl(QUrl(adresse))
 
 
 def _melde(fenster, fehler: Plattformfehler):
-    QMessageBox.warning(
+    Meldung.warning(
         fenster, _t("Auf die Web-Plattform hochladen"), _t("Hochladen geht nicht: ") + str(fehler)
     )

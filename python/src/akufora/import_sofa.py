@@ -19,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
+from akufora.hdf5 import pruefe_verweise
 from akufora.lautsprecher import (
     ACHSE_GRAD,
     Ballon,
@@ -52,6 +53,7 @@ def lade_sofa(
         raise ImportError("Für SOFA-Dateien fehlt sofar: pip install akufora[sofa]") from fehler
 
     # Ohne Pruefung lesen: Viele veroeffentlichte Dateien verletzen die Norm in Nebensachen
+    pruefe_verweise(pfad)
     sofa = sofar.read_sofa(str(pfad), verify=False, verbose=False)
     art = sofa.GLOBAL_DataType
     if not art.startswith(("TF", "FIR")):

@@ -4,6 +4,7 @@
 import json
 import os
 import threading
+import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from akufora import Projekt, Quelle  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
-from akufora.oberflaeche import hochladen, merkliste  # noqa: E402
+from akufora.oberflaeche import hochladen, merkliste, plattform  # noqa: E402
 from akufora.oberflaeche.dialoge import Weitergabe  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 from akufora.oberflaeche.plattform import (  # noqa: E402
@@ -41,9 +42,10 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Antwort)
         self.adresse = f"http://127.0.0.1:{self.server_port}"
         self.projekte = [
-            {"id": "a", "name": "Saal", "rolle": "bearbeiten"},
+            {"id": "a", "name": "Saal", "rolle": "besitzen", "besitzer": ["Anna"]},
             {"id": "b", "name": "Fremder Saal", "rolle": "lesen"},
         ]
+        self.pause_s, self.fordert = 0, None
         self.stoerung, self.anfragen, self.dateien, self.koepfe = {}, [], [], []
 
     def handle_error(self, *_):
@@ -63,6 +65,7 @@ class Antwort(BaseHTTPRequestHandler):
         s.anfragen.append(weg)
         s.koepfe.append(dict(self.headers))
         angemeldet = "akufora=schluessel" in self.headers.get("Cookie", "")
+        time.sleep(s.pause_s)
         status, wert, mehr = 200, None, {}
         if weg in s.stoerung:
             status = s.stoerung[weg]
@@ -89,6 +92,8 @@ class Antwort(BaseHTTPRequestHandler):
             status = 204
         daten = b"" if wert is None else json.dumps(wert).encode()
         self.send_response(status)
+        if status == 401 and s.fordert:
+            self.send_header("WWW-Authenticate", s.fordert)
         for name, text in mehr.items():
             self.send_header(name, text)
         if status != 204:
@@ -200,6 +205,43 @@ def test_folgt_keiner_weiterleitung(server, anna):
     assert len(server.anfragen) == davor + 1
 
 
+@pytest.mark.parametrize("art", ["Negotiate", "NTLM", 'Basic realm="x"'])
+def test_keine_anmeldung_von_selbst(server, art):
+    """Windows gaebe dem Server sonst ungefragt den Nachweis des angemeldeten Benutzers."""
+    server.stoerung["POST /anmeldung"], server.fordert = 401, art
+    with pytest.raises(Plattformfehler):
+        Plattform(server.adresse).melde_an("anna", GEHEIM)
+    assert len(server.koepfe) == 1 and "Authorization" not in server.koepfe[0]
+
+
+@pytest.mark.parametrize(
+    "wert", [None, 5, {}, ["x"], [{"id": 1, "name": "a", "rolle": "besitzen"}], [{"id": "a"}]]
+)
+def test_unerwartete_antwort(server, anna, wert):
+    server.projekte = wert
+    with pytest.raises(Plattformfehler):
+        anna.projekte()
+
+
+def test_tief_verschachtelte_antwort(server, anna, monkeypatch):
+    monkeypatch.setattr(json, "dumps", lambda _: "[" * 200_000)
+    with pytest.raises(Plattformfehler):
+        anna.projekte()
+
+
+def test_riesige_oder_endlose_antwort(server, anna, monkeypatch):
+    monkeypatch.setattr(plattform, "ANTWORT_MAX_BYTE", 100_000)
+    server.projekte = ["x" * 5_000_000]
+    with pytest.raises(Plattformfehler):
+        anna.projekte()
+    monkeypatch.setattr(plattform, "FRIST_MS", 300)
+    server.pause_s = 2
+    beginn = time.monotonic()
+    with pytest.raises(Plattformfehler):
+        anna.projekte()
+    assert time.monotonic() - beginn < 1.5
+
+
 def test_kein_server(app):
     with pytest.raises(Plattformfehler) as fehler:
         Plattform("http://127.0.0.1:9").melde_an("anna", GEHEIM)
@@ -235,6 +277,16 @@ def test_neue_fassung_im_gleichnamigen_projekt(f, anna, server, monkeypatch, tmp
     with zipfile.ZipFile(tmp_path / "x.zip") as archiv:
         assert {"projekt.json", "web/ansicht.json"} <= set(archiv.namelist())
     assert f.pfad is None  # das geoeffnete Projekt bleibt, wie es war
+
+
+def test_fremdes_projekt_wird_nicht_vorgewaehlt(f, anna, server, monkeypatch):
+    """Sonst bekaeme die Datei, wer ein gleichnamiges Projekt freigibt."""
+    server.projekte[0] |= {"rolle": "bearbeiten", "besitzer": ["Mallory"]}
+    f.plattform = anna
+    gezeigt = bediene(monkeypatch, lambda *_: False)
+    f._lade_hoch()
+    ziel = gezeigt[-1].findChild(hochladen.Webziel)
+    assert ziel.projekt is None and "Mallory" in ziel.ziel.itemText(1)
 
 
 def test_neues_projekt(f, anna, server, monkeypatch):

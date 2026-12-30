@@ -68,6 +68,14 @@ gewählt ist.
   weil Akufora die Kenngrößen schneller auswertet. Rechnet ihr ein altes Projekt neu, weichen einzelne Plätze etwas ab, weil der
   Nachhall neu gewürfelt wird. Im Mittel bleiben die Werte gleich.
 
+### Behoben
+
+- **Fremde Projektdateien sicher öffnen:** Eine böswillig präparierte Projekt-, Lautsprecher- oder SOFA-Datei konnte Inhalte anderer
+  Dateien deines Rechners in das Projekt holen. Beim Weitergeben wären sie mitgegangen. Namen aus einer Datei konnten außerdem Bilder
+  aus dem Netz laden oder als Link in Meldungen erscheinen. Beides geht nicht mehr. Bis zu dieser Version nur Dateien von Personen
+  öffnen, denen du vertraust.
+- **CSV-Export:** Texte stehen in Anführungszeichen. So verrutschen Spalten auch dann nicht, wenn ein Name Komma oder Strichpunkt enthält.
+
 ## 0.1.2, 30.12.2026
 
 Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.
