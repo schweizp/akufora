@@ -171,7 +171,9 @@ def zeichne(
             (gegen,) = [p for p in staende if p.name == ort]
             projekt.zeichne_differenz(ergebnis, gegen, ziel, groesse, band_hz=band_hz)
         elif art == "reflektogramm":
-            return projekt.zeichne_reflektogramm(ort, ziel, band_hz=band_hz, gewaehlt=gewaehlt)
+            return projekt.zeichne_reflektogramm(
+                ort, ziel, quellen=box, band_hz=band_hz, gewaehlt=gewaehlt
+            )
         elif art == "wege":
             wege = projekt.reflexionswege(ort, quellen=box, band_hz=band_hz)
             projekt.zeichne_ansicht(ziel, plaetze=[ort], wege=wege)

@@ -49,11 +49,7 @@ def zeichne_ballon(
     baender = _baender(baender_hz)
     kamera = _kamera(ansicht, None, None)
     koerper = [ballonkoerper(quelle, b, bereich_db) for b in baender]
-    hoechster = max(k.pegel_db.max() for k in koerper)
-    oben = max(0.0, np.ceil((hoechster - AUFFAELLIG_DB) / STUFE_DB) * STUFE_DB)
-    werte = np.minimum(np.concatenate([k.pegel_db for k in koerper]), oben)
-    grenzen = np.arange(oben, -bereich_db - 1e-9, -STUFE_DB)[::-1]
-    skala = Einfaerbung(werte, grenzen=grenzen, farbskala=farbskala)
+    skala = ballonskala(np.concatenate([k.pegel_db for k in koerper]), bereich_db, farbskala)
     farben = np.split(skala.farben(), np.cumsum([len(k.pegel_db) for k in koerper])[:-1])
     weite = max(1.5, 1.05 * max(np.abs(k.vierecke).max() for k in koerper))
 
@@ -88,6 +84,15 @@ def zeichne_ballon(
     )
     _ueberschrift(bild.axes[0], titel, unterzeile, 24)
     bild.savefig(pfad, bbox_inches="tight")
+
+
+def ballonskala(
+    pegel_db: np.ndarray, bereich_db: float = BEREICH_DB, farbskala: Farbskala | str = STANDARD
+) -> Einfaerbung:
+    """Farben zu Pegeln relativ zur Achse, in Stufen von `STUFE_DB`."""
+    oben = max(0.0, np.ceil((pegel_db.max() - AUFFAELLIG_DB) / STUFE_DB) * STUFE_DB)
+    grenzen = np.arange(oben, -bereich_db - 1e-9, -STUFE_DB)[::-1]
+    return Einfaerbung(np.minimum(pegel_db, oben), grenzen=grenzen, farbskala=farbskala)
 
 
 def zeichne_polar(

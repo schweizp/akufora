@@ -136,9 +136,11 @@ class Detailauswertung(QWidget):
     """`zeige` nach jeder Aenderung aufrufen; gezeichnet wird nur, solange `offen` gilt."""
 
     #: Wege fuer das 3D-Bild und die Schluessel der hervorgehobenen; leer: keine zeigen
-    wege_neu = Signal(list, object)
+    #: Dazu, ob sie Nummern tragen: Bei mehreren Plaetzen waeren sie nicht eindeutig
+    wege_neu = Signal(list, object, bool)
 
-    def __init__(self):
+    def __init__(self, ballon: QWidget | None = None):
+        """ballon: `Ballonansicht`; ohne sie gibt es vom Ballon nur ein festes Bild."""
         super().__init__()
         self.projekt = Projekt("")
         self.offen = False  # im Fenster zu sehen, nicht geschlossen oder hinter einem Reiter
@@ -162,14 +164,28 @@ class Detailauswertung(QWidget):
         )
         self.ergebnis.setMinimumContentsLength(12)
         self.ergebnis.setMaximumWidth(px(self, 220))
-        self.ergebnis.currentIndexChanged.connect(self._zeichne_bald)
+        self.ergebnis.currentIndexChanged.connect(self._zeichne_gleich)
         self.band.setAccessibleName(_t("Terz"))
         self.band.setToolTip(_t("Terz"))
         self.band.addItem("", None)
         for f in TERZ_MITTENFREQUENZEN:
             self.band.addItem(zahlentext(f"{f:g}") + " Hz", f)
         self.band.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
-        self.band.currentIndexChanged.connect(self._zeichne_bald)
+        self.band.currentIndexChanged.connect(self._zeichne_gleich)
+        self.ballonband = Auswahl()
+        self.ballonband.setAccessibleName(_t("Terz"))
+        self.ballonband.setToolTip(_t("Terz"))
+        for f in TERZ_MITTENFREQUENZEN:
+            self.ballonband.addItem(zahlentext(f"{f:g}") + " Hz", f)
+        self.ballonband.setCurrentIndex(TERZ_MITTENFREQUENZEN.index(1000))
+        self.ballonband.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.ballonband.currentIndexChanged.connect(self._zeichne_gleich)
+        self.platz = Auswahl()  # zu einem Lautsprecher gehoert keiner von selbst
+        self.platz.setAccessibleName(_t("Hörplatz"))
+        self.platz.setToolTip(_t("Für welchen Hörplatz das Reflektogramm gilt"))
+        self.platz.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.platz.setMaximumWidth(px(self, 180))
+        self.platz.currentIndexChanged.connect(self._zeichne_gleich)
         self.titel = QLabel()
         self.wege = QCheckBox(_t("Wege im Saal"))
         self.wege.setToolTip(
@@ -180,7 +196,8 @@ class Detailauswertung(QWidget):
         )
         self.wege.toggled.connect(self._schalte_wege)
         self._raum = None
-        self._wegtakt = QTimer(self, singleShot=True, interval=0)  # je Schritt nur einmal
+        self._wegdauer_s = 0.0  # so lange brauchen die Wege
+        self._wegtakt = QTimer(self, singleShot=True)  # je Schritt nur einmal
         self._wegtakt.timeout.connect(self._melde_wege)
         self.feld = Wegbild()
         self.feld.gewaehlt.connect(self._waehle_weg)
@@ -190,12 +207,18 @@ class Detailauswertung(QWidget):
         kopf.addWidget(self.titel)
         kopf.addWidget(self.reiter, 1)
         kopf.addWidget(self.wege)
+        kopf.addWidget(self.platz)
         kopf.addWidget(self.ergebnis)
         kopf.addWidget(self.band)
+        kopf.addWidget(self.ballonband)
         spalte = QVBoxLayout(self)
         spalte.setContentsMargins(4, 0, 4, 4)
         spalte.addLayout(kopf)
         spalte.addWidget(self.feld, 1)
+        self.ballon = ballon
+        if ballon is not None:
+            spalte.addWidget(ballon, 1)
+            ballon.hide()
 
     def zeige(self, projekt: Projekt, auswahl, gezeigt=(), groesse="pegel", band_hz=None):
         """auswahl: Art und Name des Objekts oder None.
@@ -203,11 +226,15 @@ class Detailauswertung(QWidget):
         gezeigt: Ergebnis der Karte und das der Tabelle. groesse, band_hz: wie unter "Karte".
         """
         self.projekt, self._gezeigt, self._karte = projekt, tuple(gezeigt), (groesse, band_hz)
-        self.was = details.gegenstand(projekt, auswahl, next(iter(gezeigt), None))
+        vorher, self.was = self.was, details.gegenstand(projekt, auswahl, next(iter(gezeigt), None))
         if projekt.raum is not self._raum:  # die Nummern der Flaechen gelten nicht mehr
             self._raum, self.feld.schluessel = projekt.raum, frozenset()
+        platz = self.was.name if self.was and self.was.art == "platz" else self.platz.currentData()
+        _fuelle(self.platz, {n: n for n in projekt.punkte_m}, platz)
         if self.offen:
             self._fuelle()
+            if self.was != vorher:
+                self._zeichne_gleich()
 
     def bild(self) -> str | None:
         """Kennung des gewaehlten Bildes, siehe `ausgabe.BILDARTEN`."""
@@ -238,7 +265,11 @@ class Detailauswertung(QWidget):
                 farbe = self.palette().windowText().color() if geht else nebenfarbe(self.palette())
                 self.reiter.setTabTextColor(nr, farbe)
         self.titel.setText(
-            "" if not arten else _t("Alle Hörplätze") if was.art == "plaetze" else was.name
+            ""
+            if not arten
+            else {"plaetze": _t("Alle Hörplätze"), "quellen": _t("Alle Lautsprecher")}.get(
+                was.art, was.name
+            )
         )
         self._fuelle_auswahl()
 
@@ -251,10 +282,13 @@ class Detailauswertung(QWidget):
         self.ergebnis.setVisible(bool(namen))
         self._vorn = namen[:1]
         mit_band = bild in {"energie_zeit_kurve", "reflektogramm"}
-        self.band.setVisible(mit_band and not self._wege.hindernis(bild))
+        wege = bild == "reflektogramm" and self._wege.mit_wegen()
+        self.band.setVisible(mit_band and (wege or not self._wege.hindernis(bild)))
         if mit_band:
             self.band.setItemText(0, ausgabe.BILDARTEN[bild].ohne)
-        self.wege.setVisible(bild == "reflektogramm" and not self._wege.hindernis(bild))
+        self.ballonband.setVisible(bild == "ballon" and self.ballon is not None)
+        self.wege.setVisible(wege)
+        self.platz.setVisible(wege and self.was.art in details.BOXEN)
         self._zeichne_bald()
 
     _vorn: list[str] = []
@@ -269,11 +303,12 @@ class Detailauswertung(QWidget):
         self._gemerkt[details.BILDER[self.was.art]] = bild
         self._vorn = []
         self._fuelle_auswahl()
+        self._zeichne_gleich()
 
     def _schalte_wege(self, an: bool):
         if not an:
             self.feld.schluessel = frozenset()
-        self._zeichne_bald()
+        self._zeichne_gleich()
 
     def _waehle_weg(self, weg: Weg | None):
         """Hebt den Weg hervor; derselbe noch einmal oder ein Klick daneben hebt das auf."""
@@ -289,23 +324,45 @@ class Detailauswertung(QWidget):
     def _melde_wege(self):
         """Schickt dem 3D-Bild die Wege; sie folgen beim Ziehen schneller als das Diagramm."""
         self._wegtakt.stop()
-        wege = []
+        beginn, wege, alle = time.perf_counter(), [], False
         if self.offen and self.wege.isChecked() and self.bild() == "reflektogramm":
-            if not self._wege.hindernis("reflektogramm"):
-                with suppress(ValueError):  # es kommt kein Schall an, das steht im Diagramm
-                    band_hz = self.band.currentData()
-                    wege = self.projekt.reflexionswege(self.was.name, band_hz=band_hz)
-        self.wege_neu.emit(wege, self.feld.schluessel)
+            if self._wege.mit_wegen():
+                alle, band_hz = self.was.art == "plaetze", self.band.currentData()
+                for platz in self.projekt.punkte_m if alle else [self._ort("reflektogramm")]:
+                    with suppress(ValueError):  # es kommt kein Schall an, das steht im Diagramm
+                        wege += self.projekt.reflexionswege(
+                            platz, quellen=self._box(), band_hz=band_hz
+                        )
+        if alle:  # alle Wege aller Plaetze waeren ein Knaeuel
+            wege = [w for w in wege if w.nummer]
+        self.wege_neu.emit(wege, frozenset() if alle else self.feld.schluessel, not alle)
+        self._wegdauer_s = time.perf_counter() - beginn
+
+    def _ort(self, bild: str):
+        """Ort fuer `ausgabe.zeichne`; zum Lautsprecher der daneben gewaehlte Hoerplatz."""
+        if bild == "reflektogramm" and self.was.art in details.BOXEN:
+            return self.platz.currentData()
+        return self.was.ort(bild)
+
+    def _box(self) -> str | None:
+        return self.was.name if self.was.art in {"quelle", "gruppe"} else None
 
     def schliesse(self):
         """Nicht mehr zu sehen: Dann stehen auch keine Wege mehr im Saal."""
         self.offen = False
         self._melde_wege()
 
+    def _zeichne_gleich(self, *_):
+        """Nach einer Auswahl, ohne die Pause, die beim Ziehen noetig ist."""
+        self._zeichne_bald()
+        if self.offen:
+            self._takt.start(0)
+
     def _zeichne_bald(self, *_):
         """Beim Ziehen kommen viele Aenderungen; dazwischen bleibt Zeit fuer das 3D-Bild."""
         if self.offen:
-            self._wegtakt.start()
+            if not self._wegtakt.isActive():  # bei vielen Plaetzen bleibt Zeit fuer die Maus
+                self._wegtakt.start(round(self._wegdauer_s * 1000) if self._wegdauer_s > 0.1 else 0)
         if self.offen and not self._takt.isActive():
             pause_s = self._dauer_s * (1 / ZEICHENANTEIL - 1)
             rest_s = self._fertig_s + pause_s - time.perf_counter()
@@ -323,8 +380,9 @@ class Detailauswertung(QWidget):
         elif bild not in {"energie_zeit_kurve", "reflektogramm"}:
             band_hz = None
         return {
-            "art": bild, "ergebnis": name, "ort": self.was.ort(bild), "groesse": groesse,
+            "art": bild, "ergebnis": name, "ort": self._ort(bild), "groesse": groesse,
             "band_hz": band_hz,
+            "box": self._box() if bild == "reflektogramm" else None,
             "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip
 
@@ -336,6 +394,10 @@ class Detailauswertung(QWidget):
         if grund := self._wege.hindernis(bild):
             self._zeige_text(grund)
             return
+        if bild == "ballon" and self.ballon is not None:
+            self._zeige_ballon()
+            return
+        self._zeige_feld()
         angaben, puffer, pixel = self.angaben(), io.BytesIO(), QPixmap()
         # Karte und Abstrahlung haengen auch an Farben und Lautsprechern, die uebrigen Bilder nur
         # am Ergebnis; das ist nach jeder Rechnung ein neues Objekt
@@ -356,7 +418,29 @@ class Detailauswertung(QWidget):
         self._fertig_s = time.perf_counter()
         self._dauer_s = self._fertig_s - beginn
 
+    def _zeige_ballon(self):
+        beginn = time.perf_counter()
+        self._stand = None
+        self.feld.setze_marken(())
+        quelle, titel = self.projekt._richtquelle(self.was.name, None)
+        farbskala = self.projekt._farbskala(None)
+        try:
+            self.ballon.zeige(quelle, titel, self.ballonband.currentData(), farbskala)
+        except (ValueError, ImportError) as fehler:
+            self._zeige_text(fehlertext(fehler))
+            return
+        self.feld.hide()
+        self.ballon.show()
+        self._fertig_s = time.perf_counter()
+        self._dauer_s = self._fertig_s - beginn
+
+    def _zeige_feld(self):
+        if self.ballon is not None:
+            self.ballon.hide()
+        self.feld.show()
+
     def _zeige_text(self, text: str):
+        self._zeige_feld()
         self._stand = None
         self.feld.setze_marken(())
         self.feld.zeige_text(text)

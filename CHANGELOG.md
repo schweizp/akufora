@@ -16,7 +16,10 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   was hilft. Ein- und ausblenden unter *Ansicht → Detailauswertung*.
 - **Reflexionswege im Saal:** Beim Reflektogramm in der Detailauswertung zeigt *Wege im Saal* die Schallwege zum Hörplatz direkt
   im 3D-Bild. Ein Klick auf einen Punkt im Diagramm hebt den zugehörigen Weg hervor. So ist sofort zu sehen, welche Wand oder
-  Decke eine starke Reflexion verursacht.
+  Decke eine starke Reflexion verursacht. Die Überschrift *Hörplätze* im Projektbaum zeigt die stärksten Wege aller Hörplätze
+  zugleich, ein Klick auf einen Lautsprecher nur seine.
+- **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
+  wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
 
 ### Verbessert
 

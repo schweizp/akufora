@@ -2,7 +2,9 @@
 """Detailauswertung unter dem 3D-Bild: folgt der Auswahl, laeuft mit und nennt Gruende."""
 
 import os
+import sys
 
+import numpy as np
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -10,11 +12,14 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
 from akufora.oberflaeche import ausgabe, bearbeiten, fenster  # noqa: E402
+from akufora.oberflaeche.ballonansicht import BLICK_GRAD, WEITE, Ballonansicht  # noqa: E402
+from akufora.oberflaeche.detailfeld import Detailauswertung  # noqa: E402
 from akufora.oberflaeche.details import BILDER, Auswertungen, Gegenstand, gegenstand  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
 
@@ -175,7 +180,7 @@ def ort_im_feld(feld, marke):
 
 def test_klick_im_reflektogramm_hebt_den_weg_hervor(f, projekt):
     gemeldet = []
-    f.details.wege_neu.connect(lambda wege, gewaehlt: gemeldet.append((wege, gewaehlt)))
+    f.details.wege_neu.connect(lambda wege, gewaehlt, _: gemeldet.append((wege, gewaehlt)))
     f.waehle("platz", "A")
     d = zeige(f, "reflektogramm")
     feld = d.feld
@@ -198,7 +203,7 @@ def test_klick_im_reflektogramm_hebt_den_weg_hervor(f, projekt):
     assert feld.schluessel == {decke[0].schluessel}
     QTest.mouseClick(feld, taste, ohne, QPoint(2, 2))
     assert not feld.schluessel and gemeldet[-1][0]
-    f.waehle("quelle", "Box")
+    f.waehle("flaeche", "Saal")
     d.zeichne()
     d._melde_wege()
     assert gemeldet[-1][0] == [] and not feld.marken
@@ -206,7 +211,7 @@ def test_klick_im_reflektogramm_hebt_den_weg_hervor(f, projekt):
 
 def test_wege_mit_tasten_und_ausblenden(f):
     gemeldet = []
-    f.details.wege_neu.connect(lambda wege, _: gemeldet.append(wege))
+    f.details.wege_neu.connect(lambda wege, *_: gemeldet.append(wege))
     f.waehle("platz", "A")
     d = zeige(f, "reflektogramm")
     erster, zweiter = d.feld.marken[0][0], d.feld.marken[1][0]
@@ -238,3 +243,140 @@ def test_wege_in_der_szene(projekt):
     assert szene._teile["wege"]  # Neuzeichnen beim Ziehen laesst sie stehen
     szene.zeige_wege()
     assert not szene._teile["wege"]
+
+
+def test_auswahl_wartet_nicht_auf_die_pause_beim_ziehen(f):
+    f.waehle("platz", "A")
+    d = zeige(f, "frequenzgang")
+    d._dauer_s = 10.0
+    d.reiter.setCurrentIndex(list(BILDER["platz"]).index("reflektogramm"))
+    assert d._takt.isActive() and d._takt.interval() == 0
+    d.zeichne()
+    d._dauer_s = 10.0
+    f._setze_objekt("quelle", "Box", Quelle((3, 3, 1.5)), "x")
+    assert d._takt.interval() > 1000  # beim Ziehen bleibt die Zeit fuer das 3D-Bild
+
+
+@pytest.fixture
+def ballon(monkeypatch):
+    """Ohne Grafikausgabe, die auf den Rechnern der CI fehlt."""
+    app = QApplication.instance() or QApplication([])
+
+    def leer(self):
+        bild = QImage(self.width(), self.height(), QImage.Format.Format_RGB888)
+        bild.fill(Qt.GlobalColor.white)
+        return bild
+
+    monkeypatch.setattr(Ballonansicht, "_lies_bild", leer)
+    b = Ballonansicht()
+    b.resize(600, 300)
+    yield b
+    b.close()
+    app.processEvents()
+
+
+def test_ballon_drehen_und_zoomen(ballon):
+    ballon.zeige(Quelle((0, 0, 0)), "Kugel", 1000)
+    assert "1000 Hz" in ballon.titel and "360° × 360°" in ballon.text
+    # Rundstrahler: ueberall Achspegel, also Laenge 1
+    assert np.linalg.norm(ballon.koerper.vierecke, axis=2) == pytest.approx(1)
+    ballon.show()
+    ballon.repaint()
+    ballon.azimut_grad, ballon.hoehe_grad = 0.0, 0.0  # Blick von vorn
+    assert np.allclose(ballon.bildachsen(), [(0, 1, 0), (0, 0, 1), (1, 0, 0)])
+    links, ohne = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mousePress(ballon, links, ohne, QPoint(300, 150))
+    QTest.mouseMove(ballon, QPoint(480, 150))
+    QTest.mouseRelease(ballon, links, ohne, QPoint(480, 150))
+    # 180 Pixel nach rechts sind 90 Grad: Vorne wandert mit der Maus nach rechts
+    rechts, oben, _ = ballon.bildachsen()
+    assert rechts == pytest.approx([1, 0, 0]) and oben == pytest.approx([0, 0, 1])
+    ballon.drehe(0, 500)
+    assert ballon.hoehe_grad == 90
+    QTest.keyClick(ballon, Qt.Key.Key_Plus)
+    assert ballon.zoom == pytest.approx(1.2)
+    QTest.mouseDClick(ballon, links, ohne, QPoint(300, 150))
+    assert (ballon.azimut_grad, ballon.hoehe_grad) == BLICK_GRAD and ballon.zoom == 1
+
+
+def test_ballon_in_der_detailauswertung(ballon, projekt):
+    d = Detailauswertung(ballon)
+    d.offen = True
+    d.zeige(projekt, ("quelle", "Box"))
+    d.reiter.setCurrentIndex(1)
+    d.zeichne()
+    assert not ballon.isHidden() and d.feld.isHidden() and not d.ballonband.isHidden()
+    ballon.drehe(30, 0)
+    blick = ballon.azimut_grad
+    d.ballonband.setCurrentIndex(d.ballonband.findData(250))
+    d.zeichne()
+    assert "250 Hz" in ballon.titel and ballon.azimut_grad == blick
+    d.reiter.setCurrentIndex(0)
+    d.zeichne()
+    assert ballon.isHidden() and not d.feld.bild.isNull() and d.ballonband.isHidden()
+    ballon.setParent(None)  # gehoert der Fixture
+    d.close()
+
+
+OHNE_GRAFIK = {"win32": "CI" in os.environ, "linux": "DISPLAY" not in os.environ}
+
+
+@pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")
+def test_ballonbild():
+    QApplication.instance() or QApplication([])
+    b = Ballonansicht()
+    b.resize(400, 300)
+    b.zeige(Quelle((0, 0, 0)), "Kugel", 1000)
+    bild = b._lies_bild()
+    weiss = [bild.pixelColor(x, 150).lightness() > 250 for x in range(400)]
+    # Kugel mit Radius 1 bei halber Bildhoehe WEITE: Durchmesser 300 / WEITE Pixel
+    assert not weiss[200] and weiss[5] and weiss[395]
+    assert weiss.count(False) == pytest.approx(300 / WEITE, abs=20)  # samt Achsen
+    b.schliesse()
+
+
+def test_wege_aller_hoerplaetze(f, projekt):
+    gemeldet = []
+    f.details.wege_neu.connect(lambda *was: gemeldet.append(was))
+    f.waehle("platz", "A")
+    zeige(f, "reflektogramm").wege.setChecked(True)
+    ueberschrift = f.baum.findItems("Hörplätze", Qt.MatchFlag.MatchExactly)[0]
+    f.baum.setCurrentItem(ueberschrift)
+    d = f.details
+    assert f.auswahl is None and d.was == ("plaetze", "") and d.titel.text() == "Alle Hörplätze"
+    assert d.bild() == "reflektogramm" and not d.wege.isHidden()
+    d.zeichne()
+    d._melde_wege()
+    wege, gewaehlt, nummern = gemeldet[-1]
+    assert not gewaehlt and not nummern and all(w.nummer for w in wege)
+    ziele = {tuple(w.punkte_m[-1]) for w in wege}
+    assert ziele == {tuple(map(float, o)) for o in projekt.punkte_m.values()}
+    assert "aller Hörplätze" in d.feld.text()
+    f._setze_objekt("platz", "A", (4.5, 3, 1.2), "x")  # der Baum entsteht neu, die Wahl bleibt
+    f._fuelle_baum()
+    assert f.baum.currentItem().text(0) == "Hörplätze" and d.was.art == "plaetze"
+    f.waehle()
+    assert d.was != ("quellen", "") and not f._alle
+
+
+def test_reflektogramm_zu_lautsprechern(f, projekt):
+    projekt.quellen["Zwei"] = Quelle((1, 4, 1.5))
+    f._zeige_projekt()
+    f.waehle("platz", "B")
+    ueberschrift = f.baum.findItems("Lautsprecher", Qt.MatchFlag.MatchExactly)[0]
+    f.baum.setCurrentItem(ueberschrift)
+    d = f.details
+    d.zeichne()
+    assert d.was == ("quellen", "") and d.platz.currentData() == "B"  # der zuletzt gewaehlte
+    assert {m[0].quelle for m in d.feld.marken} == {"Box", "Zwei"}
+    f.waehle("quelle", "Zwei")
+    zeige(f, "reflektogramm")
+    assert {m[0].quelle for m in d.feld.marken} == {"Zwei"} and not d.platz.isHidden()
+    ort = d.feld.marken[0][0].punkte_m[-1]
+    d.platz.setCurrentIndex(d.platz.findData("A"))
+    d.zeichne()
+    assert tuple(ort) == (5, 1.5, 1.2) and tuple(d.feld.marken[0][0].punkte_m[-1]) == (4, 3, 1.2)
+    projekt.stumm.add("Zwei")
+    f._zeige_projekt()
+    assert "stumm" in zeige(f, "reflektogramm").feld.text() and d.platz.isHidden()
+    assert not d._wege.hindernis("polar")

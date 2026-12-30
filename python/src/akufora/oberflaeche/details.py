@@ -4,22 +4,25 @@
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from akufora.oberflaeche.ausgabe import boxen
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 
 JE_PLATZ = ("frequenzgang", "nachhallzeit", "energie_zeit_kurve", "impulsantwort", "reflektogramm")
-#: Art des Objekts -> Bilder aus `ausgabe.BILDARTEN`; "plaetze" sind alle Hoerplaetze zusammen
+#: Art des Objekts -> Bilder aus `ausgabe.BILDARTEN`; "plaetze" und "quellen" sind alle zusammen
 BILDER = {
     "platz": JE_PLATZ,
     "plaetze": JE_PLATZ,
     "flaeche": ("karte", "ankunftszeit"),
     "schnitt": ("karte", "ankunftszeit"),
-    "quelle": ("polar", "ballon"),
-    "gruppe": ("polar", "ballon"),
+    "quelle": ("polar", "ballon", "reflektogramm"),
+    "gruppe": ("polar", "ballon", "reflektogramm"),
+    "quellen": ("reflektogramm",),
 }
 MIT_KURVE = {"nachhallzeit", "energie_zeit_kurve"}  # brauchen den Nachhall
 AUS_ERGEBNIS = {"frequenzgang", "impulsantwort", "karte", *MIT_KURVE}
+BOXEN = {"quelle", "gruppe", "quellen"}
 NUR_EIN_PLATZ = {"energie_zeit_kurve", "impulsantwort", "reflektogramm"}
 
 
@@ -97,18 +100,36 @@ class Auswertungen:
     def hindernis(self, bild: str) -> str:
         """Warum es das Bild gerade nicht gibt und was hilft; leer, wenn es geht."""
         p, art = self.projekt, self.was.art
-        if art not in {"quelle", "gruppe"}:
+        if bild not in {"polar", "ballon"}:
             if not p.alle_quellen():
                 return _t("Es gibt noch keinen Lautsprecher: „Einfügen → Lautsprecher“.")
             if not p.aktive_quellen():
                 return _t("Alle Lautsprecher sind stumm. Schalte links mindestens einen ein.")
         if bild == "reflektogramm" and p.raum is None:
             return _t("Reflexionen brauchen einen Saal. Importiere ein Raummodell oder baue einen.")
+        if bild == "reflektogramm" and not p.punkte_m:
+            return _t("Es gibt noch keinen Hörplatz: „Einfügen → Hörplatz“.")
+        if bild == "reflektogramm" and art in {"quelle", "gruppe"}:
+            if self.was.name not in boxen(p):
+                return _t("„{name}“ ist stumm. Schalte ihn links ein.", name=self.was.name)
         if bild in AUS_ERGEBNIS and not self.ergebnisse(bild):
             return self._ohne_ergebnis(bild)
+        if art == "plaetze" and bild == "reflektogramm" and len(p.punkte_m) > 1:
+            return _t(
+                "Das Reflektogramm zeigt immer nur einen Hörplatz. Schalte „Wege im Saal“ ein, um "
+                "im 3D-Bild die Reflexionen aller Hörplätze zugleich zu sehen, je Platz "
+                "die stärksten."
+            )
         if art == "plaetze" and bild in NUR_EIN_PLATZ:
             return _t("Dieses Diagramm zeigt immer nur einen Hörplatz. Wähle einen aus.")
         return ""
+
+    def mit_wegen(self) -> bool:
+        """Ob es Schallwege fuer das 3D-Bild gibt; bei allen Plaetzen auch ohne Diagramm."""
+        p = self.projekt
+        if self.was.art == "plaetze":
+            return bool(p.raum and p.punkte_m and p.aktive_quellen())
+        return not self.hindernis("reflektogramm")
 
     def _ohne_ergebnis(self, bild: str) -> str:
         if self._geeignete(bild):
@@ -130,6 +151,6 @@ class Auswertungen:
         )
         return anfang + _t(
             " Wähle unter „Rechnen“ bei „Orte“ {ort} und als Verfahren {verfahren}.",
-            ort=ort if self.was.art in {"platz", "plaetze"} else f"„{ort}“",
+            ort=ort if self.was.art in {"platz", "plaetze"} else _t("„{ort}“", ort=ort),
             verfahren=verfahren,
         )

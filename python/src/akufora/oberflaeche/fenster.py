@@ -82,6 +82,7 @@ from akufora.oberflaeche import (
     vorschlagdialog,
 )
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
+from akufora.oberflaeche.ballonansicht import Ballonansicht
 from akufora.oberflaeche.baumodus import Baumodus
 from akufora.oberflaeche.beispiel import beispielprojekt
 from akufora.oberflaeche.bilder import Bilder
@@ -182,6 +183,7 @@ BALKEN_PX = 60
 AUFTEILUNG = 3  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
+ZWEIGART = GRUPPE + 1  # Ueberschrift, die alle Objekte darunter meint
 
 
 class Fenster(Baumodus, Publikumsmodus, QMainWindow):
@@ -653,7 +655,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._dock("Hörplätze", _t("Hörplätze"), self.tafel, Qt.DockWidgetArea.BottomDockWidgetArea)
 
     def _baue_details(self):
-        self.details = Detailauswertung()
+        self.details = Detailauswertung(None if self._ansicht is None else Ballonansicht())
         self.details.wege_neu.connect(self._zeige_wege)
         dock = self._dock(
             "Detailauswertung", _t("Detailauswertung"), self.details,
@@ -674,14 +676,16 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._fuehre_nach()
             self._zeige_details()
 
-    def _zeige_wege(self, wege, gewaehlt):
+    def _zeige_wege(self, wege, gewaehlt, nummern):
         """Schallwege des Reflektogramms im 3D-Bild."""
         if self._ansicht is not None and (wege or self._mit_wegen):
-            self._ansicht.szene.zeige_wege(wege, gewaehlt)
+            self._ansicht.szene.zeige_wege(wege, gewaehlt, nummern)
             self._ansicht.aktualisiere()
         self._mit_wegen = bool(wege)
 
     _mit_wegen = False
+    #: Gewaehlte Ueberschrift im Baum: "quellen", "plaetze" oder leer; `auswahl` ist dann None
+    _alle = ""
 
     def _zeige_details(self):
         projekt = self.projekt
@@ -689,7 +693,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             projekt = self._vorschau[0]  # die Karte in grobem Raster, solange gerechnet wird
         groesse = self.groesse.currentData() or "pegel"
         gezeigt = (self._ergebnis, self._tafelergebnis)
-        self.details.zeige(projekt, self.auswahl, gezeigt, groesse, self._band_hz())
+        auswahl = self.auswahl or (self._alle and (self._alle, ""))
+        self.details.zeige(projekt, auswahl or None, gezeigt, groesse, self._band_hz())
 
     # Projekt
 
@@ -698,7 +703,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._dateistand = sicherung.dateistand(self.pfad)
         self.grund, self.gegen = projekt, None
         self.geaendert, self._ergebnis, self._tafelergebnis = False, None, None
-        self.auswahl, self.verlauf = None, bearbeiten.Verlauf()
+        self.auswahl, self._alle, self.verlauf = None, "", bearbeiten.Verlauf()
         self.sichtbarkeit.clear()
         self.messen.setChecked(False)
         if self.baut:
@@ -992,6 +997,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.bilder.close()
         if self._ansicht is not None:
             self._ansicht.schliesse()
+            self.details.ballon.schliesse()
         super().closeEvent(ereignis)
 
     # Anzeige des Projekts
@@ -1303,10 +1309,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 eintrag.setText(0, _t("{name} (veraltet)", name=name))
                 eintrag.setIcon(0, symbol("neu-berechnen"))
                 eintrag.setToolTip(0, _t("Neu berechnen: Rechtsklick oder F5"))
-            if name == self._ergebnis and self.auswahl is None:
+            if name == self._ergebnis and self.auswahl is None and not self._alle:
                 self.baum.setCurrentItem(eintrag)
         for i in range(self.baum.topLevelItemCount()):
             zweig = self.baum.topLevelItem(i)
+            if self._alle and self.auswahl is None and zweig.data(0, ZWEIGART) == self._alle:
+                self.baum.setCurrentItem(zweig)
             for eintrag in (zweig.child(j) for j in range(zweig.childCount())):
                 hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
                 eintrag.setToolTip(0, "\n".join(filter(None, (eintrag.text(0), hinweis))))
@@ -1415,6 +1423,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         zweig = QTreeWidgetItem(self.baum, [titel])
         zweig.setFlags(Qt.ItemFlag.ItemIsEnabled)
         zweig.setIcon(0, symbol(ZWEIGE[titel]))
+        alle = {_t("Lautsprecher"): "quellen", _t("Hörplätze"): "plaetze"}.get(titel)
+        if alle and not self.baut:
+            zweig.setFlags(zweig.flags() | Qt.ItemFlag.ItemIsSelectable)
+            zweig.setData(0, ZWEIGART, alle)
         return zweig
 
     def _eintrag(self, zweig: QTreeWidgetItem, name: str, gruppe: str) -> QTreeWidgetItem:
@@ -1466,7 +1478,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._beende_wahl()
         for eintrag in self.baum.selectedItems():
             art, name = eintrag.data(0, GRUPPE), eintrag.data(0, NAME)
-            if art == "ergebnis":
+            self._alle = eintrag.data(0, ZWEIGART) or ""
+            if self._alle:
+                self.auswahl = None
+                self._zeige_auswahl()
+            elif art == "ergebnis":
                 self.auswahl = None
                 self._zeige_auswahl()
                 self.zeige_ergebnis(name)
@@ -1480,7 +1496,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def waehle(self, art: str | None = None, name: str = ""):
         """Waehlt ein Objekt im Baum, im Bild und in den Eigenschaften; ohne Angabe keines."""
         self._beende_wahl()
-        self.auswahl = (art, name) if art else None
+        self.auswahl, self._alle = (art, name) if art else None, ""
         self._fuelle_baum()
         self._zeige_auswahl()
 

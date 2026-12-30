@@ -1942,6 +1942,32 @@ ENGLISCH = {
     "\nläuft seit {dauer:.0f} s": "\nrunning for {dauer:.0f} s",
     "Detailauswertung": "Detailed analysis",
     "Wege im Saal": "Paths in the hall",
+    "Für welchen Hörplatz das Reflektogramm gilt": (
+        "Which listening position the reflectogram applies to"
+    ),
+    "Alle Lautsprecher": "All loudspeakers",
+    "Es gibt noch keinen Hörplatz: „Einfügen → Hörplatz“.": (
+        "There is no listening position yet: “Insert → Listening position”."
+    ),
+    "„{name}“ ist stumm. Schalte ihn links ein.": "“{name}” is muted. Switch it on at the left.",
+    (
+        "Das Reflektogramm zeigt immer nur einen Hörplatz. Schalte „Wege im Saal“ ein, um im "
+        "3D-Bild die Reflexionen aller Hörplätze zugleich zu sehen, je Platz die stärksten."
+    ): (
+        "A reflectogram always shows a single listening position. Switch on “Paths in the hall” "
+        "to see the reflections of all listening positions at once in the 3D view, the strongest "
+        "ones for each position."
+    ),
+    "Ziehen dreht, das Mausrad zoomt, ein Doppelklick stellt zurück.": (
+        "Drag to rotate, use the mouse wheel to zoom, double-click to reset."
+    ),
+    "Pegel relativ zur Achse\nMitte des Körpers = {db} dB": (
+        "Level relative to the axis\nCentre of the body = {db} dB"
+    ),
+    "„{ort}“": "“{ort}”",
+    "vorne": "front",
+    "links": "left",
+    "oben": "up",
     (
         "Zeigt die Schallwege dieses Reflektogramms im 3D-Bild. Ein Klick auf einen Punkt "
         "im Diagramm hebt seinen Weg hervor."

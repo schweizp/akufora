@@ -1249,10 +1249,13 @@ class Projekt:
         angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`, ebenso das
             Ergebnis.
         """
+        if titel is None:
+            titel = uebersetze("Reflektogramm: {platz}", platz=platz)
+            titel += "" if quellen is None else f" ({self._kurznamen(quellen)})"
         return zeichne_reflektogramm(
             self._ankuenfte(platz, ordnung, quellen),
             pfad,
-            titel or uebersetze("Reflektogramm: {platz}", platz=platz),
+            titel,
             raum=self.raum,
             **angaben,
         )

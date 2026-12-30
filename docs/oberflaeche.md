@@ -549,7 +549,9 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 | Gewählt | Diagramme |
 | --- | --- |
 | Hörplatz | Frequenzgang, Nachhallzeit je Terz, Energie-Zeit-Kurve, Impulsantwort, Reflektogramm |
-| Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon |
+| Überschrift *Hörplätze* | Dieselben Diagramme für alle Plätze, dazu die Reflexionswege aller Hörplätze im Saal |
+| Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon, Reflektogramm nur dieses Lautsprechers |
+| Überschrift *Lautsprecher* | Reflektogramm aller eingeschalteten Lautsprecher |
 | Publikumsfläche, Schnittebene | Karte von oben in Größe und Terz aus dem Bereich *Karte*, Ankunftszeit |
 | Ergebnis | Bei Hörplätzen alle Plätze in einem Diagramm (bis zu acht), sonst die Karte |
 
@@ -561,6 +563,14 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
   hebt das auf. Liegen mehrere Wege auf einem Punkt, etwa von linkem und rechtem Lautsprecher, sind alle hervorgehoben. Mit der
   Tastatur gehen Pfeil links und rechts durch die Punkte, Esc wählt ab. Berücksichtigt sind Reflexionen bis zur 2. Ordnung,
   dazu Beugung an Kanten.
+- **Wege aller Hörplätze:** Im Projektbaum auf die Überschrift *Hörplätze* klicken und beim *Reflektogramm* *Wege im Saal*
+  einschalten. Zu sehen sind je Platz der Direktschall und die vier stärksten Reflexionen, alle Wege wären zu unübersichtlich.
+  Ein Diagramm gibt es dazu nicht, es gilt immer für einen Platz.
+- **Reflexionen eines Lautsprechers:** Lautsprecher anklicken, *Reflektogramm* wählen und daneben den Hörplatz einstellen. Mit
+  der Überschrift *Lautsprecher* sind es alle eingeschalteten.
+- **Abstrahlballon:** Ziehen dreht ihn, das Mausrad zoomt, ein Doppelklick stellt den Blick zurück. Rechts oben steht die Terz;
+  beim Wechsel bleibt der Blick, so lassen sich Frequenzen gut vergleichen. Mit der Tastatur: Pfeiltasten, Plus, Minus und Pos1.
+  Vorne, links und oben gelten für den Lautsprecher selbst, nicht für seine Ausrichtung im Saal.
 - **Graue Reiter** gehen gerade nicht. Anklicken zeigt den Grund und was hilft, etwa welches Verfahren fehlt.
 - **Mehrere Ergebnisse:** Rechts oben lässt sich wählen, woraus das Diagramm entsteht. Zuerst gilt, was in Karte oder Tabelle steht.
 - **Mehr Platz:** Den Rand zum 3D-Bild ziehen oder den Bereich an seiner Titelzeile herausziehen, etwa auf einen zweiten Bildschirm.
@@ -666,6 +676,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `details.py`, `detailfeld.py` | Detailauswertung: welche Diagramme es zum gewählten Objekt gibt, warum gerade keine, und ihr Bereich |
+| `ballonansicht.py` | Abstrahlballon zum Drehen |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
 | `erklaerungen.py`, `kenngroessenfenster.py` | Texte zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |

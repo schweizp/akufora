@@ -890,7 +890,9 @@ class Szene:
         self._lege(gruppe, schild)
         return schild
 
-    def zeige_wege(self, wege: Sequence[Weg] = (), gewaehlt: Collection[tuple] = ()):
+    def zeige_wege(
+        self, wege: Sequence[Weg] = (), gewaehlt: Collection[tuple] = (), nummern: bool = True
+    ):
         """Schallwege wie im Reflektogramm: die mit Nummer kraeftig, die uebrigen blass.
 
         gewaehlt: `Weg.schluessel` der hervorgehobenen; daneben sind alle anderen blass.
@@ -913,7 +915,7 @@ class Szene:
             koerper.GetProperty().SetOpacity(deckkraft)
             self._lege("wege", _nach_vorn(koerper, -60_000 - 1000 * breite))
         belegt: dict[tuple, list[str]] = {}
-        for w in hier or [w for w in wege if w.nummer]:
+        for w in hier or [w for w in wege if w.nummer and nummern]:
             marken = w.punkte_m[1:-1] if w.ordnung else w.punkte_m.mean(axis=0, keepdims=True)
             for ort in marken:
                 if hier:

@@ -45,6 +45,7 @@ def f(app):
     f = Fenster(beispielprojekt())
     f.show()
     f.activateWindow()
+    assert QTest.qWaitForWindowActive(f)  # sonst haben Felder keinen Fokus
     QTest.qWait(20)
     yield f
     if f.rechnung:
