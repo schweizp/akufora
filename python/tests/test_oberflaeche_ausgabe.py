@@ -126,7 +126,7 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     b.zeige_projekt(projekt)
     assert b.angaben() == {
         "art": "energie_zeit_kurve", "ergebnis": "Kurve", "ort": "B", "groesse": "pegel",
-        "band_hz": 500, "box": None, "bezug": None,
+        "band_hz": 500, "box": None, "bezug": None, "relativ": False,
     }  # fmt: skip
     for endung, anfang in {"png": b"\x89PNG", "svg": b"<?xml", "pdf": b"%PDF"}.items():
         assert b.speichere(tmp_path / f"bild.{endung}")
@@ -137,6 +137,9 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     b.zeige_projekt(projekt)
     assert b.ergebnis.currentText() == "(noch keines)"
     assert b.art.currentText() == "Reflektogramm" and not b.feld.bild.isNull()
+    vorher = b.feld.bild.toImage()
+    b.relativ.setChecked(True)
+    assert b.angaben()["relativ"] and b.feld.bild.toImage() != vorher
     b.zeige_projekt(Projekt("leer"))
     assert "Noch kein Bild" in b.feld.text() and not b._speichern.isEnabled()
 

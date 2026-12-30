@@ -20,6 +20,8 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
   to the listening position directly in the 3D view. Clicking a point in the diagram highlights its path, so you see at once
   which wall or ceiling causes a strong reflection. The heading *Listening positions* in the project tree shows the strongest
   paths of all listening positions together; clicking a loudspeaker shows only its own.
+- **Relative levels in the reflectogram:** With *Relative levels* the direct sound counts as 0 dB, and each reflection shows directly
+  how much quieter or louder it is. Available in the detailed analysis and under *Diagrams and images*.
 - **Directivity balloon you can rotate:** Click a loudspeaker, line array or sub array and choose *Directivity balloon* in the
   detailed analysis. Rotate and zoom with the mouse and set the third-octave band next to it.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the

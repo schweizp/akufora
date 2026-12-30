@@ -515,6 +515,8 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   strongest ones bold and with the same number. Clicking a point in the diagram highlights its path in red and switches the paths on if necessary. Clicking the same point
   again or beside it removes the highlight. If several paths share a point, for example from the left and right loudspeakers, all are highlighted. With the keyboard, the left
   and right arrow keys go through the points, Esc clears the selection. Reflections up to the 2nd order are included, plus diffraction at edges.
+- **Relative levels:** The switch *Relative levels* with the *Reflectogram* sets the direct sound to 0 dB. Each reflection then shows how much quieter (−) or louder (+) it is. With
+  several loudspeakers, the direct sound that arrives first applies; if the direct sound is blocked, the first arrival. Above the diagram you see which path is 0 dB and its level.
 - **Paths of all listening positions:** Click the heading *Listening positions* in the project tree and switch on *Paths in the hall* with the *Reflectogram*. You see the direct
   sound and the four strongest reflections per position; all paths would be too confusing. There is no diagram for this, as it always applies to one position.
 - **Reflections of one loudspeaker:** Click the loudspeaker, choose *Reflectogram* and set the listening position next to it. With the heading *Loudspeakers* it is all that are

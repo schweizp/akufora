@@ -143,11 +143,13 @@ def zeichne(
     projekt: Projekt, art: str, ziel, ergebnis: str | None = None, ort=None,
     groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
+    relativ: bool = False,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
     box: nur dieser Lautsprecher, bezug: die Ankunftszeit gegenueber diesem.
     gewaehlt: hervorgehobene Wege im Reflektogramm. Dieses gibt zurueck, wo sie im Bild liegen.
+    relativ: dessen Pegel gegenueber dem Direktschall.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -172,10 +174,10 @@ def zeichne(
             projekt.zeichne_differenz(ergebnis, gegen, ziel, groesse, band_hz=band_hz)
         elif art == "reflektogramm":
             return projekt.zeichne_reflektogramm(
-                ort, ziel, quellen=box, band_hz=band_hz, gewaehlt=gewaehlt
+                ort, ziel, quellen=box, band_hz=band_hz, gewaehlt=gewaehlt, relativ=relativ
             )
         elif art == "wege":
-            wege = projekt.reflexionswege(ort, quellen=box, band_hz=band_hz)
+            wege = projekt.reflexionswege(ort, quellen=box, band_hz=band_hz, relativ=relativ)
             projekt.zeichne_ansicht(ziel, plaetze=[ort], wege=wege)
         elif art == "ankunftszeit":
             wo, _, name = ort.partition(":")

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import bildgroesse
 from akufora.oberflaeche import ausgabe, details
-from akufora.oberflaeche.bilder import Bildfeld, _fuelle
+from akufora.oberflaeche.bilder import RELATIV, Bildfeld, _fuelle
 from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.meldungen import fehlertext
@@ -195,6 +195,9 @@ class Detailauswertung(QWidget):
             )
         )
         self.wege.toggled.connect(self._schalte_wege)
+        self.relativ = QCheckBox(_t("Relative Pegel"))
+        self.relativ.setToolTip(RELATIV)
+        self.relativ.toggled.connect(self._zeichne_gleich)
         self._raum = None
         self._wegdauer_s = 0.0  # so lange brauchen die Wege
         self._wegtakt = QTimer(self, singleShot=True)  # je Schritt nur einmal
@@ -206,6 +209,7 @@ class Detailauswertung(QWidget):
         kopf = QHBoxLayout()
         kopf.addWidget(self.titel)
         kopf.addWidget(self.reiter, 1)
+        kopf.addWidget(self.relativ)
         kopf.addWidget(self.wege)
         kopf.addWidget(self.platz)
         kopf.addWidget(self.ergebnis)
@@ -288,6 +292,7 @@ class Detailauswertung(QWidget):
             self.band.setItemText(0, ausgabe.BILDARTEN[bild].ohne)
         self.ballonband.setVisible(bild == "ballon" and self.ballon is not None)
         self.wege.setVisible(wege)
+        self.relativ.setVisible(bild == "reflektogramm" and not self._wege.hindernis(bild))
         self.platz.setVisible(wege and self.was.art in details.BOXEN)
         self._zeichne_bald()
 
@@ -383,6 +388,7 @@ class Detailauswertung(QWidget):
             "art": bild, "ergebnis": name, "ort": self._ort(bild), "groesse": groesse,
             "band_hz": band_hz,
             "box": self._box() if bild == "reflektogramm" else None,
+            "relativ": bild == "reflektogramm" and self.relativ.isChecked(),
             "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip
 

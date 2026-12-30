@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFileDialog,
@@ -40,6 +41,10 @@ from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import wartezeiger
 from akufora.projekt import Projekt
 
+RELATIV = _t(
+    "Der Direktschall, der zuerst eintrifft, zählt als 0 dB. Die übrigen Werte zeigen, wie viel "
+    "leiser (−) oder lauter (+) ein Schallweg ist."
+)
 FORMATE = _t("PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)")
 
 
@@ -91,6 +96,9 @@ class Bilder(QDialog):
             self.ort, self.groesse, self.band, self.band.bis, self.box, self.bezug,
         ):  # fmt: skip
             auswahl.currentIndexChanged.connect(self._zeichne)
+        self.relativ = QCheckBox(_t("Relative Pegel"))
+        self.relativ.setToolTip(RELATIV)
+        self.relativ.toggled.connect(self._zeichne)
         self.feld = Bildfeld()
         self._speichern = QPushButton(_t("Speichern unter …"), autoDefault=False)
         self._speichern.clicked.connect(self._frage_pfad)
@@ -109,6 +117,7 @@ class Bilder(QDialog):
             )
             auswahl.setMinimumContentsLength(10)
             self._form.addRow(text, auswahl)
+        self._form.addRow(self.relativ)
         self._form.addRow(self._speichern)
         self._form.addRow(self._kopieren)
         reihe = QHBoxLayout(self)
@@ -142,6 +151,7 @@ class Bilder(QDialog):
             "ort": self.ort.currentData(), "groesse": self.groesse.currentData() or "pegel",
             "band_hz": self.band.band_hz() if art in KARTEN else self.band.currentData(),
             "box": self.box.currentData() if was.box else None,
+            "relativ": art in {"reflektogramm", "wege"} and self.relativ.isChecked(),
             "bezug": self.bezug.currentData() if was.bezug else None,
         }  # fmt: skip
 
@@ -196,6 +206,7 @@ class Bilder(QDialog):
             _fuelle(auswahl, {ohne: None, **namen}, auswahl.currentData())
         self._form.setRowVisible(self.box, was.box)
         self._form.setRowVisible(self.bezug, was.bezug)
+        self._form.setRowVisible(self.relativ, art in {"reflektogramm", "wege"})
         self.band.setItemText(0, was.ohne)
         self._zeichne()
 

@@ -565,6 +565,9 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
   hebt das auf. Liegen mehrere Wege auf einem Punkt, etwa von linkem und rechtem Lautsprecher, sind alle hervorgehoben. Mit der
   Tastatur gehen Pfeil links und rechts durch die Punkte, Esc wählt ab. Berücksichtigt sind Reflexionen bis zur 2. Ordnung,
   dazu Beugung an Kanten.
+- **Relative Pegel:** Der Schalter *Relative Pegel* beim *Reflektogramm* setzt den Direktschall auf 0 dB. Jede Reflexion zeigt dann,
+  wie viel leiser (−) oder lauter (+) sie ist. Bei mehreren Lautsprechern gilt der Direktschall, der zuerst eintrifft, bei
+  verdecktem Direktschall die erste Ankunft. Welcher Weg 0 dB ist und sein Pegel stehen über dem Diagramm.
 - **Wege aller Hörplätze:** Im Projektbaum auf die Überschrift *Hörplätze* klicken und beim *Reflektogramm* *Wege im Saal*
   einschalten. Zu sehen sind je Platz der Direktschall und die vier stärksten Reflexionen, alle Wege wären zu unübersichtlich.
   Ein Diagramm gibt es dazu nicht, es gilt immer für einen Platz.

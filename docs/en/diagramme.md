@@ -43,7 +43,8 @@ Each line is a sound path from an active loudspeaker to the position, direct or 
 strongest reflections are numbered and listed on the right with surface, loudspeaker, time and level. The order in “Wand 1 + Boden” (wall 1 + floor) is the path starting
 from the loudspeaker. The names come from the room model; meaningful surface names are worthwhile.
 
-The levels apply to each path individually, A-weighted or with `band_hz=1000` for one third-octave band. Scattered sound and reverberation are missing.
+The levels apply to each path individually, A-weighted or with `band_hz=1000` for one third-octave band. Scattered sound and reverberation are missing. With `relativ=True` the direct sound that
+arrives first counts as 0 dB, and the other values are the difference to it.
 
 `ab_ms`, `bis_ms`, `anzahl` and `quellen` narrow down the numbered paths. The same paths in the room: [reflection paths in the 3D view](ansicht.md#reflection-paths).
 

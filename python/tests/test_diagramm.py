@@ -292,3 +292,35 @@ def test_marken_liegen_im_bild_wo_sie_gemeldet_sind(tmp_path):
     zeile = np.flatnonzero(rot[round(y * hoehe)])
     assert (zeile.min() + zeile.max()) / 2 == pytest.approx(x * breite, abs=2)
     assert len(zeile) and not rot[: round(y * hoehe) - 40, zeile].all()
+
+
+def test_reflektogramm_mit_relativen_pegeln(achse, tmp_path):
+    projekt = saal()
+    projekt.zeichne_reflektogramm("Seite", tmp_path / "r.png", ordnung=1, relativ=True)
+    kurven = linien(achse())
+    # Direktschall aus 5 m ist 0 dB; Boden und Decke liegen als Umweg bei sqrt(5² + 4²) m
+    wege = np.array([5, np.hypot(5, 4)])
+    np.testing.assert_allclose(kurven["Direktschall"][1], -20 * np.log10(wege / 5), atol=0.1)
+    assert achse().get_ylabel() == "Pegel relativ zum Direktschall in dB"
+    assert "; 0 dB = Links, 87,6 dB(A)" in texte(achse())[1]
+    liste = texte(achse())[-1]
+    assert liste.startswith("1  Links\n    0,0 ms, 0,0 dB\n2  ") and "ms, −2,2 dB" in liste
+    # Nummern wie ohne die Angabe, und die Unterschiede passen zu den angezeigten Pegeln
+    ohne, mit = (projekt.reflexionswege("Seite", relativ=r) for r in (False, True))
+    assert [(w.schluessel, w.nummer) for w in ohne] == [(w.schluessel, w.nummer) for w in mit]
+    for a, b in zip(ohne, mit, strict=True):
+        assert b.pegel_db == pytest.approx(round(a.pegel_db, 1) - 87.6)
+
+
+def test_relativer_pegel_ueber_dem_direktschall_und_ohne_ihn(achse, tmp_path):
+    def ankunft(zeit_s, pegel_db, folge):
+        return Ankunft(zeit_s, np.full(28, pegel_db), folge)
+
+    ankuenfte = {"Q": [ankunft(0.01, 60.0, ()), ankunft(0.02, 66.0, (0,))]}
+    marken = zeichne_reflektogramm(ankuenfte, tmp_path / "r.png", "T", band_hz=1000, relativ=True)
+    assert [w.pegel_db for w, _, _ in marken] == [0, 6]
+    assert achse().get_ylabel() == "Pegel relativ zum Direktschall in dB, Terz 1 kHz"
+    ankuenfte = {"Q": [ankunft(0.01, 60.0, (0,)), ankunft(0.02, 55.0, (1,))]}
+    marken = zeichne_reflektogramm(ankuenfte, tmp_path / "r.png", "T", band_hz=1000, relativ=True)
+    assert [w.pegel_db for w, _, _ in marken] == [0, -5]
+    assert achse().get_ylabel().startswith("Pegel relativ zur ersten Ankunft")

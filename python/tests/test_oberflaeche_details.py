@@ -228,6 +228,21 @@ def test_wege_mit_tasten_und_ausblenden(f):
     assert gemeldet[-1] == []
 
 
+def test_relative_pegel(f):
+    f.waehle("platz", "A")
+    d = zeige(f, "reflektogramm")
+    assert not d.relativ.isHidden() and not d.angaben()["relativ"]
+    direkt = next(w for w, _, _ in d.feld.marken if w.ordnung == 0)
+    d.relativ.setChecked(True)
+    d.zeichne()
+    neu = {w.schluessel: w for w, _, _ in d.feld.marken}
+    assert direkt.pegel_db > 0 and neu[direkt.schluessel].pegel_db == 0
+    d._waehle_weg(neu[direkt.schluessel])
+    assert d.feld.accessibleDescription().endswith(", 0,0 dB")
+    zeige(f, "frequenzgang")
+    assert d.relativ.isHidden() and not d.angaben()["relativ"]
+
+
 def test_wege_in_der_szene(projekt):
     szene = Szene()
     szene.zeige(projekt)

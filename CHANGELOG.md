@@ -20,6 +20,8 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   im 3D-Bild. Ein Klick auf einen Punkt im Diagramm hebt den zugehörigen Weg hervor. So ist sofort zu sehen, welche Wand oder
   Decke eine starke Reflexion verursacht. Die Überschrift *Hörplätze* im Projektbaum zeigt die stärksten Wege aller Hörplätze
   zugleich, ein Klick auf einen Lautsprecher nur seine.
+- **Relative Pegel im Reflektogramm:** Mit *Relative Pegel* zählt der Direktschall als 0 dB, und jede Reflexion zeigt direkt, wie
+  viel leiser oder lauter sie ist. Geht in der Detailauswertung und unter *Diagramme und Bilder*.
 - **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
   wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente

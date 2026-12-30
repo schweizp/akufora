@@ -1942,6 +1942,14 @@ ENGLISCH = {
     "\nläuft seit {dauer:.0f} s": "\nrunning for {dauer:.0f} s",
     "Detailauswertung": "Detailed analysis",
     "Wege im Saal": "Paths in the hall",
+    "Relative Pegel": "Relative levels",
+    (
+        "Der Direktschall, der zuerst eintrifft, zählt als 0 dB. Die übrigen Werte zeigen, wie "
+        "viel leiser (−) oder lauter (+) ein Schallweg ist."
+    ): (
+        "The direct sound that arrives first counts as 0 dB. The other values show how much "
+        "quieter (−) or louder (+) a sound path is."
+    ),
     "Für welchen Hörplatz das Reflektogramm gilt": (
         "Which listening position the reflectogram applies to"
     ),

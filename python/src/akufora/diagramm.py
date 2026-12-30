@@ -200,6 +200,7 @@ def zeichne_reflektogramm(
     anzahl: int = BENANNTE_REFLEXIONEN,
     ab_ms: float = 0.0,
     gewaehlt: Collection[tuple] = (),
+    relativ: bool = False,
 ) -> list[tuple[Weg, float, float]]:
     """Direktschall und Reflexionen eines Platzes als einzelne Linien ueber der Zeit.
 
@@ -210,7 +211,7 @@ def zeichne_reflektogramm(
 
     Ergebnis: je Weg im Bild auch, wo seine Marke liegt, von links und von oben, 0 bis 1.
     """
-    auswahl = waehle_wege(ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms)
+    auswahl = waehle_wege(ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms, relativ)
     beginn, bis_ms, (unten, oben) = auswahl.beginn_s, auswahl.bis_ms, auswahl.grenzen_db
 
     unterzeile = uebersetze("Erste Ankunft nach {beginn} ms", beginn=_dezimal(beginn * 1e3, 1))
@@ -218,6 +219,14 @@ def zeichne_reflektogramm(
         unterzeile += uebersetze("; kein Direktschall")
     if fehlen := auswahl.fehlen:
         unterzeile += uebersetze("; {anzahl} Ankünfte außerhalb des Bildes", anzahl=fehlen)
+    if bezug := auswahl.bezug:
+        unterzeile += uebersetze(
+            "; 0 dB = {weg}, {pegel} {einheit}", weg=bezug.name,
+            pegel=_dezimal(bezug.pegel_db, 1), einheit=bezug.einheit,
+        )  # fmt: skip
+        achse_text = uebersetze("Pegel relativ zum Direktschall in dB")
+        if not auswahl.mit_direktschall:
+            achse_text = uebersetze("Pegel relativ zur ersten Ankunft in dB")
     hier = [w for w in auswahl.wege if w.schluessel in gewaehlt]
     if hier:  # an derselben Stelle, damit das Diagramm beim Anklicken nicht springt
         text = beschreibe(auswahl.wege, gewaehlt).replace("\n", ": ")
@@ -246,7 +255,12 @@ def zeichne_reflektogramm(
         )  # fmt: skip
     achse.set_xlim(-0.03 * bis_ms, bis_ms)
     achse.set_ylim(unten, oben)
-    if band_hz is None:
+    if bezug:
+        achse.axhline(0, color=_NEBENTEXT, linewidth=1, zorder=2)
+        was = achse_text
+        if band_hz is not None:
+            was += uebersetze(", Terz {band}Hz", band=_hertz(band_hz))
+    elif band_hz is None:
         was = uebersetze("Pegel in dB(A)")
     else:
         was = uebersetze("Pegel in dB, Terz {band}Hz", band=_hertz(band_hz))

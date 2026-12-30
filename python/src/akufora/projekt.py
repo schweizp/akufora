@@ -1192,7 +1192,7 @@ class Projekt:
         `zeichne_reflektogramm` ueberein.
 
         quellen: nur diese Lautsprecher, ohne Angabe alle aktiven.
-        angaben: band_hz, bis_ms, bereich_db, anzahl und ab_ms wie bei `wege.waehle_wege`.
+        angaben: band_hz, bis_ms, bereich_db, anzahl, ab_ms und relativ wie bei `wege.waehle_wege`.
         """
         ankuenfte = self._ankuenfte(platz, ordnung, quellen)
         return waehle_wege(ankuenfte, self.raum, **angaben).wege

@@ -30,6 +30,7 @@ class Weg:
     name: Quelle oder Flaechen in der Reihenfolge ab der Quelle, bei Beugung steht sie davor.
     punkte_m: Quelle, Reflexions- und Beugungspunkte und Hoerplatz, Form (ordnung + 2, 3).
     schluessel: Quelle, Nummern der Flaechen und ob gebeugt; bleibt, wenn sich etwas verschiebt.
+    relativ: pegel_db ist der Unterschied zum Direktschall, siehe `waehle_wege`.
     """
 
     zeit_ms: float
@@ -41,11 +42,15 @@ class Weg:
     einheit: str = "dB(A)"
     nummer: int = 0
     schluessel: tuple = ()
+    relativ: bool = False
 
 
 @dataclass(frozen=True, eq=False)
 class Auswahl:
-    """Wege im gewaehlten Zeit- und Pegelbereich; fehlen: Anzahl ausserhalb."""
+    """Wege im gewaehlten Zeit- und Pegelbereich; fehlen: Anzahl ausserhalb.
+
+    bezug: Weg, dessen Pegel als 0 dB zaehlt, hier mit seinem absoluten Pegel; sonst None.
+    """
 
     wege: list[Weg]
     beginn_s: float
@@ -53,6 +58,7 @@ class Auswahl:
     grenzen_db: tuple[float, float]
     fehlen: int
     mit_direktschall: bool
+    bezug: Weg | None = None
 
 
 def waehle_wege(
@@ -63,6 +69,7 @@ def waehle_wege(
     bereich_db: float = 50.0,
     anzahl: int = BENANNTE_REFLEXIONEN,
     ab_ms: float = 0.0,
+    relativ: bool = False,
 ) -> Auswahl:
     """Wege aller Quellen, die staerksten mit Nummer.
 
@@ -70,6 +77,8 @@ def waehle_wege(
     band_hz: Nennfrequenz einer Terz; ohne Angabe gilt der A-bewertete Summenpegel.
     bis_ms, bereich_db: laesst spaetere Wege weg und solche, die weit unter dem lautesten liegen.
     anzahl, ab_ms: Nummern bekommen die anzahl staerksten Reflexionen ab diesem Zeitpunkt.
+    relativ: Pegel gegenueber dem Direktschall, der zuerst eintrifft. Ist er ueberall verdeckt,
+        zaehlt die erste Ankunft. Auswahl und Nummern bleiben dieselben.
     """
     if anzahl < 0:
         raise ValueError("anzahl darf nicht negativ sein")
@@ -101,10 +110,22 @@ def waehle_wege(
         bis_ms = max(max(w.zeit_ms for w in alle) * 1.05, 10.0)
     unten, oben = pegelbereich(np.array([w.pegel_db for w in alle]), bereich_db)
     sichtbar = [w for w in alle if w.zeit_ms <= bis_ms and w.pegel_db >= unten]
+    wege, bezug = _nummeriere(sichtbar, anzahl, ab_ms), None
+    if relativ:
+        bezug = min(alle, key=lambda w: (w.ordnung > 0, round(w.zeit_ms, 1), -w.pegel_db))
+        wege = [_relativ(w, bezug) for w in wege]
+        werte = [w.pegel_db for w in wege or [_relativ(bezug, bezug)]]
+        unten, oben = pegelbereich(np.array(werte), np.inf)
     return Auswahl(
-        _nummeriere(sichtbar, anzahl, ab_ms), beginn, bis_ms, (unten, oben),
-        len(alle) - len(sichtbar), any(w.ordnung == 0 for w in alle),
+        wege, beginn, bis_ms, (unten, oben),
+        len(alle) - len(sichtbar), any(w.ordnung == 0 for w in alle), bezug,
     )  # fmt: skip
+
+
+def _relativ(weg: Weg, bezug: Weg) -> Weg:
+    """Aus gerundeten Pegeln: So stimmt der Unterschied mit den angezeigten Zahlen ueberein."""
+    unterschied = round(round(weg.pegel_db, 1) - round(bezug.pegel_db, 1), 1)
+    return replace(weg, pegel_db=unterschied, einheit="dB", relativ=True)
 
 
 def _nummeriere(wege: list[Weg], anzahl: int, ab_ms: float) -> list[Weg]:
@@ -139,6 +160,8 @@ def beschrifte_wege(wege: Sequence[Weg], direktschall: bool = False) -> dict[int
         if direktschall and erster.ordnung == 0:
             text = f"{uebersetze('Direktschall')} {text}"
         zeit, pegel = _dezimal(erster.zeit_ms, 1), _dezimal(erster.pegel_db, 1)
+        if erster.relativ:  # mit Vorzeichen, sonst waere es mit einem Pegel zu verwechseln
+            pegel = ("+" if erster.pegel_db > 0 else "") + pegel.replace("-", "\N{MINUS SIGN}")
         texte[nr] = f"{text}\n{zeit} ms, {pegel} {erster.einheit}"
     return texte
 
