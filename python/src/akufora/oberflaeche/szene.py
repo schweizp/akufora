@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """3D-Szene eines Projekts mit VTK, unabhaengig vom Fenster."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import replace
 
 import numpy as np
@@ -20,7 +20,7 @@ from vtkmodules.vtkRenderingCore import (
     vtkTextActor,
 )
 
-from akufora.ansicht import ANSICHTEN
+from akufora.ansicht import ANSICHTEN, wegfarbe
 from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
@@ -32,6 +32,7 @@ from akufora.projekt import Projekt
 from akufora.saalplan import Teil
 from akufora.schnitt import Schnittebene
 from akufora.texte import zahlentext
+from akufora.wege import Weg
 
 RASTER = "#8f9aa7"
 HINTERGRUND, WAND, KANTE = "#f7f8fa", "#dfe2e6", "#7d858f"
@@ -111,6 +112,7 @@ class Szene:
             "karte": [],
             "messung": [],
             "wahl": [],
+            "wege": [],
         }
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
@@ -872,16 +874,56 @@ class Szene:
         abbildung.SetRelativeCoincidentTopologyLineOffsetParameters(0, -66_000)
         self._lege("projekt", linien)
         for name, ende in zip("xy", ort + 1.4 * (enden - ort), strict=True):
-            schild = vtkTextActor()  # liegt im Bild immer vorn
-            schild.SetInput(name)
-            schild.GetPositionCoordinate().SetCoordinateSystemToWorld()
-            schild.GetPositionCoordinate().SetValue(*ende)
-            art = schild.GetTextProperty()
-            art.SetFontSize(14)
-            art.SetColor(*_rgb(farbe))
-            art.SetJustificationToCentered()
-            art.SetVerticalJustificationToCentered()
-            self._lege("projekt", schild)
+            self._schild_vorn(name, ende, farbe, "projekt")
+
+    def _schild_vorn(self, text: str, ort_m, farbe: str, gruppe: str) -> vtkTextActor:
+        """Beschriftung, die im Bild immer vorn liegt."""
+        schild = vtkTextActor()
+        schild.SetInput(text)
+        schild.GetPositionCoordinate().SetCoordinateSystemToWorld()
+        schild.GetPositionCoordinate().SetValue(*ort_m)
+        art = schild.GetTextProperty()
+        art.SetFontSize(14)
+        art.SetColor(*_rgb(farbe))
+        art.SetJustificationToCentered()
+        art.SetVerticalJustificationToCentered()
+        self._lege(gruppe, schild)
+        return schild
+
+    def zeige_wege(self, wege: Sequence[Weg] = (), gewaehlt: Collection[tuple] = ()):
+        """Schallwege wie im Reflektogramm: die mit Nummer kraeftig, die uebrigen blass.
+
+        gewaehlt: `Weg.schluessel` der hervorgehobenen; daneben sind alle anderen blass.
+        """
+        self._ersetze("wege", [])
+        hier = [w for w in wege if w.schluessel in gewaehlt]
+        gruppen: dict[tuple[str, float, float], list[np.ndarray]] = {}
+        for w in wege:
+            if w in hier:
+                art = GEWAEHLT, 5.0, 1.0
+            elif w.nummer and not hier:
+                art = wegfarbe(w.ordnung), 3.0, 1.0
+            else:
+                art = wegfarbe(w.ordnung), 1.0, 0.12 if hier else 0.3
+            strecken = np.stack([w.punkte_m[:-1], w.punkte_m[1:]], axis=1)
+            gruppen.setdefault(art, []).append(strecken)
+        # Auch hinter Waenden zu sehen, die kraeftigen zuoberst
+        for (farbe, breite, deckkraft), strecken in sorted(gruppen.items(), key=lambda g: g[0][1]):
+            koerper = _koerper(_netz(np.concatenate(strecken), 2), farbe, breite)
+            koerper.GetProperty().SetOpacity(deckkraft)
+            self._lege("wege", _nach_vorn(koerper, -60_000 - 1000 * breite))
+        belegt: dict[tuple, list[str]] = {}
+        for w in hier or [w for w in wege if w.nummer]:
+            marken = w.punkte_m[1:-1] if w.ordnung else w.punkte_m.mean(axis=0, keepdims=True)
+            for ort in marken:
+                if hier:
+                    self._lege_vorn(ort, max(0.12, 0.005 * self.groesse_m), GEWAEHLT, "wege")
+                elif str(w.nummer) not in (texte := belegt.setdefault(tuple(ort.round(2)), [])):
+                    texte.append(str(w.nummer))
+        for ort, texte in belegt.items():
+            schild = self._schild_vorn(", ".join(texte), ort, TEXT, "wege")
+            schild.GetTextProperty().SetBackgroundColor(1, 1, 1)
+            schild.GetTextProperty().SetBackgroundOpacity(0.85)
 
     def _zeichne_messung(self):
         self._ersetze("messung", [])

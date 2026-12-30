@@ -272,3 +272,23 @@ def test_bildgroesse_gilt_nur_im_block(tmp_path):
     with bildgroesse(5, 2.5):
         assert breite("b.png") < 0.8 * vorher
     assert breite("c.png") == vorher
+
+
+def test_marken_liegen_im_bild_wo_sie_gemeldet_sind(tmp_path):
+    from matplotlib.image import imread
+
+    projekt = Projekt(
+        "P", raum=quader(10, 8, 4, Material("Putz", 0.1)), quellen={"Q": Quelle((2, 3, 2))},
+        punkte_m={"A": (8, 5, 1.2)},
+    )  # fmt: skip
+    marken = projekt.zeichne_reflektogramm("A", tmp_path / "ohne.png")
+    direkt = next(m for m in marken if m[0].ordnung == 0)
+    mit = projekt.zeichne_reflektogramm("A", tmp_path / "mit.png", gewaehlt=[direkt[0].schluessel])
+    bild = imread(tmp_path / "mit.png")[..., :3]
+    rot = np.abs(bild - [0xD1 / 255, 0x39 / 255, 0x5A / 255]).max(axis=2) < 0.02
+    x, y = next((x, y) for w, x, y in mit if w.schluessel == direkt[0].schluessel)
+    hoehe, breite = rot.shape
+    # Der rote Ring liegt rundum: rechts und links der Marke gleich weit
+    zeile = np.flatnonzero(rot[round(y * hoehe)])
+    assert (zeile.min() + zeile.max()) / 2 == pytest.approx(x * breite, abs=2)
+    assert len(zeile) and not rot[: round(y * hoehe) - 40, zeile].all()

@@ -654,6 +654,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _baue_details(self):
         self.details = Detailauswertung()
+        self.details.wege_neu.connect(self._zeige_wege)
         dock = self._dock(
             "Detailauswertung", _t("Detailauswertung"), self.details,
             Qt.DockWidgetArea.BottomDockWidgetArea,
@@ -667,9 +668,20 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _oeffne_details(self, offen: bool):
         """Auch beim Wechsel zwischen den Reitern; verdeckt wird nichts gezeichnet."""
         self.details.offen = offen
-        if offen and not self.baut:
+        if not offen:
+            self.details.schliesse()
+        elif not self.baut:
             self._fuehre_nach()
             self._zeige_details()
+
+    def _zeige_wege(self, wege, gewaehlt):
+        """Schallwege des Reflektogramms im 3D-Bild."""
+        if self._ansicht is not None and (wege or self._mit_wegen):
+            self._ansicht.szene.zeige_wege(wege, gewaehlt)
+            self._ansicht.aktualisiere()
+        self._mit_wegen = bool(wege)
+
+    _mit_wegen = False
 
     def _zeige_details(self):
         projekt = self.projekt

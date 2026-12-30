@@ -14,6 +14,9 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   dazu stehen sofort da: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Reflektogramm, Karte, Ankunftszeit und
   Abstrahlung. Sie laufen bei Änderungen mit, auch beim Ziehen mit der Maus. Geht etwas gerade nicht, steht dort der Grund und
   was hilft. Ein- und ausblenden unter *Ansicht → Detailauswertung*.
+- **Reflexionswege im Saal:** Beim Reflektogramm in der Detailauswertung zeigt *Wege im Saal* die Schallwege zum Hörplatz direkt
+  im 3D-Bild. Ein Klick auf einen Punkt im Diagramm hebt den zugehörigen Weg hervor. So ist sofort zu sehen, welche Wand oder
+  Decke eine starke Reflexion verursacht.
 
 ### Verbessert
 

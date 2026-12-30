@@ -1941,6 +1941,12 @@ ENGLISCH = {
     "Aufgabe läuft": "Task running",
     "\nläuft seit {dauer:.0f} s": "\nrunning for {dauer:.0f} s",
     "Detailauswertung": "Detailed analysis",
+    "Wege im Saal": "Paths in the hall",
+    (
+        "Zeigt die Schallwege dieses Reflektogramms im 3D-Bild. Ein Klick auf einen Punkt "
+        "im Diagramm hebt seinen Weg hervor."
+    ): "Shows the sound paths of this reflectogram in the 3D view. Click a point in the chart to "
+    "highlight its path.",
     "Aus welchem Ergebnis die Auswertung stammt": "Which result the analysis is based on",
     (
         "Zu Materialien gibt es keine Detailauswertung. Ihre Absorptionsgrade stehen unter "

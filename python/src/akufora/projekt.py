@@ -1242,13 +1242,14 @@ class Projekt:
         titel: str | None = None,
         quellen: str | Sequence[str] | None = None,
         **angaben,
-    ):
+    ) -> list[tuple[Weg, float, float]]:
         """Direktschall und Reflexionen am Hoerplatz, sofort berechnet.
 
         ordnung: hoechste Ordnung der Spiegelquellen. quellen: wie bei `reflexionswege`.
-        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`.
+        angaben: Band, Zeitbereich usw. wie bei `diagramm.zeichne_reflektogramm`, ebenso das
+            Ergebnis.
         """
-        zeichne_reflektogramm(
+        return zeichne_reflektogramm(
             self._ankuenfte(platz, ordnung, quellen),
             pfad,
             titel or uebersetze("Reflektogramm: {platz}", platz=platz),

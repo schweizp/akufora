@@ -2,11 +2,22 @@
 """Bereich mit der Detailauswertung zum gewaehlten Objekt, laeuft bei Aenderungen mit."""
 
 import io
+import math
 import time
+from contextlib import suppress
 
-from PySide6.QtCore import QSignalBlocker, QTimer
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLabel,
+    QTabBar,
+    QToolTip,
+    QVBoxLayout,
+    QWidget,
+)
 
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import bildgroesse
@@ -18,16 +29,114 @@ from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
+from akufora.wege import Weg, beschreibe, gleiche_ankunft
 
 PX_JE_ZOLL = 96
 KLEINSTES_ZOLL, GROESSTES_ZOLL = (4.8, 1.9), (12.0, 6.0)
 TITEL_ZOLL = 0.4  # steht ueber der Zeichenflaeche
 #: Hoechstens dieser Anteil der Zeit geht beim Ziehen ins Zeichnen, der Rest gehoert der Maus
 ZEICHENANTEIL = 0.25
+FANG_PIXEL, LINIENFANG_PIXEL = 12, 5  # so nah an einer Marke oder ihrer Linie zaehlt ein Klick
+
+
+class Wegbild(Bildfeld):
+    """Reflektogramm, dessen Marken sich mit Maus und Pfeiltasten waehlen lassen."""
+
+    gewaehlt = Signal(object)  # der Weg oder None neben den Marken
+
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.marken: list[tuple[Weg, float, float]] = []
+        self.schluessel: frozenset[tuple] = frozenset()  # der hervorgehobenen Wege
+
+    def setze_marken(self, marken):
+        """marken: Ergebnis von `ausgabe.zeichne`, nach der Zeit geordnet abgelegt."""
+        self.marken = sorted(marken or (), key=lambda m: (m[0].zeit_ms, -m[0].pegel_db))
+        mit = bool(self.marken)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus if mit else Qt.FocusPolicy.NoFocus)
+        self.setAccessibleName(_t("Reflektogramm") if mit else "")
+        self.setAccessibleDescription(self._text(self.schluessel))
+        if not mit:
+            self.unsetCursor()
+
+    def _text(self, schluessel) -> str:
+        return beschreibe([w for w, _, _ in self.marken], schluessel)
+
+    def weg_an(self, x: float, y: float) -> Weg | None:
+        """Weg an einem Punkt des Feldes, sonst der, dessen Linie dort verlaeuft."""
+        bild = self.pixmap().deviceIndependentSize()
+        links = (self.width() - bild.width()) / 2
+        oben = (self.height() - bild.height()) / 2
+        orte = [(w, links + a * bild.width(), oben + b * bild.height()) for w, a, b in self.marken]
+        nah = [(math.hypot(a - x, b - y), w) for w, a, b in orte]
+        if nah and min(n[0] for n in nah) <= FANG_PIXEL:
+            return min(nah, key=lambda n: n[0])[1]
+        nah = [(abs(a - x), w) for w, a, b in orte if b <= y]
+        if nah and min(n[0] for n in nah) <= LINIENFANG_PIXEL:
+            return min(nah, key=lambda n: n[0])[1]
+        return None
+
+    def mousePressEvent(self, ereignis):
+        super().mousePressEvent(ereignis)
+        if self.marken and ereignis.button() == Qt.MouseButton.LeftButton:
+            self.gewaehlt.emit(self.weg_an(ereignis.position().x(), ereignis.position().y()))
+
+    def mouseMoveEvent(self, ereignis):
+        super().mouseMoveEvent(ereignis)
+        if not self.marken:
+            return
+        weg = self.weg_an(ereignis.position().x(), ereignis.position().y())
+        if weg is None:
+            self.unsetCursor()
+            QToolTip.hideText()
+            return
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        gleiche = gleiche_ankunft([w for w, _, _ in self.marken], weg)
+        QToolTip.showText(
+            ereignis.globalPosition().toPoint(), self._text({w.schluessel for w in gleiche}), self
+        )
+
+    def keyPressEvent(self, ereignis):
+        """Links und rechts gehen durch die Ankuenfte, Escape waehlt ab."""
+        richtung = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}.get(ereignis.key())
+        wege = [w for w, _, _ in self.marken]
+        hier = [i for i, w in enumerate(wege) if w.schluessel in self.schluessel]
+        if ereignis.key() == Qt.Key.Key_Escape and hier:
+            self.gewaehlt.emit(None)
+        elif richtung and wege:
+            nr = 0 if richtung > 0 else len(wege) - 1
+            if hier:
+                nr = max(hier) + 1 if richtung > 0 else min(hier) - 1
+            if 0 <= nr < len(wege):
+                self.gewaehlt.emit(wege[nr])
+        else:
+            super().keyPressEvent(ereignis)
+
+    def focusInEvent(self, ereignis):
+        super().focusInEvent(ereignis)
+        self._mit_tasten = ereignis.reason() != Qt.FocusReason.MouseFocusReason
+        self.update()
+
+    def focusOutEvent(self, ereignis):
+        super().focusOutEvent(ereignis)
+        self.update()
+
+    _mit_tasten = False
+
+    def paintEvent(self, ereignis):
+        super().paintEvent(ereignis)
+        if self.hasFocus() and self._mit_tasten:
+            maler = QPainter(self)
+            maler.setPen(self.palette().highlight().color())
+            maler.drawRect(self.rect().adjusted(0, 0, -1, -1))
 
 
 class Detailauswertung(QWidget):
     """`zeige` nach jeder Aenderung aufrufen; gezeichnet wird nur, solange `offen` gilt."""
+
+    #: Wege fuer das 3D-Bild und die Schluessel der hervorgehobenen; leer: keine zeigen
+    wege_neu = Signal(list, object)
 
     def __init__(self):
         super().__init__()
@@ -62,12 +171,25 @@ class Detailauswertung(QWidget):
         self.band.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.band.currentIndexChanged.connect(self._zeichne_bald)
         self.titel = QLabel()
-        self.feld = Bildfeld()
+        self.wege = QCheckBox(_t("Wege im Saal"))
+        self.wege.setToolTip(
+            _t(
+                "Zeigt die Schallwege dieses Reflektogramms im 3D-Bild. Ein Klick auf einen Punkt "
+                "im Diagramm hebt seinen Weg hervor."
+            )
+        )
+        self.wege.toggled.connect(self._schalte_wege)
+        self._raum = None
+        self._wegtakt = QTimer(self, singleShot=True, interval=0)  # je Schritt nur einmal
+        self._wegtakt.timeout.connect(self._melde_wege)
+        self.feld = Wegbild()
+        self.feld.gewaehlt.connect(self._waehle_weg)
         self.feld.setMinimumSize(px(self, 240), px(self, 120))
         self.feld.setMargin(4)
         kopf = QHBoxLayout()
         kopf.addWidget(self.titel)
         kopf.addWidget(self.reiter, 1)
+        kopf.addWidget(self.wege)
         kopf.addWidget(self.ergebnis)
         kopf.addWidget(self.band)
         spalte = QVBoxLayout(self)
@@ -82,6 +204,8 @@ class Detailauswertung(QWidget):
         """
         self.projekt, self._gezeigt, self._karte = projekt, tuple(gezeigt), (groesse, band_hz)
         self.was = details.gegenstand(projekt, auswahl, next(iter(gezeigt), None))
+        if projekt.raum is not self._raum:  # die Nummern der Flaechen gelten nicht mehr
+            self._raum, self.feld.schluessel = projekt.raum, frozenset()
         if self.offen:
             self._fuelle()
 
@@ -130,6 +254,7 @@ class Detailauswertung(QWidget):
         self.band.setVisible(mit_band and not self._wege.hindernis(bild))
         if mit_band:
             self.band.setItemText(0, ausgabe.BILDARTEN[bild].ohne)
+        self.wege.setVisible(bild == "reflektogramm" and not self._wege.hindernis(bild))
         self._zeichne_bald()
 
     _vorn: list[str] = []
@@ -145,8 +270,42 @@ class Detailauswertung(QWidget):
         self._vorn = []
         self._fuelle_auswahl()
 
+    def _schalte_wege(self, an: bool):
+        if not an:
+            self.feld.schluessel = frozenset()
+        self._zeichne_bald()
+
+    def _waehle_weg(self, weg: Weg | None):
+        """Hebt den Weg hervor; derselbe noch einmal oder ein Klick daneben hebt das auf."""
+        wege = [w for w, _, _ in self.feld.marken]
+        neu = frozenset(w.schluessel for w in gleiche_ankunft(wege, weg)) if weg else frozenset()
+        self.feld.schluessel = frozenset() if neu == self.feld.schluessel else neu
+        if self.feld.schluessel:
+            with QSignalBlocker(self.wege):
+                self.wege.setChecked(True)
+        self.zeichne()
+        self._melde_wege()
+
+    def _melde_wege(self):
+        """Schickt dem 3D-Bild die Wege; sie folgen beim Ziehen schneller als das Diagramm."""
+        self._wegtakt.stop()
+        wege = []
+        if self.offen and self.wege.isChecked() and self.bild() == "reflektogramm":
+            if not self._wege.hindernis("reflektogramm"):
+                with suppress(ValueError):  # es kommt kein Schall an, das steht im Diagramm
+                    band_hz = self.band.currentData()
+                    wege = self.projekt.reflexionswege(self.was.name, band_hz=band_hz)
+        self.wege_neu.emit(wege, self.feld.schluessel)
+
+    def schliesse(self):
+        """Nicht mehr zu sehen: Dann stehen auch keine Wege mehr im Saal."""
+        self.offen = False
+        self._melde_wege()
+
     def _zeichne_bald(self, *_):
         """Beim Ziehen kommen viele Aenderungen; dazwischen bleibt Zeit fuer das 3D-Bild."""
+        if self.offen:
+            self._wegtakt.start()
         if self.offen and not self._takt.isActive():
             pause_s = self._dauer_s * (1 / ZEICHENANTEIL - 1)
             rest_s = self._fertig_s + pause_s - time.perf_counter()
@@ -166,6 +325,7 @@ class Detailauswertung(QWidget):
         return {
             "art": bild, "ergebnis": name, "ort": self.was.ort(bild), "groesse": groesse,
             "band_hz": band_hz,
+            "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip
 
     def zeichne(self):
@@ -186,9 +346,10 @@ class Detailauswertung(QWidget):
         beginn = time.perf_counter()
         try:
             with bildgroesse(*self._zoll()):
-                ausgabe.zeichne(self.projekt, ziel=puffer, **angaben)
+                marken = ausgabe.zeichne(self.projekt, ziel=puffer, **angaben)
             pixel.loadFromData(puffer.getvalue())
             self.feld.zeige(pixel)
+            self.feld.setze_marken(marken)
             self._stand = stand
         except (ValueError, ImportError) as fehler:
             self._zeige_text(fehlertext(fehler))
@@ -197,6 +358,7 @@ class Detailauswertung(QWidget):
 
     def _zeige_text(self, text: str):
         self._stand = None
+        self.feld.setze_marken(())
         self.feld.zeige_text(text)
 
     def _zoll(self) -> tuple[float, float]:

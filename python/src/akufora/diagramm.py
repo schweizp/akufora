@@ -6,7 +6,7 @@ SVG oder PDF (nach der Dateiendung). Zeiten zaehlen ab der ersten Ankunft am Pla
 Braucht matplotlib, Extra "karte".
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -26,6 +26,7 @@ from akufora.wege import (
     BENANNTE_REFLEXIONEN,
     Weg,
     band,
+    beschreibe,
     beschrifte_wege,
     pegelbereich,
     waehle_wege,
@@ -35,16 +36,22 @@ from akufora.wege import (
 FARBEN = (
     "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647",
 )  # fmt: skip
+GEWAEHLT = "#d1395a"  # wie im 3D-Bild
 _ZEICHEN = "osD^vPX*"
 _STRICHE = ("-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1)), (0, (8, 3)))
 _FREQUENZEN = (31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000)
 VORLAUF_MS = 5.0
-_GROESSE_ZOLL = ContextVar("groesse_zoll", default=(8.0, 4.2))
+ZEILENPAAR_PT = 23  # Hoehe eines Eintrags neben dem Reflektogramm
+_GROESSE_ZOLL: ContextVar[tuple[float, float] | None] = ContextVar("groesse_zoll", default=None)
+_UEBLICH_ZOLL = (8.0, 4.2)
 
 
 @contextmanager
 def bildgroesse(breite_zoll: float, hoehe_zoll: float):
-    """Diagramme in diesem Block haben diese Groesse; die Schrift bleibt gleich gross."""
+    """Diagramme in diesem Block haben diese Groesse; die Schrift bleibt gleich gross.
+
+    Listen neben dem Diagramm enden dann am unteren Rand, statt es zu verkleinern.
+    """
     marke = _GROESSE_ZOLL.set((breite_zoll, hoehe_zoll))
     try:
         yield
@@ -192,12 +199,16 @@ def zeichne_reflektogramm(
     bereich_db: float = 50.0,
     anzahl: int = BENANNTE_REFLEXIONEN,
     ab_ms: float = 0.0,
-):
+    gewaehlt: Collection[tuple] = (),
+) -> list[tuple[Weg, float, float]]:
     """Direktschall und Reflexionen eines Platzes als einzelne Linien ueber der Zeit.
 
     ankuenfte: je Quelle das Ergebnis von `reflektogramm`. raum: fuer die Namen der Flaechen an den
         staerksten Reflexionen.
+    gewaehlt: `Weg.schluessel` der Wege, die hervorgehoben sind.
     Uebrige Angaben wie bei `wege.waehle_wege`.
+
+    Ergebnis: je Weg im Bild auch, wo seine Marke liegt, von links und von oben, 0 bis 1.
     """
     auswahl = waehle_wege(ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms)
     beginn, bis_ms, (unten, oben) = auswahl.beginn_s, auswahl.bis_ms, auswahl.grenzen_db
@@ -207,7 +218,12 @@ def zeichne_reflektogramm(
         unterzeile += uebersetze("; kein Direktschall")
     if fehlen := auswahl.fehlen:
         unterzeile += uebersetze("; {anzahl} Ankünfte außerhalb des Bildes", anzahl=fehlen)
-    bild, achse = _bild(titel, unterzeile)
+    hier = [w for w in auswahl.wege if w.schluessel in gewaehlt]
+    if hier:  # an derselben Stelle, damit das Diagramm beim Anklicken nicht springt
+        text = beschreibe(auswahl.wege, gewaehlt).replace("\n", ": ")
+        bild, achse = _bild(titel, text, GEWAEHLT)
+    else:
+        bild, achse = _bild(titel, unterzeile)
     for ordnung in range(4):
         gruppe = [w for w in auswahl.wege if min(w.ordnung, 3) == ordnung]
         if not gruppe:
@@ -221,6 +237,13 @@ def zeichne_reflektogramm(
             zeit, pegel, _ZEICHEN[ordnung], color=farbe, markeredgecolor="white", markersize=8,
             label=uebersetze(text), zorder=ebene + 0.5,
         )  # fmt: skip
+    if hier:
+        zeit, pegel = np.array([(w.zeit_ms, w.pegel_db) for w in hier]).T
+        achse.vlines(zeit, unten, pegel, color=GEWAEHLT, linewidth=3, zorder=7)
+        achse.plot(
+            zeit, pegel, "o", color="none", markeredgecolor=GEWAEHLT, markeredgewidth=2.5,
+            markersize=15, zorder=7.5,
+        )  # fmt: skip
     achse.set_xlim(-0.03 * bis_ms, bis_ms)
     achse.set_ylim(unten, oben)
     if band_hz is None:
@@ -230,7 +253,13 @@ def zeichne_reflektogramm(
     _beschrifte(achse, uebersetze("Zeit nach der ersten Ankunft in ms"), was)
     _legende(achse)
     _benenne(achse, auswahl.wege)
-    bild.savefig(pfad, bbox_inches="tight")
+    rahmen = bild.get_tightbbox(bild.canvas.get_renderer()).padded(0.1)  # wie "tight"
+    bild.savefig(pfad, bbox_inches=rahmen)
+    if not auswahl.wege:
+        return []
+    marken = achse.transData.transform([(w.zeit_ms, w.pegel_db) for w in auswahl.wege]) / bild.dpi
+    x, y = ((marken - rahmen.min) / rahmen.size).T
+    return list(zip(auswahl.wege, x.tolist(), (1 - y).tolist(), strict=True))
 
 
 def _benenne(achse, wege: Sequence[Weg]):
@@ -249,6 +278,10 @@ def _benenne(achse, wege: Sequence[Weg]):
             color=_TEXT, fontsize=8, fontweight="bold", zorder=8,
         )  # fmt: skip
     zeilen = [f"{nr}  {text}".replace("\n", "\n    ") for nr, text in beschrifte_wege(wege).items()]
+    if _GROESSE_ZOLL.get():
+        platz_pt = achse.bbox.ymax * 72 / achse.figure.dpi - 72
+        if (passen := int(platz_pt // ZEILENPAAR_PT)) < len(zeilen):
+            zeilen = [*zeilen[: max(passen, 1)], "…"]
     achse.annotate(
         "\n".join(zeilen), (1, 1), (8, -72), xycoords="axes fraction",
         textcoords="offset points", va="top", color=_TEXT, fontsize=8, linespacing=1.3,
@@ -293,19 +326,19 @@ def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen
     bild.savefig(pfad, bbox_inches="tight")
 
 
-def _bild(titel: str, unterzeile: str):
+def _bild(titel: str, unterzeile: str, farbe: str = _NEBENTEXT):
     try:
         from matplotlib.backends.backend_agg import FigureCanvasAgg
         from matplotlib.figure import Figure
     except ImportError as fehler:
         raise ImportError('Diagramme brauchen matplotlib: pip install "akufora[karte]"') from fehler
-    bild = Figure(figsize=_GROESSE_ZOLL.get(), dpi=150, facecolor="white")
+    bild = Figure(figsize=_GROESSE_ZOLL.get() or _UEBLICH_ZOLL, dpi=150, facecolor="white")
     FigureCanvasAgg(bild)
     achse = bild.add_subplot()
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     oben = 24 if unterzeile else 8
     achse.annotate(titel, (0, 1), (0, oben), color=_TEXT, fontsize=12, fontweight="bold", **links)
-    achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
+    achse.annotate(unterzeile, (0, 1), (0, 8), color=farbe, fontsize=9, **links)
     return bild, achse
 
 

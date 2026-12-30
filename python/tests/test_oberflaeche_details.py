@@ -9,11 +9,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d", "matplotlib"):
     pytest.importorskip(paket, exc_type=ImportError)
 
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
 from akufora.oberflaeche import ausgabe, bearbeiten, fenster  # noqa: E402
 from akufora.oberflaeche.details import BILDER, Auswertungen, Gegenstand, gegenstand  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
 @pytest.fixture
@@ -161,3 +164,77 @@ def test_ausblenden_und_moduswechsel(f, monkeypatch):
     f.waehle("platz", "A")
     app.processEvents()
     assert not f.details.offen
+
+
+def ort_im_feld(feld, marke):
+    _, x, y = marke
+    bild = feld.pixmap().deviceIndependentSize()
+    links, oben = (feld.width() - bild.width()) / 2, (feld.height() - bild.height()) / 2
+    return QPoint(round(links + x * bild.width()), round(oben + y * bild.height()))
+
+
+def test_klick_im_reflektogramm_hebt_den_weg_hervor(f, projekt):
+    gemeldet = []
+    f.details.wege_neu.connect(lambda wege, gewaehlt: gemeldet.append((wege, gewaehlt)))
+    f.waehle("platz", "A")
+    d = zeige(f, "reflektogramm")
+    feld = d.feld
+    d._melde_wege()
+    assert gemeldet[-1][0] == [] and not d.wege.isHidden()
+    taste, ohne = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    decke = next(m for m in feld.marken if m[0].ordnung == 1 and m[0].punkte_m[1][2] > 2.99)
+    QTest.mouseClick(feld, taste, ohne, ort_im_feld(feld, decke))
+    wege, gewaehlt = gemeldet[-1]
+    assert d.wege.isChecked() and gewaehlt == {decke[0].schluessel}
+    assert {w.schluessel for w in wege} == {m[0].schluessel for m in feld.marken}
+    # Spiegelquelle an der Decke: Quelle auf 1,5 m, Platz auf 1,2 m, Decke auf 3 m
+    (weg,) = [w for w in wege if w.schluessel in gewaehlt]
+    anteil = 1.5 / (1.5 + 1.8)
+    assert weg.punkte_m[1] == pytest.approx([1 + 3 * anteil, 2 + anteil, 3])
+    assert "ms" in feld.accessibleDescription()
+    # Die Wahl gehoert zur Flaeche und bleibt beim Verschieben
+    f._setze_objekt("platz", "A", (4.5, 3, 1.2), "x")
+    d.zeichne()
+    assert feld.schluessel == {decke[0].schluessel}
+    QTest.mouseClick(feld, taste, ohne, QPoint(2, 2))
+    assert not feld.schluessel and gemeldet[-1][0]
+    f.waehle("quelle", "Box")
+    d.zeichne()
+    d._melde_wege()
+    assert gemeldet[-1][0] == [] and not feld.marken
+
+
+def test_wege_mit_tasten_und_ausblenden(f):
+    gemeldet = []
+    f.details.wege_neu.connect(lambda wege, _: gemeldet.append(wege))
+    f.waehle("platz", "A")
+    d = zeige(f, "reflektogramm")
+    erster, zweiter = d.feld.marken[0][0], d.feld.marken[1][0]
+    QTest.keyClick(d.feld, Qt.Key.Key_Right)
+    assert erster.ordnung == 0 and erster.schluessel in d.feld.schluessel
+    QTest.keyClick(d.feld, Qt.Key.Key_Right)
+    assert zweiter.schluessel in d.feld.schluessel
+    QTest.keyClick(d.feld, Qt.Key.Key_Left)
+    assert erster.schluessel in d.feld.schluessel
+    QTest.keyClick(d.feld, Qt.Key.Key_Escape)
+    assert not d.feld.schluessel and gemeldet[-1]
+    f._docks["Detailauswertung"].close()
+    QApplication.instance().processEvents()
+    assert gemeldet[-1] == []
+
+
+def test_wege_in_der_szene(projekt):
+    szene = Szene()
+    szene.zeige(projekt)
+    wege = projekt.reflexionswege("A")
+    szene.zeige_wege(wege)
+    ohne_wahl = len(szene._teile["wege"])
+    assert ohne_wahl > sum(w.nummer > 0 for w in wege)  # Linien und je Nummer ein Schild
+    zweite = next(w for w in wege if w.ordnung == 2)
+    szene.zeige_wege(wege, {zweite.schluessel})
+    rot = [t for t in szene._teile["wege"] if t.GetProperty().GetLineWidth() == 5]
+    assert len(rot) == 1 and rot[0].GetMapper().GetInput().GetNumberOfCells() == 3
+    szene.zeige(projekt)
+    assert szene._teile["wege"]  # Neuzeichnen beim Ziehen laesst sie stehen
+    szene.zeige_wege()
+    assert not szene._teile["wege"]

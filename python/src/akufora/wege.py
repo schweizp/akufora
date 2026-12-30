@@ -5,7 +5,7 @@ Reflektogramm, 3D-Ansicht und glTF-Modell nutzen dieselbe Auswahl. Mit denselben
 eine Nummer deshalb ueberall zum selben Weg.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -29,6 +29,7 @@ class Weg:
     zeit_ms: nach der ersten Ankunft am Platz. pegel_db: dieses Wegs allein, in einheit.
     name: Quelle oder Flaechen in der Reihenfolge ab der Quelle, bei Beugung steht sie davor.
     punkte_m: Quelle, Reflexions- und Beugungspunkte und Hoerplatz, Form (ordnung + 2, 3).
+    schluessel: Quelle, Nummern der Flaechen und ob gebeugt; bleibt, wenn sich etwas verschiebt.
     """
 
     zeit_ms: float
@@ -39,6 +40,7 @@ class Weg:
     punkte_m: np.ndarray | None
     einheit: str = "dB(A)"
     nummer: int = 0
+    schluessel: tuple = ()
 
 
 @dataclass(frozen=True, eq=False)
@@ -88,7 +90,7 @@ def waehle_wege(
             einheit = "dB(A)" if band_hz is None else "dB"
             weg = Weg(
                 a.zeit_s, float(pegel), ordnung, name if ordnung else quelle, quelle,
-                a.weg_m, einheit,
+                a.weg_m, einheit, schluessel=(quelle, tuple(a.folge), a.gebeugt),
             )  # fmt: skip
             alle.append(weg)
     if not alle:
@@ -139,6 +141,21 @@ def beschrifte_wege(wege: Sequence[Weg], direktschall: bool = False) -> dict[int
         zeit, pegel = _dezimal(erster.zeit_ms, 1), _dezimal(erster.pegel_db, 1)
         texte[nr] = f"{text}\n{zeit} ms, {pegel} {erster.einheit}"
     return texte
+
+
+def gleiche_ankunft(wege: Sequence[Weg], weg: Weg) -> list[Weg]:
+    """Alle Wege, die im Reflektogramm am selben Punkt liegen wie weg, auch weg selbst."""
+
+    def ort(w: Weg):
+        return round(w.zeit_ms, 1), round(w.pegel_db, 1)
+
+    return [w for w in wege if ort(w) == ort(weg)]
+
+
+def beschreibe(wege: Sequence[Weg], gewaehlt: Collection[tuple]) -> str:
+    """Name, Zeit und Pegel der Wege mit diesen Schluesseln, wie in `beschrifte_wege`."""
+    marken = [replace(w, nummer=int(w.schluessel in gewaehlt)) for w in wege]
+    return beschrifte_wege(marken, direktschall=True).get(1, "")
 
 
 def pegelbereich(pegel: np.ndarray, hoechstens_db: float) -> tuple[float, float]:

@@ -555,6 +555,12 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 
 - **Läuft mit:** Direktschall und Reflektogramm folgen jeder Änderung, auch beim Ziehen mit der Maus. Nachhall, Impulsantwort und
   Bassbereich gelten nach einer Änderung als veraltet, F5 rechnet sie neu.
+- **Reflexionswege im Saal:** Beim *Reflektogramm* den Schalter *Wege im Saal* einschalten. Das 3D-Bild zeigt dann alle
+  Schallwege des Diagramms in denselben Farben, die stärksten kräftig und mit derselben Nummer. Ein Klick auf einen Punkt im
+  Diagramm hebt seinen Weg rot hervor und schaltet die Wege bei Bedarf ein. Noch ein Klick auf denselben Punkt oder daneben
+  hebt das auf. Liegen mehrere Wege auf einem Punkt, etwa von linkem und rechtem Lautsprecher, sind alle hervorgehoben. Mit der
+  Tastatur gehen Pfeil links und rechts durch die Punkte, Esc wählt ab. Berücksichtigt sind Reflexionen bis zur 2. Ordnung,
+  dazu Beugung an Kanten.
 - **Graue Reiter** gehen gerade nicht. Anklicken zeigt den Grund und was hilft, etwa welches Verfahren fehlt.
 - **Mehrere Ergebnisse:** Rechts oben lässt sich wählen, woraus das Diagramm entsteht. Zuerst gilt, was in Karte oder Tabelle steht.
 - **Mehr Platz:** Den Rand zum 3D-Bild ziehen oder den Bereich an seiner Titelzeile herausziehen, etwa auf einen zweiten Bildschirm.
