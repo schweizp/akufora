@@ -244,12 +244,12 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 
 | Darstellung | Inhalt | Wofür | Priorität |
 | --- | --- | --- | --- |
-| 3D-Raummodell mit überlagertem Mapping | Kennwert als Farbe direkt auf den Publikumsflächen im Raummodell, dazu Lautsprecher mit Ausrichtung | Überblick, Abstimmung mit Technikern und Betreibern | Muss |
+| 3D-Raummodell mit überlagertem Mapping | Kennwert als Farbe direkt auf den Publikumsflächen im Raummodell, dazu Lautsprecher mit Ausrichtung. Die Karte liegt wahlweise auf dem Boden (Vorgabe) oder in Ohrhöhe mit einstellbarer Deckkraft | Überblick, Abstimmung mit Technikern und Betreibern | Muss |
 | 2D-Mapping je Publikumsfläche | Draufsicht bzw. abgewickelte Ansicht von Parkett, Rängen und Balkonen, maßstäblich mit Raster und Bemaßung | Genaues Ablesen, Report | Muss |
-| Diagramme je Hörplatz | Frequenzgang, Impulsantwort, Energie-Zeit-Kurve, Reflektogramm, Nachhallzeit über Terzband | Detailanalyse einzelner Plätze | Muss |
+| Diagramme je Hörplatz | Frequenzgang, Impulsantwort, Energie-Zeit-Kurve, Reflektogramm, Nachhallzeit über Terzband. Sie erscheinen beim Anklicken unter dem 3D-Bild und laufen bei Änderungen mit. Das Reflektogramm zeigt Pegel wahlweise relativ zum Direktschall | Detailanalyse einzelner Plätze | Muss |
 | Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz). Schon beim Anlegen ist im 3D-Bild zu sehen, wo sie den Raum schneidet. Sie hält einen einstellbaren Abstand zu allen Flächen, voreingestellt so viel, wie Nachhall und Kennwerte brauchen | Bassplanung, Moden sichtbar machen | Muss |
-| Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel | Ursachen von Echos und Klangverfärbung finden | Soll |
-| Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband | Auswahl und Ausrichtung prüfen | Soll |
+| Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel. Für einen oder alle Hörplätze zugleich; ein Klick im Reflektogramm hebt den Weg im Saal hervor | Ursachen von Echos und Klangverfärbung finden | Soll |
+| Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband, der Ballon mit der Maus drehbar | Auswahl und Ausrichtung prüfen | Soll |
 | Animation der Wellenausbreitung | Schalldruck des wellenbasierten Teils über die Zeit in einer Schnittebene, als Video exportierbar | Erklären und Präsentieren | Kann |
 
 ### Mappings im Detail
@@ -296,7 +296,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
 | Beim gewählten Verfahren steht, was sein Ergebnis aussagt und wann es sich eignet; bei der gewählten Kenngröße, was sie bedeutet und welche Werte üblich sind. Zielgruppe sind Techniker, die nicht täglich mit Raumakustik zu tun haben | Soll |
 | Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind | Soll |
-| Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich | Soll |
+| Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich. Beim Rechnen sind die Maße des Raums einsehbar, mit Verweis auf den Baumodus | Soll |
 | Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
 
 ### Eingaben und Import
@@ -360,7 +360,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
 | Reproduzierbarkeit | Gleicher Seed und gleiche Eingabe liefern gleiche Ergebnisse; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
-| Bedienung | Deutsch und Englisch; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
+| Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
 | Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, regelmäßige Backups der Projektdateien und Datenbank |
 

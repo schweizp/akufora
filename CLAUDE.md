@@ -91,7 +91,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - IACC, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche (deutsch und englisch): Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
-  Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
+  Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, Karte wahlweise in Ohrhöhe, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
   XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report, Export und automatische Sicherung gehen
   ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspakete für Windows (MSI), macOS (DMG,
   aus der CI) und Linux (deb, tar.gz), [`docs/installation.md`](docs/installation.md).

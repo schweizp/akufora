@@ -12,7 +12,7 @@ not been reached everywhere yet.
 ## Which version applies to me?
 
 Your version is shown under *Help → About Akufora* and in the name of the package. In the tables, the column with that number applies. For
-0.1.2, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”.
+0.1.2, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”. “From 0.1.3” means: comes with the next version.
 
 | Version | Date | Package | New |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F04 | Material database in third-octave bands | Must | done | done | Click a layer, *Assign material*. Your own materials as CSV or JSON |
 | F05 | Loudspeaker database, CLF and SOFA | Must | partly | partly | SOFA and CSV work. **CLF is missing** because the format description is not yet available |
 | F06 | Place loudspeakers, level, delay, polarity, EQ | Must | done | done | *Insert → Loudspeaker*, then drag or use *Properties* |
-| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse |
+| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.1.3 optionally at ear height in the 3D view |
 | F08 | Direct sound map | Must | done | done | *Method: Direct sound*, follows while dragging |
 | F09 | Impulse responses and energy-time curves | Must | done | done | *Method: Broadband impulse response* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Must | done | done | *Method: Reverberation and parameters* |
@@ -71,11 +71,11 @@ Details of the maps have no priority of their own in the specification. The prio
 | Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid* |
 | Colour scales, contour lines, target range, tolerance band | Must | done | done | *Colours, lines and target* below the map |
 | Show the contribution of single loudspeakers (mute, solo) | Must | partly | done | Mute with the tick on the left. Solo under *Edit* from 0.1.1 |
-| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties* |
+| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.1.3 also the room dimensions: click *Room* on the left |
 | Section planes, horizontal and vertical | Must | partly | done | *Insert → Section plane*. From 0.1.1 visible and movable in the 3D view, in 0.1.0 only by numbers under *Properties*. From 0.1.2 with an adjustable distance to walls and fixtures so that reverberation and parameters also work |
-| Diagrams per listening position | Must | done | done | *Output → Diagrams and images* |
-| Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall |
-| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images* |
+| Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.1.3 also as *Detailed analysis* below the 3D view |
+| Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.1.3 directly in the 3D view, also for all listening positions, and levels relative to the direct sound |
+| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.1.3 also by clicking the loudspeaker, with a balloon you can rotate |
 | Strength G, centre time Ts, echo criterion | Should | done | done | as a map quantity. G only if exactly one loudspeaker is active when calculating; from 0.1.2 this is shown at once, not only after a long calculation |
 | Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map, IACC is missing |
 | Animation of wave propagation | Could | open | open | |

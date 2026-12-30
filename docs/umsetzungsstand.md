@@ -11,7 +11,7 @@ nicht überall erreicht.
 
 ## Welche Version gilt für mich?
 
-Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt.
+Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt. „Ab 0.1.3“ heißt: kommt mit der nächsten Version.
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F04 | Materialdatenbank in Terzen | Muss | fertig | fertig | Schicht anklicken, *Material zuweisen*. Eigene Materialien als CSV oder JSON |
 | F05 | Lautsprecherdatenbank, CLF und SOFA | Muss | teilweise | teilweise | SOFA und CSV gehen. **CLF fehlt**, weil die Formatbeschreibung noch nicht vorliegt |
 | F06 | Lautsprecher platzieren, Pegel, Delay, Polarität, EQ | Muss | fertig | fertig | *Einfügen → Lautsprecher*, dann ziehen oder *Eigenschaften* |
-| F07 | Publikumsflächen und Hörplätze | Muss | fertig | fertig | *Einfügen*. Ab 0.1.2 Publikumsflächen auch als Rechteck zeichnen und mit der Maus ändern |
+| F07 | Publikumsflächen und Hörplätze | Muss | fertig | fertig | *Einfügen*. Ab 0.1.2 Publikumsflächen auch als Rechteck zeichnen und mit der Maus ändern. Ab 0.1.3 im 3D-Bild wahlweise in Ohrhöhe |
 | F08 | Direktschall-Karte | Muss | fertig | fertig | *Verfahren: Direktschall*, folgt beim Ziehen |
 | F09 | Impulsantworten und Energie-Zeit-Kurven | Muss | fertig | fertig | *Verfahren: Breitband-Impulsantwort* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Muss | fertig | fertig | *Verfahren: Nachhall und Kennwerte* |
@@ -70,11 +70,11 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
-| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften* |
+| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Ab 0.1.3 auch die Maße des Raums: links *Raum* anklicken |
 | Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften*. Ab 0.1.2 mit einstellbarem Abstand zu Wänden und Einbauten, damit auch Nachhall und Kennwerte gehen |
-| Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
-| Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal |
-| Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder* |
+| Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.1.3 auch als *Detailauswertung* unter dem 3D-Bild |
+| Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.1.3 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall |
+| Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.1.3 auch beim Anklicken des Lautsprechers, der Ballon drehbar |
 | Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist; ab 0.1.2 steht das sofort da, nicht erst nach langer Rechnung |
 | Seitenschallgrad LF und IACC | Kann | teilweise | teilweise | LF als Karte, IACC fehlt |
 | Animation der Wellenausbreitung | Kann | offen | offen | |
