@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Web-Plattform: Tests mit PostgreSQL, dann der Container wie im Betrieb samt Sicherung.
+name: Web
+
+on:
+  push:
+    paths: ["web/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/web.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_USER: akufora, POSTGRES_PASSWORD: nur-im-test}
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U akufora" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -e "web/server[dev]"
+      - run: ruff check . && ruff format --check .
+        working-directory: web/server
+      - name: Tests mit PostgreSQL
+        working-directory: web/server
+        env:
+          AKUFORA_WEB_TESTDATENBANK: postgresql+psycopg://akufora:nur-im-test@localhost/akufora
+        run: pytest
+      - name: Container starten und sichern
+        working-directory: web/betrieb
+        run: |
+          printf 'DOMAIN=akufora.test\nDB_PASSWORT=%s\n' "$(openssl rand -hex 32)" > .env
+          docker network create akufora
+          docker compose up -d --build --wait --wait-timeout 120
+          docker compose exec -T web python -c "import pathlib; pathlib.Path('/ablage/probe').touch()"
+          docker run --rm --network akufora curlimages/curl -fsS http://akufora-web:8000/api/zustand
+          ZIEL="$PWD/ziel" sh sicherung.sh
+          test -s ziel/akufora-*.dump
+      - if: failure()
+        working-directory: web/betrieb
+        run: docker compose logs

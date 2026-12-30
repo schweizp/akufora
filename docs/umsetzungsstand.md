@@ -48,7 +48,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F17 | Anlagen aus EASE Focus (XLD) | Kann | fertig | fertig | *Datei → Anlage aus EASE Focus importieren*. Messdaten der Boxen getrennt importieren |
 | F18 | Anhören am Hörplatz (binaural) | Kann | offen | offen | Impulsantworten gibt es als WAV in Mono. Ab 0.1.2 fertig: *Ausgabe → Am Hörplatz anhören* mit Kopfhörer |
 | F19 | Ausrichtung und Delays automatisch optimieren | Kann | offen | offen | Ab 0.1.2 fertig: *Bearbeiten → Delays vorschlagen* und *Ausrichtung vorschlagen*. Line-Arrays bekommen nur Delays |
-| F20 | Web-Plattform zum Austauschen und Ansehen | Soll | offen | offen | Projekte bis dahin als Datei weitergeben |
+| F20 | Web-Plattform zum Austauschen und Ansehen | Soll | offen | offen | Server begonnen, noch nicht benutzbar; Projekte bis dahin als Datei weitergeben |
 | F21 | Automatische Sicherung | Muss | fertig | fertig | alle 2 Minuten und nach jeder Rechnung |
 | F22 | Rückgängig und Wiederholen | Muss | fertig | fertig | *Bearbeiten*, bis zu 100 Schritte |
 | F23 | Prüfung vor dem Rechnen | Muss | fertig | fertig | Hinweis über *Rechnen*, Objekte außerhalb des Raums sind rot |

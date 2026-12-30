@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Start: docker compose up -d --build   (Anleitung: ../README.md)
+# Veroeffentlicht keine Ports: Caddy erreicht den Dienst ueber das Netz "akufora".
+name: akufora
+services:
+  web:
+    build: ../server
+    restart: unless-stopped
+    environment:
+      AKUFORA_WEB_DATENBANK: postgresql+psycopg://akufora:${DB_PASSWORT:?fehlt in .env}@db/akufora
+      AKUFORA_WEB_ABLAGE: /ablage
+      AKUFORA_WEB_ADRESSE: https://${DOMAIN:?fehlt in .env}
+      AKUFORA_WEB_DATEI_MAX_GB: ${DATEI_MAX_GB:-1}
+      AKUFORA_WEB_ABLAGE_MAX_GB: ${ABLAGE_MAX_GB:-20}
+      AKUFORA_WEB_FREI_MIN_GB: ${FREI_MIN_GB:-5}
+    volumes:
+      - ablage:/ablage
+    networks:
+      intern:
+      akufora:
+        aliases: [akufora-web]
+    depends_on:
+      db:
+        condition: service_healthy
+    # Der Server gehoert auch anderen Diensten: Verbrauch und Rechte begrenzen
+    mem_limit: 512m
+    cpus: 1.0
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &protokoll
+      options: {max-size: 10m, max-file: "3"}
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: akufora
+      POSTGRES_PASSWORD: ${DB_PASSWORT:?fehlt in .env}
+    volumes:
+      - datenbank:/var/lib/postgresql/data
+    networks: [intern]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U akufora"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    mem_limit: 512m
+    logging: *protokoll
+
+networks:
+  intern:
+    internal: true
+  akufora:
+    external: true
+
+volumes:
+  ablage:
+  datenbank:

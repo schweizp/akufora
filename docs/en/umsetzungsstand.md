@@ -49,7 +49,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F17 | Systems from EASE Focus (XLD) | Could | done | done | *File → Import system from EASE Focus*. Import the measured data of the loudspeakers separately |
 | F18 | Listening at a position (binaural) | Could | open | open | Impulse responses are available as mono WAV. From 0.1.2 done: *Output → Listen at a position* with headphones |
 | F19 | Optimise aiming and delays automatically | Could | open | open | From 0.1.2 done: *Edit → Suggest delays* and *Suggest aiming*. Line arrays get delays only |
-| F20 | Web platform for exchanging and viewing | Should | open | open | Until then, pass projects on as files |
+| F20 | Web platform for exchanging and viewing | Should | open | open | Server started, not usable yet; until then, pass projects on as files |
 | F21 | Automatic backup | Must | done | done | every 2 minutes and after each calculation |
 | F22 | Undo and redo | Must | done | done | *Edit*, up to 100 steps |
 | F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red |

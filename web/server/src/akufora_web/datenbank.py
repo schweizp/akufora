@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Tabellen: Benutzer, Sitzungen, Projekte, Rechte und hochgeladene Fassungen."""
+
+import enum
+import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Engine,
+    Enum,
+    ForeignKey,
+    MetaData,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+    create_engine,
+    event,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def jetzt() -> datetime:
+    return datetime.now(UTC)
+
+
+def neue_kennung() -> str:
+    return str(uuid.uuid4())
+
+
+class Zeitpunkt(TypeDecorator):
+    """Immer UTC mit Zeitzone; SQLite (Tests) merkt sich die Zeitzone nicht."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value, dialect):
+        return value.replace(tzinfo=UTC) if value is not None and value.tzinfo is None else value
+
+
+class Rolle(enum.StrEnum):
+    LESEN = "lesen"  # ansehen und herunterladen
+    BEARBEITEN = "bearbeiten"  # dazu neue Fassungen hochladen
+    BESITZEN = "besitzen"  # dazu Rechte vergeben und loeschen
+
+    def reicht_fuer(self, noetig: "Rolle") -> bool:
+        stufen = list(Rolle)
+        return stufen.index(self) >= stufen.index(noetig)
+
+
+class Basis(DeclarativeBase):
+    metadata = MetaData(
+        naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class Benutzer(Basis):
+    __tablename__ = "benutzer"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(64), unique=True)  # zum Anmelden, klein geschrieben
+    anzeigename: Mapped[str] = mapped_column(String(100))
+    passwort: Mapped[str] = mapped_column(String(200))  # Argon2
+    verwaltung: Mapped[bool] = mapped_column(default=False)  # darf Konten anlegen und sperren
+    aktiv: Mapped[bool] = mapped_column(default=True)
+    erstellt: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
+
+
+class Sitzung(Basis):
+    __tablename__ = "sitzung"
+    schluessel: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 des Cookies
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), index=True)
+    gueltig_bis: Mapped[datetime] = mapped_column(Zeitpunkt)
+    benutzer: Mapped[Benutzer] = relationship()
+
+
+class Projekt(Basis):
+    __tablename__ = "projekt"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=neue_kennung)
+    name: Mapped[str] = mapped_column(String(200))
+    beschreibung: Mapped[str] = mapped_column(Text, default="")
+    erstellt: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
+    rechte: Mapped[list["Recht"]] = relationship(cascade="all, delete-orphan")
+    fassungen: Mapped[list["Fassung"]] = relationship(
+        cascade="all, delete-orphan", order_by="Fassung.nummer.desc()"
+    )
+
+
+class Recht(Basis):
+    __tablename__ = "recht"
+    projekt_id: Mapped[str] = mapped_column(ForeignKey("projekt.id"), primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), primary_key=True)
+    rolle: Mapped[Rolle] = mapped_column(
+        Enum(Rolle, native_enum=False, length=16, values_callable=lambda e: [r.value for r in e])
+    )
+    benutzer: Mapped[Benutzer] = relationship()
+
+
+class Fassung(Basis):
+    """Eine hochgeladene Projektdatei. Fruehere Fassungen bleiben, nichts wird ueberschrieben."""
+
+    __tablename__ = "fassung"
+    __table_args__ = (UniqueConstraint("projekt_id", "nummer"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=neue_kennung)
+    projekt_id: Mapped[str] = mapped_column(ForeignKey("projekt.id"))
+    nummer: Mapped[int]
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    hochgeladen: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
+    kommentar: Mapped[str] = mapped_column(Text, default="")
+    dateiname: Mapped[str] = mapped_column(String(200))
+    groesse_byte: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    programmversion: Mapped[str] = mapped_column(String(40), default="")
+    benutzer: Mapped[Benutzer] = relationship()
+
+
+def verbinde(adresse: str) -> Engine:
+    maschine = create_engine(adresse, pool_pre_ping=True)
+    if maschine.dialect.name == "sqlite":  # nur fuer Tests
+
+        @event.listens_for(maschine, "connect")
+        def _fremdschluessel(verbindung, _):
+            verbindung.execute("PRAGMA foreign_keys=ON")
+
+    return maschine
+
+
+def stelle_um(maschine: Engine):
+    """Bringt die Tabellen auf den Stand des Programms, auch in einer leeren Datenbank."""
+    angaben = Config()
+    angaben.set_main_option("script_location", str(Path(__file__).parent / "umstellungen"))
+    with maschine.begin() as verbindung:
+        angaben.attributes["connection"] = verbindung
+        command.upgrade(angaben, "head")

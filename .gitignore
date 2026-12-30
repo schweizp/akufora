@@ -33,3 +33,6 @@ Thumbs.db
 # Gebauter Kern mit seinen Bibliotheken
 /python/src/akufora/_kern*
 /python/src/akufora/*.dll
+
+# Web-Plattform: Einstellungen des Servers
+/web/betrieb/.env

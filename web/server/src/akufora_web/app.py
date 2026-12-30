@@ -1,0 +1,482 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Schnittstelle der Web-Plattform unter /api. Ohne Anmeldung ist nichts zu sehen."""
+
+import asyncio
+import hashlib
+import shutil
+import uuid
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
+
+from akufora_web import ablage, anmeldung
+from akufora_web.datenbank import Benutzer, Fassung, Projekt, Recht, Rolle, stelle_um, verbinde
+from akufora_web.einstellungen import Einstellungen, aus_umgebung
+
+Text200 = Annotated[str, Field(min_length=1, max_length=200)]
+Text5000 = Annotated[str, Field(max_length=5000)]
+Anmeldename = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{1,63}$")]
+
+
+class Anmeldedaten(BaseModel):
+    name: Annotated[str, Field(max_length=64)]
+    passwort: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
+
+
+class Passwortwechsel(BaseModel):
+    bisher: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
+    neu: str
+
+
+class NeuerBenutzer(BaseModel):
+    name: Anmeldename
+    anzeigename: Annotated[str, Field(min_length=1, max_length=100)]
+    passwort: str
+    verwaltung: bool = False
+
+
+class Benutzeraenderung(BaseModel):
+    anzeigename: Annotated[str, Field(min_length=1, max_length=100)] | None = None
+    passwort: str | None = None
+    verwaltung: bool | None = None
+    aktiv: bool | None = None
+
+
+class Projektangaben(BaseModel):
+    name: Text200
+    beschreibung: Text5000 = ""
+
+
+class Projektaenderung(BaseModel):
+    name: Text200 | None = None
+    beschreibung: Text5000 | None = None
+
+
+class Rechtangabe(BaseModel):
+    rolle: Rolle
+
+
+class _Aus(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Person(_Aus):
+    id: int
+    name: str
+    anzeigename: str
+
+
+class Konto(Person):
+    verwaltung: bool
+    aktiv: bool
+
+
+class RechtAus(_Aus):
+    benutzer: Person
+    rolle: Rolle
+
+
+class FassungAus(_Aus):
+    id: str
+    nummer: int
+    hochgeladen: datetime
+    benutzer: Person
+    kommentar: str
+    dateiname: str
+    groesse_byte: int
+    sha256: str
+    programmversion: str
+
+
+class ProjektKurz(BaseModel):
+    id: str
+    name: str
+    beschreibung: str
+    rolle: Rolle
+    fassungen: int
+    geaendert: datetime
+
+
+class ProjektAus(_Aus):
+    id: str
+    name: str
+    beschreibung: str
+    erstellt: datetime
+    rolle: Rolle
+    rechte: list[RechtAus]
+    fassungen: list[FassungAus]
+
+
+def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
+    e = e or aus_umgebung()
+    e.ablage.mkdir(parents=True, exist_ok=True)
+    for rest in e.ablage.glob("*.teil"):  # abgebrochene Uebertragungen vor einem Neustart
+        rest.unlink()
+    maschine = verbinde(e.datenbank)
+    stelle_um(maschine)
+    sitzungen = sessionmaker(maschine, expire_on_commit=False)
+    # Je Rechner und je Konto; die zweite Grenze ist hoeher, damit Fremde niemanden aussperren
+    je_rechner, je_konto = anmeldung.Bremse(20), anmeldung.Bremse(100)
+    # Nur eine Uebertragung auf einmal: So zaehlt der Platz richtig, und der Server bleibt frei
+    uebertragung = asyncio.Lock()
+    cookie = "__Host-akufora" if e.sicher else "akufora"
+
+    app = FastAPI(title="Akufora Web", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.sitzungen = sitzungen
+
+    @app.middleware("http")
+    async def schutz(anfrage: Request, weiter):
+        # Andere Dienste derselben Domain gelten als "same-site", daher zusaetzlich die Herkunft
+        herkunft = anfrage.headers.get("origin")
+        if anfrage.method not in {"GET", "HEAD"} and herkunft not in {None, e.adresse}:
+            return JSONResponse({"detail": "Anfrage von fremder Seite."}, 403)
+        antwort = await weiter(anfrage)
+        antwort.headers["X-Content-Type-Options"] = "nosniff"
+        antwort.headers["Referrer-Policy"] = "same-origin"
+        antwort.headers["X-Frame-Options"] = "DENY"
+        antwort.headers.setdefault("Cache-Control", "no-store")
+        return antwort
+
+    def _db():
+        with sitzungen() as db:
+            yield db
+
+    Db = Annotated[Session, Depends(_db)]
+    Schluessel = Annotated[str | None, Cookie(alias=cookie)]
+
+    def _ich(db: Db, schluessel: Schluessel = None) -> Benutzer:
+        benutzer = anmeldung.finde(db, schluessel) if schluessel else None
+        if benutzer is None:
+            raise HTTPException(401, "Bitte anmelden.")
+        return benutzer
+
+    Ich = Annotated[Benutzer, Depends(_ich)]
+
+    def _verwalter(ich: Ich) -> Benutzer:
+        if not ich.verwaltung:
+            raise HTTPException(403, "Das darf nur die Verwaltung.")
+        return ich
+
+    Verwalter = Annotated[Benutzer, Depends(_verwalter)]
+
+    def projekt_mit(db: Session, ich: Benutzer, projekt_id: str, noetig: Rolle, sperre=False):
+        """Projekt und eigene Rolle. Fremde Projekte verraten nicht, dass es sie gibt."""
+        recht = db.get(Recht, (projekt_id, ich.id))
+        if recht is None:
+            raise HTTPException(404, "Dieses Projekt gibt es nicht, oder es fehlt das Recht dazu.")
+        if not recht.rolle.reicht_fuer(noetig):
+            raise HTTPException(403, f"Dafür ist das Recht „{noetig.value}“ nötig.")
+        return db.get(Projekt, projekt_id, with_for_update=sperre), recht.rolle
+
+    def verschluesselt(passwort: str) -> str:
+        try:
+            return anmeldung.verschluessle(passwort)
+        except ValueError as fehler:
+            raise HTTPException(422, str(fehler)) from fehler
+
+    @app.get("/api/zustand")
+    def zustand(db: Db):
+        db.execute(select(1))
+        return {"bereit": True}
+
+    # --- Anmeldung ---
+
+    @app.post("/api/anmeldung")
+    def melde_an(daten: Anmeldedaten, anfrage: Request, antwort: Response, db: Db) -> Konto:
+        rechner = anfrage.client.host if anfrage.client else ""
+        konto = daten.name.strip().lower()
+        if je_rechner.zu_viele(rechner) or je_konto.zu_viele(konto):
+            raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
+        benutzer = anmeldung.pruefe(db, konto, daten.passwort)
+        if benutzer is None:
+            je_rechner.fehlversuch(rechner)
+            je_konto.fehlversuch(konto)
+            raise HTTPException(401, "Name oder Passwort stimmt nicht.")
+        schluessel = anmeldung.beginne(db, benutzer, e.sitzung_tage)
+        db.commit()
+        antwort.set_cookie(
+            cookie,
+            schluessel,
+            max_age=e.sitzung_tage * 86400,
+            secure=e.sicher,
+            httponly=True,
+            samesite="strict",
+            path="/",
+        )
+        return benutzer
+
+    @app.delete("/api/anmeldung", status_code=204)
+    def melde_ab(antwort: Response, db: Db, schluessel: Schluessel = None):
+        if schluessel:
+            anmeldung.beende(db, schluessel)
+            db.commit()
+        antwort.delete_cookie(cookie, path="/", secure=e.sicher, httponly=True, samesite="strict")
+
+    @app.get("/api/ich")
+    def wer_bin_ich(ich: Ich) -> Konto:
+        return ich
+
+    @app.put("/api/ich/passwort", status_code=204)
+    def aendere_passwort(daten: Passwortwechsel, ich: Ich, db: Db, schluessel: Schluessel = None):
+        if je_konto.zu_viele(ich.name):
+            raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
+        if not anmeldung.stimmt(ich.passwort, daten.bisher):
+            je_konto.fehlversuch(ich.name)
+            raise HTTPException(403, "Das bisherige Passwort stimmt nicht.")
+        ich.passwort = verschluesselt(daten.neu)
+        anmeldung.beende_alle(db, ich.id, ausser=schluessel)
+        db.commit()
+
+    # --- Konten ---
+
+    @app.get("/api/benutzer")
+    def liste_benutzer(_: Verwalter, db: Db) -> list[Konto]:
+        return db.scalars(select(Benutzer).order_by(Benutzer.name)).all()
+
+    @app.post("/api/benutzer", status_code=201)
+    def neuer_benutzer(daten: NeuerBenutzer, _: Verwalter, db: Db) -> Konto:
+        angaben = daten.model_dump() | {"passwort": verschluesselt(daten.passwort)}
+        benutzer = Benutzer(**angaben)
+        db.add(benutzer)
+        try:
+            db.commit()
+        except IntegrityError as fehler:
+            raise HTTPException(409, "Diesen Anmeldenamen gibt es schon.") from fehler
+        return benutzer
+
+    @app.patch("/api/benutzer/{benutzer_id}")
+    def aendere_benutzer(
+        benutzer_id: int, daten: Benutzeraenderung, ich: Verwalter, db: Db
+    ) -> Konto:
+        benutzer = db.get(Benutzer, benutzer_id)
+        if benutzer is None:
+            raise HTTPException(404, "Dieses Konto gibt es nicht.")
+        # Sich selbst nicht: So bleibt immer jemand mit Verwaltung uebrig
+        if benutzer.id == ich.id and (daten.verwaltung is False or daten.aktiv is False):
+            raise HTTPException(409, "Das eigene Konto lässt sich nicht sperren oder herabstufen.")
+        for feld, wert in daten.model_dump(exclude_none=True).items():
+            setattr(benutzer, feld, verschluesselt(wert) if feld == "passwort" else wert)
+        if daten.passwort is not None or daten.aktiv is False:
+            anmeldung.beende_alle(db, benutzer.id)
+        db.commit()
+        return benutzer
+
+    # --- Projekte ---
+
+    def als_projekt(projekt: Projekt, rolle: Rolle) -> ProjektAus:
+        return ProjektAus(
+            id=projekt.id,
+            name=projekt.name,
+            beschreibung=projekt.beschreibung,
+            erstellt=projekt.erstellt,
+            rolle=rolle,
+            rechte=projekt.rechte,
+            fassungen=projekt.fassungen,
+        )
+
+    @app.get("/api/projekte")
+    def liste_projekte(ich: Ich, db: Db) -> list[ProjektKurz]:
+        zahl, zuletzt = func.count(Fassung.id), func.max(Fassung.hochgeladen)
+        zeilen = db.execute(
+            select(Projekt, Recht.rolle, zahl, zuletzt)
+            .join(Recht, Recht.projekt_id == Projekt.id)
+            .outerjoin(Fassung, Fassung.projekt_id == Projekt.id)
+            .where(Recht.benutzer_id == ich.id)
+            .group_by(Projekt.id, Recht.rolle)
+        )
+        liste = [
+            ProjektKurz(
+                id=p.id,
+                name=p.name,
+                beschreibung=p.beschreibung,
+                rolle=rolle,
+                fassungen=n,
+                geaendert=zeit or p.erstellt,
+            )
+            for p, rolle, n, zeit in zeilen
+        ]
+        return sorted(liste, key=lambda p: p.geaendert, reverse=True)
+
+    @app.post("/api/projekte", status_code=201)
+    def neues_projekt(daten: Projektangaben, ich: Ich, db: Db) -> ProjektAus:
+        projekt = Projekt(name=daten.name, beschreibung=daten.beschreibung)
+        projekt.rechte.append(Recht(benutzer=ich, rolle=Rolle.BESITZEN))
+        db.add(projekt)
+        db.commit()
+        return als_projekt(projekt, Rolle.BESITZEN)
+
+    @app.get("/api/projekte/{projekt_id}")
+    def zeige_projekt(projekt_id: str, ich: Ich, db: Db) -> ProjektAus:
+        return als_projekt(*projekt_mit(db, ich, projekt_id, Rolle.LESEN))
+
+    @app.patch("/api/projekte/{projekt_id}")
+    def aendere_projekt(projekt_id: str, daten: Projektaenderung, ich: Ich, db: Db) -> ProjektAus:
+        projekt, rolle = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN)
+        for feld, wert in daten.model_dump(exclude_none=True).items():
+            setattr(projekt, feld, wert)
+        db.commit()
+        return als_projekt(projekt, rolle)
+
+    @app.delete("/api/projekte/{projekt_id}", status_code=204)
+    def loesche_projekt(projekt_id: str, ich: Ich, db: Db):
+        projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BESITZEN, sperre=True)
+        db.delete(projekt)
+        db.commit()
+        ablage.loesche_projekt(e.ablage, projekt_id)
+
+    @app.put("/api/projekte/{projekt_id}/rechte/{name}")
+    def vergib_recht(
+        projekt_id: str, name: str, daten: Rechtangabe, ich: Ich, db: Db
+    ) -> list[RechtAus]:
+        projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BESITZEN, sperre=True)
+        benutzer = db.scalar(select(Benutzer).where(Benutzer.name == name.lower()))
+        if benutzer is None:
+            raise HTTPException(404, "Diesen Anmeldenamen gibt es nicht.")
+        recht = db.get(Recht, (projekt_id, benutzer.id))
+        if recht is None:
+            projekt.rechte.append(Recht(benutzer=benutzer, rolle=daten.rolle))
+        else:
+            recht.rolle = daten.rolle
+        _pruefe_besitz(projekt)
+        db.commit()
+        return projekt.rechte
+
+    @app.delete("/api/projekte/{projekt_id}/rechte/{name}", status_code=204)
+    def nimm_recht(projekt_id: str, name: str, ich: Ich, db: Db):
+        selbst = name.lower() == ich.name  # austreten darf jeder
+        noetig = Rolle.LESEN if selbst else Rolle.BESITZEN
+        projekt, _ = projekt_mit(db, ich, projekt_id, noetig, sperre=True)
+        projekt.rechte = [r for r in projekt.rechte if r.benutzer.name != name.lower()]
+        _pruefe_besitz(projekt)
+        db.commit()
+
+    def _pruefe_besitz(projekt: Projekt):
+        if not any(r.rolle == Rolle.BESITZEN for r in projekt.rechte):
+            raise HTTPException(409, "Mindestens eine Person muss das Projekt besitzen.")
+
+    # --- Fassungen ---
+
+    def _pruefe_platz(menge: int):
+        if menge > e.datei_max_byte:
+            grenze = e.datei_max_byte / 1024**2
+            raise HTTPException(
+                413,
+                f"Die Datei ist zu groß, erlaubt sind {grenze:.0f} MB. "
+                "Eine Kopie ohne Ergebnisse ist meist viel kleiner.",
+            )
+        frei = shutil.disk_usage(e.ablage).free - menge
+        belegt = ablage.belegt_byte(e.ablage) + menge
+        if frei < e.frei_min_byte or belegt > e.ablage_max_byte:
+            raise HTTPException(507, "Auf dem Server ist nicht genug Platz.")
+
+    @app.post("/api/projekte/{projekt_id}/fassungen", status_code=201)
+    async def lade_hoch(
+        projekt_id: str,
+        anfrage: Request,
+        ich: Ich,
+        db: Db,
+        dateiname: Annotated[str, Query(min_length=1, max_length=200)],
+        kommentar: Annotated[str, Query(max_length=1000)] = "",
+    ) -> FassungAus:
+        """Der Inhalt der Anfrage ist die Projektdatei selbst."""
+        await run_in_threadpool(projekt_mit, db, ich, projekt_id, Rolle.BEARBEITEN)
+        await run_in_threadpool(db.rollback)  # keine offene Transaktion waehrend der Uebertragung
+        laenge = anfrage.headers.get("content-length", "")
+        if not laenge.isdigit():
+            raise HTTPException(411, "Die Länge der Datei fehlt.")
+        if uebertragung.locked():
+            raise HTTPException(503, "Gerade lädt jemand anderes hoch. Bitte gleich noch einmal.")
+        async with uebertragung:
+            await run_in_threadpool(_pruefe_platz, int(laenge))
+            teil = e.ablage / f"{uuid.uuid4()}.teil"
+            try:
+                pruefsumme, groesse = hashlib.sha256(), 0
+                with teil.open("wb") as ziel:
+                    async for stueck in anfrage.stream():
+                        groesse += len(stueck)
+                        if groesse > int(laenge):
+                            raise HTTPException(400, "Die Übertragung ist unvollständig.")
+                        pruefsumme.update(stueck)
+                        await run_in_threadpool(ziel.write, stueck)
+                if groesse != int(laenge):
+                    raise HTTPException(400, "Die Übertragung ist unvollständig.")
+                return await run_in_threadpool(
+                    _lege_ab,
+                    db,
+                    ich.id,
+                    projekt_id,
+                    teil,
+                    dateiname,
+                    kommentar,
+                    pruefsumme.hexdigest(),
+                )
+            finally:
+                teil.unlink(missing_ok=True)
+
+    def _lege_ab(
+        db: Session, ich_id: int, projekt_id: str, teil, dateiname: str, kommentar: str, summe: str
+    ) -> FassungAus:
+        try:
+            kopf = ablage.lies_kopf(teil)
+        except ablage.Abgelehnt as fehler:
+            raise HTTPException(422, str(fehler)) from fehler
+        # Noch einmal: Das Recht kann waehrend der Uebertragung entzogen worden sein
+        db.expire_all()
+        ich = db.get(Benutzer, ich_id)
+        projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        fassung = Fassung(
+            id=str(uuid.uuid4()),
+            nummer=max((f.nummer for f in projekt.fassungen), default=0) + 1,
+            benutzer=ich,
+            kommentar=kommentar,
+            dateiname=dateiname,
+            groesse_byte=teil.stat().st_size,
+            sha256=summe,
+            programmversion=kopf["programmversion"][:40],
+        )
+        ziel = ablage.pfad(e.ablage, projekt.id, fassung.id)
+        ziel.parent.mkdir(exist_ok=True)
+        teil.replace(ziel)
+        try:
+            projekt.fassungen.insert(0, fassung)
+            db.commit()
+        except BaseException:
+            ziel.unlink(missing_ok=True)
+            raise
+        return FassungAus.model_validate(fassung)
+
+    def _fassung(db: Session, projekt_id: str, fassung_id: str) -> Fassung:
+        fassung = db.get(Fassung, fassung_id)
+        if fassung is None or fassung.projekt_id != projekt_id:
+            raise HTTPException(404, "Diese Fassung gibt es nicht.")
+        return fassung
+
+    @app.get("/api/projekte/{projekt_id}/fassungen/{fassung_id}/datei")
+    def lade_herunter(projekt_id: str, fassung_id: str, ich: Ich, db: Db) -> FileResponse:
+        projekt_mit(db, ich, projekt_id, Rolle.LESEN)
+        fassung = _fassung(db, projekt_id, fassung_id)
+        return FileResponse(
+            ablage.pfad(e.ablage, projekt_id, fassung.id),
+            media_type="application/octet-stream",
+            filename=fassung.dateiname,
+        )
+
+    @app.delete("/api/projekte/{projekt_id}/fassungen/{fassung_id}", status_code=204)
+    def loesche_fassung(projekt_id: str, fassung_id: str, ich: Ich, db: Db):
+        projekt_mit(db, ich, projekt_id, Rolle.BESITZEN)
+        db.delete(_fassung(db, projekt_id, fassung_id))
+        db.commit()
+        ablage.pfad(e.ablage, projekt_id, fassung_id).unlink(missing_ok=True)
+
+    return app
+
+
+def aus_der_umgebung() -> FastAPI:  # fuer uvicorn --factory
+    return erstelle_app()
