@@ -29,7 +29,7 @@ MOEGLICH = {
     },
     "publikumshoehe": {"boden": _t("auf dem Boden"), "ohr": _t("in Ohrhöhe")},
     # In Prozent; nur in Ohrhoehe, wo die Karte sonst Hoerplaetze und Boden verdeckt
-    "kartendeckkraft": {str(p): f"{p} %" for p in (60, 20, 30, 40, 50, 70, 80, 90, 100)},
+    "kartendeckkraft": {str(p): f"{p} %" for p in (70, 20, 30, 40, 50, 60, 80, 90, 100)},
     "grafikkarte": {
         "auto": _t("automatisch, wenn es sich lohnt"),
         "an": _t("immer, auch eingebaute Grafik"),
@@ -61,12 +61,15 @@ def wende_an():
         hinweise.setColorScheme(schema)
 
 
+def deckkraefte() -> list[str]:
+    """Moegliche Werte der Deckkraft in Prozent, der Groesse nach."""
+    return sorted(MOEGLICH["kartendeckkraft"], key=int)
+
+
 def _wahl(name: str) -> Auswahl:
     feld = Auswahl()
-    werte = MOEGLICH[name].items()
-    if name == "kartendeckkraft":
-        werte = sorted(werte, key=lambda w: int(w[0]))
-    for wert, text in werte:
+    for wert in deckkraefte() if name == "kartendeckkraft" else MOEGLICH[name]:
+        text = MOEGLICH[name][wert]
         feld.addItem(text, wert)
     feld.setCurrentIndex(feld.findData(lies(name)))
     return feld

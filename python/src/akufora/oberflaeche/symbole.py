@@ -47,6 +47,7 @@ BEFEHLE = {
     "Impulsantworten als SOFA": "exportieren", "3D-Modell (glTF)": "exportieren",
     "Saal bauen": "baumodus", "Akustik rechnen": "akustikmodus", "Raster": "raster",
     "Nullpunkt auf die Mittellinie": "nullpunkt", "Abstand messen": "messen",
+    "Publikumsflächen in Ohrhöhe": "ohrhoehe",
     "Anleitung (im Browser)": "hilfe", "Einstellungen": "einstellungen",
 }  # fmt: skip
 

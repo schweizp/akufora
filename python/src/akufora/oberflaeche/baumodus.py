@@ -29,10 +29,10 @@ from akufora.geometrie import Material
 from akufora.import_dxf import lies_plan
 from akufora.kalibrierung import mit_materialien
 from akufora.nullpunkt import raum_ab
-from akufora.oberflaeche import bauen, bearbeiten, merkliste
+from akufora.oberflaeche import bauen, bearbeiten, einstellungen, merkliste
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
-from akufora.oberflaeche.felder import warnfarbe
+from akufora.oberflaeche.felder import Auswahl, warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.plandialog import Plandialog
@@ -128,6 +128,14 @@ class Baumodus:
         teil = _menueknopf(_t("Teil hinzufügen"), self.teilmenue)
         objekt = _menueknopf(_t("Einfügen"), self._einfuegemenue)
         blick = _menueknopf(_t("Blick"), blicke)
+        self.deckkraft = Auswahl()
+        for prozent in einstellungen.deckkraefte():
+            self.deckkraft.addItem(_t("Karte {prozent} %", prozent=prozent), prozent)
+        self.deckkraft.setAccessibleName(_t("Deckkraft der Karte"))
+        self.deckkraft.setToolTip(
+            _t("Deckkraft der Karte in Ohrhöhe: je kleiner, desto mehr scheint durch")
+        )
+        self.deckkraft.currentIndexChanged.connect(self._stelle_publikumshoehe_um)
         self._leistenteile = {
             "bauen": [
                 self.leiste.addWidget(teil),
@@ -139,7 +147,8 @@ class Baumodus:
         self.leiste.insertAction(self._leistenteile["bauen"][2], self.mit_raster)
         self.leiste.addSeparator()
         self.leiste.addWidget(blick)
-        self.leiste.addAction(self.messen)
+        self.leiste.addActions([self.messen, self.ohrhoehe])
+        self._leistenteile["rechnen"] += [self.ohrhoehe, self.leiste.addWidget(self.deckkraft)]
         self._bebildert = [  # was ein Symbol traegt; beim Wechsel des Farbschemas neu gesetzt
             (teil, "teil-hinzufuegen"),
             (objekt, "hinzufuegen"),
@@ -151,7 +160,7 @@ class Baumodus:
         for aktion in self.findChildren(QAction, options=Qt.FindChildOption.FindDirectChildrenOnly):
             if name := befehlssymbol(aktion.text()):
                 self._bebildert.append((aktion, name))
-        for aktion in (*self.modi.values(), self.mit_raster, self.messen):
+        for aktion in (*self.modi.values(), self.mit_raster, self.messen, self.ohrhoehe):
             # Nach jeder Aenderung uebernimmt der Knopf wieder das Symbol der Aktion
             aktion.changed.connect(lambda a=aktion: self._bebildere_schalter(a))
         self._bebildere()

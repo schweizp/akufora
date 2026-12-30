@@ -11,7 +11,16 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QLibraryInfo, QLocale, Qt, QTimer, QTranslator, QUrl
+from PySide6.QtCore import (
+    QEvent,
+    QLibraryInfo,
+    QLocale,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+    QTranslator,
+    QUrl,
+)
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -266,9 +275,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._baue_grundriss()
         self._baue_publikumsmodus()
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
+        self._zeige_publikumshoehe()
         if ansicht is not None:
             ansicht.szene.sichtbarkeit = self.sichtbarkeit
-            self._zeige_publikumshoehe()
             ansicht.gemessen.connect(self._zeige_messung)
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
@@ -471,6 +480,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.messen = QAction(_t("Abstand &messen"), self, checkable=True, shortcut="Ctrl+M")
         self.messen.toggled.connect(self._messe)
         self._ansichtsmenue.addAction(self.messen)
+        self.ohrhoehe = QAction(_t("Publikumsflächen in &Ohrhöhe"), self, checkable=True)
+        self.ohrhoehe.setIconText(_t("Ohrhöhe"))  # so in der Werkzeugleiste
+        self.ohrhoehe.setToolTip(
+            _t("Zeigt Umriss und Karte der Publikumsflächen in Ohrhöhe statt auf dem Boden")
+        )
+        self.ohrhoehe.toggled.connect(self._stelle_publikumshoehe_um)
+        self._ansichtsmenue.addAction(self.ohrhoehe)
         self._ansichtsmenue.addSeparator()
         aktion = QAction(_t("Fensteraufteilung &zurücksetzen"), self)
         aktion.triggered.connect(lambda _=False: self._setze_aufteilung_zurueck())
@@ -2816,15 +2832,34 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if einstellungen.Einstellungen(self).exec():
             self._zeige_publikumshoehe()
 
+    def _stelle_publikumshoehe_um(self):
+        """Aus Menue und Werkzeugleiste; gilt wie die Einstellungen auch nach dem Neustart."""
+        an = self.ohrhoehe.isChecked()
+        neu = {
+            "publikumshoehe": "ohr" if an else "boden",
+            "kartendeckkraft": self.deckkraft.currentData(),
+        }
+        if neu != {name: einstellungen.lies(name) for name in neu}:
+            merkliste.merke_einstellungen(neu)
+        self._zeige_publikumshoehe()
+        if an and self._ansicht is not None and self._ansicht.szene.platzblick is not None:
+            self.statusBar().showMessage(
+                _t("Beim Blick vom Hörplatz liegen Publikumsflächen auf dem Boden"), 10_000
+            )
+
     def _zeige_publikumshoehe(self):
         """Uebernimmt aus den Einstellungen, wo Publikumsflaechen im 3D-Bild liegen."""
+        an, prozent = (einstellungen.lies(n) for n in ("publikumshoehe", "kartendeckkraft"))
+        an = an == "ohr"
+        with QSignalBlocker(self.deckkraft):
+            self.deckkraft.setCurrentIndex(self.deckkraft.findData(prozent))
+        self.deckkraft.setEnabled(an)
+        if self.ohrhoehe.isChecked() != an:
+            self.ohrhoehe.setChecked(an)  # meldet sich, damit der Knopf in der Leiste folgt
         if self._ansicht is None:
             return
         szene, vorher = self._ansicht.szene, self._publikumshoehe
-        self._publikumshoehe = (
-            einstellungen.lies("publikumshoehe") == "ohr",
-            int(einstellungen.lies("kartendeckkraft")) / 100,
-        )
+        self._publikumshoehe = an, int(prozent) / 100
         szene.ohrhoehe, szene.kartendeckkraft = self._publikumshoehe
         if vorher not in (None, self._publikumshoehe):
             self._zeige_auswahl()

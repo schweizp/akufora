@@ -111,6 +111,22 @@ def test_karte_in_ohrhoehe(blick):
     assert not s.hebt
 
 
+def test_lot_unter_hoerplaetzen():
+    p, s = saal(), Szene()
+    p.publikum.clear()
+    p.schnitte.clear()
+    p.quellen.clear()
+    p.punkte_m.update(oben=(5, 4, 3.5), draussen=(5, 4, -2))
+    s.zeige(p)
+    grenzen = [
+        t.GetBounds()
+        for t in s._teile["projekt"]
+        if t.IsA("vtkActor") and t.GetMapper().GetInput().GetNumberOfLines() == 1
+    ]
+    # Bis zum Boden bei 0; ausserhalb des Saals liegt keiner darunter
+    assert [g for g in grenzen if g[4] != g[5]] == [pytest.approx((5, 5, 4, 4, 0, 3.5))]
+
+
 def test_kartenhoehen():
     p = saal()
     p.berechne("Rang", "direktschall", "Rang")

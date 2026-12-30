@@ -191,6 +191,11 @@ class Szene:
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
             self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
             self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
+            # Lot bis zur naechsten Flaeche darunter, sonst ist die Hoehe nicht zu erkennen
+            _, (weite,) = _erste_dreiecke(self._dreiecke, ort, [[0.0, 0.0, -1.0]])
+            if halb < weite < np.inf:
+                lot = np.array([ort, np.subtract(ort, [0, 0, weite])], dtype=float)
+                self._lege("projekt", _koerper(_netz(lot, 2), self._farbe("platz", name, PLATZ), 1))
         stoff = Material(_t("Publikum"), 0.0)
         self._publikum = {}  # dort anzuklicken, wo sie zu sehen ist
         for name, flaeche in projekt.publikum.items():

@@ -385,6 +385,11 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
   links unter *Materialien* bleibt jede Schicht wählbar. Die Einstellung gilt bis zum Schließen des Projekts.
 - **Blick vom Hörplatz:** Hörplatz wählen, *Eigenschaften → Blick von hier*. Die Kamera schaut zur Mitte der aktiven
   Lautsprecher. Ziehen dreht den Kopf, das Mausrad holt das Bild heran. Zurück geht es mit *Ansicht → Schräg*.
+- **Publikumsflächen in Ohrhöhe:** *Ohrhöhe* in der Werkzeugleiste oder *Ansicht → Publikumsflächen in Ohrhöhe* hebt Umriss und
+  Karte vom Boden auf die Höhe, für die gerechnet wird. Daneben steht die Deckkraft der Karte, voreingestellt sind 70 %. Dünne
+  Linien zeigen den Boden dazu, die Würfel zum Ziehen bleiben dort. Beim Blick vom Hörplatz und unter *Saal bauen* liegt
+  alles auf dem Boden.
+- **Lot:** Eine dünne Linie führt von jedem Hörplatz senkrecht zum Boden darunter und macht seine Höhe sichtbar.
 - **Abstand messen:** *Ansicht → Abstand messen* (Strg+M), dann zwei Punkte anklicken. Sie rasten an Lautsprechern,
   Hörplätzen und Raumecken ein. Der Abstand steht im Bild, unten dazu die waagrechte Strecke und der
   Höhenunterschied. Wird ein eingerasteter Lautsprecher später verschoben, geht die Strecke mit. Ein dritter Klick
@@ -609,10 +614,7 @@ nächsten Start:
 - **Report und Tabellen:** Deutsch oder Englisch für Report und Tabellen (CSV), ohne eigene Wahl wie die Oberfläche. Im
   Reportdialog lässt sich die Sprache noch einmal ändern.
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
-- **Publikumsflächen:** wo Umriss und Karte im 3D-Bild liegen, *auf dem Boden* oder *in Ohrhöhe*. In Ohrhöhe zeigen dünne
-  Linien den Boden dazu, und *Deckkraft der Karte* stellt ein, wie weit Hörplätze und Boden durchscheinen. Die Würfel zum
-  Ziehen bleiben am Boden. Beim Blick vom Hörplatz und unter *Saal bauen* liegt alles auf dem Boden. Gerechnet wird immer
-  in Ohrhöhe.
+- **Publikumsflächen, Deckkraft der Karte:** dieselbe Wahl wie *Ohrhöhe* in der Werkzeugleiste. Gerechnet wird immer in Ohrhöhe.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
   ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.

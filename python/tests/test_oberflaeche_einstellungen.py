@@ -15,6 +15,7 @@ from test_oberflaeche_abfrage import Ansicht  # noqa: E402
 from akufora import gpu  # noqa: E402
 from akufora.oberflaeche import einstellungen, fenster, merkliste  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
+from akufora.oberflaeche.sprache import uebersetze as _t  # noqa: E402
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def waehle(dialog, **werte):
 
 def test_merkt_und_wendet_an(app):
     assert [einstellungen.lies(n) for n in einstellungen.MOEGLICH] == [
-        "system", "de", "system", "boden", "60", "auto",
+        "system", "de", "system", "boden", "70", "auto",
     ]  # fmt: skip
     dialog = einstellungen.Einstellungen()
     waehle(dialog, ausgabesprache="en", grafikkarte="aus", farbschema="dunkel")
@@ -45,7 +46,7 @@ def test_merkt_und_wendet_an(app):
     assert gpu.wahl() == "aus" and not gpu.lohnt_sich(10_000, 1_000_000)
     dialog = einstellungen.Einstellungen()
     assert [f.currentData() for f in dialog.felder.values()] == [
-        "system", "en", "dunkel", "boden", "60", "aus",
+        "system", "en", "dunkel", "boden", "70", "aus",
     ]  # fmt: skip
     merkliste.merke("projekt.akufora")  # anderes in derselben Datei laesst sie stehen
     assert einstellungen.lies("grafikkarte") == "aus"
@@ -131,4 +132,31 @@ def test_publikumsflaechen_in_ohrhoehe(app, monkeypatch):
     neu._blicke("oben")
     assert neu._ansicht.szene.hebt
     neu.close()
-    merkliste.merke_einstellungen({"publikumshoehe": "boden", "kartendeckkraft": "60"})
+    merkliste.merke_einstellungen({"publikumshoehe": "boden", "kartendeckkraft": "70"})
+
+
+def test_ohrhoehe_aus_der_werkzeugleiste(app):
+    fenster_ = fenster.Fenster(beispielprojekt(), Ansicht())
+    szene, schalter, deckkraft = fenster_._ansicht.szene, fenster_.ohrhoehe, fenster_.deckkraft
+    assert not schalter.isChecked() and not deckkraft.isEnabled()
+    assert deckkraft.currentText() == _t("Karte {prozent} %", prozent=70)
+    schalter.trigger()
+    assert szene.hebt and szene.kartendeckkraft == 0.7 and deckkraft.isEnabled()
+    deckkraft.setCurrentIndex(deckkraft.findData("30"))
+    assert szene.kartendeckkraft == 0.3
+    # Dieselbe Wahl wie im Dialog, auch nach dem Neustart
+    dialog = einstellungen.Einstellungen()
+    assert dialog.felder["publikumshoehe"].currentData() == "ohr"
+    assert dialog.felder["kartendeckkraft"].currentData() == "30"
+    fenster_._blicke_vom_platz(next(iter(fenster_.projekt.punkte_m)))
+    schalter.trigger()
+    schalter.trigger()
+    hinweis = _t("Beim Blick vom Hörplatz liegen Publikumsflächen auf dem Boden")
+    assert fenster_.statusBar().currentMessage() == hinweis
+    fenster_.close()
+    neu = fenster.Fenster(beispielprojekt(), Ansicht())
+    assert neu.ohrhoehe.isChecked() and neu.deckkraft.currentData() == "30"
+    neu.ohrhoehe.trigger()
+    assert not neu._ansicht.szene.hebt and einstellungen.lies("publikumshoehe") == "boden"
+    neu.close()
+    merkliste.merke_einstellungen({"publikumshoehe": "boden", "kartendeckkraft": "70"})

@@ -646,6 +646,17 @@ ENGLISCH = {
     "auf dem Boden": "on the floor",
     "in Ohrhöhe": "at ear height",
     "Deckkraft der Karte": "Opacity of the map",
+    "Publikumsflächen in &Ohrhöhe": "Audience areas at &ear height",
+    "Karte {prozent} %": "Map {prozent} %",
+    "Zeigt Umriss und Karte der Publikumsflächen in Ohrhöhe statt auf dem Boden": (
+        "Shows outline and map of the audience areas at ear height instead of on the floor"
+    ),
+    "Deckkraft der Karte in Ohrhöhe: je kleiner, desto mehr scheint durch": (
+        "Opacity of the map at ear height: the lower, the more shows through"
+    ),
+    "Beim Blick vom Hörplatz liegen Publikumsflächen auf dem Boden": (
+        "In the view from a listening position, audience areas lie on the floor"
+    ),
     (
         "Wo Umriss und Karte im 3D-Bild liegen. Gerechnet wird immer in Ohrhöhe. Beim "
         "Blick vom Hörplatz liegen sie auf dem Boden."
