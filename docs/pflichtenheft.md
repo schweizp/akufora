@@ -334,6 +334,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Ist keine Sicherung möglich, bleibt eine Warnung sichtbar | Muss |
 | Wurde die Projektdatei inzwischen anderswo geändert, fragt das Speichern nach, statt sie zu überschreiben | Muss |
 | Das Speichern wird mit dem Speicherort bestätigt. Dauert es länger, steht da, dass gespeichert wird | Soll |
+| Zum Weitergeben lässt sich ein Projekt auch ohne Rechenergebnisse speichern, damit die Datei klein bleibt. Sie enthält eine Liste der Rechnungen mit ihren Einstellungen, der Empfänger startet sie mit einem Klick. Das geöffnete Projekt behält seine Ergebnisse | Soll |
 | Vor endgültigem Löschen und vor dem Verwerfen ungespeicherter Änderungen fragt die Applikation nach | Muss |
 
 ### Zugänglichkeit

@@ -30,6 +30,9 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   Oberfläche und Teile unter *Eigenschaften*. Zum Ändern führt dort ein Knopf zu *Saal bauen*.
 - **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
   wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
+- **Kopie ohne Rechenergebnisse:** *Datei → Kopie zum Weitergeben* lässt auf Wunsch die Ergebnisse weg. Aus mehreren GB werden so
+  meist wenige MB. Welche Rechnungen es gab, steht mit in der Datei: Nach dem Öffnen startet *Offene Rechnungen starten* sie
+  nacheinander mit denselben Einstellungen, auch in den Varianten. Version 0.1.2 öffnet die Datei auch, kennt aber die Liste nicht.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente
   für Anwender gibt es jetzt auch auf Englisch. Mit englischer Oberfläche öffnet das Menü *Hilfe* die englische Fassung.
 

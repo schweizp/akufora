@@ -31,6 +31,9 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
   volume, surface area and parts under *Properties*. A button there takes you to *Build hall* to change them.
 - **Directivity balloon you can rotate:** Click a loudspeaker, line array or sub array and choose *Directivity balloon* in the
   detailed analysis. Rotate and zoom with the mouse and set the third-octave band next to it.
+- **Copy without calculation results:** *File → Copy to pass on* can leave out the results. Several GB usually shrink to a few
+  MB. The file keeps a list of the calculations: after opening it, *Start outstanding calculations* runs them one after the
+  other with the same settings, including those of the variants. Version 0.1.2 opens the file too but ignores the list.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the
   other user documents are now available in English as well. With the English user interface, the *Help* menu opens the
   English versions.

@@ -34,6 +34,7 @@ BEFEHLE = {
     "Temperatur und Feuchte": "luft", "Gezeigtes Ergebnis neu berechnen": "neu-berechnen",
     "Veraltete Ergebnisse neu berechnen": "neu-berechnen",
     "Alle Ergebnisse neu berechnen": "neu-berechnen",
+    "Offene Rechnungen starten": "rechnen",
     "Lautsprecher": "lautsprecher", "Line-Array": "line-array", "Sub-Array": "sub-array",
     "Hörplatz": "hoerplatz", "Publikumsfläche als Rechteck": "publikumsflaeche",
     "Publikumsfläche auf ganzem Boden": "publikumsflaeche",

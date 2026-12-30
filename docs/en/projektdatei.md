@@ -37,7 +37,7 @@ To compare: `kopie.zeichne_differenz(...)` and `projekt.zeichne_vergleich(...)`,
 
 ## Passing it on
 
-`projekt.exportiere(pfad)` writes the same file as `speichere` and warns if it contains data from manufacturers or other imported data. `projekt.importierte_daten()` lists them. In the window, *File → Copy to pass on* does the same.
+`projekt.exportiere(pfad)` writes the same file as `speichere` and warns if it contains data from manufacturers or other imported data. `projekt.importierte_daten()` lists them. With `mit_ergebnissen=False` the results are left out, and the file is usually only a few MB. After loading, `projekt.offen` holds the settings of these calculations; `projekt.noch_zu_rechnen()` returns their names, and `projekt.berechne(name, **projekt.rechenangaben(name))` runs one of them again. In the window, *File → Copy to pass on* does the same.
 Whether they may be passed on must be clarified first. Project files do not belong in the repository (`.gitignore`).
 
 ## File format
@@ -70,6 +70,7 @@ section plane version 6. The program rejects newer versions.
 | `darstellung` | per quantity (`pegel`, `t30`, …) the settings for [maps](publikum.md#storing-colours-in-the-project) that differ: `stufe`, `von` and `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` or list of values), `ziel_von`, `ziel_bis`, `histogramm`; may be missing |
 | `saalplan` | dimensions of the hall if it was [built from dimensions](oberflaeche.md#building-a-hall-without-a-3d-model) in the window (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` with `art`, `name` and `masse`, with a free floor plan `ecken_m`, for halls created in English `schichten` with the names for floor, walls, ceiling and upper sides); the calculation uses `flaechen`; may be missing |
 | `nullpunkt_m` | where the origin (x, y) lies in the hall plan or imported model; in the hall plan, (0, 0) is the middle of the front wall. All locations in the file already count from the origin. May be missing, then (0, 0); for a rectangular `saalplan` from early test versions of 0.1.2 the left end of the front wall |
+| `offene_rechnungen` | per name `verfahren`, optionally `flaeche` or `schnitt`, and the parameters of a calculation whose result was left out when passing on; may be missing, versions up to 0.1.2 skip it |
 | `ergebnisse` | per name: `verfahren`, `angaben` (parameters), `punkte` (order), `flaeche` (audience area, otherwise empty), `schnitt` (section plane, otherwise empty), `eingabe` (SHA-256 of the input), `datum`, `programmversion`, `gruppe` |
 
 | Method | Datasets of the group |

@@ -191,6 +191,7 @@ class Rechnung(_Auftrag):
         if ergebnis is not None:
             ergebnis = replace(ergebnis, eingabe=self._eingabe)
             self.projekt.ergebnisse[self.name] = ergebnis
+            self.projekt.offen.pop(self.name, None)
         return ergebnis
 
 

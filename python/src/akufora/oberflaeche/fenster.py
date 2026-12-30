@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Hauptfenster: Projekt oeffnen, Saal in 3D ansehen, rechnen, Ergebnisse als Karte und Tabelle."""
 
+import os
 import sys
 import time
 import traceback
@@ -110,12 +111,21 @@ from akufora.oberflaeche.dialoge import (
     Objangaben,
     Reportangaben,
     Subangaben,
+    Weitergabe,
     frage_box,
 )
 from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
-from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, Terzwahl, px, warnfarbe
+from akufora.oberflaeche.felder import (
+    Auswahl,
+    Formular,
+    Tafel,
+    Terzwahl,
+    nebenfarbe,
+    px,
+    warnfarbe,
+)
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.flaechenwahl import Flaechenwahl
 from akufora.oberflaeche.hoerdialog import Hoerfenster, hoerbare
@@ -389,13 +399,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             (_t("Gezeigtes &Ergebnis neu berechnen"), None, self._rechne_gezeigtes_neu),
             (_t("Veraltete Ergebnisse neu &berechnen"), "F5", self._rechne_veraltete_neu),
             (_t("Alle Ergebnisse neu berec&hnen"), None, self._rechne_alle_neu),
+            (_t("&Offene Rechnungen starten"), None, self.rechne_offene),
         )
         self.zurueck, self.vor, *aktionen = aktionen
         self.ausschneiden, self.kopieren, self.einfuegen_kopie, *aktionen = aktionen
         self.verdoppeln, self.umbenennen, self.loeschen, *aktionen = aktionen
         self.umgruppieren, self.solo, self.alle_an, *aktionen = aktionen
         self.delays, self.ausrichten, _, self.luft, *_ = aktionen
-        self.neu_gezeigtes, self.neu_veraltete, self.neu_alle = aktionen[-3:]
+        self.neu_gezeigtes, self.neu_veraltete, self.neu_alle, self.offene = aktionen[-4:]
         box, array, subs, platz, rechteck, flaeche, waagrecht, senkrecht = self._menue(
             _t("&Einfügen"),
             (_t("&Lautsprecher"), None, self._neue_quelle),
@@ -612,7 +623,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
         inhalt = QWidget()
+        self.offene_knopf = QPushButton(icon=symbol("rechnen"))
+        self.offene_knopf.setToolTip(
+            _t(
+                "Rechnet nacheinander, was beim Weitergeben des Projekts wegblieb, mit denselben "
+                "Einstellungen und in allen Varianten"
+            )
+        )
+        self.offene_knopf.clicked.connect(self.rechne_offene)
         form = Formular(inhalt)
+        form.addRow(self.offene_knopf)
+        form.setRowVisible(self.offene_knopf, False)
         form.addRow(_t("Verfahren"), self.verfahren)
         form.addRow(self._erklaerung)
         form.addRow(_t("Orte"), self.ort)
@@ -747,6 +768,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._melde_datei(_t("Die Datei lässt sich nicht öffnen"), pfad, fehler)
             return False
         self.setze_projekt(projekt, pfad)
+        if offen := self._zahl_offener():
+            self._rechendock.show()
+            self._rechendock.raise_()
+            self.statusBar().showMessage(
+                _t(
+                    "{offen} Rechnungen stehen noch aus. Starten: rechts unter „Rechnen“",
+                    offen=offen,
+                )
+                if offen > 1
+                else _t("Eine Rechnung steht noch aus. Starten: rechts unter „Rechnen“")
+            )
         self._dateistand = stand
         merkliste.merke(pfad)
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
@@ -788,39 +820,46 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         return True
 
     def _gib_weiter(self):
-        """Schreibt eine Kopie; vorher steht da, welche importierten Daten sie enthaelt."""
+        """Schreibt eine Kopie; vorher steht da, wie gross sie wird und was sie enthaelt."""
         self.eigenschaften.uebernimm_eingabe()
-        if (daten := self.grund.importierte_daten()) and not self._darf_weitergeben(daten):
-            return
+        stand = sicherung.kopie(self.grund)
+        ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
+        hat_ergebnisse = any(p.ergebnisse for p in self.staende())
+        mit = True
+        if hat_ergebnisse or daten:
+            klein = warte_auf(self, _t("Kopie wird vorbereitet"), ohne.dateigroesse)
+            gross = klein + stand.ergebnisgroesse() if hat_ergebnisse else None
+            dialog = Weitergabe(klein, gross, daten, self)
+            if not dialog.exec():
+                return
+            mit = dialog.mit_ergebnissen or not hat_ergebnisse
         pfad = self._frage_ziel(
             _t("Kopie zum Weitergeben speichern"),
-            _t("{name} - Kopie", name=self.grund.name),
+            _t("{name} - Kopie", name=self.grund.name)
+            if mit
+            else _t("{name} - ohne Ergebnisse", name=self.grund.name),
             ".akufora",
             DATEIEN,
         )
-        if pfad is not None and pfad == self.pfad:
+        if not self._ist_offene_datei(pfad):
+            self._schreibe(pfad, (stand if mit else ohne).speichere, pfad)
+        elif mit:
             self.speichere(pfad)  # keine Kopie, sondern die offene Datei
         else:
-            self._schreibe(pfad, sicherung.kopie(self.grund).speichere, pfad)
+            self._melde(
+                _t(
+                    "Das ist die geöffnete Projektdatei. Ohne Rechenergebnisse gespeichert, "
+                    "wären sie dort verloren. Bitte einen anderen Namen wählen."
+                )
+            )
 
-    def _darf_weitergeben(self, daten: list[str]) -> bool:
-        text = _t(
-            "Die Projektdatei enthält diese importierten Daten vollständig:\n\n{daten}\n\nWer "
-            "die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben "
-            "darfst. Auch ein Report nennt die Absorptionsgrade der Materialien, aber keine "
-            "Messdaten der Lautsprecher.",
-            daten=_kurz(daten),
-        )
-        frage = QMessageBox(QMessageBox.Icon.Warning, PROGRAMM, text, parent=self)
-        if len(daten) > 8:
-            frage.setDetailedText("\n".join(daten))
-        rolle = QMessageBox.ButtonRole
-        weiter = frage.addButton(_t("Kopie speichern …"), rolle.AcceptRole)
-        ab = frage.addButton(_t("Abbrechen"), rolle.RejectRole)
-        frage.setDefaultButton(ab)
-        frage.setEscapeButton(ab)
-        frage.exec()
-        return frage.clickedButton() is weiter
+    def _ist_offene_datei(self, pfad: Path | None) -> bool:
+        if pfad is None or self.pfad is None:
+            return False
+        try:
+            return pfad == self.pfad or os.path.samefile(pfad, self.pfad)
+        except OSError:  # eine von beiden gibt es (noch) nicht
+            return False
 
     def _fremd_geaendert(self, pfad: str | Path) -> bool:
         """Ob jemand anders die offene Projektdatei seit dem Lesen oder Speichern geaendert hat."""
@@ -1335,6 +1374,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 eintrag.setToolTip(0, _t("Neu berechnen: Rechtsklick oder F5"))
             if name == self._ergebnis and self.auswahl is None and not self._alle:
                 self.baum.setCurrentItem(eintrag)
+        for name in p.noch_zu_rechnen():
+            eintrag = self._eintrag(zweig, name, "offen")
+            eintrag.setText(0, _t("{name} (noch zu rechnen)", name=name))
+            eintrag.setIcon(0, symbol("rechnen"))
+            eintrag.setForeground(0, nebenfarbe(self.palette()))
+            hinweis = _t("Starten: Rechtsklick oder rechts unter „Rechnen“")
+            if strahlen := p.offen[name].get("strahlen"):
+                hinweis = _t("{strahlen} Strahlen", strahlen=_anzahl(strahlen)) + "\n" + hinweis
+            eintrag.setToolTip(0, hinweis)
         for i in range(self.baum.topLevelItemCount()):
             zweig = self.baum.topLevelItem(i)
             if self._alle and self.auswahl is None and zweig.data(0, ZWEIGART) == self._alle:
@@ -1356,6 +1404,21 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.neu_gezeigtes.setEnabled(frei and self._ergebnis in da)
         self.neu_veraltete.setEnabled(frei and bool(self._veraltete()))
         self.neu_alle.setEnabled(frei and bool(da))
+        offen = self._zahl_offener()
+        self.offene.setEnabled(frei and offen > 0)
+        self.offene_knopf.setText(_t("Offene Rechnungen starten ({offen})", offen=offen))
+        self.offene_knopf.setEnabled(frei)
+        self._rechenform.setRowVisible(self.offene_knopf, offen > 0)
+
+    def _zahl_offener(self) -> int:
+        return sum(len(p.noch_zu_rechnen()) for p in self.staende())
+
+    def _markierte_offene(self) -> str | None:
+        """Name der offenen Rechnung, die im Baum markiert ist."""
+        for eintrag in self.baum.selectedItems():
+            if eintrag.data(0, GRUPPE) == "offen":
+                return eintrag.data(0, NAME)
+        return None
 
     def _baummenue(self, eintrag: QTreeWidgetItem | None) -> list[list[QAction]]:
         """Was ein Rechtsklick auf diesen Eintrag anbietet, in Gruppen mit Trennstrich."""
@@ -1368,7 +1431,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if titel == _t("Ergebnisse"):
             self._schalte_neurechnen()
             self._schalte_bearbeiten()
+            if eintrag.data(0, GRUPPE) == "offen":
+                return [[self.offene], [self.loeschen]]
             neu = [self.neu_gezeigtes, self.neu_veraltete, self.neu_alle]
+            if self._zahl_offener():
+                neu.append(self.offene)
             return [neu[1:]] if ist_zweig else [neu, [self.loeschen]]
         if ist_zweig:
             return self._zweigmenue(titel)
@@ -1509,6 +1576,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if art is None and eintrag.parent() and not self.baut:
                 self._alle = eintrag.parent().data(0, ZWEIGART) or ""  # Zeile unter Raum
             if self._alle:
+                self.auswahl = None
+                self._zeige_auswahl()
+            elif art == "offen":  # hat noch nichts zu zeigen
                 self.auswahl = None
                 self._zeige_auswahl()
             elif art == "ergebnis":
@@ -2110,7 +2180,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             and not self.baut
             and self._ergebnis in self.projekt.ergebnisse
         )
-        self.loeschen.setEnabled(objekt or ergebnis)
+        self.loeschen.setEnabled(objekt or ergebnis or self._markierte_offene() is not None)
         self.einfuegen_kopie.setEnabled(self._kopie_passt())
         zusatz = f" ({_menuetext(self._kopie[1])})" if self._kopie else ""
         self.einfuegen_kopie.setText(_t("E&infügen") + zusatz)
@@ -2177,6 +2247,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._zeige_auswahl()
 
     def _loesche(self):
+        if (offen := self._markierte_offene()) is not None:
+            with self._aenderung():
+                self.projekt.offen.pop(offen, None)
+            return
         if self.auswahl is None:
             self._loesche_ergebnis()
             return
@@ -3164,24 +3238,39 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         Was sich nicht mehr rechnen laesst, etwa weil es die Flaeche nicht mehr gibt, wird genannt
         und bleibt, wie es ist.
         """
-        if self.rechnung is not None or not namen:
+        auftraege = [(self.projekt, name) for name in namen]
+        self._rechne_wieder(auftraege, _t("Das lässt sich nicht neu berechnen:\n\n"))
+
+    def rechne_offene(self):
+        """Startet, was beim Weitergeben ohne Ergebnisse uebrig blieb, in allen Varianten."""
+        staende = [self.projekt, *(p for p in self.staende() if p is not self.projekt)]
+        auftraege = [(p, name) for p in staende for name in p.noch_zu_rechnen()]
+        self._rechne_wieder(auftraege, _t("Das lässt sich nicht rechnen:\n\n"))
+
+    def _rechne_wieder(self, auftraege: list[tuple[Projekt, str]], kopf: str):
+        if self.rechnung is not None or not auftraege:
             return
         self.eigenschaften.uebernimm_eingabe()
-        if not self.projekt.aktive_quellen():
-            self._melde(_t("Zum Rechnen fehlt ein Lautsprecher, der nicht stumm ist."))
+        stumm = _t("Zum Rechnen fehlt ein Lautsprecher, der nicht stumm ist.")
+        if not any(p.aktive_quellen() for p, _ in auftraege):
+            self._melde(stumm)
             return
         schlange, fehler = [], []
-        for name in namen:
+        for p, name in auftraege:
             try:
-                angaben = self.projekt.rechenangaben(name)
-                self._rechenangaben(self.projekt, angaben)
+                angaben = p.rechenangaben(name)
+                self._rechenangaben(p, angaben)
+                if not p.aktive_quellen():
+                    raise ValueError(stumm)
             except ValueError as grund:
-                fehler.append(_t("„{name}“: {grund}", name=name, grund=grund))
+                wer = name if p is self.projekt else self._wer(p, name)
+                fehler.append(_t("„{name}“: {grund}", name=wer, grund=fehlertext(grund)))
             else:
-                schlange.append((self.projekt, name, angaben))
+                schlange.append((p, name, angaben))
         if fehler:
-            self._melde(_t("Das lässt sich nicht neu berechnen:\n\n") + "\n\n".join(fehler))
-        if schlange and self._auch_ausserhalb(alle=False) and self._auch_gross(schlange):
+            self._melde(kopf + "\n\n".join(fehler))
+        andere = any(p is not self.projekt for p, *_ in schlange)
+        if schlange and self._auch_ausserhalb(alle=andere) and self._auch_gross(schlange):
             self._starte(schlange)
 
     def _rechenangaben(self, projekt: Projekt, angaben: dict) -> dict:

@@ -2,6 +2,7 @@
 """Kopie zum Weitergeben, Solo, Luft, Eyring, Terzbereiche, Ankunftszeit und Reflexionswege."""
 
 import os
+import time
 from dataclasses import replace
 
 import numpy as np
@@ -11,7 +12,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QListWidget, QMessageBox  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle, lade_projekt  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
@@ -19,7 +20,7 @@ from akufora.gruppe import LineArray  # noqa: E402
 from akufora.luft import Luft  # noqa: E402
 from akufora.oberflaeche import ausgabe, bearbeiten  # noqa: E402
 from akufora.oberflaeche.bilder import Bilder  # noqa: E402
-from akufora.oberflaeche.dialoge import Luftangaben  # noqa: E402
+from akufora.oberflaeche.dialoge import Luftangaben, Weitergabe  # noqa: E402
 from akufora.oberflaeche.felder import Terzwahl  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 
@@ -59,35 +60,129 @@ def mit_daten(f, monkeypatch):
     return f
 
 
-def antworte(monkeypatch, knopf):
-    texte = []
+def antworte(monkeypatch, annehmen, mit=False):
+    """Beantwortet die Frage nach dem Inhalt der Kopie; Rueckgabe: die gezeigten Dialoge."""
+    dialoge = []
 
-    def exec_(frage):
-        texte.append(frage.text())
-        assert frage.defaultButton().text() == "Abbrechen"
-        next(k for k in frage.buttons() if k.text().startswith(knopf)).click()
+    def exec_(dialog):
+        dialoge.append(dialog)
+        dialog.mit.setChecked(mit)
+        return annehmen
 
-    monkeypatch.setattr(QMessageBox, "exec", exec_)
-    return texte
+    monkeypatch.setattr(Weitergabe, "exec", exec_)
+    return dialoge
 
 
 def test_kopie_nennt_herstellerdaten(mit_daten, monkeypatch, tmp_path):
     f, ziel = mit_daten, tmp_path / "kopie.akufora"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
     f.geaendert = True
-    texte = antworte(monkeypatch, "Abbrechen")
+    dialoge = antworte(monkeypatch, False)
     f._gib_weiter()
-    assert "X12 (Hersteller: Acme" in texte[0] and not ziel.exists()
-    antworte(monkeypatch, "Kopie speichern")
+    assert dialoge[0].findChild(QListWidget).item(0).text().startswith("Lautsprecher X12")
+    assert not ziel.exists()
+    dialoge[0].show()
+    knoepfe = dialoge[0].knoepfe
+    assert knoepfe.button(knoepfe.StandardButton.Cancel).isDefault()
+    antworte(monkeypatch, True)
     f._gib_weiter()
     assert lade_projekt(ziel).name == "Saal"
     assert f.geaendert and f.pfad is None  # die Kopie ist nicht das offene Projekt
 
 
+@pytest.fixture
+def mit_ergebnis(f):
+    f.projekt.berechne("Direktschall: Parkett", "direktschall", flaeche="Parkett")
+    f.projekt.varianten.append(f.projekt.variante("Leiser"))
+    f.projekt.varianten[0].berechne("Direktschall: Hörplätze", "direktschall")
+    f._zeige_projekt()
+    return f
+
+
+def test_kopie_ohne_ergebnisse_und_dort_neu_rechnen(mit_ergebnis, monkeypatch, tmp_path):
+    f, ziel = mit_ergebnis, tmp_path / "klein.akufora"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    assert f.offene_knopf.isHidden() and not f.offene.isEnabled()
+    antworte(monkeypatch, True)
+    f._gib_weiter()
+    assert list(f.projekt.ergebnisse) == ["Direktschall: Parkett"] and not f.projekt.offen
+
+    assert f.lade(ziel) and not f.projekt.ergebnisse
+    assert "2 Rechnungen stehen noch aus" in f.statusBar().currentMessage()
+    assert "Direktschall: Parkett (noch zu rechnen)" in baumtexte(f)
+    assert not f.offene_knopf.isHidden() and "(2)" in f.offene_knopf.text()
+    gestartet = []
+    monkeypatch.setattr(f, "_starte", gestartet.extend)
+    f.offene_knopf.click()
+    assert [(p.name, name) for p, name, _ in gestartet] == [
+        ("Saal", "Direktschall: Parkett"), ("Leiser", "Direktschall: Hörplätze"),
+    ]  # fmt: skip
+    for p, name, angaben in gestartet:
+        p.berechne(name, **angaben)
+    f._zeige_projekt()
+    assert f.offene_knopf.isHidden()
+
+
+def test_offene_rechnung_im_fenster_gerechnet(mit_ergebnis):
+    f = mit_ergebnis
+    f.setze_projekt(f.projekt.ohne_ergebnisse())
+    f.rechne_offene()
+    ende = time.monotonic() + 60
+    while f.rechnung is not None and time.monotonic() < ende:
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert "Direktschall: Parkett" in f.projekt.ergebnisse and not f.projekt.offen
+    assert f.projekt.ist_aktuell("Direktschall: Parkett")
+    assert not f.projekt.varianten[0].offen and f.offene_knopf.isHidden()
+
+
+def test_kopie_mit_ergebnissen(mit_ergebnis, monkeypatch, tmp_path):
+    ziel = tmp_path / "gross.akufora"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    antworte(monkeypatch, True, mit=True)
+    mit_ergebnis._gib_weiter()
+    assert list(lade_projekt(ziel).ergebnisse) == ["Direktschall: Parkett"]
+
+
+def test_kopie_ohne_ergebnisse_ersetzt_nie_die_offene_datei(mit_ergebnis, monkeypatch, tmp_path):
+    f, ziel = mit_ergebnis, tmp_path / "saal.akufora"
+    f.speichere(ziel)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    antworte(monkeypatch, True)
+    meldungen = []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    f._gib_weiter()
+    assert "geöffnete Projektdatei" in meldungen[0]
+    assert lade_projekt(ziel).ergebnisse
+
+
+def test_offene_rechnung_aus_der_liste_nehmen(mit_ergebnis, monkeypatch):
+    f = mit_ergebnis
+    f.setze_projekt(f.projekt.ohne_ergebnisse())
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: pytest.fail("unnötige Frage"))
+    eintrag = f._suche_eintrag("offen", "Direktschall: Parkett")
+    f.baum.setCurrentItem(eintrag)
+    assert f._baummenue(eintrag) == [[f.offene], [f.loeschen]] and f.loeschen.isEnabled()
+    f._loesche()
+    assert not f.projekt.offen
+    f._zurueck()
+    assert list(f.projekt.offen) == ["Direktschall: Parkett"]
+
+
+def test_offene_rechnung_folgt_der_umbenannten_flaeche(mit_ergebnis):
+    f = mit_ergebnis
+    f.setze_projekt(f.projekt.ohne_ergebnisse())
+    f._benenne_um("flaeche", "Parkett", "Saal unten")
+    assert f.projekt.offen["Direktschall: Saal unten"]["flaeche"] == "Saal unten"
+    with f._aenderung():
+        bearbeiten.loesche(f.projekt, "flaeche", "Saal unten")
+    assert not f.projekt.offen
+
+
 def test_kopie_ohne_importierte_daten_fragt_nicht(f, monkeypatch, tmp_path):
     ziel = tmp_path / "kopie"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
-    monkeypatch.setattr(QMessageBox, "exec", lambda _: pytest.fail("unnötige Frage"))
+    monkeypatch.setattr(Weitergabe, "exec", lambda _: pytest.fail("unnötige Frage"))
     f._gib_weiter()
     assert (tmp_path / "kopie.akufora").exists()
 

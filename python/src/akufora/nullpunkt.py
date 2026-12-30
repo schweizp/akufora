@@ -49,6 +49,11 @@ def lage_ab(felder: Mapping, ort_m: Sequence[float]) -> dict:
             )
             for n, s in felder["schnitte"].items()
         },
+        "offen": {
+            n: a if a.get("blick_m") is None
+            else {**a, "blick_m": _ab(a["blick_m"], ort_m).tolist()}
+            for n, a in felder["offen"].items()
+        },
         "nullpunkt_m": tuple(np.add(felder["nullpunkt_m"], ort_m).round(STELLEN).tolist()),
     }  # fmt: skip
 

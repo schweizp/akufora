@@ -373,6 +373,14 @@ def benenne_um(projekt: Projekt, art: str, alt: str, neu: str):
     setattr(projekt, FELDER[art], {neu if n == alt else n: w for n, w in feld.items()})
     if alt in projekt.stumm:
         projekt.stumm = projekt.stumm - {alt} | {neu}
+    if art in {"flaeche", "schnitt"}:  # offene Rechnungen heissen "Verfahren: Ort"
+        betroffen = [n for n, a in projekt.offen.items() if a.get(art) == alt]
+        projekt.offen = {
+            n.removesuffix(alt) + neu if n in betroffen and n.endswith(f": {alt}") else n: (
+                {**a, art: neu} if n in betroffen else a
+            )
+            for n, a in projekt.offen.items()
+        }
 
 
 def loesche(projekt: Projekt, art: str, name: str):
@@ -380,6 +388,7 @@ def loesche(projekt: Projekt, art: str, name: str):
     setattr(projekt, FELDER[art], {n: w for n, w in feld.items() if n != name})
     if art in {"quelle", "gruppe"}:
         projekt.stumm = projekt.stumm - {name}
+    projekt.offen = {n: a for n, a in projekt.offen.items() if a.get(art) != name}
 
 
 def lage_m(art: str, objekt) -> tuple[float, ...]:
@@ -662,7 +671,7 @@ class Verlauf:
 
     FELDER = (
         "name", "raum", "quellen", "gruppen", "punkte_m", "publikum", "schnitte", "stumm", "luft",
-        "saalplan", "nullpunkt_m",
+        "saalplan", "nullpunkt_m", "offen",
     )  # fmt: skip
     LAENGE = 100
 

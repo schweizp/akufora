@@ -1096,6 +1096,49 @@ ENGLISCH = {
     "Gezeigtes &Ergebnis neu berechnen": "Recalculate result sho&wn",
     "Veraltete Ergebnisse neu &berechnen": "Recalculate out-o&f-date results",
     "Alle Ergebnisse neu berec&hnen": "R&ecalculate all results",
+    "&Offene Rechnungen starten": "Start an&y outstanding calculations",
+    "Offene Rechnungen starten ({offen})": "Start outstanding calculations ({offen})",
+    "{name} (noch zu rechnen)": "{name} (still to calculate)",
+    "Starten: Rechtsklick oder rechts unter „Rechnen“": (
+        "Start: right-click or on the right under “Calculate”"
+    ),
+    "{strahlen} Strahlen": "{strahlen} rays",
+    "{offen} Rechnungen stehen noch aus. Starten: rechts unter „Rechnen“": (
+        "{offen} calculations are outstanding. Start them on the right under “Calculate”"
+    ),
+    "Eine Rechnung steht noch aus. Starten: rechts unter „Rechnen“": (
+        "One calculation is outstanding. Start it on the right under “Calculate”"
+    ),
+    "Rechnet nacheinander, was beim Weitergeben des Projekts wegblieb, mit denselben "
+    "Einstellungen und in allen Varianten": (
+        "Calculates one after the other what was left out when the project was passed on, with the "
+        "same settings and in all variants"
+    ),
+    "Kopie zum Weitergeben": "Copy to pass on",
+    "Kopie wird vorbereitet": "Preparing the copy",
+    "Ohne Rechenergebnisse (rund {groesse})": "Without calculation results (about {groesse})",
+    "Mit Rechenergebnissen (bis zu {groesse})": "With calculation results (up to {groesse})",
+    "Saal, Lautsprecher, Plätze und alle Varianten. Wer die Datei öffnet, startet die Rechnungen "
+    "dort mit einem Klick, mit denselben Einstellungen.": (
+        "Hall, loudspeakers, positions and all variants. Whoever opens the file starts the "
+        "calculations there with one click, using the same settings."
+    ),
+    "Karten und Kennwerte sind nach dem Öffnen sofort da.": (
+        "Maps and parameters are there as soon as the file is opened."
+    ),
+    "Dein geöffnetes Projekt und seine Ergebnisse bleiben, wie sie sind.": (
+        "Your open project and its results stay as they are."
+    ),
+    "Die Kopie enthält diese importierten Daten vollständig:": (
+        "The copy contains this imported data in full:"
+    ),
+    "weniger als 1 MB": "less than 1 MB",
+    "{name} - ohne Ergebnisse": "{name} - without results",
+    "Das ist die geöffnete Projektdatei. Ohne Rechenergebnisse gespeichert, wären sie dort "
+    "verloren. Bitte einen anderen Namen wählen.": (
+        "This is the open project file. Saving it without calculation results would lose them "
+        "there. Please choose a different name."
+    ),
     "&Einfügen": "&Insert",
     "&Lautsprecher": "&Loudspeaker",
     "Line-&Array …": "Line &array …",
@@ -1187,16 +1230,12 @@ ENGLISCH = {
     "Gespeichert: {pfad}{hinweis}": "Saved: {pfad}{hinweis}",
     "Kopie zum Weitergeben speichern": "Save copy to pass on",
     "{name} - Kopie": "{name} - copy",
-    (
-        "Die Projektdatei enthält diese importierten Daten vollständig:\n\n{daten}\n\nWer "
-        "die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben "
-        "darfst. Auch ein Report nennt die Absorptionsgrade der Materialien, aber keine "
-        "Messdaten der Lautsprecher."
-    ): (
-        "The project file contains this imported data in full:\n\n{daten}\n\nWhoever "
-        "receives the file can use it. Please check first whether you may pass it on. A "
-        "report also states the absorption coefficients of the materials, but no "
-        "measurement data of the loudspeakers."
+    "Wer die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie weitergeben darfst. "
+    "Auch ein Report nennt die Absorptionsgrade der Materialien, aber keine Messdaten der "
+    "Lautsprecher.": (
+        "Whoever receives the file can use it. Please check first whether you may pass it on. A "
+        "report also states the absorption coefficients of the materials, but no measurement data "
+        "of the loudspeakers."
     ),
     "Kopie speichern …": "Save copy …",
     (

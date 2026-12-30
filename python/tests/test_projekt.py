@@ -285,3 +285,53 @@ def test_grosse_felder_auf_allen_kernen_gepackt(tmp_path, monkeypatch):
         for name, wert in felder.items():
             assert datei[name].compression == "gzip" and datei[name].dtype == wert.dtype
             np.testing.assert_array_equal(datei[name][()], wert)
+
+
+def test_weitergeben_ohne_ergebnisse(tmp_path):
+    """Kleine Datei; dort ergibt die Liste der Rechnungen wieder dieselben Werte."""
+    projekt, pfad = beispielprojekt(), tmp_path / "klein.akufora"
+    projekt.berechne("Kurven", **SCHNELL, seed=3, blick_m=(0, 3, 1.5))
+    projekt.varianten.append(projekt.variante("Zwei"))
+    projekt.varianten[0].berechne("Direkt", "direktschall")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        projekt.exportiere(pfad, mit_ergebnissen=False)
+    assert projekt.ergebnisse and projekt.varianten[0].ergebnisse and not projekt.offen
+
+    with zipfile.ZipFile(pfad) as archiv:
+        assert "ergebnisse.h5" not in archiv.namelist()
+        assert json.loads(archiv.read("projekt.json"))["version"] == 3  # wie ohne die Liste
+    zurueck = lade_projekt(pfad)
+    assert not zurueck.ergebnisse and zurueck.noch_zu_rechnen() == ["Kurven"]
+    assert zurueck.varianten[0].noch_zu_rechnen() == ["Direkt"]
+    assert zurueck.ohne_ergebnisse().offen == zurueck.offen  # auch beim Weiterreichen
+    zurueck.berechne("Kurven", **zurueck.rechenangaben("Kurven"))
+    np.testing.assert_allclose(
+        zurueck.ergebnisse["Kurven"].daten.terzpegel_db(),
+        projekt.ergebnisse["Kurven"].daten.terzpegel_db(),
+        atol=0.01,
+    )
+    assert not zurueck.offen
+    zurueck.speichere(pfad)
+    assert "offene_rechnungen" not in _kopf(pfad)
+
+
+def _kopf(pfad):
+    with zipfile.ZipFile(pfad) as archiv:
+        return json.loads(archiv.read("projekt.json"))
+
+
+def test_offene_rechnung_wandert_mit_dem_nullpunkt():
+    projekt = beispielprojekt()
+    projekt.offen["Kurven"] = {"verfahren": "energie_zeit_kurve", "blick_m": [1.0, 3.0, 1.5]}
+    projekt.verschiebe_nullpunkt(1, 2)
+    assert projekt.offen["Kurven"]["blick_m"] == [0.0, 1.0, 1.5]
+    assert projekt.variante("Zwei").offen == {}
+
+
+def test_nicht_wiederholbares_fehlt_in_der_liste():
+    projekt = beispielprojekt()
+    projekt.berechne("Direkt", "direktschall")
+    e = projekt.ergebnisse["Direkt"]
+    projekt.ergebnisse["Weg"] = replace(e, punkte=(), flaeche="gibt es nicht")
+    assert list(projekt.ohne_ergebnisse().offen) == ["Direkt"]

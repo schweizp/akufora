@@ -196,6 +196,19 @@ Eine Projektdatei enthält die Messdaten der verwendeten Lautsprecher und import
 Kopie zum Weitergeben* zählt sie vorher auf, mit Hersteller und bei Lautsprechern auch mit Lizenz, und speichert dann eine Kopie. Ob du sie
 weitergeben darfst, musst du selbst klären. Beim normalen Speichern steht in der Statuszeile *Enthält importierte Daten*.
 
+Hat das Projekt Ergebnisse, wählst du außerdem, was in die Kopie kommt. Daneben steht, wie groß sie ungefähr wird:
+
+- **Ohne Rechenergebnisse** (Vorgabe): Saal, Lautsprecher, Plätze und alle Varianten, dazu eine Liste der Rechnungen mit ihren
+  Einstellungen. Die Datei hat meist nur wenige MB.
+- **Mit Rechenergebnissen:** Karten und Kennwerte sind nach dem Öffnen sofort da. Bei großen Sälen können das mehrere GB sein.
+
+Dein geöffnetes Projekt bleibt in beiden Fällen, wie es ist. Ohne Ergebnisse lässt sich die geöffnete Datei nicht überschreiben.
+
+Wer eine Kopie ohne Ergebnisse öffnet, sieht die Rechnungen im Projektbaum unter *Ergebnisse* als *noch zu rechnen*. *Offene
+Rechnungen starten* rechts unter *Rechnen* oder im Menü *Bearbeiten* rechnet sie nacheinander, auch in den Varianten. Nach
+*Abbrechen* bleibt der Rest in der Liste. Was du nicht brauchst, nimmst du mit *Entf* heraus. Version 0.1.2 öffnet solche Dateien
+auch, zeigt die Liste aber nicht und verliert sie beim Speichern.
+
 ## Lautsprecher ausrichten
 
 1. Lautsprecher oder Array anklicken. Seine Achse erscheint bis zur ersten Raumfläche, am Ende steht der Zielpunkt

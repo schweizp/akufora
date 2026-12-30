@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPushButton,
+    QRadioButton,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -41,6 +42,7 @@ from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
 from akufora.texte import zahlentext
 
+KURZ = 8  # so viele Zeilen sind ohne Blaettern zu sehen
 LISTE_MAX = 30  # laengere Auswahllisten sind nicht mehr zu ueberblicken
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Hz -> Nummer der Terz
 EINHEITEN = {
@@ -50,6 +52,14 @@ EINHEITEN = {
     _t("Zoll"): 0.0254,
     _t("Fuß"): 0.3048,
 }
+
+
+def groessentext(bytes_: float) -> str:
+    """Dateigroesse in MB oder GB."""
+    mb = bytes_ / 1e6
+    if mb >= 1000:
+        return f"{zahlentext(f'{mb / 1000:.1f}')} GB"
+    return f"{mb:.0f} MB" if mb >= 1 else _t("weniger als 1 MB")
 
 
 def zahlenfeld(wert: float, von: float, bis: float, stellen=2, schritt=0.1, einheit="") -> (
@@ -70,6 +80,83 @@ class _Dialog(QDialog):
         self.knoepfe = QDialogButtonBox(art.Ok | art.Cancel)
         self.knoepfe.accepted.connect(self.accept)
         self.knoepfe.rejected.connect(self.reject)
+
+
+class Weitergabe(_Dialog):
+    """Was in die Kopie zum Weitergeben kommt; nennt vorher die importierten Daten darin.
+
+    bytes_ohne, bytes_mit: ungefaehre Groesse der Datei ohne und mit Rechenergebnissen;
+        bytes_mit None, wenn das Projekt keine Ergebnisse hat.
+    daten: Zeilen aus `Projekt.importierte_daten`.
+    """
+
+    def __init__(self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None):
+        super().__init__(_t("Kopie zum Weitergeben"), eltern)
+        aufbau = QVBoxLayout(self)
+        aufbau.setSpacing(px(self, 8))
+        self.ohne = QRadioButton(
+            _t("Ohne Rechenergebnisse (rund {groesse})", groesse=groessentext(bytes_ohne))
+        )
+        self.ohne.setChecked(True)
+        self.mit = QRadioButton()
+        if bytes_mit is not None:
+            self.mit.setText(
+                _t("Mit Rechenergebnissen (bis zu {groesse})", groesse=groessentext(bytes_mit))
+            )
+            for knopf, text in (
+                (
+                    self.ohne,
+                    _t(
+                        "Saal, Lautsprecher, Plätze und alle Varianten. Wer die Datei öffnet, "
+                        "startet die Rechnungen dort mit einem Klick, mit denselben Einstellungen."
+                    ),
+                ),
+                (self.mit, _t("Karten und Kennwerte sind nach dem Öffnen sofort da.")),
+            ):
+                aufbau.addWidget(knopf)
+                hinweis = QLabel(text, wordWrap=True)
+                hinweis.setContentsMargins(px(self, 22), 0, 0, px(self, 6))
+                aufbau.addWidget(hinweis)
+            aufbau.addWidget(
+                QLabel(
+                    _t("Dein geöffnetes Projekt und seine Ergebnisse bleiben, wie sie sind."),
+                    wordWrap=True,
+                )
+            )
+        if daten:
+            aufbau.addWidget(
+                QLabel(_t("Die Kopie enthält diese importierten Daten vollständig:"), wordWrap=True)
+            )
+            liste = QListWidget()
+            liste.addItems(daten)
+            zeilen = min(len(daten), KURZ) * liste.sizeHintForRow(0) + 2 * liste.frameWidth()
+            liste.setFixedHeight(zeilen + px(self, 4))
+            aufbau.addWidget(liste)
+            aufbau.addWidget(
+                QLabel(
+                    _t(
+                        "Wer die Datei bekommt, kann sie benutzen. Bitte vorher klären, ob du sie "
+                        "weitergeben darfst. Auch ein Report nennt die Absorptionsgrade der "
+                        "Materialien, aber keine Messdaten der Lautsprecher."
+                    ),
+                    wordWrap=True,
+                )
+            )
+        ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setText(_t("Kopie speichern …"))
+        ab = self.knoepfe.button(QDialogButtonBox.StandardButton.Cancel)
+        self._vorgabe = ab if daten else ok
+        aufbau.addWidget(self.knoepfe)
+        self.setMinimumWidth(px(self, 460))
+
+    def showEvent(self, ereignis):
+        super().showEvent(ereignis)
+        # Erst jetzt, Qt waehlt beim Zeigen OK: Fremde Daten nicht mit der Eingabetaste weitergeben
+        self._vorgabe.setDefault(True)
+
+    @property
+    def mit_ergebnissen(self) -> bool:
+        return self.mit.isChecked()
 
 
 class Luftangaben(_Dialog):

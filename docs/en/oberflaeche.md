@@ -184,6 +184,19 @@ A project file contains the complete measured data of the loudspeakers used and 
 with manufacturer and, for loudspeakers, also the licence, and then saves a copy. Whether you may pass them on is for you to clarify. When saving
 normally, the status bar shows *Contains imported data*.
 
+If the project has results, you also choose what goes into the copy. The approximate size is shown next to each choice:
+
+- **Without calculation results** (default): hall, loudspeakers, positions and all variants, plus a list of the calculations with their
+  settings. The file is usually only a few MB.
+- **With calculation results:** maps and parameters are there as soon as the file is opened. For large halls this can be several GB.
+
+Your open project stays as it is in both cases. The open file cannot be overwritten without results.
+
+Whoever opens a copy without results sees the calculations in the project tree under *Results* as *still to calculate*. *Start outstanding
+calculations*, on the right under *Calculate* or in the *Edit* menu, runs them one after the other, including those of the variants. After
+*Cancel*, the rest stays in the list. Remove what you do not need with *Del*. Version 0.1.2 opens such files too, but does not show the list
+and loses it when saving.
+
 ## Aiming loudspeakers
 
 1. Click a loudspeaker or array. Its axis appears up to the first room surface, with the target point and distance at the end.

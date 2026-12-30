@@ -48,6 +48,9 @@ siehe [Publikumsflächen und Karten](publikum.md), oder in der [Desktop-Oberflä
 
 `projekt.exportiere(pfad)` schreibt dieselbe Datei wie `speichere` und warnt, wenn Daten von
 Herstellern oder andere importierte Daten enthalten sind. `projekt.importierte_daten()` listet sie auf.
+Mit `mit_ergebnissen=False` bleiben die Ergebnisse weg, die Datei ist dann meist nur wenige MB groß.
+Womit gerechnet wurde, steht nach dem Laden in `projekt.offen`; `projekt.noch_zu_rechnen()` nennt die Namen,
+und `projekt.berechne(name, **projekt.rechenangaben(name))` holt eine Rechnung nach.
 Im Fenster geht dasselbe mit *Datei → Kopie zum Weitergeben*.
 Ob sie weitergegeben werden dürfen, muss vorher geklärt sein. Projektdateien gehören nicht ins
 Repository (`.gitignore`).
@@ -81,6 +84,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` oder Liste von Werten), `ziel_von`, `ziel_bis`, `histogramm`; darf fehlen |
 | `saalplan` | Maße des Saals, wenn er im Fenster [aus Maßen gebaut](oberflaeche.md#einen-saal-ohne-3d-modell-bauen) ist (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` mit `art`, `name` und `masse`, bei freiem Grundriss `ecken_m`, bei englisch angelegten Sälen `schichten` mit den Namen für Boden, Wände, Decke und Oberseiten); gerechnet wird mit `flaechen`; darf fehlen |
 | `nullpunkt_m` | wo der Nullpunkt (x, y) im Saalplan bzw. im importierten Modell liegt; beim Saalplan ist (0, 0) die Mitte der Stirnwand. Alle Orte der Datei zählen schon ab dem Nullpunkt. Darf fehlen, dann (0, 0); bei einem rechteckigen `saalplan` aus frühen Testversionen von 0.1.2 das linke Ende der Stirnwand |
+| `offene_rechnungen` | je Name `verfahren`, wahlweise `flaeche` oder `schnitt` und die Parameter einer Rechnung, deren Ergebnis beim Weitergeben wegblieb; darf fehlen, Versionen bis 0.1.2 übergehen sie |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |

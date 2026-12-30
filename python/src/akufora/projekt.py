@@ -198,6 +198,8 @@ class Projekt:
     nullpunkt_m: wo der Nullpunkt des Projekts (x, y) im Saalplan liegt, ohne ihn in der Datei des
         Raummodells; (0, 0) ist beim Saalplan die Mitte der Stirnwand. Nur zur Auskunft, verschoben
         wird er mit `verschiebe_nullpunkt`.
+    offen: Name -> Angaben fuer `berechne` zu Ergebnissen, die beim Weitergeben wegblieben, siehe
+        `ohne_ergebnisse` und `noch_zu_rechnen`.
     """
 
     name: str
@@ -218,6 +220,7 @@ class Projekt:
     darstellung: dict[str, Darstellung] = field(default_factory=dict)
     saalplan: Saalplan | None = None
     nullpunkt_m: tuple[float, float] = (0.0, 0.0)
+    offen: dict[str, dict] = field(default_factory=dict)
 
     def verschiebe_nullpunkt(self, x_m: float, y_m: float):
         """Der Ort (x_m, y_m) wird zum Nullpunkt, auch in allen Varianten.
@@ -334,7 +337,7 @@ class Projekt:
             for feld, wert in vars(self).items()
             if isinstance(wert, dict | set) and feld != "ergebnisse"
         }
-        leer = {"ergebnisse": {}, "varianten": []}
+        leer = {"ergebnisse": {}, "varianten": [], "offen": {}}
         return replace(self, **{**kopien, "name": name, **leer, **aenderungen})
 
     def kalibriert(
@@ -422,20 +425,49 @@ class Projekt:
             flaeche=flaeche or "",
             schnitt=schnitt or "",
         )
+        self.offen.pop(name, None)
         return self.ergebnisse[name]
 
     def rechenangaben(self, ergebnis: str) -> dict:
         """Womit ein Ergebnis gerechnet ist: passende Angaben fuer `berechne`, auch verfahren.
 
-        Angaben, die es im Verfahren nicht mehr gibt (Datei einer frueheren Fassung), fallen weg.
+        Gilt auch fuer Rechnungen, die noch offen sind. Angaben, die es im Verfahren nicht gibt
+        (Datei einer anderen Fassung), fallen weg.
         """
-        e = self.ergebnisse[ergebnis]
-        if e.verfahren not in _VERFAHREN:
-            raise ValueError(f"Verfahren '{e.verfahren}' gibt es nicht: {', '.join(_VERFAHREN)}")
-        bekannt = inspect.signature(_VERFAHREN[e.verfahren][0]).parameters
-        orte = {k: w for k, w in (("flaeche", e.flaeche), ("schnitt", e.schnitt)) if w}
-        angaben = {k: w for k, w in e.angaben.items() if k in bekannt}
-        return {"verfahren": e.verfahren, **angaben, **orte}
+        if ergebnis in self.ergebnisse:
+            e = self.ergebnisse[ergebnis]
+            verfahren, angaben, wo = e.verfahren, e.angaben, vars(e)
+        else:
+            angaben = wo = self.offen[ergebnis]
+            verfahren = angaben["verfahren"]
+        if verfahren not in _VERFAHREN:
+            raise ValueError(f"Verfahren '{verfahren}' gibt es nicht: {', '.join(_VERFAHREN)}")
+        bekannt = inspect.signature(_VERFAHREN[verfahren][0]).parameters
+        orte = {k: wo[k] for k in ("flaeche", "schnitt") if wo.get(k)}
+        angaben = {k: w for k, w in angaben.items() if k in bekannt}
+        return {"verfahren": verfahren, **angaben, **orte}
+
+    def noch_zu_rechnen(self) -> list[str]:
+        """Namen der offenen Rechnungen, zu denen es noch kein Ergebnis gibt."""
+        return [name for name in self.offen if name not in self.ergebnisse]
+
+    def ohne_ergebnisse(self) -> "Projekt":
+        """Kopie samt Varianten ohne Ergebnisse, zum Weitergeben mit kleiner Datei.
+
+        Womit sie gerechnet waren, steht dort in `offen`. Ergebnisse, die sich nicht wiederholen
+        lassen, etwa weil es die Flaeche nicht mehr gibt, fehlen in der Liste.
+        """
+        offen = {}
+        for name in [*self.ergebnisse, *self.noch_zu_rechnen()]:
+            try:
+                angaben = self.rechenangaben(name)
+            except ValueError:
+                continue
+            flaeche, schnitt = angaben.get("flaeche"), angaben.get("schnitt")
+            if flaeche in self.publikum or schnitt in self.schnitte or not (flaeche or schnitt):
+                offen[name] = angaben
+        varianten = [v.ohne_ergebnisse() for v in self.varianten]
+        return self.variante(self.name, varianten=varianten, offen=offen)
 
     def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
         if flaeche and schnitt:
@@ -1340,9 +1372,13 @@ class Projekt:
                 zeilen.append(f"Material {e.name} (Hersteller: {e.hersteller or 'unbekannt'})")
         return list(dict.fromkeys(zeilen))
 
-    def exportiere(self, pfad: str | Path):
-        """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt."""
-        self.speichere(pfad)
+    def exportiere(self, pfad: str | Path, mit_ergebnissen: bool = True):
+        """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt.
+
+        mit_ergebnissen: False schreibt nur die Eingaben und die Liste der Rechnungen, siehe
+            `ohne_ergebnisse`. Das Projekt selbst behaelt seine Ergebnisse.
+        """
+        (self if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad)
         if daten := self.importierte_daten():
             warnings.warn(
                 "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte prüfen: "
@@ -1402,6 +1438,8 @@ class Projekt:
             kopf["saalplan"] = self.saalplan.als_json()
         if self.saalplan is not None or any(self.nullpunkt_m):
             kopf["nullpunkt_m"] = _zahlen(self.nullpunkt_m)
+        if offen := {n: self.offen[n] for n in self.noch_zu_rechnen()}:
+            kopf["offene_rechnungen"] = offen  # Versionen bis 0.1.2 uebergehen sie
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1422,6 +1460,22 @@ class Projekt:
                 inhalt = io.BytesIO()
                 variante._schreibe(inhalt)
                 archiv.writestr(f"varianten/{nr}.akufora", inhalt.getvalue())
+
+    def ergebnisgroesse(self) -> int:
+        """Bytes der Ergebnisse samt Varianten vor dem Packen; die Projektdatei braucht weniger."""
+        eigene = sum(
+            np.size(wert) * (8 if np.iscomplexobj(wert) else 4)
+            for e in self.ergebnisse.values()
+            for wert in vars(e.daten).values()
+            if np.ndim(wert) > 1
+        )
+        return eigene + sum(v.ergebnisgroesse() for v in self.varianten)
+
+    def dateigroesse(self) -> int:
+        """Bytes der Projektdatei, wenn man jetzt speicherte; dafuer wird sie gepackt."""
+        puffer = io.BytesIO()
+        self._schreibe(puffer)
+        return puffer.getbuffer().nbytes
 
     def _eingaben(self, aktive: dict[str, Quelle]) -> tuple[dict, list[bytes]]:
         """Eingaben als JSON-Struktur und die Dateien der verwendeten Lautsprecher."""
@@ -1590,6 +1644,10 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         darstellung={n: darstellung_aus_json(d) for n, d in daten.get("darstellung", {}).items()},
         saalplan=saalplan,
         nullpunkt_m=tuple(daten.get("nullpunkt_m", nullpunkt)),
+        offen={
+            n: {**a, "verfahren": a["verfahren"]}
+            for n, a in daten.get("offene_rechnungen", {}).items()
+        },
     )
 
 
