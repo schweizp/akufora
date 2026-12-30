@@ -46,6 +46,10 @@ th, td { text-align: left; padding: .55rem .75rem .55rem 0; border-bottom: 1px s
 th { font-weight: 500; }
 td.knoepfe { display: table-cell; text-align: right; }
 td.knoepfe > * { display: inline-block; margin: 0 0 .35rem .5rem; }
+.arbeit { border-left: 4px solid var(--linie); padding-left: 1rem; }
+.arbeit.wichtig { border-color: var(--akzent); }
+small.wichtig { color: var(--akzent); font-weight: 600; }
+.zahl { display: inline-block; min-width: 1.4rem; margin-left: .35rem; padding: 0 .35rem; border-radius: 1rem; text-align: center; font-size: .85rem; background: var(--akzent); color: var(--auf-akzent); }
 .qr { width: 14rem; max-width: 100%; border-radius: 4px; }
 code { font-size: 1rem; }
 small { display: block; color: var(--leise); overflow-wrap: anywhere; }

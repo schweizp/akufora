@@ -102,6 +102,10 @@ class Projekt(Basis):
     fassungen: Mapped[list["Fassung"]] = relationship(
         cascade="all, delete-orphan", order_by="Fassung.nummer.desc()"
     )
+    ausleihe: Mapped["Ausleihe | None"] = relationship(cascade="all, delete-orphan")
+    anfragen: Mapped[list["Anfrage"]] = relationship(
+        cascade="all, delete-orphan", order_by="Anfrage.gestellt"
+    )
 
 
 class Recht(Basis):
@@ -111,6 +115,27 @@ class Recht(Basis):
     rolle: Mapped[Rolle] = mapped_column(
         Enum(Rolle, native_enum=False, length=16, values_callable=lambda e: [r.value for r in e])
     )
+    benutzer: Mapped[Benutzer] = relationship()
+
+
+class Ausleihe(Basis):
+    """Bei wem ein Projekt in Arbeit ist; ohne Eintrag ist es frei."""
+
+    __tablename__ = "ausleihe"
+    projekt_id: Mapped[str] = mapped_column(ForeignKey("projekt.id"), primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"))
+    seit: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
+    benutzer: Mapped[Benutzer] = relationship()
+
+
+class Anfrage(Basis):
+    """Jemand wartet auf ein ausgeliehenes Projekt."""
+
+    __tablename__ = "anfrage"
+    projekt_id: Mapped[str] = mapped_column(ForeignKey("projekt.id"), primary_key=True)
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), primary_key=True)
+    nachricht: Mapped[str] = mapped_column(Text, default="")
+    gestellt: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
     benutzer: Mapped[Benutzer] = relationship()
 
 
@@ -128,6 +153,7 @@ class Fassung(Basis):
     dateiname: Mapped[str] = mapped_column(String(200))
     groesse_byte: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
+    kennung: Mapped[str] = mapped_column(String(36), default="", server_default="")  # der Datei
     programmversion: Mapped[str] = mapped_column(String(40), default="")
     ansicht: Mapped[bool] = mapped_column(default=False, server_default=false())  # 3D-Ansicht dabei
     benutzer: Mapped[Benutzer] = relationship()

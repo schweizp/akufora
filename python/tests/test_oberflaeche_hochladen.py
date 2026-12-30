@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Hochladen auf die Web-Plattform, gegen einen kleinen Server auf diesem Rechner."""
 
+import hashlib
 import json
 import os
 import threading
@@ -15,9 +16,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QFileDialog,
+    QInputDialog,
+    QMessageBox,
+)
 
-from akufora import Projekt, Quelle  # noqa: E402
+from akufora import Projekt, Quelle, lade_projekt  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
 from akufora.oberflaeche import hochladen, merkliste, plattform  # noqa: E402
@@ -42,14 +48,27 @@ class Server(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Antwort)
         self.adresse = f"http://127.0.0.1:{self.server_port}"
         self.projekte = [
-            {"id": "a", "name": "Saal", "rolle": "besitzen", "besitzer": ["Anna"]},
+            {"id": "a", "name": "Saal", "rolle": "besitzen", "besitzer": ["Anna"], "fassungen": 1},
             {"id": "b", "name": "Fremder Saal", "rolle": "lesen"},
         ]
         self.pause_s, self.fordert, self.code, self.anlegen = 0, None, None, True
+        self.fassungen, self.datei = [], b""
         self.stoerung, self.anfragen, self.dateien, self.koepfe = {}, [], [], []
 
     def handle_error(self, *_):
         """Beim Abbrechen reisst die Verbindung ab, das ist so gewollt."""
+
+
+def leihe(nr, name) -> dict:
+    return {"benutzer": {"id": nr, "anzeigename": name}, "seit": "2026-12-30T20:04:45.334056Z"}
+
+
+def fassung(kennung, nr=2, name="Ben", datei=b"") -> dict:
+    return {
+        "id": "f1", "nummer": 4, "benutzer": {"id": nr, "anzeigename": name}, "kennung": kennung,
+        "sha256": hashlib.sha256(datei).hexdigest(), "groesse_byte": len(datei),
+        "dateiname": "saal.akufora",
+    }  # fmt: skip
 
 
 class Antwort(BaseHTTPRequestHandler):
@@ -89,6 +108,16 @@ class Antwort(BaseHTTPRequestHandler):
             status, wert = 201, s.projekte[-1]
         elif weg == "GET /projekte/neu":
             wert = {"fassungen": []}
+        elif weg in ("GET /projekte/a", "PUT /projekte/a/ausleihe"):
+            if self.command == "PUT":
+                s.projekte[0]["ausleihe"] = leihe(1, "Anna")
+            wert = s.projekte[0] | {"fassungen": s.fassungen}
+        elif weg == "GET /projekte/a/fassungen/f1/datei":
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(s.datei)))
+            self.end_headers()
+            self.wfile.write(s.datei)
+            return
         elif weg.endswith("/fassungen"):
             s.dateien.append((weg, parse_qs(teile.query), inhalt))
             status, wert = 201, {"id": "f1", "nummer": 1}
@@ -105,7 +134,7 @@ class Antwort(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(daten)
 
-    do_GET = do_POST = do_DELETE = _antworte
+    do_GET = do_POST = do_PUT = do_DELETE = _antworte
 
 
 @pytest.fixture
@@ -388,3 +417,140 @@ def test_abmelden(f, anna, server, monkeypatch):
     monkeypatch.setattr(hochladen.Anmeldung, "exec", lambda _: False)
     f._lade_hoch()
     assert server.anfragen[-1] == "DELETE /anmeldung" and f.plattform is None
+
+
+@pytest.fixture
+def auf_der_plattform(server, tmp_path):
+    """Fassung 4 von Ben im Projekt a, samt Datei."""
+    p = Projekt("Saal", quader(20, 12, 6, Material("Putz", 0.2)))
+    p.speichere(tmp_path / "ben.akufora")
+    server.datei = (tmp_path / "ben.akufora").read_bytes()
+    server.fassungen = [fassung(p.herkunft[-1], datei=server.datei)]
+    server.projekte[0]["kennung"] = p.herkunft[-1]
+    return p.herkunft[-1]
+
+
+def oeffne(f, monkeypatch, ziel, tue):
+    monkeypatch.setattr(hochladen.Webauswahl, "exec", lambda d: tue(d) or d.result())
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    f._oeffne_web()
+
+
+def waehle(dialog, name="Saal"):
+    zeilen = [p["name"] for p in dialog.projekte]
+    dialog.liste.setCurrentItem(dialog.liste.topLevelItem(zeilen.index(name)))
+
+
+def test_zum_bearbeiten_oeffnen_und_zurueck(
+    f, anna, server, monkeypatch, tmp_path, auf_der_plattform
+):
+    f.plattform = anna
+    ziel = tmp_path / "meins.akufora"
+
+    def tue(dialog):
+        assert not dialog.ok.isEnabled() and not dialog.ansehen.isEnabled()
+        waehle(dialog)
+        assert dialog.ok.isEnabled() and not dialog.anfragen.isEnabled()
+        dialog.ok.click()
+
+    oeffne(f, monkeypatch, ziel, tue)
+    assert f.pfad == ziel and ziel.read_bytes() == server.datei and not f.meldungen
+    # Erst ausleihen, dann holen
+    laeufe = [a for a in server.anfragen if "/a" in a and "anmeldung" not in a]
+    assert laeufe == ["PUT /projekte/a/ausleihe", "GET /projekte/a/fassungen/f1/datei"]
+    assert f.grund.herkunft == [auf_der_plattform]
+    # Beim Hochladen ist es vorgewaehlt, auch unter anderem Namen
+    f.grund.name = "Ganz anders"
+    assert f.speichere(ziel) and f.grund.herkunft[0] == auf_der_plattform
+    gezeigt = bediene(monkeypatch, lambda _, z: z.behalten.setChecked(True) or True)
+    f._lade_hoch()
+    assert gezeigt[-1].findChild(hochladen.Webziel).projekt["id"] == "a" and not f.meldungen
+    ((_, angaben, inhalt),) = server.dateien
+    assert angaben["behalten"] == ["true"]
+    (tmp_path / "x.akufora").write_bytes(inhalt)
+    herkunft = lade_projekt(tmp_path / "x.akufora").herkunft
+    assert herkunft[0] == auf_der_plattform and f.grund.herkunft == herkunft
+
+
+def test_belegtes_projekt(f, anna, server, monkeypatch, tmp_path, auf_der_plattform):
+    f.plattform = anna
+    server.projekte[0]["ausleihe"] = leihe(2, "Ben")
+    ziel = tmp_path / "x.akufora"
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Bitte bis Freitag", True))
+
+    def tue(dialog):
+        waehle(dialog)
+        assert "Ben seit" in dialog.hinweis.text() and "26" in dialog.hinweis.text()
+        assert not dialog.ok.isEnabled() and dialog.anfragen.isEnabled()
+        dialog.anfragen.click()
+        assert not dialog.anfragen.isEnabled()
+        dialog.ansehen.click()
+
+    oeffne(f, monkeypatch, ziel, tue)
+    assert "PUT /projekte/a/anfrage" in server.anfragen and f.pfad == ziel
+    assert "PUT /projekte/a/ausleihe" not in server.anfragen
+
+    def hochladen_geht_nicht(dialog, webziel):
+        webziel.ziel.setCurrentIndex(1)
+        assert not dialog.knoepfe.buttons()[0].isEnabled() and "Ben" in webziel.hinweis.text()
+        return False
+
+    bediene(monkeypatch, hochladen_geht_nicht)
+    f._lade_hoch()
+    # Ist es bei mir, steht da, wer wartet
+    wartet = {"benutzer": {"id": 2, "anzeigename": "Ben"}, "nachricht": "Bitte bis Freitag"}
+    server.projekte[0] |= {"ausleihe": leihe(1, "Anna"), "anfragen": [wartet]}
+
+    def zeigt_anfrage(_, webziel):
+        webziel.ziel.setCurrentIndex(1)
+        assert "Bitte bis Freitag" in webziel.hinweis.text()
+        return False
+
+    bediene(monkeypatch, zeigt_anfrage)
+    f._lade_hoch()
+
+
+def test_fehlende_aenderungen_fallen_vor_der_uebertragung_auf(
+    f, anna, server, monkeypatch, auf_der_plattform
+):
+    f.plattform = anna
+    bediene(monkeypatch)
+    f._lade_hoch()
+    assert not server.dateien and "Ben" in f.meldungen[0]
+    server.fassungen[0]["benutzer"]["id"] = 1  # die eigene von einem anderen Rechner
+    f._lade_hoch()
+    assert len(server.dateien) == 1 and len(f.meldungen) == 1
+
+
+@pytest.mark.parametrize("fehler", ["falsch", "zu lang", "zu kurz", "404"])
+def test_missglueckt_das_holen_bleibt_nichts_belegt(
+    f, anna, server, monkeypatch, tmp_path, auf_der_plattform, fehler
+):
+    f.plattform = anna
+    ziel, vorher = tmp_path / "x.akufora", f.grund
+    ziel.write_bytes(b"meine alte Datei")
+    gut = server.datei
+    if fehler == "404":
+        server.stoerung["GET /projekte/a/fassungen/f1/datei"] = 404
+    server.datei = {"falsch": gut[:-1] + b"x", "zu lang": gut + b"x", "zu kurz": gut[:-1]}.get(
+        fehler, gut
+    )
+
+    def tue(dialog):
+        waehle(dialog)
+        dialog.ok.click()
+
+    oeffne(f, monkeypatch, ziel, tue)
+    assert len(f.meldungen) == 1 and server.anfragen[-1] == "DELETE /projekte/a/ausleihe"
+    assert ziel.read_bytes() == b"meine alte Datei" and f.grund is vorher
+
+
+def test_nur_lesen(f, anna, server, monkeypatch, tmp_path):
+    f.plattform = anna
+    server.projekte[1]["fassungen"] = 1
+
+    def tue(dialog):
+        waehle(dialog, "Fremder Saal")
+        assert not dialog.ok.isEnabled() and dialog.ansehen.isEnabled()
+
+    oeffne(f, monkeypatch, tmp_path / "x.akufora", tue)

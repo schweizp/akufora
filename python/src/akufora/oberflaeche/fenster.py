@@ -361,11 +361,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._menues: dict[str, QMenu] = {}
         self.zuletzt = QMenu(_t("&Zuletzt geöffnet"), self)
         self.zuletzt.aboutToShow.connect(self._fuelle_zuletzt)
-        _, self.oeffnen, _, self.speichern, *rest = self._menue(
+        _, self.oeffnen, _, _, self.speichern, *rest = self._menue(
             _t("&Datei"),
             (_t("&Neu"), taste.New, self._neu),
             (_t("&Öffnen …"), taste.Open, self._oeffne),
             self.zuletzt,
+            (_t("&Von der Web-Plattform öffnen …"), None, self._oeffne_web),
             (_t("&Beispielsaal laden"), None, self._lade_beispiel),
             (_t("&Speichern"), taste.Save, self._speichere),
             (_t("Speichern &unter …"), taste.SaveAs, self._speichere_unter),
@@ -818,8 +819,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if any(p.ergebnisse for p in self.staende()):
                 text += _t("\nMit vielen Ergebnissen kann das einige Minuten dauern.")
             # Die Kopie haelt still, auch wenn inzwischen eine Rechnung fertig wird
-            stand, self._speichert = self._stand, True
-            warte_auf(self, text, sicherung.kopie(self.grund).speichere, pfad)
+            stand, self._speichert, kopie = self._stand, True, sicherung.kopie(self.grund)
+            warte_auf(self, text, kopie.speichere, pfad)
+            self.grund.herkunft = kopie.herkunft
         except (OSError, ValueError) as fehler:
             self._melde_datei(_t("Die Datei lässt sich nicht speichern"), pfad, fehler)
             return False
@@ -880,17 +882,20 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
         self.eigenschaften.uebernimm_eingabe()
         self.plattform, ziel, inhalt = hochladen.frage_ziel(
-            self, self.plattform, self.grund.name, self._frage_inhalt
+            self, self.plattform, self.grund.name, self._frage_inhalt, self.grund.herkunft
         )
         if inhalt is None:
             return
         name = _dateinamen([self.grund.name])[0][:150] + ".akufora"
         try:
-            projekt = hochladen.uebertrage(self, self.plattform, ziel, name, inhalt[0])
+            projekt = hochladen.uebertrage(
+                self, self.plattform, ziel, name, inhalt[0], self.grund.herkunft
+            )
         except (OSError, ValueError, ImportError) as fehler:
             self._melde_datei(_t("Das Speichern ist fehlgeschlagen"), name, fehler)
             return
         if projekt is not None:
+            self.grund.herkunft = inhalt[0].herkunft()  # Weiter geht es auf dieser Fassung
             hochladen.zeige_fertig(self, self.plattform.seite(projekt))
 
     def _frage_inhalt(self, ziel: QWidget | None = None) -> tuple[Callable, bool, bool] | None:
@@ -924,6 +929,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
             (stand if mit else ohne).speichere(pfad, beilagen)
 
+        schreibe.herkunft = lambda: (stand if mit else ohne).herkunft
         return schreibe, mit, gewaehlt is not None
 
     def _ist_offene_datei(self, pfad: Path | None) -> bool:
@@ -966,6 +972,37 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             pfad, _ = QFileDialog.getOpenFileName(self, _t("Projekt öffnen"), ordner, ALLE_DATEIEN)
             if pfad:
                 self.lade(pfad)
+
+    def _oeffne_web(self):
+        """Holt die neueste Fassung eines Projekts, zum Bearbeiten immer nur fuer eine Person."""
+        from akufora.oberflaeche import hochladen
+
+        if not self._darf_verwerfen():
+            return
+        self.plattform, projekte = hochladen.melde_an(self, self.plattform, auch_lesen=True)
+        if projekte is None:
+            return
+        dialog = hochladen.Webauswahl(self.plattform, projekte, self)
+        if not dialog.exec() or dialog.projekt is None:
+            return
+        ziel = self._frage_ziel(
+            _t("Projekt auf diesem Rechner speichern"), dialog.projekt["name"], ".akufora", DATEIEN
+        )
+        if ziel is None:
+            return
+        if self._ist_offene_datei(ziel):
+            self._melde(
+                _t(
+                    "Das ist die geöffnete Projektdatei, sie würde dabei überschrieben. "
+                    "Bitte einen anderen Namen wählen."
+                )
+            )
+            return
+        holen = (self, self.plattform, dialog.projekt, dialog.bearbeiten, ziel)
+        if hochladen.hole(*holen) and self.lade(ziel) and dialog.bearbeiten:
+            self.statusBar().showMessage(
+                _t("Das Projekt ist jetzt bei dir in Arbeit, bis du es wieder hochlädst"), 15_000
+            )
 
     def _fuelle_zuletzt(self):
         self.zuletzt.clear()

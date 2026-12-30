@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, Fehler, type Konto } from "./api";
+import { api, Fehler, type Konto, type ProjektKurz } from "./api";
 import { Kontoseite, Kontenseite } from "./konten";
-import { Projektliste, Projektseite } from "./projekte";
+import { betrifft, Projektliste, Projektseite } from "./projekte";
 import { meldung, sprache, t, wechsle } from "./sprache";
 import { Codefeld, Feld, Hinweis } from "./teile";
 import "./stil.css";
@@ -19,6 +19,25 @@ function useWeg(): string {
     return () => removeEventListener("hashchange", neu);
   }, []);
   return weg;
+}
+
+/** Zahl der Projekte, bei denen jemand auf mich wartet oder ein angefragtes wieder frei ist. */
+function useNachrichten(ich: Konto | null | undefined, weg: string): number {
+  const [zahl, setze] = useState(0);
+  const nr = ich?.id;
+  useEffect(() => {
+    if (nr === undefined) return setze(0);
+    const frage = () => {
+      if (!document.hidden) // Fehler meldet schon die Seite selbst
+        api<ProjektKurz[]>("GET", "/projekte").then((l) => setze(l.filter((p) => betrifft(p, nr)).length), () => {});
+    };
+    frage();
+    const uhr = setInterval(frage, 60_000);
+    addEventListener("focus", frage);
+    return () => { clearInterval(uhr); removeEventListener("focus", frage); };
+  }, [nr, weg]);
+  useEffect(() => { document.title = zahl ? `(${zahl}) Akufora` : "Akufora"; }, [zahl]);
+  return zahl;
 }
 
 function Sprachwahl() {
@@ -70,6 +89,7 @@ function Anwendung() {
   const [ich, setzeIch] = useState<Konto | null>();
   const [fehler, setzeFehler] = useState("");
   const weg = useWeg();
+  const nachrichten = useNachrichten(ich, weg);
   useEffect(() => {
     api<Konto>("GET", "/ich").then(setzeIch, (e: Fehler) =>
       e.status === 401 ? setzeIch(null) : setzeFehler(e.message));
@@ -97,7 +117,8 @@ function Anwendung() {
       <header>
         <a className="marke" href="#/">Akufora</a>
         <nav>
-          <a href="#/" aria-current={hier("/")}>{t("Projekte")}</a>
+          <a href="#/" aria-current={hier("/")}>{t("Projekte")}
+            {nachrichten > 0 && <span className="zahl" title={t("Anfragen oder wieder freie Projekte")}>{nachrichten}</span>}</a>
           {ich.verwaltung && <a href="#/konten" aria-current={hier("/konten")}>{t("Konten")}</a>}
           <a href="#/konto" aria-current={hier("/konto")}>{ich.anzeigename}</a>
           <Sprachwahl />

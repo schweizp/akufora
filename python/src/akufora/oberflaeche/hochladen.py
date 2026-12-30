@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Das geoeffnete Projekt auf die Web-Plattform hochladen: Anmeldung, Ziel, Uebertragung."""
+"""Projekte mit der Web-Plattform austauschen: Anmeldung, Oeffnen, Ziel, Uebertragung."""
 
 import contextlib
+import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QDateTime, QLocale, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialogButtonBox,
     QHBoxLayout,
+    QInputDialog,
     QLineEdit,
     QProgressDialog,
     QPushButton,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -111,9 +116,10 @@ class Webziel(QWidget):
 
     bereit = Signal(bool)  # ob alles Noetige angegeben ist
 
-    def __init__(self, plattform: Plattform, projekte: list[dict], name: str):
+    def __init__(self, plattform: Plattform, projekte: list[dict], name: str, herkunft=()):
+        """herkunft: siehe `Projekt.herkunft`; daran ist das ausgeliehene Projekt zu erkennen."""
         super().__init__()
-        self.projekte = projekte
+        self.projekte, self.plattform = projekte, plattform
         self.darf_anlegen = plattform.ich.get("anlegen") is not False
         self.wechseln = False
         konto = Beschriftung(
@@ -142,6 +148,8 @@ class Webziel(QWidget):
         self.formular.addRow(_t("Hochladen in"), self.ziel)
         self.formular.addRow(_t("Name"), self.name)
         self.formular.addRow(_t("Kommentar"), self.kommentar)
+        self.behalten = QCheckBox(_t("Danach weiter daran arbeiten"))
+        self.formular.addRow(self.behalten)
         self.hinweis = Beschriftung(wordWrap=True)
         aufbau = QVBoxLayout(self)
         aufbau.setContentsMargins(0, 0, 0, px(self, 6))
@@ -150,7 +158,13 @@ class Webziel(QWidget):
         aufbau.addWidget(self.hinweis)
         # Vorgewaehlt nur ein eigenes, und nur wenn es das einzige gleichnamige ist: Ein fremdes
         # bekaeme die ganze Projektdatei, und freigeben kann es jeder ohne Rueckfrage
-        gleich = [
+        # Ausgeliehen hat man es selbst, das ist sicher das richtige
+        meine = [
+            i
+            for i, p in enumerate(projekte, 1)
+            if plattform.ist_meins(p) and p.get("kennung") and p["kennung"] in herkunft
+        ]
+        gleich = meine or [
             i for i, p in enumerate(projekte, 1) if p["name"] == name and p["rolle"] == "besitzen"
         ]
         self.ziel.currentIndexChanged.connect(self.zeige)
@@ -166,8 +180,17 @@ class Webziel(QWidget):
 
     def zeige(self):
         neu = self.projekt is None
+        belegt = not neu and self.projekt["ausleihe"] and not self.plattform.ist_meins(self.projekt)
         self.formular.setRowVisible(self.name, neu and self.darf_anlegen)
-        self.bereit.emit(not neu or (self.darf_anlegen and bool(self.name.text().strip())))
+        self.formular.setRowVisible(self.behalten, not neu and not belegt)
+        gut = self.darf_anlegen and bool(self.name.text().strip()) if neu else not belegt
+        self.bereit.emit(gut)
+        if belegt:
+            self.hinweis.setText(
+                arbeitstext(self.plattform, self.projekt)
+                + _t(". So lange nimmt die Plattform von anderen keine neue Fassung an.")
+            )
+            return
         if neu and not self.darf_anlegen:
             self.hinweis.setText(
                 _t(
@@ -183,6 +206,7 @@ class Webziel(QWidget):
                 "Es entsteht eine neue Fassung, frühere bleiben erhalten. Sehen können sie alle, "
                 "denen das Projekt freigegeben ist."
             )
+            + _wartende(self.plattform, self.projekt)
         )
 
     def _wechsle(self):
@@ -198,7 +222,172 @@ def _mit_besitzer(projekt: dict) -> str:
     return _t("{projekt} (gehört {namen})", projekt=projekt["name"], namen=namen)
 
 
-def frage_ziel(fenster, plattform: Plattform | None, name: str, frage_inhalt: Callable):
+def arbeitstext(plattform: Plattform, projekt: dict) -> str:
+    """Bei wem das Projekt in Arbeit ist, sonst leer."""
+    if projekt["ausleihe"] is None:
+        return ""
+    if plattform.ist_meins(projekt):
+        return _t("In Arbeit bei dir")
+    zeit = QDateTime.fromString(projekt["ausleihe"]["seit"], Qt.DateFormat.ISODateWithMs)
+    return _t(
+        "In Arbeit bei {name} seit {zeit}",
+        name=projekt["ausleihe"]["benutzer"]["anzeigename"],
+        zeit=QLocale().toString(zeit.toLocalTime(), QLocale.FormatType.ShortFormat),
+    )
+
+
+def _wartende(plattform: Plattform, projekt: dict) -> str:
+    """Wer auf ein Projekt wartet, das man selbst ausgeliehen hat; mit Leerzeile davor."""
+    if not plattform.ist_meins(projekt):
+        return ""
+    zeilen = []
+    for a in projekt["anfragen"]:
+        name, text = a["benutzer"]["anzeigename"], a["nachricht"]
+        if text:
+            zeilen.append(_t("{name} wartet auf dieses Projekt: „{text}“", name=name, text=text))
+        else:
+            zeilen.append(_t("{name} wartet auf dieses Projekt.", name=name))
+    return "\n\n" + "\n".join(zeilen) if zeilen else ""
+
+
+class Webauswahl(_Dialog):
+    """Ein Projekt der Plattform zum Oeffnen; `bearbeiten` sagt, ob es ausgeliehen werden soll."""
+
+    def __init__(self, plattform: Plattform, projekte: list[dict], eltern=None):
+        super().__init__(_t("Von der Web-Plattform öffnen"), eltern)
+        self.plattform, self.projekte, self.bearbeiten = plattform, projekte, False
+        self.liste = QTreeWidget(rootIsDecorated=False)
+        self.liste.setHeaderLabels([_t("Projekt"), _t("Fassungen"), _t("Stand")])
+        for p in projekte:
+            stand = arbeitstext(plattform, p) or _t("Frei")
+            zeile = QTreeWidgetItem([_mit_besitzer(p), str(p.get("fassungen", "")), stand])
+            zeile.setDisabled(not p.get("fassungen"))
+            self.liste.addTopLevelItem(zeile)
+        for spalte in (0, 1):
+            self.liste.resizeColumnToContents(spalte)
+        self.hinweis = Beschriftung(wordWrap=True)
+        art = QDialogButtonBox.ButtonRole
+        self.ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
+        self.ok.setText(_t("Zum Bearbeiten öffnen"))
+        self.ansehen = self.knoepfe.addButton(_t("Nur ansehen"), art.ActionRole)
+        self.anfragen = self.knoepfe.addButton(_t("Anfragen …"), art.ActionRole)
+        self.ansehen.clicked.connect(self._nur_ansehen)
+        self.anfragen.clicked.connect(self._frage_an)
+        aufbau = QVBoxLayout(self)
+        for teil in (self.liste, self.hinweis, self.knoepfe):
+            aufbau.addWidget(teil)
+        self.setMinimumSize(px(self, 640), px(self, 380))
+        self.liste.currentItemChanged.connect(self._zeige)
+        self._zeige()
+
+    @property
+    def projekt(self) -> dict | None:
+        i = self.liste.indexOfTopLevelItem(self.liste.currentItem())
+        return self.projekte[i] if i >= 0 and self.projekte[i].get("fassungen") else None
+
+    def _zeige(self):
+        p = self.projekt
+        fremd = p is not None and p["ausleihe"] is not None and not self.plattform.ist_meins(p)
+        darf = p is not None and p["rolle"] in ("bearbeiten", "besitzen")
+        self.ok.setEnabled(darf and not fremd)
+        self.ansehen.setEnabled(p is not None)
+        self.anfragen.setEnabled(darf and fremd)
+        if not self.projekte:
+            text = _t("Noch keine Projekte. Lade eines hoch, oder lass dir eines freigeben.")
+        elif p is None:
+            text = _t("Ein Projekt wählen. Geöffnet wird immer die neueste Fassung.")
+        elif not darf:
+            text = _t("Dieses Projekt darfst du ansehen, aber keine neue Fassung hochladen.")
+        elif fremd:
+            text = _t(
+                "{stand}. Du kannst es ansehen oder anfragen, dann steht dort, dass du wartest.",
+                stand=arbeitstext(self.plattform, p),
+            )
+        else:
+            text = _t(
+                "„Zum Bearbeiten“ reserviert das Projekt für dich, bis du es wieder hochlädst oder "
+                "im Browser zurückgibst."
+            ) + _wartende(self.plattform, p)
+        self.hinweis.setText(text)
+
+    def accept(self):
+        self.bearbeiten = True
+        super().accept()
+
+    def _nur_ansehen(self):
+        self.bearbeiten = False
+        super().accept()
+
+    def _frage_an(self):
+        text, ok = QInputDialog.getText(
+            self, _t("Projekt anfragen"), _t("Nachricht (nicht nötig):")
+        )
+        if not ok:
+            return
+        try:
+            with wartezeiger():
+                self.plattform.frage_an(self.projekt["id"], text.strip())
+        except Plattformfehler as fehler:
+            grund = _t("Das Projekt ist inzwischen frei.") if fehler.status == 409 else fehler
+            _melde(self, grund, _t("Anfragen geht nicht: "))
+            return
+        self.anfragen.setEnabled(False)
+        self.hinweis.setText(
+            _t("Angefragt. Im Browser siehst du, sobald das Projekt wieder frei ist.")
+        )
+
+
+def melde_an(fenster, plattform: Plattform | None, auch_lesen: bool = False):
+    """Fragt bei Bedarf nach der Anmeldung. Rueckgabe: Plattform und Projekte, None bei Abbruch."""
+    while True:
+        if plattform is None or plattform.ich is None:
+            dialog = Anmeldung(fenster)
+            if not dialog.exec():
+                return None, None
+            plattform = dialog.plattform
+        try:
+            with wartezeiger():
+                return plattform, plattform.projekte(auch_lesen)
+        except Plattformfehler as fehler:
+            if fehler.status != 401:
+                _melde(fenster, fehler, _t("Die Plattform ist nicht erreichbar: "))
+                return plattform, None
+
+
+def hole(fenster, plattform: Plattform, projekt: dict, bearbeiten: bool, ziel: Path) -> bool:
+    """Leiht das Projekt bei Bedarf aus und schreibt seine neueste Fassung nach ziel."""
+    hatte = plattform.ist_meins(projekt)
+    geliehen = False
+    try:
+        with wartezeiger():
+            # Erst ausleihen, dann nachsehen: So kann danach keine neuere Fassung mehr kommen
+            if bearbeiten:
+                stand = plattform.leihe_aus(projekt["id"])
+                geliehen = not hatte
+            else:
+                stand = plattform.projekt(projekt["id"])
+        if not stand["fassungen"]:
+            raise Plattformfehler(_t("Dieses Projekt hat keine Fassung mehr."))
+        with tempfile.TemporaryDirectory(prefix="akufora-", ignore_cleanup_errors=True) as ordner:
+            teil = Path(ordner) / "projekt.akufora"
+            with _Fortschritt(fenster, _t("Von der Web-Plattform öffnen")) as fortschritt:
+                plattform.lade_herunter(
+                    projekt["id"], stand["fassungen"][0], teil, fortschritt.zeige
+                )
+            shutil.move(teil, ziel)
+        return True
+    except (Plattformfehler, OSError) as fehler:
+        if geliehen:  # nicht fuer andere sperren, was nie angekommen ist
+            with contextlib.suppress(Plattformfehler), wartezeiger():
+                plattform.gib_zurueck(projekt["id"])
+        if not isinstance(fehler, Abgebrochen):
+            _melde(fenster, fehler, _t("Öffnen geht nicht: "))
+        return False
+
+
+def frage_ziel(
+    fenster, plattform: Plattform | None, name: str, frage_inhalt: Callable, herkunft=()
+):
     """Meldet bei Bedarf an und fragt nach Ziel und Inhalt.
 
     frage_inhalt(webziel): zeigt den Dialog; Rueckgabe None bei Abbruch.
@@ -206,20 +395,10 @@ def frage_ziel(fenster, plattform: Plattform | None, name: str, frage_inhalt: Ca
     bei Abbruch.
     """
     while True:
-        if plattform is None or plattform.ich is None:
-            dialog = Anmeldung(fenster)
-            if not dialog.exec():
-                return None, None, None
-            plattform = dialog.plattform
-        try:
-            with wartezeiger():
-                projekte = plattform.projekte()
-        except Plattformfehler as fehler:
-            if fehler.status == 401:
-                continue
-            _melde(fenster, fehler)
+        plattform, projekte = melde_an(fenster, plattform)
+        if projekte is None:
             return plattform, None, None
-        ziel = Webziel(plattform, projekte, name)
+        ziel = Webziel(plattform, projekte, name, herkunft)
         inhalt = frage_inhalt(ziel)
         if inhalt is not None:
             return plattform, ziel, inhalt
@@ -231,7 +410,12 @@ def frage_ziel(fenster, plattform: Plattform | None, name: str, frage_inhalt: Ca
 
 
 def uebertrage(
-    fenster, plattform: Plattform, ziel: Webziel, dateiname: str, schreibe: Callable[[Path], None]
+    fenster,
+    plattform: Plattform,
+    ziel: Webziel,
+    dateiname: str,
+    schreibe: Callable[[Path], None],
+    herkunft: list[str],
 ) -> str | None:
     """Schreibt die Kopie in einen voruebergehenden Ordner und laedt sie hoch.
 
@@ -239,6 +423,9 @@ def uebertrage(
     """
     neu = None
     try:
+        if ziel.projekt is not None:
+            with wartezeiger():
+                plattform.pruefe_herkunft(plattform.projekt(ziel.projekt["id"]), herkunft)
         with tempfile.TemporaryDirectory(prefix="akufora-", ignore_cleanup_errors=True) as ordner:
             pfad = Path(ordner) / dateiname
             warte_auf(fenster, _t("Kopie wird vorbereitet"), schreibe, pfad)
@@ -247,8 +434,13 @@ def uebertrage(
                 if ziel.projekt is None:
                     neu = plattform.neues_projekt(ziel.name.text().strip())
             projekt = neu or ziel.projekt["id"]
-            with _Fortschritt(fenster) as fortschritt:
-                plattform.lade_hoch(projekt, pfad, ziel.kommentar.text().strip(), fortschritt.zeige)
+            titel = _t("Auf die Web-Plattform hochladen")
+            with _Fortschritt(
+                fenster, titel, _t("Alles übertragen, der Server prüft die Datei")
+            ) as f:
+                kommentar = ziel.kommentar.text().strip()
+                behalten = ziel.projekt is not None and ziel.behalten.isChecked()
+                plattform.lade_hoch(projekt, pfad, kommentar, f.zeige, behalten)
         return projekt
     except Plattformfehler as fehler:
         if neu is not None:  # kein leeres Projekt zuruecklassen
@@ -260,9 +452,11 @@ def uebertrage(
 
 
 class _Fortschritt:
-    def __init__(self, eltern):
-        self.fenster = QProgressDialog(_t("Wird hochgeladen"), _t("Abbrechen"), 0, 1000, eltern)
-        self.fenster.setWindowTitle(_t("Auf die Web-Plattform hochladen"))
+    def __init__(self, eltern, titel: str, danach: str = ""):
+        """danach: Text, solange nach der Uebertragung noch auf den Server zu warten ist."""
+        self.danach = danach
+        self.fenster = QProgressDialog(_t("Wird übertragen"), _t("Abbrechen"), 0, 1000, eltern)
+        self.fenster.setWindowTitle(titel)
         self.fenster.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.fenster.setAutoClose(False)
         self.fenster.setAutoReset(False)
@@ -280,12 +474,12 @@ class _Fortschritt:
         self.fenster.setValue(1000 * fertig // gesamt)
         self.fenster.setLabelText(
             _t(
-                "{fertig} von {gesamt} hochgeladen",
+                "{fertig} von {gesamt} übertragen",
                 fertig=groessentext(fertig),
                 gesamt=groessentext(gesamt),
             )
-            if fertig < gesamt
-            else _t("Alles übertragen, der Server prüft die Datei")
+            if fertig < gesamt or not self.danach
+            else self.danach
         )
         return not self.fenster.wasCanceled()
 
@@ -304,7 +498,6 @@ def zeige_fertig(fenster, adresse: str):
         QDesktopServices.openUrl(QUrl(adresse))
 
 
-def _melde(fenster, fehler: Plattformfehler):
-    Meldung.warning(
-        fenster, _t("Auf die Web-Plattform hochladen"), _t("Hochladen geht nicht: ") + str(fehler)
-    )
+def _melde(fenster, fehler: Exception | str, davor: str = ""):
+    text = (davor or _t("Hochladen geht nicht: ")) + str(fehler)
+    Meldung.warning(fenster, _t("Web-Plattform"), text)

@@ -6,7 +6,10 @@ export type Person = { id: number; name: string; anzeigename: string };
 export type Konto = Person & { verwaltung: boolean; anlegen: boolean; aktiv: boolean; zweiter_faktor: boolean };
 export type FaktorNeu = { geheimnis: string; adresse: string; bild: string };
 export type Recht = { benutzer: Person; rolle: Rolle };
-export type ProjektKurz = {
+export type Ausleihe = { benutzer: Person; seit: string };
+export type Anfrage = { benutzer: Person; nachricht: string; gestellt: string };
+export type Arbeitsstand = { ausleihe: Ausleihe | null; anfragen: Anfrage[] };
+export type ProjektKurz = Arbeitsstand & {
   id: string; name: string; beschreibung: string; rolle: Rolle; besitzer: string[]; fassungen: number; geaendert: string;
 };
 export type Fassung = {
@@ -15,7 +18,7 @@ export type Fassung = {
 };
 export type Karte = { titel: string; text: string; modell: string; legende: string };
 export type Stand = { name: string; saal: string; karten: Karte[] };
-export type Projekt = {
+export type Projekt = Arbeitsstand & {
   id: string; name: string; beschreibung: string; erstellt: string; rolle: Rolle;
   rechte: Recht[]; fassungen: Fassung[];
 };
@@ -57,12 +60,12 @@ export async function api<T = void>(art: string, pfad: string, daten?: unknown):
 
 /** XMLHttpRequest statt fetch: Nur damit ist der Fortschritt beim Hochladen zu sehen. */
 export function ladeHoch(
-  projekt: string, datei: File, kommentar: string, fortschritt: (anteil: number) => void,
+  projekt: string, datei: File, kommentar: string, behalten: boolean, fortschritt: (anteil: number) => void,
   abbruch: AbortSignal,
 ): Promise<Fassung> {
   return new Promise((fertig, gescheitert) => {
     const x = new XMLHttpRequest();
-    const angaben = new URLSearchParams({ dateiname: datei.name, kommentar });
+    const angaben = new URLSearchParams({ dateiname: datei.name, kommentar, behalten: String(behalten) });
     x.open("POST", `/api/projekte/${projekt}/fassungen?${angaben}`);
     x.upload.onprogress = (e) => fortschritt(e.loaded / e.total);
     x.onload = () =>

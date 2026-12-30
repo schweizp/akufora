@@ -41,6 +41,9 @@ gewählt ist.
   3D-Modelle in die Kopie. Gedacht ist das für die Web-Plattform, die noch in Arbeit ist. Ältere Versionen öffnen solche Kopien auch.
 - **Auf die Web-Plattform hochladen:** *Datei → Auf die Web-Plattform hochladen* legt das Projekt direkt dort ab, als neues Projekt oder
   als neue Fassung eines vorhandenen. Das Passwort wird nicht gespeichert. Die Plattform selbst ist noch in Arbeit.
+- **Von der Web-Plattform öffnen:** *Datei → Von der Web-Plattform öffnen* holt die neueste Fassung, zum Bearbeiten oder nur zum Ansehen.
+  Zum Bearbeiten hat ein Projekt immer nur eine Person; wer es auch braucht, kann anfragen. Akufora bemerkt beim Hochladen außerdem,
+  wenn in deiner Datei Änderungen von jemand anderem fehlen.
 - **Lautsprecher in echter Größe:** Mit den Außenmaßen aus dem Datenblatt stehen Boxen und Line-Arrays maßstäblich im
   3D-Bild, im Report und im glTF-Export. Lautsprecher anklicken, dann *Gehäuse und 3D-Modell* unter *Eigenschaften*. Ohne
   Maße steht dort ein Trichter als Symbol. Auf die Ergebnisse hat das Gehäuse keinen Einfluss.

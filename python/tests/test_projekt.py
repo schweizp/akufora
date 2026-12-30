@@ -335,3 +335,18 @@ def test_nicht_wiederholbares_fehlt_in_der_liste():
     e = projekt.ergebnisse["Direkt"]
     projekt.ergebnisse["Weg"] = replace(e, punkte=(), flaeche="gibt es nicht")
     assert list(projekt.ohne_ergebnisse().offen) == ["Direkt"]
+
+
+def test_herkunft_waechst_mit_jeder_datei(tmp_path):
+    p = Projekt("Saal")
+    p.varianten = [Projekt("Anders")]
+    for name in ("a", "b", "b"):
+        p.speichere(tmp_path / f"{name}.akufora")
+    assert len(set(p.herkunft)) == 3
+    kopie = lade_projekt(tmp_path / "b.akufora")
+    assert kopie.herkunft == p.herkunft and kopie.varianten[0].herkunft == []
+    kopie.speichere(tmp_path / "c.akufora")
+    assert kopie.herkunft[:3] == p.herkunft and len(p.herkunft) == 3
+    kopie.herkunft = [f"{i:032x}" for i in range(500)]
+    kopie.speichere(tmp_path / "c.akufora")
+    assert len(kopie.herkunft) == 200 and kopie.herkunft[-2] == f"{499:032x}"

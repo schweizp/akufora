@@ -229,12 +229,29 @@ being built; you will receive the address and an account once it is running.
    you stay signed in until you close Akufora. If your account has a second factor, Akufora then asks for the code from the
    authenticator app. You can set it up in the browser under your name.
 2. Choose the destination: a new project, if your account may create them, or one for which you have the *edit* permission. If you own exactly one with the same name, it is
-   already selected. Projects of others show who owns them. Every upload creates a new version; earlier ones are kept.
+   already selected, and so is a project you opened for editing. Projects of others show who owns them. Every upload creates a new version; earlier ones are kept.
 3. Choose the contents as for the copy to pass on. The 3D view for the browser is preselected here.
 
 At first only you can see a new project. You can share it in the browser. If the project contains imported data, everyone with the
 *read* permission can download it; with the *view* permission there is only the 3D view. Akufora only connects to the platform when you
-upload, and only with encryption.
+upload or open a project from it, and only with encryption.
+
+### Opening from the web platform
+
+Only one person at a time works on a project on the platform. *File → Open from the web platform* shows the projects and who is
+working on them. The newest version is opened; Akufora asks where to store the file on your computer.
+
+- **Open for editing:** The project is reserved for you, others cannot upload a version. It is free again after your next upload.
+  With *Keep working on it afterwards* you keep it.
+- **View only:** You get the file but reserve nothing. This also works while someone else is working on it.
+- **Request:** If someone else has the project, this tells them that you are waiting, with a message if you like. They see it in the
+  browser and when uploading in Akufora. The browser shows you as soon as the project is free. The platform does not send e-mails.
+
+Nothing changed after all? Use *Give back* on the project page in the browser. A reservation does not expire on its own. The owner of the
+project can end a forgotten one there.
+
+Akufora stores in the project file which version it comes from. If someone else has uploaded a newer one that your file lacks, the upload
+stops with a message. Then transfer your changes to the newest version, or upload your state as a new project.
 
 ## Aiming loudspeakers
 

@@ -107,7 +107,33 @@ const ENGLISCH: Record<string, string> = {
   "Zuletzt geändert": "Last changed",
   "Zugriff für {name} wegnehmen?": "Remove access for {name}?",
   "{n} % hochgeladen": "{n} % uploaded",
+  "Anfrage zurücknehmen": "Withdraw request",
+  "Anfragen": "Request",
+  "Anfragen oder wieder freie Projekte": "Requests or projects that are free again",
+  "Angefragt. Sobald das Projekt frei ist, steht es hier und in der Projektliste.":
+    "Requested. As soon as the project is free, it is shown here and in the project list.",
+  "Danach weiter daran arbeiten": "Keep working on it afterwards",
+  "Die Arbeit von {name} an diesem Projekt beenden? Was dort noch nicht hochgeladen ist, kommt danach vielleicht nicht mehr ins Projekt. Am besten vorher nachfragen.":
+    "End the work of {name} on this project? Anything not uploaded yet may then no longer get into the project. It is best to ask first.",
+  "Fehlen in der Datei Änderungen aus einer neueren Fassung, nimmt die Plattform sie nicht an. Dann von der neuesten Fassung ausgehen, oder die Datei in ein neues Projekt hochladen.":
+    "If the file lacks changes from a newer version, the platform does not accept it. In that case start from the newest version, or upload the file to a new project.",
+  "Frei: Niemand arbeitet gerade daran.": "Free: nobody is working on it right now.",
+  "Freigeben erzwingen": "Force release",
+  "Hochladen geht wieder, sobald das Projekt frei ist.": "Uploading is possible again as soon as the project is free.",
+  "In Arbeit bei dir seit {zeit}": "You have been working on it since {zeit}",
+  "In Arbeit bei dir, jemand wartet darauf": "You are working on it, someone is waiting for it",
+  "In Arbeit bei {name} seit {zeit}": "{name} has been working on it since {zeit}",
+  "Jetzt die neueste Fassung herunterladen und in Akufora öffnen. Nach dem Hochladen ist das Projekt wieder frei.":
+    "Now download the newest version and open it in Akufora. After uploading, the project is free again.",
+  "Nachricht (nicht nötig)": "Message (optional)",
+  "Wieder frei, du hattest angefragt": "Free again, you had requested it",
+  "Zum Bearbeiten holen": "Take it for editing",
+  "Zurückgeben": "Give back",
+  "{name} wartet darauf": "{name} is waiting for it",
   // Meldungen vom Server
+  "Das Projekt ist frei, eine Anfrage ist nicht nötig.": "The project is free, no request is needed.",
+  "Das Projekt ist gerade bei jemand anderem in Arbeit.": "Someone else is working on the project right now.",
+  "In dieser Datei fehlen Änderungen aus einer neueren Fassung.": "This file lacks changes from a newer version.",
   "Die 3D-Ansicht in der Datei ist nicht lesbar.": "The 3D view in the file is not readable.",
   "Die 3D-Ansicht lässt sich nicht laden. Bitte die Seite neu laden.": "The 3D view cannot be loaded. Please reload the page.",
   "Diese Datei gibt es nicht.": "This file does not exist.",

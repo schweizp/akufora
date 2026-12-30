@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { api, type Konto, ladeHoch, type Projekt, type ProjektKurz, type Rolle } from "./api";
+import { api, type Arbeitsstand, type Konto, ladeHoch, type Projekt, type ProjektKurz, type Rolle } from "./api";
 import { datum, groesse, t } from "./sprache";
 import { Feld, Hinweis, useDaten } from "./teile";
 
@@ -9,6 +9,60 @@ const Betrachter = lazy(() => import("./betrachter"));
 
 const rollenname = (r: Rolle) =>
   ({ ansehen: t("Ansehen"), lesen: t("Lesen"), bearbeiten: t("Bearbeiten"), besitzen: t("Besitzen") })[r];
+
+const meine = (p: Arbeitsstand, ich: number) => p.anfragen.find((a) => a.benutzer.id === ich);
+/** Jemand wartet auf mich, oder ein angefragtes Projekt ist wieder frei. */
+export const betrifft = (p: Arbeitsstand, ich: number) =>
+  p.ausleihe ? p.ausleihe.benutzer.id === ich && p.anfragen.length > 0 : !!meine(p, ich);
+
+function standtext(p: Arbeitsstand, ich: number): string {
+  if (!p.ausleihe) return meine(p, ich) ? t("Wieder frei, du hattest angefragt") : "";
+  const { benutzer: b, seit } = p.ausleihe;
+  if (b.id !== ich) return t("In Arbeit bei {name} seit {zeit}", { name: b.anzeigename, zeit: datum(seit) });
+  return p.anfragen.length ? t("In Arbeit bei dir, jemand wartet darauf") : t("In Arbeit bei dir seit {zeit}", { zeit: datum(seit) });
+}
+
+/** Ausleihen: Immer nur eine Person arbeitet an einem Projekt, die anderen koennen anfragen. */
+function Arbeit({ p, ich, tue, laeuft }: { p: Projekt; ich: Konto; tue: Tue; laeuft: boolean }) {
+  const [fragt, setzeFragt] = useState(false);
+  const pfad = `/projekte/${p.id}`;
+  const bei_mir = p.ausleihe?.benutzer.id === ich.id;
+  const gefragt = meine(p, ich.id);
+  const gib_frei = <button disabled={laeuft} onClick={() => {
+    if (bei_mir || confirm(t("Die Arbeit von {name} an diesem Projekt beenden? Was dort noch nicht hochgeladen ist, kommt danach vielleicht nicht mehr ins Projekt. Am besten vorher nachfragen.", { name: p.ausleihe!.benutzer.anzeigename })))
+      void tue(() => api("DELETE", `${pfad}/ausleihe`));
+  }}>{bei_mir ? t("Zurückgeben") : t("Freigeben erzwingen")}</button>;
+  return (
+    <section className={betrifft(p, ich.id) ? "arbeit wichtig" : "arbeit"}>
+      <p><strong>{standtext(p, ich.id) || t("Frei: Niemand arbeitet gerade daran.")}</strong></p>
+      {bei_mir && p.anfragen.map((a) => (
+        <p key={a.benutzer.id}>{t("{name} wartet darauf", { name: a.benutzer.anzeigename })}
+          {a.nachricht && <>: „{a.nachricht}“</>}<small>{datum(a.gestellt)}</small></p>
+      ))}
+      <div className="knoepfe">
+        {!p.ausleihe && <button className="haupt" disabled={laeuft} onClick={() => void tue(() => api("PUT", `${pfad}/ausleihe`))}>{t("Zum Bearbeiten holen")}</button>}
+        {p.ausleihe && (bei_mir || p.rolle === "besitzen") && gib_frei}
+        {gefragt ? <button disabled={laeuft} onClick={() => void tue(() => api("DELETE", `${pfad}/anfrage`))}>{t("Anfrage zurücknehmen")}</button>
+          : p.ausleihe && !bei_mir && !fragt && <button onClick={() => setzeFragt(true)}>{t("Anfragen")}</button>}
+      </div>
+      {gefragt && p.ausleihe && <p className="klein">{t("Angefragt. Sobald das Projekt frei ist, steht es hier und in der Projektliste.")}</p>}
+      {bei_mir && <p className="klein">{t("Jetzt die neueste Fassung herunterladen und in Akufora öffnen. Nach dem Hochladen ist das Projekt wieder frei.")}</p>}
+      {fragt && !gefragt && p.ausleihe && (
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const daten = Object.fromEntries(new FormData(e.currentTarget));
+          void tue(() => api("PUT", `${pfad}/anfrage`, daten)).then((gut) => gut && setzeFragt(false));
+        }}>
+          <Feld text={t("Nachricht (nicht nötig)")}><input name="nachricht" maxLength={500} autoFocus /></Feld>
+          <div className="knoepfe">
+            <button className="haupt" disabled={laeuft}>{t("Anfragen")}</button>
+            <button type="button" onClick={() => setzeFragt(false)}>{t("Abbrechen")}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}
 
 export function Projektliste({ ich, abgemeldet }: { ich: Konto; abgemeldet: () => void }) {
   const { daten, fehler, laeuft, tue } = useDaten<ProjektKurz[]>("/projekte", abgemeldet);
@@ -30,7 +84,8 @@ export function Projektliste({ ich, abgemeldet }: { ich: Konto; abgemeldet: () =
           </tr></thead>
           <tbody>{daten.map((p) => (
             <tr key={p.id}>
-              <td><a href={`#/projekt/${p.id}`}>{p.name}</a><small>{p.beschreibung}</small></td>
+              <td><a href={`#/projekt/${p.id}`}>{p.name}</a><small>{p.beschreibung}</small>
+                {standtext(p, ich.id) && <small className={betrifft(p, ich.id) ? "wichtig" : ""}>{standtext(p, ich.id)}</small>}</td>
               <td>{p.fassungen}</td><td>{datum(p.geaendert)}</td><td>{rollenname(p.rolle)}</td>
             </tr>
           ))}</tbody>
@@ -87,6 +142,7 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
         </>
       )}
       <Hinweis fehler={fehler} />
+      {darfAendern ? <Arbeit p={p} ich={ich} tue={tue} laeuft={laeuft} /> : p.ausleihe && <p>{standtext(p, ich.id)}</p>}
       {ansicht && (
         <section id="ansicht">
           <h2>{t("3D-Ansicht")} <small>{t("Fassung {n}", { n: ansicht.nummer })}</small></h2>
@@ -124,7 +180,9 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
             ))}</tbody>
           </table></div>
         )}
-        {darfAendern && <Hochladen projekt={id} tue={tue} laeuft={laeuft} />}
+        {darfAendern && (!p.ausleihe || p.ausleihe.benutzer.id === ich.id
+          ? <Hochladen projekt={id} tue={tue} laeuft={laeuft} />
+          : <p>{t("Hochladen geht wieder, sobald das Projekt frei ist.")}</p>)}
       </section>
       <section>
         <h2>{t("Freigegeben für")}</h2>
@@ -189,7 +247,7 @@ function Hochladen({ projekt, tue, laeuft }: { projekt: string; tue: Tue; laeuft
     const { signal } = abbruch.current;
     setzeAnteil(0);
     const gut = await tue(() =>
-      ladeHoch(projekt, f.get("datei") as File, String(f.get("kommentar")), setzeAnteil, signal));
+      ladeHoch(projekt, f.get("datei") as File, String(f.get("kommentar")), f.has("behalten"), setzeAnteil, signal));
     setzeAnteil(undefined);
     if (gut) formular.reset();
   }
@@ -201,6 +259,8 @@ function Hochladen({ projekt, tue, laeuft }: { projekt: string; tue: Tue; laeuft
         <input name="datei" type="file" accept=".akufora,.raumakustik" required disabled={laeuft} />
       </Feld>
       <Feld text={t("Kommentar")}><input name="kommentar" maxLength={1000} disabled={laeuft} /></Feld>
+      <label className="haken"><input name="behalten" type="checkbox" disabled={laeuft} /> {t("Danach weiter daran arbeiten")}</label>
+      <p className="klein">{t("Fehlen in der Datei Änderungen aus einer neueren Fassung, nimmt die Plattform sie nicht an. Dann von der neuesten Fassung ausgehen, oder die Datei in ein neues Projekt hochladen.")}</p>
       <p className="klein">{t("In Akufora unter „Datei → Kopie zum Weitergeben“ entsteht eine kleine Kopie, auf Wunsch mit 3D-Ansicht für den Browser.")}</p>
       {anteil === undefined ? <button className="haupt" disabled={laeuft}>{t("Hochladen")}</button> : (
         <div className="knoepfe" role="status">

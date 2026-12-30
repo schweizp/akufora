@@ -186,7 +186,8 @@ def test_menue_entsteht_ohne_umweg_ueber_die_aktion(app, monkeypatch):
         fenster = Fenster()
     datei = next(a.menu() for a in fenster.menuBar().actions() if a.text() == "&Datei")
     texte = [a.text() for a in datei.actions()]
-    assert texte[1:4] == ["&Öffnen …", "&Zuletzt geöffnet", "&Beispielsaal laden"]
+    web, beispiel = "&Von der Web-Plattform öffnen …", "&Beispielsaal laden"
+    assert texte[1:5] == ["&Öffnen …", "&Zuletzt geöffnet", web, beispiel]
     fenster.close()
 
 

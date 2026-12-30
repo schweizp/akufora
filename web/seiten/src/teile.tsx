@@ -33,6 +33,12 @@ export function useDaten<T>(pfad: string, abgemeldet: () => void) {
   const lade = useCallback(
     () => api<T>("GET", pfad).then(setzeDaten).catch(melde), [pfad, melde]);
   useEffect(() => void lade(), [lade]);
+  // Zurueck im Fenster steht der neueste Stand da, etwa ob ein Projekt wieder frei ist
+  useEffect(() => {
+    const neu = () => void lade();
+    addEventListener("focus", neu);
+    return () => removeEventListener("focus", neu);
+  }, [lade]);
   /** true, wenn es geklappt hat */
   const tue = useCallback(async (aenderung: () => Promise<unknown>, neuLaden = true) => {
     setzeLaeuft(true);

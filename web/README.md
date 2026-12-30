@@ -5,7 +5,8 @@ Projekte im Team austauschen und im Browser ansehen. Der Server rechnet nicht.
 **Stand:** Im Browser (deutsch und englisch) gehen Anmelden, Konten verwalten, Projekte anlegen, freigeben, hoch- und
 herunterladen. Dazu kommt die 3D-Ansicht mit Karten, wenn die Projektdatei sie enthält:
 in Akufora *Datei → Kopie zum Weitergeben → Mit 3D-Ansicht für den Browser*. Hochladen geht
-im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*. Auf einem Server läuft die Plattform noch nicht.
+im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*. Von dort öffnen lassen sich Projekte
+mit *Datei → Von der Web-Plattform öffnen*. Auf einem Server läuft die Plattform noch nicht.
 
 ## Wer sieht was
 
@@ -27,6 +28,17 @@ im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*.
 | `besitzen` | dazu Rechte vergeben, Fassungen und Projekt löschen |
 
 Jedes Hochladen legt eine neue Fassung an, frühere bleiben erhalten.
+
+## Immer nur eine Person
+
+- **Zum Bearbeiten holen** reserviert ein Projekt, im Browser oder beim Öffnen in Akufora. Bis zum nächsten Hochladen oder *Zurückgeben*
+  nimmt der Server nur von dieser Person Fassungen an. Alle ab `lesen` sehen, bei wem es seit wann liegt, und können es weiter herunterladen.
+- **Anfragen**, mit Nachricht: steht bei der Person, die daran arbeitet, auf der Projektseite und als Zahl neben *Projekte*. Ist das
+  Projekt wieder frei, sieht es ebenso, wer angefragt hat. Der Browser fragt dazu jede Minute nach; E-Mails gibt es nicht.
+- Eine Reservierung läuft nicht ab. Vergessene beendet, wer das Projekt besitzt. Verliert die Person ihr Recht, endet sie von selbst.
+- **Herkunft:** Jede Projektdatei nennt die Fassungen, aus denen sie entstanden ist. Fehlt darin eine neuere Fassung von jemand anderem,
+  lehnt der Server sie ab. Das gilt auch ohne Reservierung. Dateien aus Akufora bis 0.1.2 nennen keine Herkunft und kommen nur an, wenn
+  die neueste Fassung ebenfalls keine hat oder von derselben Person ist.
 
 ## Entwickeln
 

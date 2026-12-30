@@ -241,12 +241,30 @@ noch in Arbeit; Adresse und Konto bekommst du, sobald sie läuft.
    du bleibst angemeldet, bis du Akufora beendest. Hat dein Konto einen zweiten Faktor, fragt Akufora danach nach dem Code aus der
    Authenticator-App. Einrichten lässt er sich im Browser unter deinem Namen.
 2. Ziel wählen: ein neues Projekt, wenn dein Konto welche anlegen darf, oder eines, in dem du das Recht *bearbeiten* hast. Gehört dir genau eines mit demselben
-   Namen, ist es schon gewählt. Bei Projekten anderer steht dabei, wem sie gehören. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
+   Namen, ist es schon gewählt, ebenso ein Projekt, das du zum Bearbeiten geöffnet hast. Bei Projekten anderer steht dabei, wem sie gehören. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
 3. Inhalt wählen wie bei der Kopie zum Weitergeben. Die 3D-Ansicht für den Browser ist hier vorgewählt.
 
 Ein neues Projekt siehst zuerst nur du. Freigeben kannst du es im Browser. Enthält das Projekt importierte Daten, können alle mit dem
 Recht *lesen* sie herunterladen; mit dem Recht *ansehen* gibt es nur die 3D-Ansicht. Akufora verbindet sich nur mit der Plattform, wenn du
-hochlädst, und nur verschlüsselt.
+hochlädst oder von dort öffnest, und nur verschlüsselt.
+
+### Von der Web-Plattform öffnen
+
+An einem Projekt der Plattform arbeitet immer nur eine Person. *Datei → Von der Web-Plattform öffnen* zeigt die Projekte und bei wem
+sie gerade in Arbeit sind. Geöffnet wird die neueste Fassung; Akufora fragt, wo die Datei auf deinem Rechner liegen soll.
+
+- **Zum Bearbeiten öffnen:** Das Projekt ist für dich reserviert, andere können keine Fassung hochladen. Nach deinem nächsten
+  Hochladen ist es wieder frei. Mit *Danach weiter daran arbeiten* behältst du es.
+- **Nur ansehen:** Du bekommst die Datei, reservierst aber nichts. Das geht auch, während jemand anderes daran arbeitet.
+- **Anfragen:** Liegt das Projekt bei jemand anderem, sagst du damit, dass du wartest, auf Wunsch mit einer Nachricht. Sie steht dort im
+  Browser und beim Hochladen in Akufora. Im Browser siehst du, sobald das Projekt frei ist. E-Mails verschickt die Plattform nicht.
+
+Doch nichts geändert? *Zurückgeben* geht im Browser auf der Seite des Projekts. Eine Reservierung läuft nicht von selbst ab. Vergessene
+beendet dort, wer das Projekt besitzt.
+
+Akufora merkt sich in der Projektdatei, von welcher Fassung sie stammt. Hat inzwischen jemand anderes eine neuere hochgeladen, die in
+deiner Datei fehlt, bricht das Hochladen mit einem Hinweis ab. Übertrage deine Änderungen dann in die neueste Fassung, oder lade deinen
+Stand als neues Projekt hoch.
 
 ## Lautsprecher ausrichten
 

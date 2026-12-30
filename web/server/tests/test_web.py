@@ -885,3 +885,129 @@ def test_umstellung_behaelt_das_recht(tmp_path):
         assert v.execute(text("SELECT anlegen, totp, totp_zuletzt FROM benutzer")).one() == (
             1, None, 0,
         )  # fmt: skip
+
+
+def teams_projekt(haus):
+    """Anna besitzt es, Ben darf bearbeiten, Carl nur lesen."""
+    anna, ben, carl = haus.als("anna"), haus.als("ben"), haus.als("carl")
+    p = neues_projekt(anna)
+    anna.put(f"{p}/rechte/ben", json={"rolle": "bearbeiten"})
+    anna.put(f"{p}/rechte/carl", json={"rolle": "lesen"})
+    return p, anna, ben, carl
+
+
+def datei(*herkunft) -> bytes:
+    return projektdatei(herkunft=[z * 32 for z in herkunft])
+
+
+def test_nur_eine_person_arbeitet_am_projekt(haus):
+    p, anna, ben, carl = teams_projekt(haus)
+    assert anna.get(p).json()["ausleihe"] is None
+    seit = ben.put(f"{p}/ausleihe").json()["ausleihe"]["seit"]
+    assert ben.put(f"{p}/ausleihe").json()["ausleihe"]["seit"] == seit  # noch einmal schadet nicht
+    for c in (anna, carl):
+        assert c.get(p).json()["ausleihe"]["benutzer"]["name"] == "ben"
+        assert c.get("/api/projekte").json()[0]["ausleihe"]["benutzer"]["anzeigename"] == "Ben"
+    assert anna.put(f"{p}/ausleihe").status_code == 409
+    assert carl.put(f"{p}/ausleihe").status_code == 403
+    assert carl.delete(f"{p}/ausleihe").status_code == 403
+    assert lade_hoch(anna, p).status_code == 409  # auch wer besitzt
+    assert not list(haus.einstellungen.ablage.rglob("*.akufora"))
+    assert lade_hoch(ben, p, behalten=True).status_code == 201
+    assert anna.get(p).json()["ausleihe"]["seit"] == seit
+    assert lade_hoch(ben, p).status_code == 201  # danach ist es frei
+    assert anna.get(p).json()["ausleihe"] is None
+    # Eine vergessene Ausleihe beendet, wer besitzt, sonst niemand
+    anna.put(f"{p}/ausleihe")
+    assert ben.delete(f"{p}/ausleihe").status_code == 409
+    anna.delete(f"{p}/ausleihe")
+    ben.put(f"{p}/ausleihe")
+    assert anna.delete(f"{p}/ausleihe").status_code == 204
+    assert anna.put(f"{p}/ausleihe").status_code == 200
+    fremd = haus.als("chef")
+    for art in ("PUT", "DELETE"):
+        assert fremd.request(art, f"{p}/ausleihe").status_code == 404
+
+
+def test_gleichzeitig_ausleihen(haus):
+    p, anna, ben, _ = teams_projekt(haus)
+    for _ in range(5):
+        with ThreadPoolExecutor(2) as faeden:
+            zahlen = sorted(faeden.map(lambda c: c.put(f"{p}/ausleihe").status_code, (anna, ben)))
+        assert zahlen == [200, 409]
+        anna.delete(f"{p}/ausleihe")
+
+
+def test_ausleihe_waehrend_der_uebertragung(haus, monkeypatch):
+    from akufora_web import ablage
+
+    p, anna, ben, _ = teams_projekt(haus)
+    zwischen(monkeypatch, ablage, "lies_ansicht", lambda: ben.put(f"{p}/ausleihe"))
+    assert lade_hoch(anna, p).status_code == 409
+    assert not list(haus.einstellungen.ablage.rglob("*.akufora"))
+
+
+def test_anfragen(haus):
+    p, anna, ben, carl = teams_projekt(haus)
+    text_ = {"nachricht": "Brauche es bis Freitag"}
+    assert ben.put(f"{p}/anfrage", json=text_).status_code == 409  # es ist ja frei
+    anna.put(f"{p}/ausleihe")
+    assert anna.put(f"{p}/anfrage", json=text_).status_code == 409
+    assert carl.put(f"{p}/anfrage", json=text_).status_code == 403
+    assert ben.put(f"{p}/anfrage", json={"nachricht": "x" * 501}).status_code == 422
+    ben.put(f"{p}/anfrage", json={})
+    assert ben.put(f"{p}/anfrage", json=text_).status_code == 204
+    for liste in (anna.get(p).json(), anna.get("/api/projekte").json()[0]):
+        (eine,) = liste["anfragen"]
+        assert eine["benutzer"]["name"] == "ben" and eine["nachricht"] == text_["nachricht"]
+    assert carl.get(p).json()["anfragen"] == []
+    # Sie bleibt nach dem Zurueckgeben, bis Ben das Projekt holt
+    anna.delete(f"{p}/ausleihe")
+    assert len(ben.get(p).json()["anfragen"]) == 1
+    assert ben.put(f"{p}/ausleihe").json()["anfragen"] == []
+    ben.delete(f"{p}/ausleihe")
+    anna.put(f"{p}/ausleihe")
+    ben.put(f"{p}/anfrage", json=text_)
+    assert ben.delete(f"{p}/anfrage").status_code == 204
+    assert anna.get(p).json()["anfragen"] == []
+
+
+def test_ohne_recht_keine_ausleihe(haus):
+    p, anna, ben, _ = teams_projekt(haus)
+    ben.put(f"{p}/ausleihe")
+    anna.put(f"{p}/rechte/ben", json={"rolle": "lesen"})
+    assert anna.get(p).json()["ausleihe"] is None
+    anna.put(f"{p}/ausleihe")
+    anna.put(f"{p}/rechte/ben", json={"rolle": "bearbeiten"})
+    ben.put(f"{p}/anfrage", json={})
+    assert ben.delete(f"{p}/rechte/ben").status_code == 204
+    assert anna.get(p).json()["anfragen"] == []
+    # Wer nur ansieht, erfaehrt nicht, bei wem es liegt
+    anna.put(f"{p}/rechte/ben", json={"rolle": "ansehen"})
+    for stand in (ben.get(p).json(), ben.get("/api/projekte").json()[0]):
+        assert stand["ausleihe"] is None and stand["anfragen"] == []
+    assert "Anna" not in ben.get("/api/projekte").text
+    ben.put(f"{p}/ausleihe")
+    assert anna.delete(p).status_code == 204  # samt Ausleihe
+
+
+def test_fehlende_aenderungen_fallen_auf(haus):
+    p, anna, ben, _ = teams_projekt(haus)
+    assert lade_hoch(anna, p, datei("a")).json()["kennung"] == "a" * 32
+    assert lade_hoch(ben, p, datei("a", "b")).status_code == 201
+    # Anna geht noch von ihrer ersten Fassung aus
+    fehlt = lade_hoch(anna, p, datei("a", "c"))
+    assert fehlt.status_code == 409 and "neueren Fassung" in fehlt.json()["detail"]
+    assert lade_hoch(anna, p, projektdatei()).status_code == 409  # ohne Angabe ebenso
+    assert lade_hoch(anna, p, datei("a", "b", "d")).status_code == 201
+    # Nur eigene Fassungen dazwischen: Sie weiss, was sie getan hat
+    assert lade_hoch(anna, p, datei("a", "b", "e")).status_code == 201
+    assert anna.get("/api/projekte").json()[0]["kennung"] == "e" * 32
+    assert lade_hoch(anna, p, projektdatei(herkunft=["<b>"])).status_code == 422
+    assert lade_hoch(ben, p, datei("a", "b", "d", "e", "f")).status_code == 201
+
+
+def test_fassungen_ohne_kennung_sperren_niemanden_aus(haus):
+    p, anna, ben, _ = teams_projekt(haus)
+    assert lade_hoch(anna, p, projektdatei()).status_code == 201  # Akufora bis 0.1.2
+    assert lade_hoch(ben, p, datei("b")).status_code == 201

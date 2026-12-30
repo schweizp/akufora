@@ -2440,7 +2440,7 @@ ENGLISCH = {
         "The address must start with https://, otherwise nothing is protected."
     ),
     "Name oder Passwort stimmt nicht.": "User name or password is wrong.",
-    "Das Hochladen wurde abgebrochen.": "The upload was cancelled.",
+    "Die Übertragung wurde abgebrochen.": "The transfer was cancelled.",
     "Die Verbindung zum Server ist abgerissen oder zu langsam.": (
         "The connection to the server was lost or is too slow."
     ),
@@ -2468,6 +2468,68 @@ ENGLISCH = {
     "Angemeldet als {name} bei {adresse}": "Signed in as {name} at {adresse}",
     "Was ist neu? Zum Beispiel: Delays ergänzt": "What is new? For example: delays added",
     "Hochladen in": "Upload to",
+    "&Von der Web-Plattform öffnen …": "Open &from the web platform …",
+    "Von der Web-Plattform öffnen": "Open from the web platform",
+    "Web-Plattform": "Web platform",
+    "Danach weiter daran arbeiten": "Keep working on it afterwards",
+    ". So lange nimmt die Plattform von anderen keine neue Fassung an.": (
+        ". Until then the platform does not accept a new version from anyone else."
+    ),
+    "In Arbeit bei dir": "You are working on it",
+    "In Arbeit bei {name} seit {zeit}": "{name} has been working on it since {zeit}",
+    "{name} wartet auf dieses Projekt.": "{name} is waiting for this project.",
+    "{name} wartet auf dieses Projekt: „{text}“": "{name} is waiting for this project: “{text}”",
+    "Stand": "Status",
+    "Frei": "Free",
+    "Fassungen": "Versions",
+    "Zum Bearbeiten öffnen": "Open for editing",
+    "Nur ansehen": "View only",
+    "Anfragen …": "Request …",
+    "Noch keine Projekte. Lade eines hoch, oder lass dir eines freigeben.": (
+        "No projects yet. Upload one, or ask someone to share one."
+    ),
+    "Ein Projekt wählen. Geöffnet wird immer die neueste Fassung.": (
+        "Choose a project. The newest version is always opened."
+    ),
+    "Dieses Projekt darfst du ansehen, aber keine neue Fassung hochladen.": (
+        "You may view this project but not upload a new version."
+    ),
+    "{stand}. Du kannst es ansehen oder anfragen, dann steht dort, dass du wartest.": (
+        "{stand}. You can view it or request it; it then shows that you are waiting."
+    ),
+    "„Zum Bearbeiten“ reserviert das Projekt für dich, bis du es wieder hochlädst oder "
+    "im Browser zurückgibst.": (
+        "“For editing” reserves the project for you until you upload it again or give it back in "
+        "the browser."
+    ),
+    "Projekt anfragen": "Request project",
+    "Nachricht (nicht nötig):": "Message (optional):",
+    "Das Projekt ist inzwischen frei.": "The project is free by now.",
+    "Anfragen geht nicht: ": "Request is not possible: ",
+    "Angefragt. Im Browser siehst du, sobald das Projekt wieder frei ist.": (
+        "Requested. The browser shows you as soon as the project is free again."
+    ),
+    "Die Plattform ist nicht erreichbar: ": "The platform cannot be reached: ",
+    "Dieses Projekt hat keine Fassung mehr.": "This project has no version any more.",
+    "Öffnen geht nicht: ": "Opening is not possible: ",
+    "Projekt auf diesem Rechner speichern": "Save project on this computer",
+    "Das ist die geöffnete Projektdatei, sie würde dabei überschrieben. "
+    "Bitte einen anderen Namen wählen.": (
+        "This is the open project file; it would be overwritten. Please choose another name."
+    ),
+    "Das Projekt ist jetzt bei dir in Arbeit, bis du es wieder hochlädst": (
+        "You are now working on the project until you upload it again"
+    ),
+    "Das Projekt ist inzwischen bei jemand anderem in Arbeit, oder es gibt eine neuere Fassung.": (
+        "Someone else is working on the project by now, or there is a newer version."
+    ),
+    "In deinem Projekt fehlen Änderungen aus Fassung {nummer} von {name}. Öffne "
+    "die neueste Fassung von der Plattform und übertrage deine Änderungen dorthin, "
+    "oder lade deinen Stand als neues Projekt hoch.": (
+        "Your project lacks changes from version {nummer} by {name}. Open the newest version from "
+        "the platform and transfer your changes to it, or upload your state as a new project."
+    ),
+    "Die Datei ist unvollständig angekommen.": "The file arrived incomplete.",
     "Code aus der App": "Code from the app",
     "Der Code stimmt nicht oder wurde schon benutzt.": (
         "The code is wrong or has already been used."
@@ -2494,8 +2556,8 @@ ENGLISCH = {
         "This creates a new version; earlier ones are kept. Everyone the project is "
         "shared with can see it."
     ),
-    "Wird hochgeladen": "Uploading",
-    "{fertig} von {gesamt} hochgeladen": "{fertig} of {gesamt} uploaded",
+    "Wird übertragen": "Transferring",
+    "{fertig} von {gesamt} übertragen": "{fertig} of {gesamt} transferred",
     "Alles übertragen, der Server prüft die Datei": (
         "Transfer complete, the server is checking the file"
     ),

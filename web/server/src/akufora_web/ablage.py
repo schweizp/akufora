@@ -22,6 +22,8 @@ MODELL_MAX_KNOTEN = 5000  # Akufora schreibt einige Dutzend; Millionen legen jed
 MODELL_MAX_KOPF_BYTE = 2 * 1024**2
 MODELL_ERWEITERUNGEN = {"KHR_materials_unlit"}
 BILD_MAX_PIXEL = 4096  # je Seite
+HERKUNFT_MAX = 200
+KENNUNG = re.compile(r"[0-9a-f]{32}")
 
 
 # Dateien der 3D-Ansicht aus akufora.webansicht; andere Namen gibt der Server nie heraus
@@ -66,8 +68,11 @@ def _pruefe_archiv(datei: Path):
             raise zipfile.BadZipFile
 
 
-def lies_programmversion(datei: Path) -> str:
-    """Prueft die Datei auf dem Weg dorthin; entpackt nur projekt.json und die nur begrenzt."""
+def lies_kopf(datei: Path) -> tuple[str, list[str]]:
+    """Programmversion und Herkunft (Kennungen frueherer Dateien, die eigene zuletzt).
+
+    Prueft die Datei auf dem Weg dorthin; entpackt nur projekt.json und die nur begrenzt.
+    """
     try:
         _pruefe_archiv(datei)
         with zipfile.ZipFile(datei) as archiv, archiv.open("projekt.json") as struktur:
@@ -78,13 +83,18 @@ def lies_programmversion(datei: Path) -> str:
         daten = json.loads(inhalt)
         if daten["format"] not in FORMATE:
             raise ValueError
-        version = daten.get("programmversion")
+        version, herkunft = daten.get("programmversion"), daten.get("herkunft")
+        if not isinstance(herkunft, list) or len(herkunft) > HERKUNFT_MAX:
+            herkunft = []
+        if not all(isinstance(k, str) and KENNUNG.fullmatch(k) for k in herkunft):
+            raise ValueError
     except Abgelehnt:
         raise
     except LESEFEHLER as e:
         raise Abgelehnt("Das ist keine lesbare Akufora-Projektdatei.") from e
     # Erst kuerzen: Zeichenweise saeubern braucht ein Vielfaches an Speicher
-    return "".join(z for z in version[:40] if z.isprintable()) if isinstance(version, str) else ""
+    version = version[:40] if isinstance(version, str) else ""
+    return "".join(z for z in version if z.isprintable()), herkunft
 
 
 def _pruefe_modell(archiv: zipfile.ZipFile, name: str):

@@ -398,7 +398,7 @@ Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rec
 | Web-Plattform (Austausch, Betrachter) | TypeScript, React, Three.js; Backend in Python (z. B. FastAPI) mit PostgreSQL; rechnet selbst nicht (Vorschlag); Betrieb auf eigenem Server als Docker-Container | CHORAS (TU Eindhoven) als Vorbild oder Basis | MIT |
 | Projektformat | JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten | SQLite | offen |
 
-Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit einer Web-Plattform zum Austausch und Betrachten der Projekte. Die Desktop-Applikation lädt Projektdateien hoch; die Web-Plattform zeigt 3D-Modell, Mappings und Reports im Browser.
+Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit einer Web-Plattform zum Austausch und Betrachten der Projekte. Die Desktop-Applikation lädt Projektdateien hoch und öffnet sie von dort; die Web-Plattform zeigt 3D-Modell, Mappings und Reports im Browser. An einem Projekt arbeitet immer nur eine Person: Sie reserviert es, andere können es ansehen und anfragen. Fehlen in einer Datei Änderungen aus einer neueren Fassung, nimmt der Server sie nicht an.
 
 **Vorgeschlagene Ausbaustufen:**
 

@@ -73,6 +73,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | Feld in `projekt.json` | Inhalt |
 | --- | --- |
 | `format`, `version`, `programmversion` | Kennung und Version des Formats, Version des Programms |
+| `herkunft` | Kennungen (32 Hexadezimalziffern) der letzten 200 gespeicherten Stände, aus denen die Datei entstanden ist, die eigene zuletzt. Daran erkennt die Web-Plattform fehlende Änderungen; fehlt bis 0.1.2 und in Varianten |
 | `name`, `beschreibung` | Angaben zum Projekt |
 | `luft` | `temperatur_c`, `feuchte_prozent`, `druck_kpa` |
 | `materialien` | Liste mit `name`, `absorptionsgrad` und `streugrad` (eine Zahl oder 28 Terzen), wahlweise `schwinger` und `eintrag` (Originalwerte und Herkunft wie in der [Materialdatenbank](materialien.md)) |

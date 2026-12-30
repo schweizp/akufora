@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import uuid
 import warnings
 import zipfile
 import zlib
@@ -107,6 +108,7 @@ VERSION = 7
 PACKEN_AB_BYTES = 4_000_000  # kleinere Felder packt HDF5 selbst
 PACKSTUECK_BYTES = 2_000_000
 PACKSTUFE = 1  # Rauschen wird auch mit hoeheren Stufen kaum kleiner
+HERKUNFT_MAX = 200  # so viele Kennungen frueherer Dateien behaelt ein Projekt
 AUSWERTUNG = "auswertung "  # dahinter die Nummer des Ergebnisses in ergebnisse.h5
 
 _RICHTUNGEN = {"kugel": kugel, "niere": niere}
@@ -213,6 +215,8 @@ class Projekt:
     gehaeuse: Masse und 3D-Modell je Lautsprechertyp, nur zum Zeichnen; siehe `setze_gehaeuse` und
         `hole_gehaeuse`. Schluessel: `gehaeusekennungen`.
     nachhall_gemessen_s: im Saal gemessene Nachhallzeit je Terzmittenfrequenz, siehe `kalibriere`.
+    herkunft: zufaellige Kennungen der Dateien, aus denen dieser Stand entstanden ist, die eigene
+        zuletzt. Daran erkennt die Web-Plattform, ob Aenderungen anderer fehlen.
     """
 
     name: str
@@ -236,6 +240,7 @@ class Projekt:
     offen: dict[str, dict] = field(default_factory=dict)
     gehaeuse: dict[str, Gehaeuse] = field(default_factory=dict)
     nachhall_gemessen_s: dict[float, float] = field(default_factory=dict)
+    herkunft: list[str] = field(default_factory=list)
 
     def lautsprecher(self) -> list[Lautsprecher]:
         """Verwendete Lautsprecher mit Messdaten, auch stumme und die der Varianten, je einmal."""
@@ -1530,10 +1535,17 @@ class Projekt:
             raise ValueError("Die Varianten brauchen verschiedene Namen")
         if any(v.varianten for v in self.varianten):
             raise ValueError("Varianten dürfen keine eigenen Varianten haben")
-        _ersetze(Path(pfad), lambda ziel: self._schreibe(ziel, beilagen=beilagen))
+        # Jede Datei bekommt eine eigene Kennung, auch wenn sie dieselbe Datei ueberschreibt
+        herkunft = [*self.herkunft[1 - HERKUNFT_MAX :], uuid.uuid4().hex]
+        _ersetze(Path(pfad), lambda ziel: self._schreibe(ziel, True, beilagen, herkunft))
+        self.herkunft = herkunft
 
     def _schreibe(
-        self, ziel, mit_gehaeusen: bool = True, beilagen: Mapping[str, bytes] | None = None
+        self,
+        ziel,
+        mit_gehaeusen: bool = True,
+        beilagen: Mapping[str, bytes] | None = None,
+        herkunft: Sequence[str] = (),
     ):
         """Schreibt das Archiv in eine Datei oder einen Puffer.
 
@@ -1591,6 +1603,8 @@ class Projekt:
             kopf["offene_rechnungen"] = offen  # Versionen bis 0.1.2 uebergehen sie
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
+        if herkunft:  # Versionen bis 0.1.2 uebergehen sie
+            kopf["herkunft"] = list(herkunft)
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1814,6 +1828,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         nachhall_gemessen_s={
             float(f): float(t) for f, t in daten.get("nachhall_gemessen_s", {}).items()
         },
+        herkunft=[str(k) for k in daten.get("herkunft", ())],
     )
 
 

@@ -58,6 +58,7 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | Field in `projekt.json` | Content |
 | --- | --- |
 | `format`, `version`, `programmversion` | identifier and version of the format, version of the program |
+| `herkunft` | identifiers (32 hexadecimal digits) of the last 200 saved states the file was built from, its own last. The web platform uses them to detect missing changes; missing up to 0.1.2 and in variants |
 | `name`, `beschreibung` | name and description of the project |
 | `luft` | `temperatur_c`, `feuchte_prozent`, `druck_kpa` |
 | `materialien` | list with `name`, `absorptionsgrad` and `streugrad` (one number or 28 third-octave values), optionally `schwinger` and `eintrag` (original values and origin as in the [material database](materialien.md)) |

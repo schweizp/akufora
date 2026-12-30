@@ -20,11 +20,21 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, selectinload, sessionmaker
 from starlette.requests import ClientDisconnect
 
 from akufora_web import ablage, anmeldung
-from akufora_web.datenbank import Benutzer, Fassung, Projekt, Recht, Rolle, stelle_um, verbinde
+from akufora_web.datenbank import (
+    Anfrage,
+    Ausleihe,
+    Benutzer,
+    Fassung,
+    Projekt,
+    Recht,
+    Rolle,
+    stelle_um,
+    verbinde,
+)
 from akufora_web.einstellungen import Einstellungen, aus_umgebung
 
 RUMPF_MAX_BYTE = 64 * 1024  # alles ausser dem Hochladen
@@ -118,6 +128,10 @@ class Rechtangabe(BaseModel):
     rolle: Rolle
 
 
+class Anfragetext(BaseModel):
+    nachricht: Annotated[str, Field(max_length=500), Sauber] = ""
+
+
 class _Aus(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -150,8 +164,20 @@ class FassungAus(_Aus):
     dateiname: str
     groesse_byte: int
     sha256: str
+    kennung: str
     programmversion: str
     ansicht: bool
+
+
+class AusleiheAus(_Aus):
+    benutzer: Person
+    seit: datetime
+
+
+class AnfrageAus(_Aus):
+    benutzer: Person
+    nachricht: str
+    gestellt: datetime
 
 
 class ProjektKurz(BaseModel):
@@ -162,6 +188,10 @@ class ProjektKurz(BaseModel):
     besitzer: list[str]  # Anzeigenamen; leer fuer alle, die nur ansehen duerfen
     fassungen: int
     geaendert: datetime
+    # Leer fuer alle, die nur ansehen duerfen; anfragen nur fuer alle, die bearbeiten duerfen
+    kennung: str  # der neuesten Fassung
+    ausleihe: AusleiheAus | None
+    anfragen: list[AnfrageAus]
 
 
 class ProjektAus(_Aus):
@@ -172,6 +202,8 @@ class ProjektAus(_Aus):
     rolle: Rolle
     rechte: list[RechtAus]
     fassungen: list[FassungAus]
+    ausleihe: AusleiheAus | None
+    anfragen: list[AnfrageAus]
 
 
 def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
@@ -453,9 +485,16 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     def als_fassung(fassung: Fassung, rolle: Rolle) -> FassungAus:
         aus = FassungAus.model_validate(fassung)
         if rolle == Rolle.ANSEHEN:
-            leer = {"benutzer": None, "kommentar": "", "dateiname": "", "sha256": ""}
+            leer = {"benutzer": None, "kommentar": "", "dateiname": "", "sha256": "", "kennung": ""}
             return aus.model_copy(update=leer)
         return aus
+
+    def arbeitsstand(projekt: Projekt, rolle: Rolle) -> dict:
+        sieht, darf = rolle != Rolle.ANSEHEN, rolle.reicht_fuer(Rolle.BEARBEITEN)
+        return {
+            "ausleihe": projekt.ausleihe if sieht else None,
+            "anfragen": projekt.anfragen if darf else [],
+        }
 
     def als_projekt(ich: Benutzer, projekt: Projekt, rolle: Rolle) -> ProjektAus:
         return ProjektAus(
@@ -467,6 +506,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             # Wer nur ansieht, etwa ein Veranstalter, erfaehrt nicht, wer daran arbeitet
             rechte=[r for r in projekt.rechte if rolle != Rolle.ANSEHEN or r.benutzer == ich],
             fassungen=[als_fassung(f, rolle) for f in projekt.fassungen],
+            **arbeitsstand(projekt, rolle),
         )
 
     @app.get("/api/projekte")
@@ -474,17 +514,26 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         zahl, zuletzt = func.count(Fassung.id), func.max(Fassung.hochgeladen)
         zeilen = db.execute(
             select(Projekt, Recht.rolle, zahl, zuletzt)
+            .options(selectinload(Projekt.ausleihe), selectinload(Projekt.anfragen))
             .join(Recht, Recht.projekt_id == Projekt.id)
             .outerjoin(Fassung, Fassung.projekt_id == Projekt.id)
             .where(Recht.benutzer_id == ich.id)
             .group_by(Projekt.id, Recht.rolle)
         ).all()
+        sichtbar = [p.id for p, r, *_ in zeilen if r != Rolle.ANSEHEN]
+        kennungen: dict[str, str] = {}
+        for projekt_id, kennung in db.execute(
+            select(Fassung.projekt_id, Fassung.kennung)
+            .where(Fassung.projekt_id.in_(sichtbar))
+            .order_by(Fassung.nummer)
+        ):
+            kennungen[projekt_id] = kennung  # die neueste bleibt stehen
         besitzer: dict[str, list[str]] = {}
         for kennung, name in db.execute(
             select(Recht.projekt_id, Benutzer.anzeigename)
             .join(Benutzer, Benutzer.id == Recht.benutzer_id)
             .where(Recht.rolle == Rolle.BESITZEN)
-            .where(Recht.projekt_id.in_([p.id for p, r, *_ in zeilen if r != Rolle.ANSEHEN]))
+            .where(Recht.projekt_id.in_(sichtbar))
             .order_by(Benutzer.anzeigename)
         ):
             besitzer.setdefault(kennung, []).append(name)
@@ -497,6 +546,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                 besitzer=besitzer.get(p.id, []),
                 fassungen=n,
                 geaendert=zeit or p.erstellt,
+                kennung=kennungen.get(p.id, ""),
+                **arbeitsstand(p, rolle),
             )
             for p, rolle, n, zeit in zeilen
         ]
@@ -554,6 +605,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             projekt.rechte.append(Recht(benutzer=benutzer, rolle=daten.rolle))
         else:
             recht.rolle = daten.rolle
+        if not daten.rolle.reicht_fuer(Rolle.BEARBEITEN):
+            _vergiss(projekt, benutzer.id)
         _pruefe_besitz(projekt)
         db.commit()
         return projekt.rechte
@@ -563,6 +616,9 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         selbst = name.lower() == ich.name  # austreten darf jeder
         noetig = Rolle.ANSEHEN if selbst else Rolle.BESITZEN
         projekt, _ = projekt_mit(db, ich, projekt_id, noetig, sperre=True)
+        for recht in projekt.rechte:
+            if recht.benutzer.name == name.lower():
+                _vergiss(projekt, recht.benutzer_id)
         projekt.rechte = [r for r in projekt.rechte if r.benutzer.name != name.lower()]
         _pruefe_besitz(projekt)
         db.commit()
@@ -571,7 +627,69 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         if not any(r.rolle == Rolle.BESITZEN for r in projekt.rechte):
             raise HTTPException(409, "Mindestens eine Person muss das Projekt besitzen.")
 
+    # --- Ausleihen: Immer nur eine Person arbeitet an einem Projekt ---
+
+    def _vergiss(projekt: Projekt, benutzer_id: int):
+        """Wer nicht mehr bearbeiten darf, soll das Projekt nicht weiter belegen."""
+        if projekt.ausleihe and projekt.ausleihe.benutzer_id == benutzer_id:
+            projekt.ausleihe = None
+        projekt.anfragen = [a for a in projekt.anfragen if a.benutzer_id != benutzer_id]
+
+    def _pruefe_frei(projekt: Projekt, ich: Benutzer):
+        if projekt.ausleihe and projekt.ausleihe.benutzer_id != ich.id:
+            raise HTTPException(409, "Das Projekt ist gerade bei jemand anderem in Arbeit.")
+
+    @app.put("/api/projekte/{projekt_id}/ausleihe")
+    def leihe_aus(projekt_id: str, ich: Ich, db: Db) -> ProjektAus:
+        projekt, rolle = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        _pruefe_frei(projekt, ich)
+        if projekt.ausleihe is None:
+            _vergiss(projekt, ich.id)  # die eigene Anfrage ist damit erledigt
+            projekt.ausleihe = Ausleihe(benutzer=ich)
+        try:
+            db.commit()
+        except IntegrityError as fehler:  # je Projekt gibt es hoechstens einen Eintrag
+            raise HTTPException(
+                409, "Das Projekt ist gerade bei jemand anderem in Arbeit."
+            ) from fehler
+        return als_projekt(ich, projekt, rolle)
+
+    @app.delete("/api/projekte/{projekt_id}/ausleihe", status_code=204)
+    def gib_zurueck(projekt_id: str, ich: Ich, db: Db):
+        projekt, rolle = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        if rolle != Rolle.BESITZEN:  # Besitzer duerfen auch eine vergessene Ausleihe beenden
+            _pruefe_frei(projekt, ich)
+        projekt.ausleihe = None
+        db.commit()
+
+    @app.put("/api/projekte/{projekt_id}/anfrage", status_code=204)
+    def frage_an(projekt_id: str, daten: Anfragetext, ich: Ich, db: Db):
+        projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        if projekt.ausleihe is None or projekt.ausleihe.benutzer_id == ich.id:
+            raise HTTPException(409, "Das Projekt ist frei, eine Anfrage ist nicht nötig.")
+        _vergiss(projekt, ich.id)
+        db.flush()
+        projekt.anfragen.append(Anfrage(benutzer=ich, nachricht=daten.nachricht.strip()))
+        db.commit()
+
+    @app.delete("/api/projekte/{projekt_id}/anfrage", status_code=204)
+    def nimm_anfrage_zurueck(projekt_id: str, ich: Ich, db: Db):
+        projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        projekt.anfragen = [a for a in projekt.anfragen if a.benutzer_id != ich.id]
+        db.commit()
+
     # --- Fassungen ---
+
+    def _pruefe_herkunft(projekt: Projekt, ich: Benutzer, herkunft: list[str]):
+        """Lehnt eine Datei ab, in der eine neuere Fassung von jemand anderem fehlt."""
+        for fassung in projekt.fassungen:  # die neueste zuerst
+            # Ohne Kennung (Akufora bis 0.1.2) laesst es sich nicht pruefen
+            if not fassung.kennung or fassung.kennung in herkunft:
+                return
+            if fassung.benutzer_id != ich.id:
+                raise HTTPException(
+                    409, "In dieser Datei fehlen Änderungen aus einer neueren Fassung."
+                )
 
     def _pruefe_platz(menge: int):
         if menge > e.datei_max_byte:
@@ -599,15 +717,19 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         db: Db,
         dateiname: Annotated[str, Query(max_length=200), Sauber],
         kommentar: Annotated[str, Query(max_length=1000), Sauber] = "",
+        behalten: bool = False,
     ) -> FassungAus:
-        """Der Inhalt der Anfrage ist die Projektdatei selbst."""
+        """Der Inhalt der Anfrage ist die Projektdatei selbst.
+
+        behalten: Das Projekt bleibt danach ausgeliehen, sonst ist es wieder frei.
+        """
         # Nur diese Endungen: Sonst liesse sich ein Programm als Projekt verteilen
         if not re.fullmatch(r"(?i)[^/\\]+\.(akufora|raumakustik)", dateiname):
             raise HTTPException(422, "Das ist keine lesbare Akufora-Projektdatei.")
 
         def pruefe_recht():
             try:
-                projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN)
+                _pruefe_frei(projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN)[0], ich)
             finally:
                 db.rollback()  # keine offene Transaktion waehrend der Uebertragung
 
@@ -650,6 +772,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                     dateiname,
                     kommentar,
                     pruefsumme.hexdigest(),
+                    behalten,
                 )
             except (ClientDisconnect, TimeoutError) as abbruch:
                 raise HTTPException(400, "Die Übertragung ist unvollständig.") from abbruch
@@ -657,10 +780,17 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                 teil.unlink(missing_ok=True)
 
     def _lege_ab(
-        db: Session, ich_id: int, projekt_id: str, teil, dateiname: str, kommentar: str, summe: str
+        db: Session,
+        ich_id: int,
+        projekt_id: str,
+        teil,
+        dateiname: str,
+        kommentar: str,
+        summe: str,
+        behalten: bool,
     ) -> FassungAus:
         try:
-            version = ablage.lies_programmversion(teil)
+            version, herkunft = ablage.lies_kopf(teil)
             ansicht = ablage.lies_ansicht(teil, pruefe=True)
         except ablage.Abgelehnt as fehler:
             raise HTTPException(422, str(fehler)) from fehler
@@ -669,6 +799,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         if not ich.aktiv:
             raise HTTPException(401, "Bitte anmelden.")
         projekt, _ = projekt_mit(db, ich, projekt_id, Rolle.BEARBEITEN, sperre=True)
+        _pruefe_frei(projekt, ich)
+        _pruefe_herkunft(projekt, ich, herkunft)
         fassung = Fassung(
             id=str(uuid.uuid4()),
             nummer=max((f.nummer for f in projekt.fassungen), default=0) + 1,
@@ -677,6 +809,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             dateiname=dateiname,
             groesse_byte=teil.stat().st_size,
             sha256=summe,
+            kennung=herkunft[-1] if herkunft else "",
             programmversion=version,
             ansicht=ansicht is not None,
         )
@@ -685,6 +818,9 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         teil.replace(ziel)
         try:
             projekt.fassungen.insert(0, fassung)
+            bisher = projekt.ausleihe if behalten else None
+            projekt.anfragen = [a for a in projekt.anfragen if a.benutzer_id != ich.id]
+            projekt.ausleihe = bisher or (Ausleihe(benutzer=ich) if behalten else None)
             db.commit()
         except BaseException:
             ziel.unlink(missing_ok=True)
