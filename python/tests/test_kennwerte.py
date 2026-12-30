@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 
+from akufora import kern
 from akufora.kennwerte import kennwerte
 from akufora.raytracing import EnergieZeitKurve
 
@@ -45,6 +46,21 @@ def test_zu_kurze_kurve_ist_nicht_auswertbar():
     assert np.isnan(k.t30_s).all()
     np.testing.assert_allclose(k.t20_s, 2.0, rtol=0.02)
     assert np.isnan(kennwerte(kurve(np.ones(1000))).t20_s).all()  # Rauschen
+
+
+@pytest.mark.parametrize("ohne_kern", [False, True])
+def test_rundungsreste_am_ende_stoeren_nicht(ohne_kern, monkeypatch):
+    """Stark gedaempfter Raum, lange gerechnet: Der Schall ist weg, es bleibt Zahlenrauschen."""
+    if ohne_kern:
+        monkeypatch.setattr(kern, "modul", None)
+    zeit = np.arange(3000) * 1e-3
+    for boden, soll in ((1e-20, 0.4), (1e-5, np.nan)):  # -50 dB waere Grundrauschen einer Messung
+        energie = 10 ** (-6 * zeit / 0.4) + boden
+        energie[-1] += boden  # das Bandfilter hebt das Ende etwas an
+        kurve = EnergieZeitKurve(np.tile(energie[:, None], (1, 1, 28)), 1e-3, np.zeros(1), 0.0)
+        werte = kennwerte(kurve)
+        np.testing.assert_allclose(werte.t20_s, soll, rtol=1e-3)
+        np.testing.assert_allclose(werte.t30_s, soll, rtol=1e-3)
 
 
 def test_ohne_schall():

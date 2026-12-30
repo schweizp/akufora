@@ -21,6 +21,7 @@ namespace {
 constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 constexpr double kInf = std::numeric_limits<double>::infinity();
 constexpr std::size_t kGruppe = 8;  // so viele Baender laufen zusammen durch die Vektoreinheit
+constexpr double kRundung = 1e-10;  // leiser ist kein Grundrauschen, wie RUNDUNG in raytracing.py
 constexpr std::size_t kStueck = 1024;  // so viele gefilterte Werte passen je Thread in den Cache
 
 void verlange(bool ok, const char* was) {
@@ -191,7 +192,8 @@ std::size_t pruefe(std::span<const double> druck, std::size_t plaetze, const Fil
     return n;
 }
 
-double restenergie(std::span<const double> e) {
+/// Geschaetzte Energie hinter dem Ende der Kurve, siehe raytracing.py; gesamt: Summe von e.
+double restenergie(std::span<const double> e, double gesamt) {
     const std::size_t viertel = e.size() / 4;
     if (viertel == 0) {
         return kInf;
@@ -204,7 +206,10 @@ double restenergie(std::span<const double> e) {
     if (letztes <= 0) {
         return 0;
     }
-    return letztes < vorletztes ? letztes * letztes / (vorletztes - letztes) : kInf;
+    if (letztes < vorletztes) {
+        return letztes * letztes / (vorletztes - letztes);
+    }
+    return letztes <= kRundung * gesamt ? letztes : kInf;
 }
 
 /// Nachhallzeit aus der Regressionsgeraden der Abklingkurve zwischen zwei Pegeln.
@@ -407,7 +412,7 @@ void kennwerte(std::span<const double> energie, std::span<const double> beginn_s
                 pegel[t] = rest;
             }
             if (rest > 0) {
-                const double anteil = restenergie(ab) / rest;
+                const double anteil = restenergie(ab, rest) / rest;
                 for (double& w : pegel) {
                     w = 10 * std::log10(w / rest);
                 }

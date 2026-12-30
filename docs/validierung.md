@@ -303,18 +303,18 @@ Tabellenwerte. Median des Fehlers je Zustand und Terz:
 
 | Bereich | Simulation, Tabellenwerte | Simulation, kalibriert | Eyring, Tabellenwerte | Eyring, kalibriert |
 | --- | --- | --- | --- | --- |
-| 50–200 Hz (FDTD) | 49 % | **23 %** | 37 % | 19 % |
+| 50–200 Hz (FDTD) | 49 % | **19 %** | 37 % | 19 % |
 | 250–1250 Hz (Ray Tracing) | 61 % | **13 %** | 39 % | 13 % |
 | 1,6–8 kHz (Ray Tracing) | 50 % | **5 %** | 36 % | 3 % |
 
 Stand 30.12.2026, mit dem an diesem Tag umgebauten Anpassungsverfahren.
 
-- **Die Kalibrierung lohnt sich.** Zwei gemessene Zustände senken den Fehler der Vorhersage auf die Hälfte
+- **Die Kalibrierung lohnt sich.** Zwei gemessene Zustände senken den Fehler der Vorhersage auf zwei Fünftel
   (Bass) bis ein Zehntel. Das Ziel von 5 % wird aber nur ab 1,6 kHz und nur im Median erreicht.
-- **Im Bass bleibt die Anpassung selbst ungenau.** Mit allen Elementen offen ist die gerechnete T20 bei 50, 80, 100 und
-  200 Hz nicht auswertbar, und bei 125 Hz bleibt mit allen Elementen geschlossen ein Rest von 60 %. Früher standen hier 16 %.
-  Dieser Wert ließ sich nicht wiederholen, auch nicht mit dem alten Verfahren: Nur mit den Bassterzen angepasst, kommt es
-  heute auf 47 %, das neue auf 22 %.
+- **Im Bass trifft die Anpassung die beiden gemessenen Zustände auf 12 % genau,** die 40 vorhergesagten im Median auf 19 %,
+  bei 50 Hz nur auf 47 %. Zwischenzeitlich standen hier 23 %: Mit allen Elementen offen ist der Schall lange vor dem Ende der
+  Rechnung fort, und Rundungsreste machten T20 bei mehreren Terzen unauswertbar. Die Anpassung hielt den Nachhall dort für zu
+  lang statt für kurz. Noch früher standen hier 16 %; dieser Wert ließ sich nicht wiederholen.
 - **Im Durchschnitt ist die Simulation hier nicht besser als die Eyring-Formel,** wenn beide gleich
   kalibriert sind. In einem kleinen Quader mit meist verteilter Absorption ist das plausibel.
 - **Der Unterschied liegt bei ungleich verteilter Absorption.** Sind nur Ost- und Westwand hart, entsteht ein
@@ -348,7 +348,7 @@ Fehler von T20, 50 bis 200 Hz; in CR2 ist T20 zugleich die Größe, an die angep
 | nicht angepasst (Tabellenwerte) | 117 % | 49 % |
 | Eyring | 20 % | 26 % |
 | Moden eines Quaders | **7 %** | 58 % |
-| FDTD im echten Raummodell (`kalibriere`), Stand 30.12.2026 | nicht gerechnet | **23 %** |
+| FDTD im echten Raummodell (`kalibriere`), Stand 30.12.2026 | nicht gerechnet | **19 %** |
 
 - **In CR2 trifft die Schätzung,** einem fast quaderförmigen Raum mit schwacher Absorption: 4 % zu kurz
   statt 20 % zu lang.

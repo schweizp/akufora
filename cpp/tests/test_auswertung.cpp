@@ -28,6 +28,22 @@ int main() {
     pruefung::nahe(werte[12], 1 / k, 1e-5, "Schwerpunktzeit");
     pruefung::wahr(std::isnan(werte[1]) && std::isnan(werte[9]), "Band ohne Schall");
 
+    // Danach nur noch Rundungsreste: auswertbar bei -200 dB, aber nicht mit Grundrauschen bei -50 dB
+    for (const double boden : {1e-20, 1e-5}) {
+        std::vector<double> kurve(schritte);
+        for (std::size_t t = 0; t < schritte; ++t) {
+            kurve[t] = std::exp(-5 * k * static_cast<double>(t) * dt) + boden;
+        }
+        kurve.back() += boden;  // das Bandfilter hebt das Ende etwas an
+        std::vector<double> kurz(7);
+        akufora::kennwerte(kurve, beginn, 1, dt, kurz);
+        if (boden < 1e-10) {
+            pruefung::nahe(kurz[0], t60 / 5, 1e-4, "T20 vor Rundungsresten");
+        } else {
+            pruefung::wahr(std::isnan(kurz[0]), "T20 mit Grundrauschen");
+        }
+    }
+
     // Einfacher Mittelwertbildner y = (x + x_vorher) / 2: 9 Baender, also zwei Gruppen
     akufora::Filterbank bank;
     bank.teilfilter = 1;

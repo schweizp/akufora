@@ -38,6 +38,7 @@ from akufora.spiegelquellen import _anteile
 from akufora.statistik import SABINE_KONSTANTE
 
 RESTENERGIE = 1e-8  # Strahl endet, wenn er in allen Baendern 80 dB verloren hat
+RUNDUNG = 1e-10  # leiser (-100 dB) ist kein Grundrauschen, sondern Rechenungenauigkeit
 MAX_DAUER_S = 12.0
 STRAHLEN_JE_BLOCK = 2000  # Zwischenwerte bleiben im Cache
 PUFFER_WERTE = 4_000_000  # so viele Energien haelt ein Block hoechstens zurueck (32 MB)
@@ -256,7 +257,8 @@ def _dauer(raum: Raum, alpha: np.ndarray, daempfung: np.ndarray) -> float:
 def restenergie(energie: np.ndarray) -> float:
     """Geschaetzte Energie hinter dem Ende einer Kurve (T,), aus ihren letzten beiden Vierteln.
 
-    inf, wenn die Kurve am Ende nicht abklingt.
+    inf, wenn die Kurve am Ende nicht abklingt. In stark gedaempften Raeumen ist der Schall lange
+    vor dem Ende einer Rechnung fort; was dann bleibt, sind Rundungsfehler, und die zaehlen nicht.
     """
     viertel = len(energie) // 4
     if viertel == 0:
@@ -264,7 +266,9 @@ def restenergie(energie: np.ndarray) -> float:
     letztes, vorletztes = energie[-viertel:].sum(), energie[-2 * viertel : -viertel].sum()
     if letztes <= 0:
         return 0.0
-    return letztes**2 / (vorletztes - letztes) if letztes < vorletztes else np.inf
+    if letztes < vorletztes:
+        return letztes**2 / (vorletztes - letztes)
+    return letztes if letztes <= RUNDUNG * energie.sum() else np.inf
 
 
 def _zu_kurz(kurve: "EnergieZeitKurve") -> bool:

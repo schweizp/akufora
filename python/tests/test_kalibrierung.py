@@ -21,6 +21,7 @@ from akufora.statistik import SABINE_KONSTANTE, nachhallzeit_eyring
 
 MASSE = (10.0, 8.0, 4.0)
 QUELLEN = [Quelle((2.0, 3.0, 1.5))]
+QUELLE_KLEIN = [Quelle((1.5, 1.2, 1.4))]
 PUNKTE = [(7.0, 5.0, 1.2), (5.0, 2.5, 1.2)]
 
 
@@ -101,6 +102,17 @@ def test_simulation_findet_den_absorptionsgrad(baender, streu):
     ergebnis = kalibriere([(raum(0.12), soll)], QUELLEN, punkte, runden=5, strahlen=5000)
     alpha = np.array(ergebnis.materialien["Putz"].absorptionsgrad)[list(baender)]
     np.testing.assert_allclose(alpha, 0.25, rtol=0.05)
+
+
+def test_stark_gedaempfter_raum_ist_im_bass_auswertbar():
+    """Ein Zustand hallt 1,5 s, der andere kaum: Beide rechnen gleich lange."""
+    raum = quader(6, 5, 3, Material("Absorber", 0.6))
+    kurz, lang = (
+        nachhallzeit_gerechnet_s(raum, QUELLE_KLEIN, [(4.5, 3.6, 1.2)], dauer, [6, 7, 8, 9])
+        for dauer in (0.8, 3.0)
+    )
+    assert np.isfinite(lang[6:10]).all()
+    np.testing.assert_allclose(lang[6:10], kurz[6:10], rtol=0.02)
 
 
 def test_falsche_angaben():
