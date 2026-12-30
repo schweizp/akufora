@@ -22,6 +22,9 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   zugleich, ein Klick auf einen Lautsprecher nur seine.
 - **Relative Pegel im Reflektogramm:** Mit *Relative Pegel* zählt der Direktschall als 0 dB, und jede Reflexion zeigt direkt, wie
   viel leiser oder lauter sie ist. Geht in der Detailauswertung und unter *Diagramme und Bilder*.
+- **Publikumsflächen in Ohrhöhe:** Unter *Datei → Einstellungen* lassen sich Umriss und Karte im 3D-Bild vom Boden auf die
+  Ohrhöhe heben, mit einstellbarer Deckkraft der Karte. Dünne Linien zeigen, zu welchem Boden die Fläche gehört. Ohne eigene
+  Wahl bleibt alles wie bisher.
 - **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
   wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente

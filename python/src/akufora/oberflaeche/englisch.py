@@ -643,6 +643,16 @@ ENGLISCH = {
     "Report und Tabellen": "Report and tables",
     "Darstellung": "Appearance",
     "Farbschema": "Colour scheme",
+    "auf dem Boden": "on the floor",
+    "in Ohrhöhe": "at ear height",
+    "Deckkraft der Karte": "Opacity of the map",
+    (
+        "Wo Umriss und Karte im 3D-Bild liegen. Gerechnet wird immer in Ohrhöhe. Beim "
+        "Blick vom Hörplatz liegen sie auf dem Boden."
+    ): (
+        "Where outline and map appear in the 3D view. Calculations always use ear height. In the "
+        "view from a listening position they lie on the floor."
+    ),
     "Grafikkarte": "Graphics card",
     "Beim Rechnen": "For calculations",
     "Grafikkarte prüfen": "Test graphics card",

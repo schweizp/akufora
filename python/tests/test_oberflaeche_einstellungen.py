@@ -10,6 +10,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog  # noqa: E402
+from test_oberflaeche_abfrage import Ansicht  # noqa: E402
 
 from akufora import gpu  # noqa: E402
 from akufora.oberflaeche import einstellungen, fenster, merkliste  # noqa: E402
@@ -34,7 +35,7 @@ def waehle(dialog, **werte):
 
 def test_merkt_und_wendet_an(app):
     assert [einstellungen.lies(n) for n in einstellungen.MOEGLICH] == [
-        "system", "de", "system", "auto",
+        "system", "de", "system", "boden", "60", "auto",
     ]  # fmt: skip
     dialog = einstellungen.Einstellungen()
     waehle(dialog, ausgabesprache="en", grafikkarte="aus", farbschema="dunkel")
@@ -44,7 +45,7 @@ def test_merkt_und_wendet_an(app):
     assert gpu.wahl() == "aus" and not gpu.lohnt_sich(10_000, 1_000_000)
     dialog = einstellungen.Einstellungen()
     assert [f.currentData() for f in dialog.felder.values()] == [
-        "system", "en", "dunkel", "aus",
+        "system", "en", "dunkel", "boden", "60", "aus",
     ]  # fmt: skip
     merkliste.merke("projekt.akufora")  # anderes in derselben Datei laesst sie stehen
     assert einstellungen.lies("grafikkarte") == "aus"
@@ -102,3 +103,32 @@ def test_sprache_gilt_fuer_tabellen_und_report(app, monkeypatch, tmp_path):
     assert gezeigt == ["en"]
     f.geaendert = False
     f.close()
+
+
+def test_publikumsflaechen_in_ohrhoehe(app, monkeypatch):
+    fenster_ = fenster.Fenster(beispielprojekt(), Ansicht())
+    szene = fenster_._ansicht.szene
+    assert not szene.hebt
+    dialog = einstellungen.Einstellungen()
+    deckkraft = dialog.felder["kartendeckkraft"]
+    assert not deckkraft.isEnabled() and deckkraft.itemText(0) == "20 %"
+    waehle(dialog, publikumshoehe="ohr", kartendeckkraft="40")
+    assert deckkraft.isEnabled()
+
+    def bestaetige(dialog):
+        waehle(dialog, publikumshoehe="ohr", kartendeckkraft="40")
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(einstellungen.Einstellungen, "exec", bestaetige)
+    fenster_._stelle_ein()
+    assert szene.hebt and szene.kartendeckkraft == 0.4
+    fenster_.close()
+    neu = fenster.Fenster(beispielprojekt(), Ansicht())  # gilt auch nach dem Neustart
+    assert neu._ansicht.szene.hebt
+    neu._blicke_vom_platz(next(iter(neu.projekt.punkte_m)))
+    assert not neu._ansicht.szene.hebt  # der Blick ginge genau laengs der Karte
+    neu._blicke("oben")
+    assert neu._ansicht.szene.hebt
+    neu.close()
+    merkliste.merke_einstellungen({"publikumshoehe": "boden", "kartendeckkraft": "60"})

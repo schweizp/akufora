@@ -230,6 +230,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._start = 0.0
         self._gedrueckt_s = -np.inf  # wann der Knopf die Rechnung gestartet hat
         self._bild: Karte | None = None  # die gezeigte Karte
+        self._publikumshoehe: tuple[bool, float] | None = None  # in Ohrhoehe, Deckkraft
         self._laeufe: dict[str, nachfuehrung.Direktschalllauf] = {}  # fuellen die Karte nach
         self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
         # Projekt und Vergleichsstand in grobem Raster, solange `_laeufe` rechnen
@@ -267,6 +268,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
         if ansicht is not None:
             ansicht.szene.sichtbarkeit = self.sichtbarkeit
+            self._zeige_publikumshoehe()
             ansicht.gemessen.connect(self._zeige_messung)
             ansicht.angeklickt.connect(self._waehle_im_bild)
             ansicht.gezogen.connect(self._ziehe)
@@ -2646,9 +2648,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for (farbe, stufe), anteil in zeilen:
             self._legende.addWidget(_legendenzeile(farbe, stufe, anteil, max(bild.anteile)))
         if self._ansicht is not None:
-            self._ansicht.szene.zeige_karte(
-                *((bild.zellen_m, bild.farben, bild.verfehlt, bild.linien) if bild else (None,))
-            )
+            if bild is None:
+                self._ansicht.szene.zeige_karte(None)
+            else:
+                self._ansicht.szene.zeige_karte(
+                    bild.zellen_m,
+                    bild.farben,
+                    bild.verfehlt,
+                    bild.linien,
+                    bild.hoehen_m,
+                    bild.linienhoehen_m,
+                )
             self._ansicht.aktualisiere()
 
     def _werte_aus(self, fehlende: list[tuple[Projekt, str]]):
@@ -2803,7 +2813,21 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.bilder.zeige_projekt(self.projekt, staende=self.staende())
 
     def _stelle_ein(self):
-        einstellungen.Einstellungen(self).exec()
+        if einstellungen.Einstellungen(self).exec():
+            self._zeige_publikumshoehe()
+
+    def _zeige_publikumshoehe(self):
+        """Uebernimmt aus den Einstellungen, wo Publikumsflaechen im 3D-Bild liegen."""
+        if self._ansicht is None:
+            return
+        szene, vorher = self._ansicht.szene, self._publikumshoehe
+        self._publikumshoehe = (
+            einstellungen.lies("publikumshoehe") == "ohr",
+            int(einstellungen.lies("kartendeckkraft")) / 100,
+        )
+        szene.ohrhoehe, szene.kartendeckkraft = self._publikumshoehe
+        if vorher not in (None, self._publikumshoehe):
+            self._zeige_auswahl()
 
     def _erstelle_report(self):
         if self.rechnung is not None:

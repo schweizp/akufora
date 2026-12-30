@@ -44,6 +44,7 @@ class Karte:
     anteile: zu jeder Stufe der Anteil der Plaetze (0..1), der ihre Farbe hat.
     verfehlt (P,): Plaetze ausserhalb des Zielbereichs, None ohne einen.
     linien: Isolinien als (Text, Strecken (K, 2, 3)).
+    hoehen_m (P,) und linienhoehen_m je Isolinie: so weit ueber zellen_m und linien gelten sie.
     werte (P,) gelten an den Orten punkte_m (P, 3); wertetext macht daraus Zahl und Einheit.
     """
 
@@ -59,6 +60,8 @@ class Karte:
     verfehlt: np.ndarray | None
     linien: list[tuple[str, np.ndarray]]
     einfarbig: int
+    hoehen_m: np.ndarray
+    linienhoehen_m: list[float]
 
     def ablesung(self, nr: int) -> str:
         """Wert und Ort eines Platzes, in zwei Zeilen."""
@@ -286,9 +289,10 @@ def karte(
     linien = auflagen.get("isolinien") or ()
     if linien is True:
         linien = runde_grenzen(grenzen, MAX_ISOLINIEN)
+    hoehen = [(ort.punkte_m - ort.zellen_m.mean(axis=1))[:, 2].round(6) for ort in orte]
     linien = [
-        linie
-        for ort, (_, w) in zip(orte, teile, strict=True)
+        (linie, float(hoehe[0]))
+        for ort, hoehe, (_, w) in zip(orte, hoehen, teile, strict=True)
         if len(linien)
         for linie in isolinien_m(ort, w, linien).items()
     ]
@@ -304,8 +308,10 @@ def karte(
         punkte_m=np.concatenate([ort.punkte_m for ort in orte]),
         wertetext=lambda wert: f"{zahl(wert, stellen)}{einheit}",
         verfehlt=None if ziel is None else (werte < ziel[0]) | (werte > ziel[1]),
-        linien=[(_dezimal(w, _stellen(np.array([w]))), strecken) for w, strecken in linien],
+        linien=[(_dezimal(w, _stellen(np.array([w]))), strecken) for (w, strecken), _ in linien],
         einfarbig=len(skala.einfarbig),
+        hoehen_m=np.concatenate(hoehen),
+        linienhoehen_m=[hoehe for _, hoehe in linien],
     )
 
 

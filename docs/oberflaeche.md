@@ -609,6 +609,10 @@ nächsten Start:
 - **Report und Tabellen:** Deutsch oder Englisch für Report und Tabellen (CSV), ohne eigene Wahl wie die Oberfläche. Im
   Reportdialog lässt sich die Sprache noch einmal ändern.
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
+- **Publikumsflächen:** wo Umriss und Karte im 3D-Bild liegen, *auf dem Boden* oder *in Ohrhöhe*. In Ohrhöhe zeigen dünne
+  Linien den Boden dazu, und *Deckkraft der Karte* stellt ein, wie weit Hörplätze und Boden durchscheinen. Die Würfel zum
+  Ziehen bleiben am Boden. Beim Blick vom Hörplatz und unter *Saal bauen* liegt alles auf dem Boden. Gerechnet wird immer
+  in Ohrhöhe.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
   ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.

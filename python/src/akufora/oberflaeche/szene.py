@@ -105,6 +105,8 @@ class Szene:
     def __init__(self):
         self.bild = vtkRenderer()
         self.bild.SetBackground(*_rgb(HINTERGRUND))
+        if hasattr(self.bild, "SetUseOIT"):  # sonst mischt VTK Schilder mit der Karte dahinter
+            self.bild.SetUseOIT(False)
         self._raum: Raum | None = None
         self._teile: dict[str, list] = {
             "raum": [],
@@ -122,11 +124,14 @@ class Szene:
         self._flaeche = np.empty(0, dtype=int)  # je Dreieck die Nummer der Raumflaeche
         #: Nummern einzeln gewaehlter Raumflaechen, farbig wie eine gewaehlte Schicht
         self.markiert: set[int] = set()
-        self._publikum: dict[str, Polygon] = {}  # Boden der Publikumsflaechen
+        self._publikum: dict[str, Polygon] = {}  # Publikumsflaechen, wie im Bild
         self._zellen = np.empty((0, 4, 3))  # der Karte, so wie sie im Bild liegen
         #: Deckkraft je Schicht von 0 bis 1, ohne Eintrag 1. Danach `zeichne_waende` aufrufen
         self.sichtbarkeit: dict[str, float] = {}
         self._deckkraft = np.empty(0)  # je Dreieck
+        #: Karte und Umriss der Publikumsflaechen in Ohrhoehe statt am Boden, siehe `hebt`
+        self.ohrhoehe = False
+        self.kartendeckkraft = 1.0  # der Karte in Ohrhoehe, von 0 bis 1
         self.platzblick: str | None = None  # Hoerplatz, an dem die Kamera steht
         # Hoechstens zwei Punkte: Schluessel in `_ziele` oder None, und Ort
         self.messpunkte: list[tuple[tuple[str, str] | None, np.ndarray]] = []
@@ -149,6 +154,15 @@ class Szene:
     @property
     def groesse_m(self) -> float:
         return float(np.max(self._oben - self._unten))  # laengste Seite
+
+    @property
+    def hebt(self) -> bool:
+        """Ob Publikumsflaechen in Ohrhoehe erscheinen.
+
+        Nicht beim Blick vom Hoerplatz, der Blick ginge genau laengs der Karte, und nicht im
+        Baumodus.
+        """
+        return self.ohrhoehe and self.platzblick is None and self.bau is None
 
     def zeige(self, projekt: Projekt, mit_karte: bool = False):
         """Zeichnet Raum, Quellen, Plaetze und Umrisse neu, `auswahl` farbig.
@@ -178,12 +192,19 @@ class Szene:
             self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
             self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
         stoff = Material(_t("Publikum"), 0.0)
-        self._publikum = {n: Polygon(f.ecken_m, stoff) for n, f in projekt.publikum.items()}
+        self._publikum = {}  # dort anzuklicken, wo sie zu sehen ist
         for name, flaeche in projekt.publikum.items():
-            ecken = flaeche.ecken_m + [0, 0, ANHEBEN_M]
+            boden = flaeche.ecken_m + [0, 0, ANHEBEN_M]
+            ecken = boden + [0, 0, flaeche.hoehe_m if self.hebt else 0.0]
+            self._publikum[name] = Polygon(ecken, stoff)
             strecken = np.stack([ecken, np.roll(ecken, -1, axis=0)], axis=1)
             farbe = self._farbe("flaeche", name, UMRISS)
             self._lege("projekt", _koerper(_netz(strecken, 2), farbe, 2))
+            if self.hebt and flaeche.hoehe_m > 0:  # duenn, zu welchem Boden sie gehoert
+                rand = np.stack([boden, np.roll(boden, -1, axis=0)], axis=1)
+                stuetzen = np.stack([boden, ecken], axis=1)
+                linien = np.concatenate([rand, stuetzen])
+                self._lege("projekt", _koerper(_netz(linien, 2), farbe, 1))
         self._zeichne_schnitte(projekt)
         self._zeichne_nullpunkt(projekt)
         self._zeichne_bauplatz(projekt)
@@ -202,29 +223,47 @@ class Szene:
         farben: np.ndarray | None = None,
         verfehlt: np.ndarray | None = None,
         linien: Sequence[tuple[str, np.ndarray]] = (),
+        hoehen_m: np.ndarray | None = None,
+        linienhoehen_m: Sequence[float] = (),
     ):
         """Rasterzellen (P, 4, 3) mit einer Farbe (P, 3) von 0 bis 1 je Zelle.
 
         verfehlt (P,): Zellen mit Schraffur. linien: Isolinien als (Text, Strecken (K, 2, 3)).
+        hoehen_m (P,), linienhoehen_m: So weit darueber liegen die Ohren, 0 bei Schnittebenen.
+        Gilt nur mit `hebt`.
         """
         self._ersetze("karte", [])
         self._zellen = np.empty((0, 4, 3))
         if zellen_m is None:
             return
         self._zellen = zellen_m + [0, 0, ANHEBEN_M]
+        farben, linienhoehen = np.asarray(farben), np.zeros(len(linien))
+        if self.hebt and hoehen_m is not None:
+            self._zellen = self._zellen + np.multiply.outer(hoehen_m, [[0, 0, 1]])
+            linienhoehen = linienhoehen_m
+            if self.kartendeckkraft < 1:
+                deckkraft = np.where(np.asarray(hoehen_m) > 0, self.kartendeckkraft, 1.0)
+                farben = np.column_stack([farben, deckkraft])
         netz = _netz(self._zellen, 4)
-        werte = numpy_to_vtk(np.round(np.asarray(farben) * 255).astype(np.uint8), deep=True)
+        werte = numpy_to_vtk(np.round(farben * 255).astype(np.uint8), deep=True)
         netz.GetCellData().SetScalars(werte)
         koerper = _koerper(netz, WAND, 1)
         koerper.GetMapper().ScalarVisibilityOn()
         self._lege("karte", koerper)
         if verfehlt is not None and verfehlt.any():
             self._zeichne_auf_karte(self._schraffur(verfehlt), 1)
-        for text, strecken in linien:
+        for (text, strecken), hoehe in zip(linien, linienhoehen, strict=True):
+            strecken = strecken + [0, 0, hoehe]
             self._zeichne_auf_karte(strecken + [0, 0, ANHEBEN_M], 2)
             mitten = strecken.mean(axis=1)
             nr = np.argmin(np.linalg.norm(mitten - mitten.mean(axis=0), axis=1))
             self._beschrifte(text, mitten[nr] + [0, 0, 2 * ANHEBEN_M], "karte")
+        # Durchsichtiges zeichnet VTK der Reihe nach: Schilder zuletzt, sonst scheint die Karte
+        # darueber
+        for schild in [s for g in self._teile.values() for s in g]:
+            if isinstance(schild, vtkBillboardTextActor3D):
+                self.bild.RemoveActor(schild)
+                self.bild.AddActor(schild)
 
     def _schraffur(self, auswahl: np.ndarray) -> np.ndarray:
         """Diagonalen durch die gewaehlten Zellen, bei feinem Raster nur durch einen Teil."""
@@ -944,6 +983,7 @@ class Szene:
     def _beschrifte(self, text: str, ort_m, gruppe: str = "projekt"):
         schild = vtkBillboardTextActor3D()
         schild.SetInput(text)
+        schild.ForceTranslucentOn()  # nach der Karte gezeichnet, siehe `zeige_karte`
         schild.SetPosition(*np.asarray(ort_m, dtype=float))
         art = schild.GetTextProperty()
         art.SetFontSize(14)

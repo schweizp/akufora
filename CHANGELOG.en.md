@@ -22,6 +22,9 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
   paths of all listening positions together; clicking a loudspeaker shows only its own.
 - **Relative levels in the reflectogram:** With *Relative levels* the direct sound counts as 0 dB, and each reflection shows directly
   how much quieter or louder it is. Available in the detailed analysis and under *Diagrams and images*.
+- **Audience areas at ear height:** Under *File → Settings*, outline and map in the 3D view can be raised from the floor to ear
+  height, with adjustable opacity of the map. Thin lines show which floor the area belongs to. Unless you change it,
+  everything stays as before.
 - **Directivity balloon you can rotate:** Click a loudspeaker, line array or sub array and choose *Directivity balloon* in the
   detailed analysis. Rotate and zoom with the mouse and set the third-octave band next to it.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the

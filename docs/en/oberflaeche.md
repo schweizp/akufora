@@ -553,6 +553,10 @@ Which images are possible depends on the result. Reflectogram, reflection paths,
 - **Report and tables:** German or English for report and tables (CSV); if you do not choose, the same as the user interface. The language can be changed once more in the report
   dialog.
 - **Colour scheme:** light, dark or as the operating system.
+- **Audience areas:** where outline and map appear in the 3D view, *on the floor* or *at ear height*. At ear height, thin lines
+  show the floor below, and *Opacity of the map* sets how far listening positions and floor show through. The cubes for
+  dragging stay on the floor. In the view from a listening position and under *Build hall*, everything lies on the floor.
+  Calculations always use ear height.
 - **Graphics card:** *automatic* calculates reverberation and parameters on it from 300 positions on, if the computer has a dedicated card. *always* also uses it for few positions
   and with integrated graphics. *Test graphics card* shows which one was found and whether it calculates correctly. If the variable `AKUFORA_GPU` is set, it takes precedence.
 

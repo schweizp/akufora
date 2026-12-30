@@ -22,6 +22,7 @@ from akufora import (  # noqa: E402
     Schnittebene,
     quader,
 )
+from akufora.darstellung import Darstellung  # noqa: E402
 from akufora.oberflaeche import fenster  # noqa: E402
 from akufora.oberflaeche.karte import karte  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
@@ -79,6 +80,47 @@ def test_jede_zelle_wird_getroffen(blick, ort):
     assert s.zelle(-0.99, 0.99, SEITE) is None  # neben dem Saal
     s.zeige_karte(None)
     assert s.zelle(*lage[0], SEITE) is None
+
+
+@pytest.mark.parametrize("blick", ["schraeg", "oben"])
+def test_karte_in_ohrhoehe(blick):
+    p, s = saal(), Szene()
+    f, laengs = p.publikum["Rang"], p.schnitte["laengs"].raster(p.raum)
+    zellen = np.concatenate([f.zellen_m, laengs.zellen_m])
+    hoehen = np.repeat([f.hoehe_m, 0.0], [len(f.zellen_m), len(laengs.zellen_m)])
+    linie = np.array([[[4.0, 1, 0], [4, 7, 0]]])
+    s.ohrhoehe, s.kartendeckkraft = True, 0.4
+    s.blicke(blick)
+    s.zeige(p)
+    s.zeige_karte(zellen, np.ones((len(zellen), 3)), None, [("80", linie)], hoehen, [f.hoehe_m])
+    karte_, saum = (t.GetMapper().GetInput() for t in s._teile["karte"][:2])
+    farben = karte_.GetCellData().GetScalars()
+    # Nur die Publikumsflaeche ist durchsichtig und angehoben, die Schnittebene bleibt
+    assert farben.GetTuple(0)[3] == 102 and farben.GetTuple(len(zellen) - 1)[3] == 255
+    assert np.allclose(s._zellen - zellen, np.multiply.outer(hoehen + 0.02, [[0, 0, 1]]))
+    assert saum.GetBounds()[4] == pytest.approx(f.hoehe_m + 0.02)
+    teile = list(s.bild.GetViewProps())
+    schilder = [nr for nr, teil in enumerate(teile) if teil.IsA("vtkBillboardTextActor3D")]
+    assert min(schilder) > teile.index(s._teile["karte"][0])  # sonst scheint sie darueber
+    # Ablesen und Anklicken gelten dort, wo die Flaeche zu sehen ist
+    s.zeige_karte(f.zellen_m, np.ones((len(f.zellen_m), 3)), hoehen_m=hoehen[: len(f.zellen_m)])
+    lage = s.bildlage(f.punkte_m + [0, 0, 0.02], SEITE)
+    assert [s.zelle(x, y, SEITE) for x, y in lage] == list(range(len(lage)))
+    assert s.treffer(*lage[0], SEITE) == ("flaeche", "Rang")
+    s.platzblick = "A"
+    assert not s.hebt
+
+
+def test_kartenhoehen():
+    p = saal()
+    p.berechne("Rang", "direktschall", "Rang")
+    p.berechne("Schnitt", "direktschall", schnitt="laengs")
+    p.darstellung["pegel"] = Darstellung(isolinien=True)
+    k = karte(p, "Rang", "pegel", 1000)
+    assert np.allclose(k.zellen_m.mean(axis=1) + np.outer(k.hoehen_m, [0, 0, 1]), k.punkte_m)
+    assert len(k.linien) == len(k.linienhoehen_m) > 0
+    assert set(k.linienhoehen_m) == {p.publikum["Rang"].hoehe_m}
+    assert not karte(p, "Schnitt", "pegel", 1000).hoehen_m.any()
 
 
 def test_verdeckte_zelle():

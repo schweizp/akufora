@@ -27,6 +27,9 @@ MOEGLICH = {
         "hell": _t("hell"),
         "dunkel": _t("dunkel"),
     },
+    "publikumshoehe": {"boden": _t("auf dem Boden"), "ohr": _t("in Ohrhöhe")},
+    # In Prozent; nur in Ohrhoehe, wo die Karte sonst Hoerplaetze und Boden verdeckt
+    "kartendeckkraft": {str(p): f"{p} %" for p in (60, 20, 30, 40, 50, 70, 80, 90, 100)},
     "grafikkarte": {
         "auto": _t("automatisch, wenn es sich lohnt"),
         "an": _t("immer, auch eingebaute Grafik"),
@@ -60,7 +63,10 @@ def wende_an():
 
 def _wahl(name: str) -> Auswahl:
     feld = Auswahl()
-    for wert, text in MOEGLICH[name].items():
+    werte = MOEGLICH[name].items()
+    if name == "kartendeckkraft":
+        werte = sorted(werte, key=lambda w: int(w[0]))
+    for wert, text in werte:
         feld.addItem(text, wert)
     feld.setCurrentIndex(feld.findData(lies(name)))
     return feld
@@ -87,6 +93,21 @@ class Einstellungen(_Dialog):
         form.addRow(_t("Report und Tabellen"), self.felder["ausgabesprache"])
         form = gruppe(_t("Darstellung"))
         form.addRow(_t("Farbschema"), self.felder["farbschema"])
+        hoehe, deckkraft = self.felder["publikumshoehe"], self.felder["kartendeckkraft"]
+        form.addRow(_t("Publikumsflächen"), hoehe)
+        form.addRow(_t("Deckkraft der Karte"), deckkraft)
+        hoehe.setToolTip(
+            _t(
+                "Wo Umriss und Karte im 3D-Bild liegen. Gerechnet wird immer in Ohrhöhe. Beim "
+                "Blick vom Hörplatz liegen sie auf dem Boden."
+            )
+        )
+
+        def schalte():
+            deckkraft.setEnabled(hoehe.currentData() == "ohr")
+
+        hoehe.currentIndexChanged.connect(schalte)
+        schalte()
         form = gruppe(_t("Grafikkarte"))
         form.addRow(_t("Beim Rechnen"), self.felder["grafikkarte"])
         self.pruefen, self.befund = QPushButton(_t("Grafikkarte prüfen")), QLabel(wordWrap=True)
