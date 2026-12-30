@@ -9,6 +9,8 @@ Liegt je Benutzer ausserhalb des Programmordners und getrennt von der mitgeliefe
     lautsprecher/verzeichnis.json
                               Angaben aller Lautsprecher, damit die Liste schnell da ist; entsteht
                               bei Bedarf neu
+    gehaeuse/<kennung>.h5     Masse und 3D-Modell je Hersteller und Name, siehe `gehaeuse.py`;
+                              bleibt erhalten, wenn man die Messdaten loescht
     farbskalen.json           eigene Farbskalen fuer Karten
     einstellungen.json        Standardfarbskala
 """
@@ -32,6 +34,7 @@ from akufora.farbskala import (
     lade_farbskalen,
     speichere_farbskalen,
 )
+from akufora.gehaeuse import Gehaeuse, kennung_aus, lade_gehaeuse, speichere_gehaeuse
 from akufora.import_lautsprecher_csv import lade_lautsprecher_csv
 from akufora.import_sofa import lade_sofa
 from akufora.lautsprecher import (
@@ -225,6 +228,30 @@ class Benutzerdatenbank:
                 raise KeyError(kennung)
             pfad.unlink()
 
+    # Gehaeuse
+
+    def gehaeuse(self, kennung: str) -> Gehaeuse | None:
+        """Masse und 3D-Modell zu einer `gehaeusekennung`, None ohne Eintrag."""
+        pfad = self._gehaeusedatei(kennung)
+        if not pfad.exists():
+            return None
+        try:
+            return lade_gehaeuse(pfad)
+        except (OSError, ValueError, KeyError) as fehler:  # nur Darstellung, kein Grund zum Abbruch
+            warnings.warn(f"{pfad.name} ist nicht lesbar: {fehler}", stacklevel=2)
+            return None
+
+    def gehaeusekennungen(self) -> set[str]:
+        return {d.stem for d in (self.ordner / "gehaeuse").glob("*.h5")}
+
+    def setze_gehaeuse(self, kennung: str, gehaeuse: Gehaeuse | None):
+        """Ersetzt den Eintrag, None loescht ihn. Geoeffnete Projekte behalten ihre Kopie."""
+        pfad = self._gehaeusedatei(kennung)
+        if gehaeuse is None:
+            pfad.unlink(missing_ok=True)
+        else:
+            _ersetze(pfad, lambda datei: speichere_gehaeuse(gehaeuse, datei))
+
     # Farbskalen
 
     def farbskalen(self) -> dict[str, Farbskala]:
@@ -260,6 +287,9 @@ class Benutzerdatenbank:
         text = json.dumps({"farbskala": name}, ensure_ascii=False) + "\n"
         _ersetze(self._einstellungen, lambda datei: datei.write_text(text, encoding="utf-8"))
 
+    def _gehaeusedatei(self, kennung: str) -> Path:
+        return self.ordner / "gehaeuse" / self._lautsprecherdatei(kennung).name
+
     def _lautsprecherdatei(self, kennung: str) -> Path:
         # Die Kennung wird zum Dateinamen: nichts zulassen, was aus dem Ordner herausfuehrt
         if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", kennung):
@@ -292,8 +322,8 @@ def _lies_verzeichnis(pfad: Path) -> dict[str, tuple[tuple[int, int], dict]]:
 
 def kennung_fuer(box: Lautsprecher) -> str:
     """Kennung aus Hersteller und Name, der Hersteller nur einmal."""
-    doppelt = box.name.casefold().startswith(box.hersteller.casefold())
-    return _kennung(box.name if doppelt else f"{box.hersteller} {box.name}")
+    kennung = kennung_aus(box.hersteller, box.name)
+    return kennung or _kennung("")  # meldet, dass der Name fehlt
 
 
 def _kennung(text: str) -> str:

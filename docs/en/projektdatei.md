@@ -49,6 +49,7 @@ section plane version 6. The program rejects newer versions.
 | --- | --- |
 | `projekt.json` | the entire structure, see below |
 | `lautsprecher/<n>.h5` | one per loudspeaker, format as in the [user database](benutzerdatenbank.md) |
+| `gehaeuse/<n>.h5` | dimensions and 3D model per loudspeaker type, format as in the user database; missing without details |
 | `ergebnisse.h5` | one group per result with its number, plus `auswertung <number>` with the finished quantities per position (from 0.1.2 for reverberation and impulse response; older versions skip them); missing without results |
 | `varianten/<n>.akufora` | a complete project file per variant, counted from 0; missing without variants |
 
@@ -71,6 +72,7 @@ section plane version 6. The program rejects newer versions.
 | `saalplan` | dimensions of the hall if it was [built from dimensions](oberflaeche.md#building-a-hall-without-a-3d-model) in the window (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` with `art`, `name` and `masse`, with a free floor plan `ecken_m`, for halls created in English `schichten` with the names for floor, walls, ceiling and upper sides); the calculation uses `flaechen`; may be missing |
 | `nullpunkt_m` | where the origin (x, y) lies in the hall plan or imported model; in the hall plan, (0, 0) is the middle of the front wall. All locations in the file already count from the origin. May be missing, then (0, 0); for a rectangular `saalplan` from early test versions of 0.1.2 the left end of the front wall |
 | `offene_rechnungen` | per name `verfahren`, optionally `flaeche` or `schnitt`, and the parameters of a calculation whose result was left out when passing on; may be missing, versions up to 0.1.2 skip it |
+| `gehaeuse` | the number of the file per identifier from manufacturer and name; for display only, only in the main project; may be missing, versions up to 0.1.2 skip it |
 | `ergebnisse` | per name: `verfahren`, `angaben` (parameters), `punkte` (order), `flaeche` (audience area, otherwise empty), `schnitt` (section plane, otherwise empty), `eingabe` (SHA-256 of the input), `datum`, `programmversion`, `gruppe` |
 
 | Method | Datasets of the group |

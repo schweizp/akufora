@@ -20,6 +20,7 @@ from scipy.spatial.transform import Rotation
 from akufora.abstrahlung import ballonkoerper
 from akufora.ansicht import (
     BALLONFARBE,
+    BOXFARBEN,
     _faerbe,
     _kanten,
     ballon_m,
@@ -29,11 +30,12 @@ from akufora.ansicht import (
 )
 from akufora.benutzerdatenbank import _ersetze
 from akufora.direktschall import Quelle
+from akufora.gehaeuse import Modell
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.karte import _NEBENTEXT, _TEXT, Einfaerbung
 from akufora.publikum import Publikumsflaeche
 from akufora.schnitt import Schnittraster
-from akufora.symbol import Symbol
+from akufora.symbol import Symbol, vorderkante_m
 from akufora.wege import Weg, beschrifte_wege
 
 #: Raumkoordinaten (z oben) nach glTF (y oben), als Matrix fuer Zeilenvektoren von rechts
@@ -42,6 +44,12 @@ ABSTAND_KARTE_M = 0.03  # Karte ueber dem Boden, sonst flackern beide Flaechen d
 BILDPUNKTE_JE_ZELLE = 8  # haelt die Zellen scharf, auch wenn ein Programm die Textur glaettet
 _WUERFEL = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]) / 2
 _LINIEN, _DREIECKE = 1, 4
+_BOXSTOFFE = {
+    "gehaeuse": "Lautsprecher",
+    "front": "Lautsprecher Front",
+    "gitter": "Lautsprecher Gitter",
+    "akzent": "Lautsprecher Vorderseite",
+}
 
 
 def speichere_gltf(
@@ -332,33 +340,47 @@ def _schreibe_quellen(
 ):
     ueblich, netze = boxmasse_m(groesse_m), {}
     for name, quelle in quellen.items():
-        masse = symbole[name].masse_m(ueblich) if name in symbole else ueblich
-        if tuple(masse) not in netze:
-            netze[tuple(masse)] = _boxnetz(datei, np.asarray(masse, dtype=float), groesse_m)
-        datei.objekt(name, netze[tuple(masse)], quelle.position_m, quelle.drehmatrix())
+        symbol = symbole.get(name, Symbol(name))
+        art = symbol.gehaeuse or tuple(symbol.masse_m(ueblich))
+        if art not in netze:
+            netze[art] = _boxnetz(datei, symbol, ueblich, groesse_m)
+        datei.objekt(name, netze[art], quelle.position_m, quelle.drehmatrix())
         if ziellinien and (ziel := zielpunkt_m(quelle, raum)) is not None:
             linie = np.array([quelle.position_m, ziel], dtype=float)
             stoff = datei.stoff("Ziellinie", _TEXT)
             datei.objekt(f"Ziellinie {name}", [datei.teil(linie, stoff, _LINIEN)])
 
 
-def _boxnetz(datei: _Datei, masse: np.ndarray, groesse_m: float):
-    """Gehaeuse mit heller Front und Pfeil in Abstrahlrichtung."""
-    gehaeuse = _quader(_WUERFEL * masse, [(0, -1), (1, -1), (1, 1), (2, -1), (2, 1)])
-    front = _quader(_WUERFEL * masse, [(0, 1)])
+def _boxnetz(datei: _Datei, symbol: Symbol, ueblich, groesse_m: float):
+    """Box, 3D-Modell oder Symbol mit Pfeil in Abstrahlrichtung."""
+    seiten, masse = symbol.seiten(ueblich), symbol.masse_m(ueblich)
+    vorne = vorderkante_m(seiten)
+    modell = symbol.gehaeuse.modell if symbol.gehaeuse is not None else None
+    teile = (
+        [
+            datei.teil(
+                np.concatenate([s.dreiecke() for s in seiten if s.rolle == rolle]),
+                datei.stoff(name, BOXFARBEN[rolle], leuchtend=False),
+                normalen=np.concatenate(
+                    [np.tile(s.normale, (len(s.dreiecke()), 1)) for s in seiten if s.rolle == rolle]
+                ),
+            )
+            for rolle, name in _BOXSTOFFE.items()
+            if any(s.rolle == rolle for s in seiten)
+        ]
+        if modell is None
+        else _modellteile(datei, modell, symbol.gehaeuse.bezug_m)
+    )
     # Pfeil nach vorne: Schaft und vierseitige Spitze
     laenge, dick = 0.07 * groesse_m, 0.05 * masse[2]
     schaft = _quader(
-        _WUERFEL * [laenge, dick, dick] + [(masse[0] + laenge) / 2, 0, 0],
+        _WUERFEL * [laenge, dick, dick] + [vorne + laenge / 2, 0, 0],
         [(1, -1), (1, 1), (2, -1), (2, 1)],
     )
     grund = np.array(
-        [
-            (masse[0] / 2 + laenge, y * dick, z * dick)
-            for y, z in ((-2, -2), (2, -2), (2, 2), (-2, 2))
-        ]
+        [(vorne + laenge, y * dick, z * dick) for y, z in ((-2, -2), (2, -2), (2, 2), (-2, 2))]
     )
-    ende = np.array([masse[0] / 2 + laenge + 6 * dick, 0, 0])
+    ende = np.array([vorne + laenge + 6 * dick, 0, 0])
     punkte, normalen = [], []
     for i in range(4):
         a, b = grund[i], grund[(i + 1) % 4]
@@ -368,18 +390,37 @@ def _boxnetz(datei: _Datei, masse: np.ndarray, groesse_m: float):
             if betrag > 1e-12:
                 punkte += drei
                 normalen += [normale / betrag] * 3
-    dunkel = datei.stoff("Lautsprecher", "#4a4a4a", leuchtend=False)
-    hell = datei.stoff("Lautsprecher Front", "#f5f5f5", leuchtend=False)
     schwarz = datei.stoff("Abstrahlrichtung", _TEXT, leuchtend=False)
     return datei.netz(
         "Lautsprecher",
         [
-            datei.teil(gehaeuse[0], dunkel, normalen=gehaeuse[1]),
-            datei.teil(front[0], hell, normalen=front[1]),
+            *teile,
             datei.teil(schaft[0], schwarz, normalen=schaft[1]),
             datei.teil(np.array(punkte), schwarz, normalen=np.array(normalen)),
         ],
     )
+
+
+def _modellteile(datei: _Datei, modell: Modell, bezug_m) -> list[dict]:
+    """Ein Netzteil je Farbe."""
+    ecken = modell.punkte_m[modell.dreiecke].astype(float) - np.asarray(bezug_m)
+    normalen = np.cross(ecken[:, 1] - ecken[:, 0], ecken[:, 2] - ecken[:, 0])
+    betrag = np.linalg.norm(normalen, axis=1, keepdims=True)
+    normalen = np.where(betrag > 0, normalen / np.where(betrag > 0, betrag, 1), [1.0, 0, 0])
+    farben, gruppe = np.unique(modell.farben, axis=0, return_inverse=True)
+    teile = []
+    for nr, farbe in enumerate(farben):
+        wahl = gruppe.ravel() == nr
+        stoff = datei.stoff("Lautsprecher", tuple(farbe / 255), beidseitig=True, leuchtend=False)
+        teile.append(
+            datei.teil(
+                ecken[wahl].reshape(-1, 3), stoff, normalen=np.repeat(normalen[wahl], 3, axis=0)
+            )
+        )
+    if len(modell.kanten):
+        linien = modell.punkte_m[modell.kanten].reshape(-1, 3).astype(float) - np.asarray(bezug_m)
+        teile.append(datei.teil(linien, datei.stoff("Lautsprecher Kanten", "#14181c"), _LINIEN))
+    return teile
 
 
 def _schreibe_ballons(datei: _Datei, quellen, ballon_hz: float, groesse_m: float):

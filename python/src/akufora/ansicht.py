@@ -22,7 +22,7 @@ from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, Einfaerbung
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import _naechste_flaeche
 from akufora.schnitt import Schnittraster
-from akufora.symbol import Symbol, gemeinsame_namen
+from akufora.symbol import Symbol, gemeinsame_namen, vorderkante_m
 from akufora.wege import Weg, beschrifte_wege
 
 #: Richtung vom Raum zur Kamera: Winkel im Grundriss ab der x-Achse und Hoehenwinkel, in Grad
@@ -30,6 +30,7 @@ ANSICHTEN = {"schraeg": (-50, 35), "oben": (-90, 90), "vorne": (0, 0), "seite": 
 BILDPUNKTE = 1600  # laengere Seite
 STRAHLEN_JE_BLOCK = 200_000
 NAH_M = 0.05  # was naeher an der Kamera liegt, ist nicht im Bild
+BOXFARBEN = {"gehaeuse": "#4a4a4a", "front": "#f5f5f5", "gitter": "#7b828a", "akzent": "#f2a600"}
 BOX_M = np.array([0.4, 0.5, 0.7])  # Tiefe, Breite, Hoehe des Lautsprechersymbols
 BALLONFARBE = "#f2a600"
 KNICK_COS = np.cos(np.radians(5))  # flachere Knicke zwischen Flaechen bekommen keine Linie
@@ -404,9 +405,10 @@ def _striche(speicher: _Bildspeicher, strecken: np.ndarray, zugabe_m: float | No
 
 
 def boxmasse_m(groesse_m: float) -> np.ndarray:
-    """Tiefe, Breite, Hoehe des Lautsprechersymbols in einem Raum mit dieser laengsten Seite.
+    """Tiefe, Breite, Hoehe des Symbols fuer Lautsprecher ohne bekannte Gehaeusemasse.
 
-    In grossen Raeumen groesser als echt, sonst waere die Ausrichtung nicht zu erkennen.
+    groesse_m: laengste Seite des Raums. In grossen Raeumen groesser als echt, sonst waere die
+    Ausrichtung nicht zu erkennen.
     """
     return BOX_M * max(1.0, 0.035 * groesse_m / BOX_M[2])
 
@@ -438,11 +440,13 @@ def _zeichne_quellen(
     ballon_hz: float | None = None,
     symbole: Mapping[str, Symbol] = MappingProxyType({}),
 ):
-    """Lautsprecher als Quader mit heller Front oder als Ballon, mit Pfeil, nie verdeckt."""
+    """Lautsprecher als Box, Symbol oder Ballon, mit Pfeil, nie verdeckt.
+
+    Auch Lautsprecher mit 3D-Modell stehen hier als Box mit den Massen des Modells.
+    """
     from matplotlib.collections import PolyCollection
     from matplotlib.colors import to_rgb
 
-    vorzeichen = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
     ueblich = boxmasse_m(groesse_m)
     orte = []
     nach_tiefe = sorted(
@@ -451,11 +455,11 @@ def _zeichne_quellen(
     for name, quelle in nach_tiefe:
         ort = np.asarray(quelle.position_m, dtype=float)
         drehung = quelle.drehmatrix()
-        masse = symbole[name].masse_m(ueblich) if name in symbole else ueblich
-        ecken = ort + (vorzeichen * masse / 2) @ drehung.T
+        seiten = symbole.get(name, Symbol(name)).seiten(ueblich)
+        ecken = ort + np.concatenate([s.ecken_m for s in seiten]) @ drehung.T
         if not np.isfinite(kamera.bild(ecken)[0]).all():
             continue
-        vorderkante = masse[0] / 2
+        vorderkante = vorderkante_m(seiten)
         flaechen, farben, rand = [], [], _TEXT
         if ballon_hz is not None:
             vorderkante = ballon_m(groesse_m)
@@ -471,14 +475,11 @@ def _zeichne_quellen(
             hell = schattierung(normalen[folge], kamera)[:, None]
             flaechen, farben = lage[folge], hell * to_rgb(BALLONFARBE)
             rand, ecken = farben, ecken.reshape(-1, 3)
-        for achsnummer in range(3 if ballon_hz is None else 0):
-            for seite in (-1, 1):
-                normale = drehung[:, achsnummer] * seite
-                if not kamera.sieht(normale, ort + normale * masse[achsnummer] / 2):
-                    continue
-                vier = ecken[vorzeichen[:, achsnummer] == seite][[0, 1, 3, 2]]
-                flaechen.append(kamera.bild(vier)[0])
-                farben.append("#f5f5f5" if (achsnummer, seite) == (0, 1) else "#4a4a4a")
+        for seite in seiten if ballon_hz is None else ():
+            vieleck = ort + seite.ecken_m @ drehung.T
+            if kamera.sieht(drehung @ seite.normale, vieleck.mean(axis=0)):
+                flaechen.append(kamera.bild(vieleck)[0])
+                farben.append(BOXFARBEN[seite.rolle])
         achse.add_collection(
             PolyCollection(
                 flaechen,

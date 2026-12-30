@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 )
 
 from akufora.filter import Hochpass  # noqa: E402
+from akufora.gehaeuse import Gehaeuse  # noqa: E402
 from akufora.oberflaeche import (  # noqa: E402
     bauen,
     bearbeiten,
@@ -39,6 +40,7 @@ from akufora.oberflaeche import (  # noqa: E402
     einstellungen,
     fenster,
     filterdialog,
+    gehaeusedialog,
     hoerdialog,
     kenngroessenfenster,
     sprachdialog,
@@ -129,7 +131,9 @@ sammle(haupt)
 quelle = next(iter(projekt.quellen.values()))
 for dialog in (
     bilder.Bilder(haupt),
+    gehaeusedialog.Gehaeusedialog(["a"] * 4, Gehaeuse((0.4, 0.3, 0.6)), haupt),
     datenbankdialog.Datenbankfenster(haupt, fenster._t("Materialien")),
+    datenbankdialog.Datenbankfenster(haupt),
     dialoge.Luftangaben(projekt.luft, haupt),
     dialoge.Objangaben(haupt),
     dialoge.Dxfangaben("a.dxf", haupt),

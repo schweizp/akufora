@@ -55,7 +55,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F24 | Fortschritt und Abbruch | Muss | fertig | fertig | rechts oben |
 | F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, Menü *Hilfe* |
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |
-| F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren |
+| F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren. Ab 0.1.3 auch Gehäusedaten, mit Zuordnung zu den Lautsprechern |
 | F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt* |
 
 ## Ergebnisse und Darstellung
@@ -70,7 +70,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
-| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Ab 0.1.3 auch die Maße des Raums: links *Raum* anklicken |
+| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Ab 0.1.3 auch die Maße des Raums: links *Raum* anklicken. Ab 0.1.3 Lautsprecher in echter Größe oder als 3D-Modell: *Eigenschaften → Gehäuse und 3D-Modell* |
 | Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften*. Ab 0.1.2 mit einstellbarem Abstand zu Wänden und Einbauten, damit auch Nachhall und Kennwerte gehen |
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.1.3 auch als *Detailauswertung* unter dem 3D-Bild |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.1.3 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall |

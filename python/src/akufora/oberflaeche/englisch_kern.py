@@ -624,4 +624,29 @@ MELDUNGEN = {
     "Am Platz kommt weder Direktschall noch eine Reflexion an": (
         "Neither direct sound nor a reflection arrives at the position"
     ),
+    ("Das 3D-Modell braucht Dreiecke mit je einer Farbe"): (
+        "The 3D model needs triangles with one colour each"
+    ),
+    ("Das 3D-Modell enthält ungültige Koordinaten"): ("The 3D model contains invalid coordinates"),
+    ("Das 3D-Modell nennt Ecken, die es nicht gibt"): (
+        "The 3D model refers to corners that do not exist"
+    ),
+    ("Maße und Bezugspunkt brauchen je drei Zahlen"): (
+        "Dimensions and reference point each need three numbers"
+    ),
+    ("Gehäusemaße müssen größer 0 und höchstens {} m sein"): (
+        "Enclosure dimensions must be greater than 0 and at most {0} m"
+    ),
+    ("{}: 3D-Modelle nur als .glb, .gltf, .obj, .dxf oder .skp"): (
+        "{0}: 3D models only as .glb, .gltf, .obj, .dxf or .skp"
+    ),
+    ("Vorderseite und Oberseite müssen verschiedene Achsen sein"): (
+        "Front and top must be different axes"
+    ),
+    ("{} enthält nur Volumenkörper. Im CAD-Programm vorher in Netze umwandeln"): (
+        "{0} contains only solids. Convert them to meshes in the CAD program first"
+    ),
+    "3D-Modell zu {} ({})": ("3D model for {0} ({1})"),
+    "{} nennt Ecken, die es nicht gibt": "{0} refers to corners that do not exist",
+    "{} enthält keine Gehäusedaten": "{0} contains no enclosure data",
 }

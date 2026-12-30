@@ -31,25 +31,25 @@ PFEIL = 0.2  # Laenge der Achsen ab der Oberflaeche
 TEXT, NEBENTEXT = "#191919", "#5c5c5c"
 
 
-class Ballonansicht(QWidget):
-    """Ziehen dreht, das Mausrad zoomt, ein Doppelklick stellt den Blick zurueck.
+class Drehansicht(QWidget):
+    """Koerper um den Nullpunkt. Ziehen dreht, das Mausrad zoomt, ein Doppelklick stellt zurueck.
 
     Mit der Tastatur: Pfeiltasten, Plus und Minus, Pos1.
     """
 
-    def __init__(self):
+    BLICK = BLICK_GRAD
+
+    def __init__(self, name: str):
         super().__init__()
-        self.setAccessibleName(_t("Abstrahlballon"))
+        self.setAccessibleName(name)
         self.setToolTip(_t("Ziehen dreht, das Mausrad zoomt, ein Doppelklick stellt zurück."))
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(px(self, 240), px(self, 120))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
-        self.azimut_grad, self.hoehe_grad = BLICK_GRAD
+        self.azimut_grad, self.hoehe_grad = self.BLICK
         self.zoom = 1.0
-        self.titel = self.text = ""
-        self.koerper: Ballonkoerper | None = None
-        self.skala: Einfaerbung | None = None
+        self.koerper = None  # was zu sehen ist; ohne bleibt das Bild leer
         self._achsen = np.zeros((3, 2, 3))
         self._weite = WEITE
         self._fenster: vtkRenderWindow | None = None  # erst, wenn es etwas zu sehen gibt
@@ -58,30 +58,8 @@ class Ballonansicht(QWidget):
         self._bild: QImage | None = None  # None: veraltet
         self._maus: QPointF | None = None
 
-    def zeige(self, quelle, titel: str, band_hz: float, farbskala: Farbskala | str = STANDARD):
-        """quelle: Lautsprecher oder Fernfeld einer Gruppe. Der Blick bleibt, wie er ist."""
-        self.koerper = k = ballonkoerper(quelle, band_hz)
-        self.skala = ballonskala(k.pegel_db, BEREICH_DB, farbskala)
-        band = zahlentext(f"{band_hz:g}")
-        self.titel, self.text = f"{titel}, {band} Hz", _beschreibe(quelle, band_hz)
-        self.setAccessibleDescription(f"{self.titel}\n{self.text}")
-        laenge = 1 + richtpegel_db(quelle, [0, 90, 0], [0, 0, 90], [band_hz])[:, 0] / BEREICH_DB
-        von = np.eye(3) * np.maximum(laenge, 0)[:, None]
-        self._achsen = np.stack([von, von + PFEIL * np.eye(3)], axis=1)
-        self._weite = max(WEITE, 1.05 * float(np.abs(k.vierecke).max(initial=0)))
-
-        self._szene.RemoveAllViewProps()
-        netz = _netz(k.vierecke, 4)
-        farben = np.round(self.skala.farben() * 255).astype(np.uint8)
-        netz.GetCellData().SetScalars(numpy_to_vtk(farben, deep=True))
-        flaeche = _koerper(netz, "#ffffff")
-        flaeche.GetMapper().ScalarVisibilityOn()
-        flaeche.GetProperty().SetInterpolationToFlat()
-        flaeche.GetProperty().SetAmbient(0.45)
-        flaeche.GetProperty().SetDiffuse(0.6)
-        self._szene.AddActor(flaeche)
-        self._szene.AddActor(_koerper(_netz(self._achsen, 2), TEXT, 2))
-        self._zeichne_neu()
+    def _zeichne_darueber(self, maler: QPainter):
+        """Schrift und Legende ueber dem Bild."""
 
     def drehe(self, azimut_grad: float, hoehe_grad: float):
         """Dreht den Koerper mit der Maus: nach rechts und nach unten positiv."""
@@ -94,7 +72,7 @@ class Ballonansicht(QWidget):
         self._zeichne_neu()
 
     def stelle_zurueck(self):
-        (self.azimut_grad, self.hoehe_grad), self.zoom = BLICK_GRAD, 1.0
+        (self.azimut_grad, self.hoehe_grad), self.zoom = self.BLICK, 1.0
         self._zeichne_neu()
 
     def bildachsen(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -142,63 +120,31 @@ class Ballonansicht(QWidget):
                 self._bild = self._lies_bild()
             maler.drawImage(0, 0, self._bild)
             self._beschrifte_achsen(maler)
-            self._schreibe(maler)
-            self._zeichne_legende(maler)
+            self._zeichne_darueber(maler)
         if self.hasFocus():
             maler.setPen(self.palette().highlight().color())
             maler.setBrush(Qt.BrushStyle.NoBrush)
             maler.drawRect(self.rect().adjusted(0, 0, -1, -1))
         maler.end()
 
-    def _beschrifte_achsen(self, maler: QPainter):
-        rechts, oben, zur_kamera = self.bildachsen()
+    def _bildort(self, ort) -> np.ndarray:
+        """Bildpunkt (x, y) eines Orts."""
+        rechts, oben, _ = self.bildachsen()
         massstab = self.height() / 2 * self.zoom / self._weite
+        lage = np.array([np.dot(ort, rechts), -np.dot(ort, oben)])
+        return np.array([self.width(), self.height()]) / 2 + massstab * lage
+
+    def _beschrifte_achsen(self, maler: QPainter):
+        zur_kamera = self.bildachsen()[2]
         maler.setPen(QColor(NEBENTEXT))
         for achse, (_, ende), name in zip(
             np.eye(3), self._achsen, (_t("vorne"), _t("links"), _t("oben")), strict=True
         ):
             if achse @ zur_kamera < -0.3:  # der Koerper liegt davor
                 continue
-            lage = np.array([(ende + 0.12 * achse) @ rechts, -(ende + 0.12 * achse) @ oben])
-            x, y = np.array([self.width(), self.height()]) / 2 + massstab * lage
+            x, y = self._bildort(ende + 0.12 * self._weite / WEITE * achse)
             feld = QRectF(x - px(self, 40), y - px(self, 10), px(self, 80), px(self, 20))
             maler.drawText(feld, Qt.AlignmentFlag.AlignCenter, name)
-
-    def _schreibe(self, maler: QPainter):
-        rand, zeile = px(self, 8), self.fontMetrics().lineSpacing()
-        fett = QFont(self.font())
-        fett.setBold(True)
-        maler.setFont(fett)
-        maler.setPen(QColor(TEXT))
-        breite = self.width() - 2 * rand
-        maler.drawText(rand, rand + self.fontMetrics().ascent(), self.titel)
-        maler.setFont(self.font())
-        maler.setPen(QColor(NEBENTEXT))
-        mitte = zahlentext(f"{-BEREICH_DB:.0f}").replace("-", "−")
-        hinweis = _t("Pegel relativ zur Achse\nMitte des Körpers = {db} dB", db=mitte)
-        links = Qt.AlignmentFlag.AlignLeft
-        feld = QRectF(rand, rand + 1.3 * zeile, breite, self.height())
-        maler.drawText(feld, links | Qt.AlignmentFlag.AlignTop, f"{self.text}\n{hinweis}")
-
-    def _zeichne_legende(self, maler: QPainter):
-        grenzen, rand = self.skala.grenzen, px(self, 10)
-        breite, platz = px(self, 14), px(self, 34)
-        x = self.width() - rand - platz - breite
-        hoehe = (self.height() - 2 * rand) / (len(grenzen) - 1)
-        mitten = (grenzen[:-1] + grenzen[1:]) / 2
-        maler.setPen(Qt.PenStyle.NoPen)
-        for i, farbe in enumerate(self.skala.tabelle(self.skala.norm(mitten))):
-            maler.setBrush(QColor.fromRgbF(*(float(c) for c in farbe[:3])))
-            unten = self.height() - rand - i * hoehe
-            maler.drawRect(QRectF(x, unten - hoehe, breite, hoehe))
-        maler.setPen(QPen(QColor(NEBENTEXT)))
-        zeile = self.fontMetrics().lineSpacing()
-        jede = max(1, int(np.ceil(zeile / hoehe)))
-        for i in range(len(grenzen) - 1, -1, -jede):  # die oberste steht immer da
-            y = self.height() - rand - i * hoehe
-            text = zahlentext(f"{grenzen[i]:.0f}").replace("-", "−")
-            feld = QRectF(x + breite + px(self, 4), y - zeile / 2, platz, zeile)
-            maler.drawText(feld, Qt.AlignmentFlag.AlignVCenter, text)
 
     def resizeEvent(self, ereignis):
         super().resizeEvent(ereignis)
@@ -246,3 +192,78 @@ class Ballonansicht(QWidget):
             self._fenster.Finalize()
             self._fenster = None
         self.koerper = None
+
+
+class Ballonansicht(Drehansicht):
+    """Abstrahlballon mit Farbskala; die Mitte des Koerpers ist `BEREICH_DB` unter der Achse."""
+
+    def __init__(self):
+        super().__init__(_t("Abstrahlballon"))
+        self.titel = self.text = ""
+        self.koerper: Ballonkoerper | None = None
+        self.skala: Einfaerbung | None = None
+
+    def zeige(self, quelle, titel: str, band_hz: float, farbskala: Farbskala | str = STANDARD):
+        """quelle: Lautsprecher oder Fernfeld einer Gruppe. Der Blick bleibt, wie er ist."""
+        self.koerper = k = ballonkoerper(quelle, band_hz)
+        self.skala = ballonskala(k.pegel_db, BEREICH_DB, farbskala)
+        band = zahlentext(f"{band_hz:g}")
+        self.titel, self.text = f"{titel}, {band} Hz", _beschreibe(quelle, band_hz)
+        self.setAccessibleDescription(f"{self.titel}\n{self.text}")
+        laenge = 1 + richtpegel_db(quelle, [0, 90, 0], [0, 0, 90], [band_hz])[:, 0] / BEREICH_DB
+        von = np.eye(3) * np.maximum(laenge, 0)[:, None]
+        self._achsen = np.stack([von, von + PFEIL * np.eye(3)], axis=1)
+        self._weite = max(WEITE, 1.05 * float(np.abs(k.vierecke).max(initial=0)))
+
+        self._szene.RemoveAllViewProps()
+        netz = _netz(k.vierecke, 4)
+        farben = np.round(self.skala.farben() * 255).astype(np.uint8)
+        netz.GetCellData().SetScalars(numpy_to_vtk(farben, deep=True))
+        flaeche = _koerper(netz, "#ffffff")
+        flaeche.GetMapper().ScalarVisibilityOn()
+        flaeche.GetProperty().SetInterpolationToFlat()
+        flaeche.GetProperty().SetAmbient(0.45)
+        flaeche.GetProperty().SetDiffuse(0.6)
+        self._szene.AddActor(flaeche)
+        self._szene.AddActor(_koerper(_netz(self._achsen, 2), TEXT, 2))
+        self._zeichne_neu()
+
+    def _zeichne_darueber(self, maler: QPainter):
+        self._schreibe(maler)
+        self._zeichne_legende(maler)
+
+    def _schreibe(self, maler: QPainter):
+        rand, zeile = px(self, 8), self.fontMetrics().lineSpacing()
+        fett = QFont(self.font())
+        fett.setBold(True)
+        maler.setFont(fett)
+        maler.setPen(QColor(TEXT))
+        breite = self.width() - 2 * rand
+        maler.drawText(rand, rand + self.fontMetrics().ascent(), self.titel)
+        maler.setFont(self.font())
+        maler.setPen(QColor(NEBENTEXT))
+        mitte = zahlentext(f"{-BEREICH_DB:.0f}").replace("-", "−")
+        hinweis = _t("Pegel relativ zur Achse\nMitte des Körpers = {db} dB", db=mitte)
+        links = Qt.AlignmentFlag.AlignLeft
+        feld = QRectF(rand, rand + 1.3 * zeile, breite, self.height())
+        maler.drawText(feld, links | Qt.AlignmentFlag.AlignTop, f"{self.text}\n{hinweis}")
+
+    def _zeichne_legende(self, maler: QPainter):
+        grenzen, rand = self.skala.grenzen, px(self, 10)
+        breite, platz = px(self, 14), px(self, 34)
+        x = self.width() - rand - platz - breite
+        hoehe = (self.height() - 2 * rand) / (len(grenzen) - 1)
+        mitten = (grenzen[:-1] + grenzen[1:]) / 2
+        maler.setPen(Qt.PenStyle.NoPen)
+        for i, farbe in enumerate(self.skala.tabelle(self.skala.norm(mitten))):
+            maler.setBrush(QColor.fromRgbF(*(float(c) for c in farbe[:3])))
+            unten = self.height() - rand - i * hoehe
+            maler.drawRect(QRectF(x, unten - hoehe, breite, hoehe))
+        maler.setPen(QPen(QColor(NEBENTEXT)))
+        zeile = self.fontMetrics().lineSpacing()
+        jede = max(1, int(np.ceil(zeile / hoehe)))
+        for i in range(len(grenzen) - 1, -1, -jede):  # die oberste steht immer da
+            y = self.height() - rand - i * hoehe
+            text = zahlentext(f"{grenzen[i]:.0f}").replace("-", "−")
+            feld = QRectF(x + breite + px(self, 4), y - zeile / 2, platz, zeile)
+            maler.drawText(feld, Qt.AlignmentFlag.AlignVCenter, text)

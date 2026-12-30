@@ -33,6 +33,13 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
 - **Kopie ohne Rechenergebnisse:** *Datei → Kopie zum Weitergeben* lässt auf Wunsch die Ergebnisse weg. Aus mehreren GB werden so
   meist wenige MB. Welche Rechnungen es gab, steht mit in der Datei: Nach dem Öffnen startet *Offene Rechnungen starten* sie
   nacheinander mit denselben Einstellungen, auch in den Varianten. Version 0.1.2 öffnet die Datei auch, kennt aber die Liste nicht.
+- **Lautsprecher in echter Größe:** Mit den Außenmaßen aus dem Datenblatt stehen Boxen und Line-Arrays maßstäblich im
+  3D-Bild, im Report und im glTF-Export. Lautsprecher anklicken, dann *Gehäuse und 3D-Modell* unter *Eigenschaften*. Ohne
+  Maße steht dort ein Trichter als Symbol. Auf die Ergebnisse hat das Gehäuse keinen Einfluss.
+- **3D-Modelle für Lautsprecher:** Dort lässt sich auch ein Modell als GLB, glTF, OBJ, DXF oder SKP laden, mit Vorschau. Es
+  gilt für alle Boxen dieses Typs und auch in neuen Projekten.
+- **Gehäuse für viele Lautsprecher auf einmal:** *Datenbank → … aus Ordner importieren* nimmt auch Gehäusedaten (JSON) und
+  ordnet sie den Lautsprechern in der Datenbank zu. Was sich nicht eindeutig zuordnen lässt, steht am Ende in der Liste.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente
   für Anwender gibt es jetzt auch auf Englisch. Mit englischer Oberfläche öffnet das Menü *Hilfe* die englische Fassung.
 

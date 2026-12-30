@@ -163,12 +163,30 @@ Alles Importierte liegt in einer Datenbank auf dem eigenen Rechner und steht in 
   Akufora sucht darin selbst nach Lautsprechern (CSV, SOFA, HDF5) und Materialien (CSV, JSON), einzeln oder gemischt; auspacken ist nicht nötig. Was es schon gibt, bleibt, außer
   mit *Vorhandene Einträge ersetzen*. Am Ende steht, was aufgenommen, übergangen oder fehlerhaft war. Nach einem Abbruch
   bleibt das schon Aufgenommene erhalten.
+- **Gehäuse dazu:** Der Ordner darf auch [Gehäusedaten](import-lautsprecher.md#gehäuse-und-3d-modelle) (JSON) enthalten, zusammen
+  mit den Lautsprechern oder später allein. Akufora ordnet sie nach Messdatei und Name zu.
 - **Suchen und wählen:** *Aus der Datenbank wählen* in den Eigenschaften eines Lautsprechers öffnet den Baum mit Suche und
   Ordnung nach Hersteller.
 - **Verwalten:** *Datenbank → Lautsprecher verwalten* oder *Materialien verwalten*: ansehen, suchen, löschen. Projekte behalten
   ihre eigene Kopie, sie rechnen auch nach dem Löschen weiter.
 - **Platz und Zeit:** rund 2 MB je Lautsprecher. 1.500 Lautsprecher brauchen etwa 2,7 GB und einige Minuten. Einen anderen Ort legt
   `AKUFORA_BENUTZERDATEN` fest, siehe [Benutzerdatenbank](benutzerdatenbank.md#speicherort).
+
+## Gehäuse und 3D-Modell eines Lautsprechers
+
+Ohne Angaben steht im 3D-Bild ein Trichter als Symbol, seine Größe sagt nichts aus. Für eine Box in echter Größe:
+
+1. Lautsprecher oder Line-Array anklicken, unter *Eigenschaften* auf *Gehäuse und 3D-Modell …*.
+2. Breite, Höhe und Tiefe aus dem Datenblatt eintragen oder *3D-Modell laden …* (GLB, glTF, OBJ, DXF, SKP oder Gehäusedaten als
+   JSON). Bei einem Modell Einheit und Richtungen prüfen, bis in der Vorschau *vorne* und *oben* stimmen.
+3. Steht der Lautsprecher an seinem Bezugspunkt der Messung, etwa in der Mitte der Box, dessen Lage angeben. Bei 0 ist es
+   die Mitte der Vorderseite. Um diesen Punkt dreht sich die Box.
+
+Das Gehäuse gilt für alle Boxen dieses Typs und über die Datenbank auch in neuen Projekten. Für mehrere Typen zugleich:
+*Datenbank → Lautsprecher verwalten*, dort zeigt die Spalte *Gehäuse*, was schon eines hat.
+
+Das Gehäuse dient nur der Darstellung, Ergebnisse ändern sich nicht. In Line-Arrays sitzt jede Box mit der Mitte ihrer
+Vorderseite am Ort des Elements. Der Report zeigt statt eines Modells eine Box mit dessen Maßen.
 
 ## Speichern und automatische Sicherung
 
@@ -691,7 +709,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | --- | --- |
 | `fenster.py` | Hauptfenster |
 | `bearbeiten.py` | Änderungen am Projekt ohne Qt: Import, Materialien, Rückgängig |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `gehaeusedialog.py`, `flaechenwahl.py` | Eingabefelder und Dialoge |
 | `einstellungen.py`, `merkliste.py` | Dialog Einstellungen und was sich das Programm merkt |
 | `sprache.py`, `englisch.py`, `englisch_kern.py` | Sprache der Oberfläche und englische Texte. Im Code steht der deutsche Text in `_t("…")`; ein Test meldet, wenn die Übersetzung fehlt |
 | `publikumsbau.py`, `publikumsmodus.py` | Publikumsflächen als Rechteck zeichnen und an Griffen ziehen, ohne und mit Fenster |

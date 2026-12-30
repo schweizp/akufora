@@ -30,9 +30,11 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.benutzerdatenbank import Benutzerdatenbank
+from akufora.gehaeuse import Gehaeuse, gehaeusekennungen
 from akufora.materialien import enthaelt, lade_materialien
 from akufora.oberflaeche.dialoge import OKTAVEN, _Dialog
 from akufora.oberflaeche.felder import Auswahl, setze_groesse
+from akufora.oberflaeche.gehaeusedialog import frage_gehaeuse, masstext
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.rechnung import Importlauf
 from akufora.oberflaeche.sprache import kerntext
@@ -58,16 +60,22 @@ class Zeile:
     eigen: bool = True
 
 
+def _gehaeuseorte(angaben: dict) -> tuple[str, ...]:
+    return gehaeusekennungen(angaben["hersteller"], angaben["name"], angaben["originaldatei"])
+
+
 def boxzeilen() -> list[Zeile]:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")  # unlesbare Dateien fehlen in der Liste
         boxen = Benutzerdatenbank().lautsprecher()
+    gehaeuse = Benutzerdatenbank().gehaeusekennungen()
     zeilen = []
     for kennung, a in boxen.items():
         von, bis = (zahlentext(f"{f:g}") for f in a["bereich_hz"])
         texte = (
             a["name"],
             _t("{von} bis {bis} Hz", von=von, bis=bis),
+            _t("ja") if gehaeuse.intersection(_gehaeuseorte(a)) else "",
             a["version"],
             a["originaldatei"],
         )
@@ -226,7 +234,7 @@ class Datenbaum(QWidget):
 
 
 def _boxbaum(mehrere: bool = False) -> Datenbaum:
-    koepfe = (_t("Lautsprecher"), _t("Messdaten"), _t("Version"), _t("Datei"))
+    koepfe = (_t("Lautsprecher"), _t("Messdaten"), _t("Gehäuse"), _t("Version"), _t("Datei"))
     return Datenbaum(_t("Lautsprecher"), koepfe, [_t("Hersteller")], mehrere)
 
 
@@ -268,8 +276,12 @@ class Boxwahl(_Dialog):
 class Datenbankfenster(QDialog):
     """Lautsprecher und Materialien ansehen, importieren und loeschen."""
 
-    def __init__(self, eltern=None, seite: str = _t("Lautsprecher")):
+    def __init__(self, eltern=None, seite: str = _t("Lautsprecher"), mit_bild: bool = True):
+        """mit_bild: ob es 3D-Grafik fuer die Vorschau der Gehaeuse gibt."""
         super().__init__(eltern)
+        self._mit_bild = mit_bild
+        #: Hier geaenderte Gehaeuse nach Kennung, fuer das geoeffnete Projekt
+        self.gehaeuse: dict[str, Gehaeuse | None] = {}
         self.setWindowTitle(_t("Datenbank"))
         self.boxen = _boxbaum(mehrere=True)
         self.materialien = Datenbaum(
@@ -286,6 +298,10 @@ class Datenbankfenster(QDialog):
         self.ordner = QPushButton(_t("Ordner importieren …"))
         self.zip.setToolTip(BEIDES)
         self.ordner.setToolTip(BEIDES)
+        self.gehaeuseknopf = QPushButton(_t("Gehäuse und 3D-Modell …"))
+        self.gehaeuseknopf.setToolTip(
+            _t("Maße und 3D-Modell für die gewählten Lautsprecher, auch für mehrere zugleich")
+        )
         self.loeschen = QPushButton(_t("Löschen …"))
         zu = QPushButton(_t("Schließen"))
         self.angaben = QLabel(wordWrap=True)
@@ -293,10 +309,10 @@ class Datenbankfenster(QDialog):
         self.ort = QLabel(wordWrap=True)
         self.ort.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         unten, alles = QHBoxLayout(), QVBoxLayout(self)
-        for knopf in (self.zip, self.ordner, self.loeschen, zu):
+        for knopf in (self.zip, self.ordner, self.gehaeuseknopf, self.loeschen, zu):
             knopf.setAutoDefault(False)  # Enter in der Suche soll nichts ausloesen
             unten.addWidget(knopf)
-        unten.insertStretch(3, 1)
+        unten.insertStretch(4, 1)
         alles.addWidget(self.reiter, 1)
         alles.addWidget(self.angaben)
         alles.addWidget(self.ort)
@@ -305,12 +321,14 @@ class Datenbankfenster(QDialog):
         self.reiter.currentChanged.connect(self._zeige)
         self.zip.clicked.connect(lambda: importiere_zip(self) and self.lade())
         self.ordner.clicked.connect(lambda: importiere_ordner(self) and self.lade())
+        self.gehaeuseknopf.clicked.connect(self._aendere_gehaeuse)
         self.loeschen.clicked.connect(self._loesche)
         zu.clicked.connect(self.close)
         self.lade()
 
     def lade(self):
         self._boxangaben = Benutzerdatenbank().lautsprecher()
+        self._gehaeuse = Benutzerdatenbank().gehaeusekennungen()
         self._stoffe = Benutzerdatenbank().alle_materialien()
         self.boxen.setze(boxzeilen())
         self.materialien.setze(materialzeilen())
@@ -334,6 +352,8 @@ class Datenbankfenster(QDialog):
         daten = self.reiter.currentWidget()
         kennungen, loeschbar = daten.kennungen(), self._loeschbar()
         self.loeschen.setEnabled(bool(loeschbar))
+        self.gehaeuseknopf.setVisible(daten is self.boxen)
+        self.gehaeuseknopf.setEnabled(bool(kennungen))
         text = _t("Zum Löschen Einträge wählen, mehrere mit Umschalt- oder Strg-Taste.")
         if len(kennungen) == 1:
             a = self._boxangaben[kennungen[0]] if daten is self.boxen else None
@@ -342,6 +362,9 @@ class Datenbankfenster(QDialog):
             text = _t("Quelle: {quelle}", quelle=quelle) + (
                 _t(". Lizenz: {lizenz}", lizenz=lizenz) if lizenz else ""
             )
+            if a and (gehaeuse := self._gehaeusekennung(kennungen[0])):
+                masse = masstext(Benutzerdatenbank().gehaeuse(gehaeuse))
+                text += "\n" + _t("Gehäuse: {masse}", masse=masse)
             if e is not None and not loeschbar:
                 text += _t(". Mitgeliefert, lässt sich nicht löschen")
         elif kennungen:
@@ -352,6 +375,36 @@ class Datenbankfenster(QDialog):
                     loeschbar=len(loeschbar),
                 )
         self.angaben.setText(text)
+
+    def _gehaeusekennung(self, kennung: str) -> str | None:
+        """Wo das Gehaeuse steht oder hinkommt; None ohne brauchbaren Namen."""
+        orte, vorhanden = _gehaeuseorte(self._boxangaben[kennung]), self._gehaeuse
+        return next((k for k in orte if k in vorhanden), orte[-1] if orte else None)
+
+    def _aendere_gehaeuse(self):
+        gewaehlt = self.boxen.kennungen()
+        ziele = dict.fromkeys(filter(None, map(self._gehaeusekennung, gewaehlt)))
+        db = Benutzerdatenbank()
+        bisher = next((g for k in ziele if (g := db.gehaeuse(k)) is not None), None)
+        namen = [self._boxangaben[k]["name"] for k in gewaehlt]
+        ok, neu = frage_gehaeuse(namen, bisher, self, self._mit_bild)
+        if ok:
+            self.setze_gehaeuse(ziele, neu)
+
+    def setze_gehaeuse(self, kennungen: Iterable[str], neu: Gehaeuse | None):
+        try:
+            for kennung in kennungen:
+                Benutzerdatenbank().setze_gehaeuse(kennung, neu)
+                self.gehaeuse[kennung] = neu
+            self._gehaeuse = Benutzerdatenbank().gehaeusekennungen()
+            gewaehlt = self.boxen.kennungen()
+            self.boxen.setze(boxzeilen())
+            for kennung in gewaehlt[:1]:
+                self.boxen.waehle(kennung)
+        except OSError as fehler:
+            text = _t("Das Gehäuse lässt sich nicht speichern: {fehler}", fehler=fehlertext(fehler))
+            QMessageBox.warning(self, _t("Datenbank"), text)
+        self._zeige()
 
     def _loesche(self):
         daten, kennungen = self.reiter.currentWidget(), self._loeschbar()
@@ -437,9 +490,9 @@ class Importdialog(QDialog):
         namen = ", ".join(q.name for q in quellen[:4]) + (" …" if quellen[4:] else "")
         self.text = QLabel(
             _t(
-                "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5) und Materialien "
-                "(CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. Tausend "
-                "Lautsprecher brauchen einige Minuten und rund 2 GB Speicherplatz.",
+                "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5), Gehäuse (JSON) und "
+                "Materialien (CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. "
+                "Tausend Lautsprecher brauchen einige Minuten und rund 2 GB Speicherplatz.",
                 namen=namen,
             ),
             wordWrap=True,
@@ -529,7 +582,18 @@ def zusammenfassung(e: Sammelergebnis) -> str:
             materialien=len(e.materialien),
         )
     ]
-    if not (e.lautsprecher or e.materialien or e.vorhanden or e.fehler):
+    if e.gehaeuse:
+        text = _t("Gehäuse zugewiesen: {gehaeuse} Lautsprechern.", gehaeuse=len(e.gehaeuse))
+        zeilen = [*zeilen, text] if e.lautsprecher or e.materialien else [text]
+    if e.gehaeuse_uebrig:
+        zeilen.append(
+            _t(
+                "Gehäuse ohne passende Messdaten in der Datenbank: {uebrig}.",
+                uebrig=len(e.gehaeuse_uebrig),
+            )
+        )
+    if not any((e.lautsprecher, e.materialien, e.vorhanden, e.fehler, e.gehaeuse,
+                e.gehaeuse_uebrig)):  # fmt: skip
         zeilen = [_t("Darin sind keine Lautsprecher oder Materialien, die Akufora lesen kann.")]
     if e.vorhanden:
         zeilen.append(
@@ -548,6 +612,7 @@ def einzelheiten(e: Sammelergebnis) -> str:
         (_t("Nicht lesbar"), [f"{datei}: {kerntext(grund)}" for datei, grund in e.fehler.items()]),
         (_t("Importiert, mit Hinweis"),
          [f"{datei}: {kerntext('; '.join(texte))}" for datei, texte in e.hinweise.items()]),
+        (_t("Gehäuse ohne passende Messdaten"), e.gehaeuse_uebrig),
         (_t("Übergangen"), e.beilagen),
     ]  # fmt: skip
     return "\n\n".join("\n".join([f"{titel}:", *zeilen]) for titel, zeilen in bloecke if zeilen)

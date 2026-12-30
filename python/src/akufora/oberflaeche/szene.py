@@ -3,6 +3,7 @@
 
 from collections.abc import Collection, Sequence
 from dataclasses import replace
+from weakref import WeakKeyDictionary
 
 import numpy as np
 import vtkmodules.vtkInteractionStyle  # noqa: F401  meldet die Maussteuerung an
@@ -11,6 +12,7 @@ import vtkmodules.vtkRenderingOpenGL2  # noqa: F401  meldet die Grafikausgabe an
 from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
 from vtkmodules.vtkCommonCore import vtkPoints
 from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
+from vtkmodules.vtkCommonMath import vtkMatrix4x4
 from vtkmodules.vtkFiltersCore import vtkCleanPolyData, vtkFeatureEdges
 from vtkmodules.vtkRenderingCore import (
     vtkActor,
@@ -22,6 +24,7 @@ from vtkmodules.vtkRenderingCore import (
 
 from akufora.ansicht import ANSICHTEN, wegfarbe
 from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
+from akufora.gehaeuse import Gehaeuse, Modell
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
 from akufora.oberflaeche import bauen, publikumsbau
@@ -31,6 +34,7 @@ from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.saalplan import Teil
 from akufora.schnitt import Schnittebene
+from akufora.symbol import Symbol, vorderkante_m
 from akufora.texte import zahlentext
 from akufora.wege import Weg
 
@@ -45,6 +49,8 @@ PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
 BOX_STUMM = "#a9afb6"
+BOX_KANTE = "#14181c"
+BOX_GITTER, BOX_GITTER_STUMM = "#5d6670", "#c3c8cd"
 MESSUNG = "#00695c"
 KEGEL = "#b35c00"
 SCHNITT = "#6a3fb5"
@@ -53,6 +59,10 @@ BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac"
 SCHRAFFUR = 0.02  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
+
+
+_kantennetze: WeakKeyDictionary[Modell, vtkPolyData] = WeakKeyDictionary()
+_modellnetze: WeakKeyDictionary[Modell, vtkPolyData] = WeakKeyDictionary()
 
 
 def _rgb(farbe: str) -> tuple[float, ...]:
@@ -85,6 +95,46 @@ def _koerper(netz, farbe: str, linie: float | None = None) -> vtkActor:
         koerper.GetProperty().SetLineWidth(linie)
         koerper.GetProperty().LightingOff()
     return koerper
+
+
+def _modellnetz(modell: Modell) -> vtkPolyData:
+    """Netz mit einer Farbe je Dreieck; alle Boxen eines Typs teilen es sich."""
+    if modell not in _modellnetze:
+        netz = _netz(modell.punkte_m[modell.dreiecke], 3)
+        netz.GetCellData().SetScalars(numpy_to_vtk(modell.farben, deep=True))
+        _modellnetze[modell] = netz
+    return _modellnetze[modell]
+
+
+def _boxkoerper(netz: vtkPolyData, farbe: str) -> vtkActor:
+    """Matt und auch auf der abgewandten Seite nicht schwarz."""
+    koerper = _koerper(netz, farbe)
+    koerper.GetProperty().SetInterpolationToFlat()
+    koerper.GetProperty().SetAmbient(0.45)
+    koerper.GetProperty().SetDiffuse(0.65)
+    return koerper
+
+
+def _kantennetz(modell: Modell) -> vtkPolyData:
+    if modell not in _kantennetze:
+        _kantennetze[modell] = _netz(modell.punkte_m[modell.kanten], 2)
+    return _kantennetze[modell]
+
+
+def _modellkoerper(gehaeuse: Gehaeuse, achsen, ort, farbe: str | None = None) -> list[vtkActor]:
+    """3D-Modell am Ort der Quelle; farbe: einheitlich statt der Farben des Modells."""
+    koerper = _boxkoerper(_modellnetz(gehaeuse.modell), farbe or "#ffffff")
+    koerper.GetMapper().SetScalarVisibility(farbe is None)
+    lage, ziel = vtkMatrix4x4(), np.asarray(ort) - np.asarray(achsen) @ gehaeuse.bezug_m
+    for i in range(3):
+        for j, wert in enumerate((*achsen[i], ziel[i])):
+            lage.SetElement(i, j, float(wert))
+    alle = [koerper]
+    if len(gehaeuse.modell.kanten):
+        alle.append(_nach_vorn(_koerper(_kantennetz(gehaeuse.modell), BOX_KANTE, 1), -1))
+    for k in alle:
+        k.SetUserMatrix(lage)
+    return alle
 
 
 def _nach_vorn(koerper: vtkActor, versatz: float) -> vtkActor:
@@ -683,25 +733,34 @@ class Szene:
             ziel = objekt if art == "quelle" else f"{objekt}\0{name}"
             self._ziele[art, ziel] = np.asarray(quelle.position_m, dtype=float)
             gehaeuse = self._farbe(art, objekt, BOX if name in aktiv else BOX_STUMM)
-            symbol = symbole.get(name)
-            masse = np.asarray(ueblich if symbol is None else symbol.masse_m(ueblich), dtype=float)
-            achsen, ort = quelle.drehmatrix(), np.asarray(quelle.position_m, dtype=float)
-            box = _quader(_WUERFEL * masse, [s for s in _SEITEN if s != (0, 1)])[0]
-            laenge, dick = PFEIL * self.groesse_m, 0.08 * masse[2]
-            schaft = _WUERFEL * [laenge, dick, dick] + [(masse[0] + laenge) / 2, 0, 0]
-            front = np.concatenate(
-                [_quader(_WUERFEL * masse, [(0, 1)])[0], _quader(schaft, _SEITEN)[0]]
-            )
-            for teil, farbe in (
-                (box, gehaeuse),
-                (front, BOX_FRONT if name in aktiv else BOX_STUMM),
-            ):
-                punkte = np.asarray(teil).reshape(-1, 3) @ np.asarray(achsen).T + ort
-                self._lege("projekt", _koerper(_netz(punkte, 3), farbe))
-            text = name if symbol is None else symbol.beschriftung
+            symbol = symbole.get(name, Symbol(name))
+            self._zeichne_box(quelle, symbol, ueblich, gehaeuse, name in aktiv)
+            masse, ort = symbol.masse_m(ueblich), np.asarray(quelle.position_m, dtype=float)
+            text = symbol.beschriftung
             if text not in beschriftet:  # Elemente einer Gruppe teilen sich eine Beschriftung
                 beschriftet.add(text)
                 self._beschrifte(text, ort + [0, 0, masse[2]])
+
+    def _zeichne_box(self, quelle, symbol: Symbol, ueblich, farbe: str, aktiv: bool):
+        """Box, 3D-Modell oder Symbol mit Pfeil; farbe: des Gehaeuses, zeigt auch die Auswahl."""
+        achsen, ort = quelle.drehmatrix(), np.asarray(quelle.position_m, dtype=float)
+        seiten, g = symbol.seiten(ueblich), symbol.gehaeuse
+        laenge, dick = PFEIL * self.groesse_m, 0.08 * symbol.masse_m(ueblich)[2]
+        schaft = _WUERFEL * [laenge, dick, dick] + [vorderkante_m(seiten) + laenge / 2, 0, 0]
+        vorne = BOX_FRONT if aktiv else BOX_STUMM
+        farben = {"gehaeuse": farbe, "front": vorne, "akzent": vorne}
+        farben["gitter"] = BOX_GITTER if aktiv else BOX_GITTER_STUMM
+        teile = [(_quader(schaft, _SEITEN)[0], vorne)]
+        if g is not None and g.modell is not None:
+            for koerper in _modellkoerper(g, achsen, ort, None if farbe == BOX else farbe):
+                self._lege("projekt", koerper)
+        else:
+            for rolle, ton in farben.items():
+                if gleiche := [s.dreiecke() for s in seiten if s.rolle == rolle]:
+                    teile.append((np.concatenate(gleiche), ton))
+        for teil, ton in teile:
+            punkte = np.asarray(teil).reshape(-1, 3) @ np.asarray(achsen).T + ort
+            self._lege("projekt", _boxkoerper(_netz(punkte, 3), ton))
 
     def _zeichne_schnitte(self, projekt: Projekt):
         """Linie jeder Schnittebene auf den Raumflaechen mit Griff; die gewaehlte ist gefuellt."""

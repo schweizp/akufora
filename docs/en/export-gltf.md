@@ -19,7 +19,7 @@ Results, colours, `ohne` and `ziellinien` work as in the [3D view](ansicht.md). 
 | Room | the name of each material | visible only from inside: from outside you look through the ceiling and front walls |
 | Room edges | `Raumkanten` | lines |
 | Map | audience area or section plane | each grid cell in the colour of the 2D map, independent of lighting |
-| Loudspeaker | as in the project | light front, arrow in the direction of radiation; larger than life in large rooms |
+| Loudspeaker | as in the project | [enclosure](import-lautsprecher.md#enclosures-and-3d-models) at its real size, otherwise a horn as a symbol; arrow in the direction of radiation |
 | Listening position | as in the project | small orange body |
 | Balloon | `Ballon Links` | directivity in one third-octave band, single colour |
 | Reflection path | `Weg 2: Decke + Boden, 15,1 ms, 76,9 dB(A)` | thin rods, one object per number, can be switched off individually |
@@ -32,7 +32,7 @@ Results, colours, `ohne` and `ziellinien` work as in the [3D view](ansicht.md). 
 - Maps lie 3 cm above the floor so that the two surfaces do not overlap.
 - Some viewers show walls from both sides anyway. In that case leave out the ceiling with `ohne`.
 
-The file contains room geometry, material names, locations of the loudspeakers and colours, but no measured data from manufacturers. Online viewers may upload it to third-party servers.
+The file contains room geometry, material names, locations of the loudspeakers and colours, but no measured data from manufacturers. Loaded 3D models of loudspeakers are included. Online viewers may upload it to third-party servers.
 
 For the web platform, title, unit and step limits are in `scenes[0].extras`.
 

@@ -153,11 +153,29 @@ Everything you import is stored in a database on your own computer and can be ch
 - **Many at once:** *Database → Import loudspeakers and/or materials from ZIP files* or *… from folder*. Akufora looks inside for loudspeakers
   (CSV, SOFA, HDF5) and materials (CSV, JSON), separate or mixed; there is no need to unpack. What already exists is kept unless you choose
   *Replace existing entries*. At the end you see what was added, skipped or faulty. After cancelling, everything already added is kept.
+- **Enclosures as well:** The folder may also contain [enclosure data](import-lautsprecher.md#enclosures-and-3d-models) (JSON), together with
+  the loudspeakers or on its own later. Akufora assigns it by measurement file and name.
 - **Searching and choosing:** *Choose from database* in the properties of a loudspeaker opens the tree with a search, sorted by manufacturer.
 - **Managing:** *Database → Manage loudspeakers* or *Manage materials*: view, search, delete. Projects keep their own copy and can still be
   calculated after deletion.
 - **Space and time:** about 2 MB per loudspeaker. 1,500 loudspeakers need about 2.7 GB and a few minutes. `AKUFORA_BENUTZERDATEN` sets a
   different location, see [User database](benutzerdatenbank.md#storage-location).
+
+## Enclosure and 3D model of a loudspeaker
+
+Without any details the 3D view shows a horn as a symbol; its size means nothing. For a loudspeaker at its real size:
+
+1. Click a loudspeaker or line array, then *Enclosure and 3D model …* under *Properties*.
+2. Enter width, height and depth from the data sheet, or *Load 3D model …* (GLB, glTF, OBJ, DXF, SKP or enclosure data as JSON). With a model,
+   check unit and directions until *front* and *top* are right in the preview.
+3. If the loudspeaker's location is the reference point of its measurement, for example the centre of the enclosure, enter where that point is.
+   At 0 it is the centre of the front. The loudspeaker turns about this point.
+
+The enclosure applies to all loudspeakers of this type and, through the database, in new projects too. For several types at once: *Database →
+Manage loudspeakers*, where the column *Enclosure* shows which ones already have one.
+
+The enclosure is for display only, results do not change. In line arrays each loudspeaker sits with the centre of its front at the location of the
+element. Instead of a model, the report shows a box with its dimensions.
 
 ## Saving and automatic backup
 
@@ -631,7 +649,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | --- | --- |
 | `fenster.py` | main window |
 | `bearbeiten.py` | changes to the project without Qt: import, materials, undo |
-| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `flaechenwahl.py` | input fields and dialogs |
+| `eigenschaften.py`, `filterdialog.py`, `anlagendialog.py`, `farbdialog.py`, `skalendialog.py`, `farben.py`, `sprachdialog.py`, `dialoge.py`, `datenbankdialog.py`, `gehaeusedialog.py`, `flaechenwahl.py` | input fields and dialogs |
 | `einstellungen.py`, `merkliste.py` | settings dialog and what the program remembers |
 | `sprache.py`, `englisch.py`, `englisch_kern.py` | language of the user interface and English texts. The code contains the German text in `_t("…")`; a test reports missing translations |
 | `publikumsbau.py`, `publikumsmodus.py` | drawing audience areas as rectangles and dragging handles, without and with the window |

@@ -63,6 +63,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | --- | --- |
 | `projekt.json` | gesamte Struktur, siehe unten |
 | `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
+| `gehaeuse/<n>.h5` | je Lautsprechertyp Maße und 3D-Modell, Format wie in der Benutzerdatenbank; fehlt ohne Angaben |
 | `ergebnisse.h5` | je Ergebnis eine Gruppe mit seiner Nummer, dazu `auswertung <Nummer>` mit den fertigen Kenngrößen je Platz (ab 0.1.2 bei Nachhall und Impulsantwort; ältere Versionen übergehen sie); fehlt ohne Ergebnisse |
 | `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 
@@ -85,6 +86,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `saalplan` | Maße des Saals, wenn er im Fenster [aus Maßen gebaut](oberflaeche.md#einen-saal-ohne-3d-modell-bauen) ist (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` mit `art`, `name` und `masse`, bei freiem Grundriss `ecken_m`, bei englisch angelegten Sälen `schichten` mit den Namen für Boden, Wände, Decke und Oberseiten); gerechnet wird mit `flaechen`; darf fehlen |
 | `nullpunkt_m` | wo der Nullpunkt (x, y) im Saalplan bzw. im importierten Modell liegt; beim Saalplan ist (0, 0) die Mitte der Stirnwand. Alle Orte der Datei zählen schon ab dem Nullpunkt. Darf fehlen, dann (0, 0); bei einem rechteckigen `saalplan` aus frühen Testversionen von 0.1.2 das linke Ende der Stirnwand |
 | `offene_rechnungen` | je Name `verfahren`, wahlweise `flaeche` oder `schnitt` und die Parameter einer Rechnung, deren Ergebnis beim Weitergeben wegblieb; darf fehlen, Versionen bis 0.1.2 übergehen sie |
+| `gehaeuse` | je Kennung aus Hersteller und Name die Nummer der Datei; nur für die Darstellung, nur im Hauptprojekt; darf fehlen, Versionen bis 0.1.2 übergehen es |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |
 
 | Verfahren | Datensätze der Gruppe |

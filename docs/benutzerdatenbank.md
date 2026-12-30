@@ -54,6 +54,8 @@ gleichzeitig aus zwei Programmen importieren.
 - `materialien.json`: wie die [mitgelieferte Materialdatenbank](materialien.md).
 - `lautsprecher/<kennung>.h5`: HDF5, ein Lautsprecher je Datei, rund 2 MB.
 - `lautsprecher/verzeichnis.json`: Namen und Herkunft für schnelle Listen, entsteht bei Bedarf neu.
+- `gehaeuse/<kennung>.h5`: HDF5 mit Maßen, Bezugspunkt und wahlweise 3D-Modell, siehe
+  [Gehäuse](import-lautsprecher.md#gehäuse-und-3d-modelle). Bleibt, wenn der Lautsprecher gelöscht wird.
 - `farbskalen.json`: eigene [Farbskalen](publikum.md) für Karten.
 - `einstellungen.json`: Name der Standardfarbskala.
 

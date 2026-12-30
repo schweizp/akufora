@@ -342,13 +342,13 @@ ENGLISCH = {
     ),
     "In die Datenbank importieren": "Import into the database",
     (
-        "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5) und Materialien "
-        "(CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. Tausend "
-        "Lautsprecher brauchen einige Minuten und rund 2 GB Speicherplatz."
+        "{namen}\n\nAkufora sucht darin Lautsprecher (CSV, SOFA, HDF5), Gehäuse (JSON) und "
+        "Materialien (CSV, JSON), einzeln oder gemischt. Alles andere wird übergangen. "
+        "Tausend Lautsprecher brauchen einige Minuten und rund 2 GB Speicherplatz."
     ): (
-        "{namen}\n\nAkufora searches them for loudspeakers (CSV, SOFA, HDF5) and "
-        "materials (CSV, JSON), single or mixed. Everything else is skipped. A thousand "
-        "loudspeakers take several minutes and around 2 GB of disk space."
+        "{namen}\n\nAkufora looks in them for loudspeakers (CSV, SOFA, HDF5), enclosures (JSON) "
+        "and materials (CSV, JSON), individually or mixed. Everything else is skipped. A "
+        "thousand loudspeakers take a few minutes and about 2 GB of disk space."
     ),
     "Vorhandene Einträge ersetzen": "Replace existing entries",
     "Sonst bleiben gleichnamige Einträge in der Datenbank, wie sie sind": (
@@ -2112,5 +2112,77 @@ ENGLISCH = {
     "Hier ist noch nichts gerechnet.": "Nothing has been calculated here yet.",
     " Wähle unter „Rechnen“ bei „Orte“ {ort} und als Verfahren {verfahren}.": (
         " Under “Calculate”, choose {ort} for “Places” and as the method {verfahren}."
+    ),
+    "Gehäuse": ("Enclosure"),
+    "Gehäuse und 3D-Modell …": ("Enclosure and 3D model …"),
+    "Gehäuse und 3D-Modell": ("Enclosure and 3D model"),
+    ("Maße und 3D-Modell für die gewählten Lautsprecher, auch für mehrere zugleich"): (
+        "Dimensions and 3D model for the selected loudspeakers, also for several at once"
+    ),
+    "Gehäuse: {masse}": ("Enclosure: {masse}"),
+    ("Das Gehäuse lässt sich nicht speichern: {fehler}"): (
+        "The enclosure cannot be saved: {fehler}"
+    ),
+    "Größe unbekannt, im Bild steht ein Symbol": ("Size unknown, the view shows a symbol"),
+    "{masse}, mit 3D-Modell": ("{masse}, with 3D model"),
+    "Vorschau des Gehäuses": ("Preview of the enclosure"),
+    "+ Bezugspunkt": ("+ Reference point"),
+    "{namen} und {zahl} weitere": ("{namen} and {zahl} more"),
+    "unbekannt": ("unknown"),
+    "3D-Modell laden …": ("Load 3D model …"),
+    "3D-Modell entfernen": ("Remove 3D model"),
+    "Außenmaße aus dem Datenblatt:": ("Outer dimensions from the data sheet:"),
+    (
+        "Bezugspunkt der Messung, um ihn dreht sich die Box. Bei 0 ist es die Mitte der "
+        "Vorderseite:"
+    ): (
+        "Reference point of the measurement, the loudspeaker rotates around it. At 0 it is "
+        "the centre of the front:"
+    ),
+    "Hinter der Vorderseite": ("Behind the front"),
+    "Über der Mitte": ("Above the centre"),
+    "Links der Mitte": ("Left of the centre"),
+    ("Von der Box aus gesehen, die nach vorne strahlt"): (
+        "As seen from the loudspeaker, which radiates forwards"
+    ),
+    "Vorne ist in der Datei": ("Front in the file is"),
+    "Oben ist in der Datei": ("Top in the file is"),
+    (
+        "Gilt für alle Boxen dieses Typs und auch in neuen Projekten. Nur für die "
+        "Darstellung: Ergebnisse ändern sich nicht."
+    ): (
+        "Applies to all loudspeakers of this type, also in new projects. Only for display: "
+        "results do not change."
+    ),
+    "3D-Modell laden": ("Load 3D model"),
+    "3D-Modelle ({dateien})": ("3D models ({dateien})"),
+    "3D-Modell wird gelesen: {name}": ("Reading 3D model: {name}"),
+    ("Das 3D-Modell lässt sich nicht laden: {fehler}"): ("The 3D model cannot be loaded: {fehler}"),
+    ("Damit wäre die Box {laenge} m groß. Bitte eine andere Einheit wählen."): (
+        "This would make the loudspeaker {laenge} m large. Please choose another unit."
+    ),
+    ("{datei}. Die Maße kommen aus dem Modell."): ("{datei}. The dimensions come from the model."),
+    ("Ohne 3D-Modell steht im Bild eine Box mit diesen Maßen."): (
+        "Without a 3D model, the view shows a box with these dimensions."
+    ),
+    (
+        "Weicht von den Maßen ab, die vorher hier standen: {masse}. Stimmen Einheit, Vorne "
+        "und Oben?"
+    ): (
+        "Differs from the dimensions entered here before: {masse}. Are unit, front and top correct?"
+    ),
+    "Breite, Höhe und Tiefe angeben": ("Enter width, height and depth"),
+    "Gehäuse zugewiesen: {gehaeuse} Lautsprechern.": (
+        "Enclosures assigned: {gehaeuse} loudspeakers."
+    ),
+    "Gehäuse ohne passende Messdaten in der Datenbank: {uebrig}.": (
+        "Enclosures without matching measurement data in the database: {uebrig}."
+    ),
+    "Gehäuse ohne passende Messdaten": ("Enclosures without matching measurement data"),
+    "glTF/GLB, OBJ, DXF, SKP oder Gehäusedaten als JSON": (
+        "glTF/GLB, OBJ, DXF, SKP or enclosure data as JSON"
+    ),
+    "Die Datei nennt weder Maße noch ein Modell.": (
+        "The file contains neither dimensions nor a model."
     ),
 }

@@ -272,6 +272,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Navigation:** Drehen, Verschieben und Zoomen; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
 - **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen.
 - **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
+- **Gehäuse:** Lautsprecher stehen mit ihren Außenmaßen oder als importiertes 3D-Modell (GLB, glTF, OBJ, DXF, SKP) maßstäblich im Bild; ohne Angaben steht ein Symbol. Das Gehäuse dient nur der Darstellung und ändert keine Ergebnisse.
 - **Abfrage:** Klick auf eine Fläche zeigt Material und Kennwerte; Abstände im Modell messen.
 - **Aktualität:** Direktschall wird sofort neu gerechnet; Reflexionen, Nachhall und Bassbereich nur auf Anforderung. Ergebnisse, die nach einer Änderung nicht mehr zum Modell passen, werden sichtbar als veraltet gekennzeichnet.
 
@@ -311,6 +312,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Beim erneuten Import eines Modells lassen sich die Materialien gleichnamiger Schichten übernehmen | Soll |
 | Material- und Lautsprecherlisten sind durchsuchbar, nach Hersteller oder Kategorie geordnet und bleiben mit über 1.000 Einträgen übersichtlich. Findet die Suche nichts, steht das da | Soll |
 | Ein Sammelimport zeigt den Fortschritt, lässt sich abbrechen und nennt am Ende, was aufgenommen, übergangen oder fehlerhaft war | Soll |
+| Gehäusedaten für viele Lautsprecher lassen sich in einem Zug importieren und werden den Lautsprechern der Datenbank zugeordnet. Nur eindeutige Treffer zählen, der Rest wird genannt | Soll |
 | Ein Rechtsklick auf eine Überschrift im Projektbaum bietet an, dort ein neues Element einzufügen, ein Rechtsklick auf ein Element die Befehle, die dort sinnvoll sind: ausschneiden, kopieren, einfügen, verdoppeln, umbenennen und löschen, bei Temperatur und Feuchte das Ändern der Werte. Kopiertes lässt sich auch in andere Varianten und Projekte einfügen. Die üblichen Befehle stehen auch im Menü Bearbeiten | Soll |
 
 ### Rechnen und Meldungen

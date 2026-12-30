@@ -129,6 +129,36 @@ meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg
 
 Ob Hersteller und AFMG diese Nutzung erlauben, vorher klären. Die Daten nicht weitergeben.
 
+## Gehäuse und 3D-Modelle
+
+Maße und Modell eines Gehäuses dienen nur der Darstellung. Im Programm:
+[Gehäuse und 3D-Modell](oberflaeche.md#gehäuse-und-3d-modell-eines-lautsprechers). In Python:
+
+```python
+from akufora.gehaeuse import Gehaeuse
+
+projekt.setze_gehaeuse(box, Gehaeuse((0.28, 0.30, 0.50)))  # Tiefe, Breite, Höhe in m
+```
+
+Für viele Lautsprecher zugleich liest der [Sammelimport](oberflaeche.md#lautsprecher-und-materialien-sammeln) je Box eine
+JSON-Datei. Längen in m, z nach oben, vorne ist −y:
+
+| Feld | Inhalt |
+| --- | --- |
+| `datei` | Name der Quelldatei; Pflicht. Ihr Name ohne Endung wird mit dem der importierten Messdatei verglichen |
+| `hersteller`, `system`, `name` | Angaben zur Box; `name` entscheidet, wenn eine Quelldatei mehrere Boxen enthält |
+| `masse_mm` | `breite`, `hoehe`, `tiefe` in mm; gilt, wenn das Modell fehlt |
+| `bezugspunkt_m` | Bezugspunkt der Messung; darf fehlen |
+| `punkte_m` | Ecken des Modells; darf leer sein |
+| `flaechen`, `kanten` | Nummern der Ecken ab 0, je Fläche mindestens drei, je Kante zwei |
+| `quellen` | Schallquellen; Teile ohne Quellen, etwa Rahmen, treten beim Zuordnen zurück |
+
+- **Nur Kanten:** Ohne Flächen legt Akufora um jedes zusammenhängende Teil eine Hülle. Vertiefungen wie Hornmünder sind dann
+  zugedeckt, ihre Kanten bleiben sichtbar.
+- **Zuordnung:** Nur eindeutige Treffer werden übernommen, der Rest steht am Ende in der Liste. Eine Messung mit „geneigt“
+  im Namen bekommt das ungedrehte Gehäuse.
+- **Weitergabe:** Modelle von Herstellern liegen in der Projektdatei. Vor dem Weitergeben klären, ob das erlaubt ist.
+
 ## XLD: Anlagen aus EASE Focus
 
 XLD überträgt die ganze Anlage: Ort, Ausrichtung, Delay, Gain und EQ jeder Box. Messdaten sind nicht

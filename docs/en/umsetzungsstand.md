@@ -56,7 +56,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F24 | Progress and cancelling | Must | done | done | top right |
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
-| F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually |
+| F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.1.3 also enclosure data, assigned to the loudspeakers |
 | F28 | Quantities and methods explained in the program | Should | open | done | From 0.1.1 under *Method* and *Quantity*, all together under *Help → Quantities and methods explained* |
 
 ## Results and presentation
@@ -71,7 +71,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid* |
 | Colour scales, contour lines, target range, tolerance band | Must | done | done | *Colours, lines and target* below the map |
 | Show the contribution of single loudspeakers (mute, solo) | Must | partly | done | Mute with the tick on the left. Solo under *Edit* from 0.1.1 |
-| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.1.3 also the room dimensions: click *Room* on the left |
+| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.1.3 also the room dimensions: click *Room* on the left. From 0.1.3 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |
 | Section planes, horizontal and vertical | Must | partly | done | *Insert → Section plane*. From 0.1.1 visible and movable in the 3D view, in 0.1.0 only by numbers under *Properties*. From 0.1.2 with an adjustable distance to walls and fixtures so that reverberation and parameters also work |
 | Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.1.3 also as *Detailed analysis* below the 3D view |
 | Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.1.3 directly in the 3D view, also for all listening positions, and levels relative to the direct sound |

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.direktschall import Quelle
+from akufora.gehaeuse import kennungen_von
 from akufora.geometrie import Raum
 from akufora.gruppe import Gruppe, LineArray
 from akufora.materialien import aus_oktaven
@@ -41,6 +42,7 @@ from akufora.oberflaeche.dialoge import OKTAVEN, Typwahl, kurzliste, zahlenfeld
 from akufora.oberflaeche.erklaerungen import hinweis
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
+from akufora.oberflaeche.gehaeusedialog import masstext
 from akufora.oberflaeche.karte import flaechenwerte
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.publikumsbau import KLEINSTE_M, Rechteck
@@ -77,6 +79,7 @@ class Eigenschaften(QScrollArea):
     material_gewuenscht = Signal(str)
     box_gewuenscht = Signal(str, str)  # Art und Name
     box_import_gewuenscht = Signal(str)
+    gehaeuse_gewuenscht = Signal(str, str)  # Art und Name
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
     filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
@@ -314,6 +317,13 @@ class Eigenschaften(QScrollArea):
         importieren = QPushButton(_t("Lautsprecherdaten importieren …"))
         importieren.clicked.connect(lambda: self._spaeter(self.box_import_gewuenscht, self._name))
         self._form.addRow(importieren)
+        if len(muster) == 1 and q.lautsprecher and kennungen_von(q.lautsprecher):
+            text = masstext(self._projekt.gehaeuse_von(q.lautsprecher))
+            self._zeile("masse", _t("Gehäuse"), QLabel(text, wordWrap=True))
+            self._knopf(
+                "gehaeuse", _t("Gehäuse und 3D-Modell …"),
+                lambda: self._spaeter(self.gehaeuse_gewuenscht, self._art, name),
+            )  # fmt: skip
         pegel = {float(b.pegel_1m_db) if np.ndim(b.pegel_1m_db) == 0 else None for b in alle}
         if len(pegel) == 1 and None not in pegel:
             je_terz = pegel.pop()

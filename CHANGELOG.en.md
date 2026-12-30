@@ -34,6 +34,13 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
 - **Copy without calculation results:** *File → Copy to pass on* can leave out the results. Several GB usually shrink to a few
   MB. The file keeps a list of the calculations: after opening it, *Start outstanding calculations* runs them one after the
   other with the same settings, including those of the variants. Version 0.1.2 opens the file too but ignores the list.
+- **Loudspeakers at their real size:** With the outer dimensions from the data sheet, loudspeakers and line arrays appear to
+  scale in the 3D view, the report and the glTF export. Click a loudspeaker, then *Enclosure and 3D model* under *Properties*.
+  Without dimensions a horn symbol is shown. The enclosure does not affect the results.
+- **3D models for loudspeakers:** You can also load a model there as GLB, glTF, OBJ, DXF or SKP, with a preview. It applies to
+  all loudspeakers of this type and in new projects too.
+- **Enclosures for many loudspeakers at once:** *Database → … from folder* also takes enclosure data (JSON) and assigns it to
+  the loudspeakers in the database. Anything that cannot be assigned clearly is listed at the end.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the
   other user documents are now available in English as well. With the English user interface, the *Help* menu opens the
   English versions.

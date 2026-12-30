@@ -66,6 +66,7 @@ from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
 from akufora.export_daten import _dateinamen
 from akufora.farbskala import STANDARD
+from akufora.gehaeuse import Gehaeuse
 from akufora.geometrie import Material, Raum
 from akufora.groessen import GROESSEN, beschrifte_sti
 from akufora.gruppe import LineArray
@@ -128,6 +129,7 @@ from akufora.oberflaeche.felder import (
 )
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.flaechenwahl import Flaechenwahl
+from akufora.oberflaeche.gehaeusedialog import frage_gehaeuse
 from akufora.oberflaeche.hoerdialog import Hoerfenster, hoerbare
 from akufora.oberflaeche.karte import (
     OHNE_BAND,
@@ -450,13 +452,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._menue(
             _t("Daten&bank"),
             (_t("Lautsprecher und/oder Materialien aus &ZIP-Dateien importieren …"), None,
-             lambda: importiere_zip(self)),
+             lambda: importiere_zip(self) and self._zeige_projekt()),
             (_t("Lautsprecher und/oder Materialien aus &Ordner importieren …"), None,
-             lambda: importiere_ordner(self)),
+             lambda: importiere_ordner(self) and self._zeige_projekt()),
             None,
-            (_t("&Lautsprecher verwalten …"), None, lambda: Datenbankfenster(self).exec()),
+            (_t("&Lautsprecher verwalten …"), None,
+             lambda: self._zeige_datenbank(_t("Lautsprecher"))),
             (_t("&Materialien verwalten …"), None,
-             lambda: Datenbankfenster(self, _t("Materialien")).exec()),
+             lambda: self._zeige_datenbank(_t("Materialien"))),
         )  # fmt: skip
         self._menue(
             _t("Aus&gabe"),
@@ -582,6 +585,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.material_gewuenscht.connect(self._waehle_material)
         self.eigenschaften.box_gewuenscht.connect(self._waehle_box)
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
+        self.eigenschaften.gehaeuse_gewuenscht.connect(self._aendere_gehaeuse)
         self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
@@ -1087,6 +1091,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.saal.setText(_t("Saa&l ändern") if self.projekt.saalplan else _t("Saa&l bauen"))
         if self.flaechenwahl is not None:  # nach Rueckgaengig, anderer Variante oder neuem Raum
             self.flaechenwahl.setze_raum(self.projekt.raum)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # unlesbar: Dann steht ein Symbol im Bild
+            self.grund.hole_gehaeuse()
         self._mitte.setCurrentIndex(0 if self._ist_leer() else 1)
         if self.auswahl and self.auswahl[1] not in self._namen(self.auswahl[0]):
             self.auswahl = None
@@ -2400,6 +2407,37 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             )
             return
         self._setze_objekt(art, name, neu, "typ")
+
+    def _zeige_datenbank(self, seite: str):
+        dialog = Datenbankfenster(self, seite, mit_bild=self._ansicht is not None)
+        dialog.exec()
+        self.uebernimm_gehaeuse(dialog.gehaeuse)
+
+    def uebernimm_gehaeuse(self, neue: dict[str, Gehaeuse | None]):
+        """In der Datenbank geaenderte Gehaeuse nach Kennung, None entfernt."""
+        if self.grund.uebernimm_gehaeuse(neue):
+            self.geaendert = True
+        self._zeige_projekt()  # auch neu importierte Gehaeuse
+
+    def _aendere_gehaeuse(self, art: str, name: str):
+        """Fuer alle Boxen dieses Typs; auch in die Datenbank, damit es in neuen Projekten gilt."""
+        objekt = self._namen(art).get(name)
+        box = bearbeiten.boxen(objekt)[0].lautsprecher if objekt is not None else None
+        if box is None:
+            return
+        bisher, mit_bild = self.grund.gehaeuse_von(box), self._ansicht is not None
+        ok, neu = frage_gehaeuse([box.name], bisher, self, mit_bild)
+        if not ok:
+            return
+        kennung = self.grund.setze_gehaeuse(box, neu)
+        try:
+            Benutzerdatenbank().setze_gehaeuse(kennung, neu)
+        except OSError as fehler:
+            self._melde(
+                _t("Das Gehäuse lässt sich nicht speichern: {fehler}", fehler=fehlertext(fehler))
+            )
+        self.geaendert = True
+        self._zeige_projekt()
 
     def _importiere_box(self, quelle: str):
         if wahl := self._frage_boxdatei():

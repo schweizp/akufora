@@ -27,11 +27,9 @@ def lade_skp(pfad: str | Path, materialien: Mapping[str, Material]) -> Raum:
     return baue_raum(*_lies(Path(pfad)), materialien)
 
 
-def _lies(pfad: Path):
-    """Punkte in m (z nach oben), Dreiecke, Material (vorn, hinten) und Gruppenname je Dreieck."""
+def _oeffne(pfad: Path):
     try:
         from openskp import SkpFile
-        from openskp.scene import world_positions
     except ImportError as fehler:
         raise ImportError(
             "Für SketchUp-Dateien fehlt openskp: pip install akufora[skp]. "
@@ -41,9 +39,15 @@ def _lies(pfad: Path):
     if not pfad.is_file():
         raise FileNotFoundError(pfad)
     try:
-        szene = SkpFile.open(str(pfad)).build_scene(include_curve_sets=False)
+        return SkpFile.open(str(pfad)).build_scene(include_curve_sets=False)
     except Exception as fehler:  # fremder Parser, bei beschaedigten Dateien beliebige Fehler
         raise ValueError(f"{pfad.name} ist nicht lesbar: {fehler}") from fehler
+
+
+def _lies(pfad: Path):
+    """Punkte in m (z nach oben), Dreiecke, Material (vorn, hinten) und Gruppenname je Dreieck."""
+    szene = _oeffne(pfad)
+    from openskp.scene import world_positions
 
     punkte, nummern = [], {}
     # Vorder- und Rueckseite derselben Flaeche liefert openskp als getrennte Dreiecke mit

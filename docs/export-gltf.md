@@ -22,7 +22,7 @@ Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg. Mit `wege=�
 | Raum | je Material dessen Name | nur von innen sichtbar: von außen blickt man durch Decke und vordere Wände |
 | Raumkanten | `Raumkanten` | Linien |
 | Karte | Publikumsfläche oder Schnittebene | jede Rasterzelle in der Farbe der 2D-Karte, unabhängig vom Licht |
-| Lautsprecher | wie im Projekt | helle Vorderseite, Pfeil in Abstrahlrichtung; in großen Räumen größer als echt |
+| Lautsprecher | wie im Projekt | [Gehäuse](import-lautsprecher.md#gehäuse-und-3d-modelle) in echter Größe, sonst ein Trichter als Symbol; Pfeil in Abstrahlrichtung |
 | Hörplatz | wie im Projekt | kleiner orangefarbener Körper |
 | Ballon | `Ballon Links` | Abstrahlung in einer Terz, einfarbig |
 | Reflexionsweg | `Weg 2: Decke + Boden, 15,1 ms, 76,9 dB(A)` | dünne Stäbe, ein Objekt je Nummer, einzeln abschaltbar |
@@ -36,7 +36,7 @@ Hörplätze sind ohne Angabe dabei, `plaetze=False` lässt sie weg. Mit `wege=�
 - Manche Betrachter zeigen Wände trotzdem von beiden Seiten. Dann die Decke mit `ohne` weglassen.
 
 Die Datei enthält Raumgeometrie, Materialnamen, Orte der Lautsprecher und Farben, aber keine
-Messdaten von Herstellern. Betrachter im Internet laden sie unter Umständen auf fremde Server hoch.
+Messdaten von Herstellern. Geladene 3D-Modelle von Lautsprechern sind enthalten. Betrachter im Internet laden sie unter Umständen auf fremde Server hoch.
 
 Für die Web-Plattform stehen Titel, Einheit und Stufengrenzen in `scenes[0].extras`.
 

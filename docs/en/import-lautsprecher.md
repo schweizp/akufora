@@ -110,6 +110,33 @@ meridian_deg,parallel_deg,freq_hz,level_db_1m_2v83,phase_deg
 
 Clarify first whether the manufacturer and AFMG permit this use. Do not pass the data on.
 
+## Enclosures and 3D models
+
+Dimensions and model of an enclosure are for display only. In the program:
+[Enclosure and 3D model](oberflaeche.md#enclosure-and-3d-model-of-a-loudspeaker). In Python:
+
+```python
+from akufora.gehaeuse import Gehaeuse
+
+projekt.setze_gehaeuse(box, Gehaeuse((0.28, 0.30, 0.50)))  # depth, width, height in m
+```
+
+For many loudspeakers at once, the [bulk import](oberflaeche.md#collecting-loudspeakers-and-materials) reads one JSON file per loudspeaker. Lengths in m, z upwards, the front is −y:
+
+| Field | Content |
+| --- | --- |
+| `datei` | name of the source file; required. Its name without extension is compared with that of the imported measurement file |
+| `hersteller`, `system`, `name` | manufacturer, system and name of the loudspeaker; `name` decides if a source file contains several loudspeakers |
+| `masse_mm` | `breite`, `hoehe`, `tiefe` (width, height, depth) in mm; applies if there is no model |
+| `bezugspunkt_m` | reference point of the measurement; may be missing |
+| `punkte_m` | vertices of the model; may be empty |
+| `flaechen`, `kanten` | faces and edges as vertex numbers from 0, at least three per face, two per edge |
+| `quellen` | sound sources; parts without sources, such as frames, take second place when assigning |
+
+- **Edges only:** Without faces, Akufora puts a hull around each connected part. Recesses such as horn mouths are then covered, their edges stay visible.
+- **Assignment:** Only clear matches are used, the rest is listed at the end. A measurement with “geneigt” (tilted) in its name gets the enclosure without the tilt.
+- **Passing on:** Manufacturers' models are stored in the project file. Before passing it on, check whether this is allowed.
+
 ## XLD: systems from EASE Focus
 
 XLD transfers the whole system: location, aiming, delay, gain and EQ of each loudspeaker. It contains no measured data, only the name of the model. The data of the loudspeakers therefore comes from a SOFA

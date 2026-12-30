@@ -6,6 +6,7 @@ Die Datei ist ein ZIP-Archiv und enthaelt Kopien aller verwendeten Daten:
     projekt.json         Raum, Materialien, Quellen, Hoerplaetze, Publikumsflaechen, Schnittebenen,
                          Luft, Farbskalen, Angaben zu Ergebnissen
     lautsprecher/<n>.h5  je Lautsprecher, siehe `speichere_lautsprecher`
+    gehaeuse/<n>.h5      Masse und 3D-Modell je Lautsprechertyp, siehe `speichere_gehaeuse`
     ergebnisse.h5        je Ergebnis eine Gruppe mit den berechneten Kurven
 """
 
@@ -59,6 +60,12 @@ from akufora.farbskala import als_json as farbskala_als_json
 from akufora.fdtd import Wellenfeld, wellenfeld
 from akufora.filter import filter_als_json, filter_aus_json
 from akufora.flatterecho import Flatterecho, flatterechos
+from akufora.gehaeuse import (
+    Gehaeuse,
+    kennungen_von,
+    lade_gehaeuse,
+    speichere_gehaeuse,
+)
 from akufora.geometrie import Material, Polygon, Raum, Schwinger
 from akufora.groessen import (
     Frequenzwahl,
@@ -133,6 +140,7 @@ _QUELLENWERTE = (
 
 # Dateiinhalt je Lautsprecher: Beim erneuten Speichern bleibt er Byte fuer Byte gleich, sonst
 # aenderte jede Umrechnung in Betrag und Phase die letzte Stelle und damit die Pruefsumme.
+_gehaeusedateien: WeakKeyDictionary[Gehaeuse, bytes] = WeakKeyDictionary()
 _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
 _pegelspeicher: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> {"pegel": Terzpegel}
 
@@ -200,6 +208,8 @@ class Projekt:
         wird er mit `verschiebe_nullpunkt`.
     offen: Name -> Angaben fuer `berechne` zu Ergebnissen, die beim Weitergeben wegblieben, siehe
         `ohne_ergebnisse` und `noch_zu_rechnen`.
+    gehaeuse: Masse und 3D-Modell je Lautsprechertyp, nur zum Zeichnen; siehe `setze_gehaeuse` und
+        `hole_gehaeuse`. Schluessel: `gehaeusekennungen`.
     """
 
     name: str
@@ -221,6 +231,62 @@ class Projekt:
     saalplan: Saalplan | None = None
     nullpunkt_m: tuple[float, float] = (0.0, 0.0)
     offen: dict[str, dict] = field(default_factory=dict)
+    gehaeuse: dict[str, Gehaeuse] = field(default_factory=dict)
+
+    def lautsprecher(self) -> list[Lautsprecher]:
+        """Verwendete Lautsprecher mit Messdaten, auch stumme und die der Varianten, je einmal."""
+        eigene = [q.lautsprecher for q in self.quellen.values()]
+        for g in self.gruppen.values():
+            quellen = [g.element] if isinstance(g, LineArray) else g.quellen.values()
+            eigene += [q.lautsprecher for q in quellen]
+        eigene += [box for v in self.varianten for box in v.lautsprecher()]
+        return [b for b in dict.fromkeys(eigene) if b is not None]
+
+    def gehaeuse_von(self, box: Lautsprecher | None) -> Gehaeuse | None:
+        """Masse und 3D-Modell eines Lautsprechers, None, wenn sie nicht bekannt sind."""
+        kennungen = () if box is None else kennungen_von(box)
+        return next((self.gehaeuse[k] for k in kennungen if k in self.gehaeuse), None)
+
+    def setze_gehaeuse(self, box: Lautsprecher, gehaeuse: Gehaeuse | None) -> str:
+        """Fuer alle Boxen dieses Typs, auch in den Varianten; Ergebnisse bleiben aktuell.
+
+        None vergisst die Angaben. Rueckgabe: die Kennung, unter der das Gehaeuse steht. In die
+        Benutzerdatenbank kommt es so nicht, siehe `Benutzerdatenbank.setze_gehaeuse`.
+        """
+        if not (kennungen := kennungen_von(box)):
+            raise ValueError("Der Lautsprecher braucht einen Namen")
+        kennung = next((k for k in kennungen if k in self.gehaeuse), kennungen[-1])
+        for p in (self, *self.varianten):
+            p.gehaeuse.pop(kennung, None)
+            if gehaeuse is not None:
+                p.gehaeuse[kennung] = gehaeuse
+        return kennung
+
+    def uebernimm_gehaeuse(self, neue: Mapping[str, Gehaeuse | None]) -> bool:
+        """Gehaeuse nach Kennung, die hier gebraucht werden, None entfernt; ob es welche gab."""
+        gebraucht = {k for box in self.lautsprecher() for k in kennungen_von(box)} & neue.keys()
+        for p in (self, *self.varianten):
+            for kennung in gebraucht:
+                p.gehaeuse.pop(kennung, None)
+                if neue[kennung] is not None:
+                    p.gehaeuse[kennung] = neue[kennung]
+        return bool(gebraucht)
+
+    def hole_gehaeuse(self) -> int:
+        """Ergaenzt fehlende Gehaeuse aus der Benutzerdatenbank; wie viele dazukamen.
+
+        Was schon im Projekt steht, bleibt, wie es ist.
+        """
+        db, zahl = Benutzerdatenbank(), 0
+        for p in self.varianten:  # selbst angelegte Varianten koennen welche mitbringen
+            self.gehaeuse.update({k: g for k, g in p.gehaeuse.items() if k not in self.gehaeuse})
+        for kennung in {k for box in self.lautsprecher() for k in kennungen_von(box)}:
+            if kennung not in self.gehaeuse and (gefunden := db.gehaeuse(kennung)) is not None:
+                self.gehaeuse[kennung] = gefunden
+                zahl += 1
+        for p in self.varianten:
+            p.gehaeuse.update(self.gehaeuse)
+        return zahl
 
     def verschiebe_nullpunkt(self, x_m: float, y_m: float):
         """Der Ort (x_m, y_m) wird zum Nullpunkt, auch in allen Varianten.
@@ -1260,11 +1326,22 @@ class Projekt:
 
     def _symbole(self) -> dict[str, Symbol]:
         """Zeichenangaben fuer Elemente: Gruppen bekommen eine gemeinsame Beschriftung."""
-        return {
-            element: Symbol(name, getattr(gruppe, "hoehe_m", None))
-            for name, gruppe in self.gruppen.items()
-            for element in self._elemente(name)
+        symbole = {
+            name: Symbol(name, gehaeuse=g)
+            for name, q in self.quellen.items()
+            if (g := self.gehaeuse_von(q.lautsprecher)) is not None
         }
+        for name, gruppe in self.gruppen.items():
+            if isinstance(gruppe, LineArray):
+                g = self.gehaeuse_von(gruppe.element.lautsprecher)
+                if g is not None and any(g.bezug_m):  # der Ort ist hier die Mitte der Vorderseite
+                    g = replace(g, bezug_m=(0.0, 0.0, 0.0))
+                symbole |= {e: Symbol(name, gruppe.hoehe_m, g) for e in self._elemente(name)}
+            else:
+                boxen = [q.lautsprecher for q in gruppe.quellen.values()]
+                for element, box in zip(self._elemente(name), boxen, strict=True):
+                    symbole[element] = Symbol(name, gehaeuse=self.gehaeuse_von(box))
+        return symbole
 
     def zeichne_reflektogramm(
         self,
@@ -1366,6 +1443,9 @@ class Projekt:
                     f"Lautsprecher {box.name} (Hersteller: {box.hersteller or 'unbekannt'}, "
                     f"Lizenz: {box.lizenz or 'unbekannt'})"
                 )
+                g = self.gehaeuse_von(box)
+                if g is not None and g.modell is not None:
+                    zeilen.append(f"3D-Modell zu {box.name} ({g.herkunft or 'unbekannt'})")
         for f in self.raum.flaechen if self.raum else ():
             e = f.material.eintrag
             if e is not None and (e.hersteller or e.originaldatei or e.importdatum):
@@ -1395,8 +1475,11 @@ class Projekt:
             raise ValueError("Varianten dürfen keine eigenen Varianten haben")
         _ersetze(Path(pfad), self._schreibe)
 
-    def _schreibe(self, ziel):
-        """Schreibt das Archiv in eine Datei oder einen Puffer."""
+    def _schreibe(self, ziel, mit_gehaeusen: bool = True):
+        """Schreibt das Archiv in eine Datei oder einen Puffer.
+
+        mit_gehaeusen: False fuer Varianten, deren Gehaeuse schon beim Projekt stehen.
+        """
         struktur, boxen = self._eingaben(self.quellen)
         if self.gruppen:
             self.alle_quellen()  # prueft die Namen
@@ -1438,6 +1521,11 @@ class Projekt:
             kopf["saalplan"] = self.saalplan.als_json()
         if self.saalplan is not None or any(self.nullpunkt_m):
             kopf["nullpunkt_m"] = _zahlen(self.nullpunkt_m)
+        kennungen = {k for box in self.lautsprecher() for k in kennungen_von(box)}
+        gehaeuse = {k: g for v in self.varianten for k, g in v.gehaeuse.items()} | self.gehaeuse
+        gehaeuse = {k: g for k, g in gehaeuse.items() if k in kennungen and mit_gehaeusen}
+        if gehaeuse:  # Versionen bis 0.1.2 uebergehen sie
+            kopf["gehaeuse"] = {k: nr for nr, k in enumerate(gehaeuse)}
         if offen := {n: self.offen[n] for n in self.noch_zu_rechnen()}:
             kopf["offene_rechnungen"] = offen  # Versionen bis 0.1.2 uebergehen sie
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
@@ -1454,11 +1542,13 @@ class Projekt:
             archiv.writestr("projekt.json", text, zipfile.ZIP_DEFLATED)
             for nr, inhalt in enumerate(boxen):
                 archiv.writestr(f"lautsprecher/{nr}.h5", inhalt)
+            for nr, g in enumerate(gehaeuse.values()):
+                archiv.writestr(f"gehaeuse/{nr}.h5", _gehaeusedatei(g))
             if angaben:
                 archiv.writestr("ergebnisse.h5", puffer.getvalue())
             for nr, variante in enumerate(self.varianten):
                 inhalt = io.BytesIO()
-                variante._schreibe(inhalt)
+                variante._schreibe(inhalt, mit_gehaeusen=False)
                 archiv.writestr(f"varianten/{nr}.akufora", inhalt.getvalue())
 
     def ergebnisgroesse(self) -> int:
@@ -1621,6 +1711,12 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         with zipfile.ZipFile(inhalt) as inneres:
             varianten.append(_lies_projekt(inneres, mit_varianten=False))
         nr += 1
+    gehaeuse = {
+        kennung: _lies_gehaeuse(archiv.read(f"gehaeuse/{nr}.h5"))
+        for kennung, nr in daten.get("gehaeuse", {}).items()
+    }
+    for variante in varianten:
+        variante.gehaeuse.update(gehaeuse)
     saalplan = saalplan_aus_json(daten["saalplan"]) if daten.get("saalplan") else None
     nullpunkt = (0.0, 0.0)
     if saalplan and not saalplan.ecken_m:  # frueher lag er am linken Ende der Stirnwand
@@ -1648,6 +1744,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
             n: {**a, "verfahren": a["verfahren"]}
             for n, a in daten.get("offene_rechnungen", {}).items()
         },
+        gehaeuse=gehaeuse,
     )
 
 
@@ -1741,6 +1838,20 @@ def _lies_box(inhalt: bytes) -> Lautsprecher:
     box = lade_lautsprecher(io.BytesIO(inhalt))
     _boxdateien[box] = inhalt
     return box
+
+
+def _gehaeusedatei(gehaeuse: Gehaeuse) -> bytes:
+    if gehaeuse not in _gehaeusedateien:
+        puffer = io.BytesIO()
+        speichere_gehaeuse(gehaeuse, puffer)
+        _gehaeusedateien[gehaeuse] = puffer.getvalue()
+    return _gehaeusedateien[gehaeuse]
+
+
+def _lies_gehaeuse(inhalt: bytes) -> Gehaeuse:
+    gehaeuse = lade_gehaeuse(io.BytesIO(inhalt))
+    _gehaeusedateien[gehaeuse] = inhalt
+    return gehaeuse
 
 
 def _schreibe_felder(gruppe: h5py.Group, daten):

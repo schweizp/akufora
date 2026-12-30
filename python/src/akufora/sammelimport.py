@@ -3,27 +3,34 @@
 
 Quelle ist eine ZIP-Datei, eine einzelne Datei oder ein Ordner mit Unterordnern, in dem auch
 ZIP-Dateien liegen duerfen. Welche Datei was enthaelt, entscheidet der Inhalt: Lautsprecher (SOFA,
-CSV, HDF5), Materialien (CSV, JSON) und Beilagen wie Listen und Hinweise duerfen gemischt sein. Eine
-fehlerhafte Datei haelt die uebrigen nicht auf.
+CSV, HDF5), Materialien (CSV, JSON), Gehaeuse (JSON) und Beilagen wie Listen und Hinweise duerfen
+gemischt sein. Eine fehlerhafte Datei haelt die uebrigen nicht auf.
+
+Gehaeuse kommen zuletzt zu den Lautsprechern der Datenbank, siehe `ordne_gehaeuse_zu`.
 """
 
 import json
+import re
 import shutil
 import tempfile
 import warnings
 import zipfile
-from collections.abc import Callable, Iterator, Sequence
+from collections import defaultdict
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from akufora import fortschritt
 from akufora.benutzerdatenbank import _LESER, Benutzerdatenbank, kennung_fuer
+from akufora.gehaeuse import gehaeusekennungen
+from akufora.import_boxmodell import Gehaeusedaten, ist_gehaeusedatei, lies_gehaeusedaten
 from akufora.materialien import lade_materialien, lade_materialien_csv
 from akufora.tabelle import lies_csv
 
 GROESSTE_DATEI = 1 << 30  # Bytes je Datei; mehr hat kein Lautsprecher, wohl aber eine ZIP-Bombe
 RESERVE = 500 << 20  # Bytes, die auf dem Laufwerk frei bleiben
+BEIWERK = {".obj", ".mtl", ".stl"}  # dieselbe Box noch einmal, neben ihrer JSON-Datei
 KOPFZEILEN = 60  # so weit oben muss die Kopfzeile einer Lautsprechertabelle stehen
 
 
@@ -32,13 +39,17 @@ class Sammelergebnis:
     """lautsprecher, materialien: Kennungen der aufgenommenen Eintraege.
 
     vorhanden: schon in der Datenbank und nicht veraendert. beilagen: Dateien ohne Lautsprecher-
-    oder Materialdaten. fehler: Datei -> Grund. hinweise: Datei -> Warnungen beim Lesen.
+    oder Materialdaten. gehaeuse: Kennungen der Lautsprecher in der Datenbank, die ein Gehaeuse
+    bekommen haben. gehaeuse_uebrig: Boxen, zu denen es dort keine Messdaten gibt.
+    fehler: Datei -> Grund. hinweise: Datei -> Warnungen beim Lesen.
     """
 
     lautsprecher: list[str] = field(default_factory=list)
     materialien: list[str] = field(default_factory=list)
     vorhanden: list[str] = field(default_factory=list)
     beilagen: list[str] = field(default_factory=list)
+    gehaeuse: list[str] = field(default_factory=list)
+    gehaeuse_uebrig: list[str] = field(default_factory=list)
     fehler: dict[str, str] = field(default_factory=dict)
     hinweise: dict[str, list[str]] = field(default_factory=dict)
 
@@ -62,6 +73,7 @@ def importiere_sammlung(
     ergebnis = Sammelergebnis()
     originale = {k: a["originaldatei"] for k, a in datenbank.lautsprecher().items()}
     beruehrt: set[str] = set()
+    boxen: dict[str, Gehaeusedaten] = {}
     with tempfile.TemporaryDirectory(
         prefix="akufora-", dir=ablage, ignore_cleanup_errors=True
     ) as entpackt:
@@ -70,7 +82,7 @@ def importiere_sammlung(
             try:
                 with warnings.catch_warnings(record=True) as hinweise:
                     warnings.simplefilter("always")
-                    _nimm_auf(name, pfad, datenbank, ersetzen, originale, beruehrt, ergebnis)
+                    _nimm_auf(name, pfad, datenbank, ersetzen, originale, beruehrt, ergebnis, boxen)
             except OSError as fehler:
                 if _voll(datenbank.ordner):
                     raise ValueError(
@@ -84,17 +96,134 @@ def importiere_sammlung(
                 if hinweise:
                     texte = dict.fromkeys(str(h.message) for h in hinweise)
                     ergebnis.hinweise[name] = list(texte)
+    if boxen:
+        _verteile_gehaeuse(boxen, datenbank, ersetzen, ergebnis)
     return ergebnis
+
+
+def _verteile_gehaeuse(
+    boxen: dict[str, Gehaeusedaten], datenbank: Benutzerdatenbank, ersetzen: bool,
+    ergebnis: Sammelergebnis,
+):  # fmt: skip
+    staemme = {str(PurePosixPath(n).with_suffix("")) for n in boxen}
+    ergebnis.beilagen = [
+        n for n in ergebnis.beilagen
+        if PurePosixPath(n).suffix.lower() not in BEIWERK
+        or str(PurePosixPath(n).with_suffix("")) not in staemme
+    ]  # fmt: skip
+    angaben = datenbank.lautsprecher()
+    zuordnung = ordne_gehaeuse_zu(boxen, angaben)
+    vorhanden, geschrieben = datenbank.gehaeusekennungen(), {}
+    for kennung, name in zuordnung.items():
+        a, neu = angaben[kennung], boxen[name].gehaeuse
+        ziele = gehaeusekennungen(a["hersteller"], a["name"], a["originaldatei"])
+        if not ziele or (not ersetzen and vorhanden.intersection(ziele)):
+            continue
+        # Gleicher Name, anderes Gehaeuse: Dann zaehlt auch die Messdatei
+        ziel = next(
+            (z for z in ziele[::-1]
+             if z not in geschrieben or not _anders(geschrieben[z].masse_m, neu.masse_m)),
+            None,
+        )  # fmt: skip
+        if ziel is None:
+            continue
+        if ziel not in geschrieben:
+            try:
+                datenbank.setze_gehaeuse(ziel, neu)
+            except OSError as fehler:
+                ergebnis.fehler[name] = _grund(fehler)
+                continue
+            geschrieben[ziel] = neu
+        ergebnis.gehaeuse.append(kennung)
+    benutzt = set(zuordnung.values())
+    ergebnis.gehaeuse_uebrig = [n for n, d in boxen.items() if d.hat_quellen and n not in benutzt]
+
+
+def _anders(a: Sequence[float], b: Sequence[float]) -> bool:
+    return any(abs(x - y) > 0.01 for x, y in zip(a, b, strict=True))
+
+
+def _vergleichbar(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.casefold()).strip()
+
+
+def ordne_gehaeuse_zu(
+    boxen: Mapping[str, Gehaeusedaten], lautsprecher: Mapping[str, Mapping]
+) -> dict[str, str]:
+    """Kennung des Lautsprechers -> Name der Gehaeusedatei; nur, was eindeutig ist.
+
+    Es zaehlt die Datei, aus der die Messdaten stammen: „X.csv“ gehoert zu den Boxen aus „X“,
+    „X_Box.csv“ zu der Box dieses Namens. boxen: Dateiname in der Quelle -> Inhalt.
+    lautsprecher: wie von `Benutzerdatenbank.lautsprecher`.
+    """
+    je_datei: dict[str, list[tuple[str, Gehaeusedaten]]] = defaultdict(list)
+    for name, daten in boxen.items():
+        if daten.gehaeuse is not None:
+            je_datei[_vergleichbar(PurePosixPath(daten.datei).stem)].append((name, daten))
+    ergebnis = {}
+    for kennung, angaben in lautsprecher.items():
+        stamm = _vergleichbar(PurePosixPath(angaben["originaldatei"]).stem)
+        stamm = re.sub(r" geneigt ?[\d ]+$", "", stamm)  # dieselbe Box, nur gedreht gemessen
+        teile = stamm.split()
+        for laenge in range(len(teile), 0, -1):  # der laengste passende Dateiname gilt
+            if kandidaten := je_datei.get(" ".join(teile[:laenge])):
+                rest = " ".join(teile[laenge:])
+                if treffer := _waehle_box(kandidaten, rest, _vergleichbar(angaben["name"])):
+                    ergebnis[kennung] = treffer
+                break
+    # Dieselbe Box aus einer anders benannten Datei: „Box 50x75“ und „Box 50°x75°“
+    gleiche = defaultdict(set)
+    for kennung, name in ergebnis.items():
+        gleiche[_eng(lautsprecher[kennung])].add(name)
+    for kennung, angaben in lautsprecher.items():
+        if kennung not in ergebnis and len(namen := gleiche.get(_eng(angaben), ())) == 1:
+            ergebnis[kennung] = next(iter(namen))
+    return ergebnis
+
+
+def _eng(angaben: Mapping) -> tuple[str, str]:
+    return tuple(_vergleichbar(angaben[k]).replace(" ", "") for k in ("hersteller", "name"))
+
+
+def _waehle_box(kandidaten, rest: str, boxname: str) -> str | None:
+    """rest: was im Namen der Messdatei auf den der gemeinsamen Datei folgt."""
+    if rest:
+        # Erst der Dateiname: Bei gleichnamigen Boxen steht dort eine Nummer
+        for text in (lambda n, _: PurePosixPath(n).stem, lambda _, d: d.name):
+            if treffer := [n for n, d in kandidaten if _vergleichbar(text(n, d)) == rest]:
+                return treffer[0]
+        # „40x60“ meint „40°x60°“
+        eng = rest.replace(" ", "")
+        return _einzige([k for k in kandidaten if _vergleichbar(k[1].name).replace(" ", "") == eng])
+    klingend = [k for k in kandidaten if k[1].hat_quellen] or kandidaten
+    gleich = [k for k in klingend if _vergleichbar(k[1].name) == boxname]
+    return _einzige(klingend) or _einzige(gleich)
+
+
+def _einzige(kandidaten: list[tuple[str, Gehaeusedaten]]) -> str | None:
+    """Der Name, wenn alle dieselbe Box meinen; oft liegt eine Datei mehrfach da."""
+    if not kandidaten:
+        return None
+    name, erste = kandidaten[0]
+    gleich = all(
+        _vergleichbar(d.name) == _vergleichbar(erste.name)
+        and not _anders(d.gehaeuse.masse_m, erste.gehaeuse.masse_m)
+        for _, d in kandidaten
+    )
+    return name if gleich else None
 
 
 def _grund(fehler: Exception) -> str:
     return str(fehler) or type(fehler).__name__
 
 
-def _nimm_auf(name, pfad, datenbank, ersetzen, originale, beruehrt, ergebnis):
+def _nimm_auf(name, pfad, datenbank, ersetzen, originale, beruehrt, ergebnis, boxen):
     leser = _leser(pfad)
     if leser is None:
         ergebnis.beilagen.append(name)
+        return
+    if leser is lies_gehaeusedaten:
+        boxen[name] = leser(pfad)
         return
     if leser in (lade_materialien, lade_materialien_csv):
         neu, vorhanden = datenbank.ergaenze_materialien(leser(pfad), pfad.name, ersetzen)
@@ -137,6 +266,8 @@ def _leser(pfad: Path) -> Callable | None:
             raise ValueError("Die Datei ist nicht in UTF-8 gespeichert") from fehler
         except ValueError as fehler:
             raise ValueError("Die Datei ist kein gültiges JSON") from fehler
+        if ist_gehaeusedatei(daten):
+            return lies_gehaeusedaten
         return lade_materialien if isinstance(daten, dict) and "materialien" in daten else None
     if endung == ".zip":  # lesbare sind hier schon ausgepackt
         raise ValueError("Das ist keine lesbare ZIP-Datei")
