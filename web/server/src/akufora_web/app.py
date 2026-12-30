@@ -9,8 +9,10 @@ import shutil
 import time
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
+from urllib.parse import quote
 
+import segno
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -45,6 +47,7 @@ Sauber = AfterValidator(_sauber)
 Text200 = Annotated[str, Field(min_length=1, max_length=200), Sauber]
 Text5000 = Annotated[str, Field(max_length=5000), Sauber]
 Text100 = Annotated[str, Field(min_length=1, max_length=100), Sauber]
+Code = Annotated[str, Field(max_length=20)]
 Anmeldename = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{1,63}$")]
 
 # Der Browser laedt und startet nur, was von der Plattform selbst kommt
@@ -57,6 +60,26 @@ INHALTSREGELN = (
 class Anmeldedaten(BaseModel):
     name: Annotated[str, Field(max_length=64)]
     passwort: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
+    code: Code = ""
+
+
+class FaktorNeu(BaseModel):
+    """Vorschlag; gilt erst, wenn ein Code daraus bestaetigt ist."""
+
+    geheimnis: str
+    adresse: str  # otpauth://, zum Antippen auf dem Handy
+    bild: str  # QR-Code als data:-Adresse
+
+
+class FaktorEin(BaseModel):
+    passwort: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
+    geheimnis: Annotated[str, Field(pattern=r"^[A-Z2-7]{32}$")]
+    code: Code
+
+
+class FaktorAus(BaseModel):
+    passwort: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
+    code: Code
 
 
 class Passwortwechsel(BaseModel):
@@ -69,13 +92,16 @@ class NeuerBenutzer(BaseModel):
     anzeigename: Text100
     passwort: str
     verwaltung: bool = False
+    anlegen: bool = False
 
 
 class Benutzeraenderung(BaseModel):
     anzeigename: Text100 | None = None
     passwort: str | None = None
     verwaltung: bool | None = None
+    anlegen: bool | None = None
     aktiv: bool | None = None
+    zweiter_faktor: Literal[False] | None = None  # einrichten kann ihn nur jeder selbst
 
 
 class Projektangaben(BaseModel):
@@ -104,7 +130,9 @@ class Person(_Aus):
 
 class Konto(Person):
     verwaltung: bool
+    anlegen: bool
     aktiv: bool
+    zweiter_faktor: bool
 
 
 class RechtAus(_Aus):
@@ -157,6 +185,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     # Je Rechner und je Konto; die zweite Grenze ist hoeher, damit Fremde niemanden aussperren
     je_rechner, je_konto = anmeldung.Bremse(20), anmeldung.Bremse(100)
     je_ich = anmeldung.Bremse(30)  # Fehlversuche Angemeldeter: Passwort wechseln, Namen raten
+    # So weit kommt nur, wer das Passwort kennt. Zehn von einer Million Codes je Stunde
+    je_code = anmeldung.Bremse(10, 3600)
     # Von hier hat sich das Konto schon angemeldet: Dafuer gilt die Grenze je Konto nicht, sonst
     # koennten Fremde es mit falschen Passwoertern aussperren
     vertraut: dict[tuple[str, str], None] = {}
@@ -223,12 +253,15 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     def noch_verwaltung(db: Session, ich: Benutzer, *andere: int):
         """Sperrt die Konten und prueft das eigene erneut: Es kann inzwischen herabgestuft sein."""
         gesperrt_lesen(db, ich.id, *andere)
-        if not (ich.aktiv and ich.verwaltung):
-            raise HTTPException(403, "Das darf nur die Verwaltung.")
+        if not ich.aktiv:
+            raise HTTPException(401, "Bitte anmelden.")
+        _verwalter(ich)
 
     def _verwalter(ich: Ich) -> Benutzer:
         if not ich.verwaltung:
             raise HTTPException(403, "Das darf nur die Verwaltung.")
+        if not ich.zweiter_faktor:
+            raise HTTPException(403, "Dafür zuerst den zweiten Faktor einrichten.")
         return ich
 
     Verwalter = Annotated[Benutzer, Depends(_verwalter)]
@@ -249,6 +282,31 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             return anmeldung.verschluessle(passwort)
         except ValueError as fehler:
             raise HTTPException(422, str(fehler)) from fehler
+
+    def pruefe_code(benutzer: Benutzer, code: str):
+        """Fuer gesperrt gelesene Konten, sonst gaelte ein Code zweimal zugleich."""
+        if not je_code.beginne(benutzer.name):
+            raise HTTPException(429, "Zu viele falsche Codes. Bitte in einer Stunde noch einmal.")
+        schritt = anmeldung.loese_ein(benutzer.totp, code, benutzer.totp_zuletzt)
+        if schritt is None:
+            raise HTTPException(428, "Der Code stimmt nicht oder wurde schon benutzt.")
+        je_code.gelungen(benutzer.name)
+        benutzer.totp_zuletzt = schritt
+
+    def pruefe_eigenes(ich: Benutzer, passwort: str) -> str:
+        """Eigenes Passwort noch einmal; gibt den geprueften Stand fuer `noch_ich` zurueck."""
+        if not je_ich.beginne(ich.name):
+            raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
+        if not anmeldung.stimmt(ich.passwort, passwort):
+            raise HTTPException(403, "Dein jetziges Passwort stimmt nicht.")
+        je_ich.gelungen(ich.name)
+        return ich.passwort
+
+    def noch_ich(db: Session, ich: Benutzer, geprueft: str, schluessel: str):
+        """Sperrt das eigene Konto. Hat die Verwaltung es inzwischen geaendert, gilt das."""
+        gesperrt_lesen(db, ich.id)
+        if ich.passwort != geprueft or not ich.aktiv or not anmeldung.besteht(db, schluessel):
+            raise HTTPException(401, "Bitte anmelden.")
 
     @app.get("/api/zustand")
     def zustand(db: Db):
@@ -273,6 +331,11 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         je_rechner.gelungen(rechner)
         if not bekannt:
             je_konto.gelungen(konto)
+        if benutzer.zweiter_faktor:
+            if not daten.code.strip():
+                raise HTTPException(428, "Bitte den Code aus der Authenticator-App eingeben.")
+            pruefe_code(benutzer, daten.code)
+        if not bekannt:
             vertraut[konto, rechner] = None
             if len(vertraut) > 10_000:
                 del vertraut[next(iter(vertraut))]
@@ -302,19 +365,42 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     @app.put("/api/ich/passwort", status_code=204)
     def aendere_passwort(daten: Passwortwechsel, ich: Ich, db: Db, schluessel: Schluessel = None):
-        if not je_ich.beginne(ich.name):
-            raise HTTPException(429, "Zu viele Versuche. Bitte in 15 Minuten noch einmal.")
-        if not anmeldung.stimmt(ich.passwort, daten.bisher):
-            raise HTTPException(403, "Das bisherige Passwort stimmt nicht.")
-        je_ich.gelungen(ich.name)
-        geprueft, neu = ich.passwort, verschluesselt(daten.neu)
-        gesperrt_lesen(db, ich.id)
-        # Hat die Verwaltung das Passwort inzwischen ersetzt, gilt ihres
-        if ich.passwort != geprueft or not ich.aktiv or not anmeldung.besteht(db, schluessel):
-            raise HTTPException(401, "Bitte anmelden.")
+        geprueft, neu = pruefe_eigenes(ich, daten.bisher), verschluesselt(daten.neu)
+        noch_ich(db, ich, geprueft, schluessel)
         ich.passwort = neu
         anmeldung.beende_alle(db, ich.id, ausser=schluessel)
         db.commit()
+
+    @app.get("/api/ich/zweiter-faktor")
+    def schlage_faktor_vor(ich: Ich) -> FaktorNeu:
+        geheimnis = anmeldung.neues_geheimnis()
+        wo = f"Akufora ({e.adresse.split('://')[-1]})"
+        adresse = f"otpauth://totp/{quote(wo)}:{ich.name}?secret={geheimnis}&issuer={quote(wo)}"
+        bild = segno.make(adresse, micro=False).svg_data_uri(scale=5, border=4, light="#fff")
+        return FaktorNeu(geheimnis=geheimnis, adresse=adresse, bild=bild)
+
+    @app.put("/api/ich/zweiter-faktor")
+    def richte_faktor_ein(
+        daten: FaktorEin, ich: Ich, db: Db, schluessel: Schluessel = None
+    ) -> Konto:
+        noch_ich(db, ich, pruefe_eigenes(ich, daten.passwort), schluessel)
+        if ich.zweiter_faktor:
+            raise HTTPException(409, "Der zweite Faktor ist schon eingerichtet.")
+        ich.totp, ich.totp_zuletzt = daten.geheimnis, 0
+        pruefe_code(ich, daten.code)
+        anmeldung.beende_alle(db, ich.id, ausser=schluessel)
+        db.commit()
+        return ich
+
+    @app.post("/api/ich/zweiter-faktor/entfernen")
+    def entferne_faktor(daten: FaktorAus, ich: Ich, db: Db, schluessel: Schluessel = None) -> Konto:
+        noch_ich(db, ich, pruefe_eigenes(ich, daten.passwort), schluessel)
+        if ich.zweiter_faktor:
+            pruefe_code(ich, daten.code)
+            ich.totp = None
+            anmeldung.beende_alle(db, ich.id, ausser=schluessel)
+            db.commit()
+        return ich
 
     # --- Konten ---
 
@@ -348,6 +434,13 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         # Sich selbst nicht: So bleibt immer jemand mit Verwaltung uebrig
         if benutzer.id == ich.id and (daten.verwaltung is False or daten.aktiv is False):
             raise HTTPException(409, "Das eigene Konto lässt sich nicht sperren oder herabstufen.")
+        if angaben.pop("zweiter_faktor", None) is False:
+            if benutzer.id == ich.id:  # sonst ginge es ohne Passwort und Code
+                raise HTTPException(
+                    409, "Den eigenen zweiten Faktor bitte im eigenen Konto entfernen."
+                )
+            benutzer.totp = None
+            anmeldung.beende_alle(db, benutzer.id)
         for feld, wert in angaben.items():
             setattr(benutzer, feld, wert)
         if daten.passwort is not None or daten.aktiv is False:
@@ -412,6 +505,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     @app.post("/api/projekte", status_code=201)
     def neues_projekt(daten: Projektangaben, ich: Ich, db: Db) -> ProjektAus:
         gesperrt_lesen(db, ich.id)
+        if not ich.anlegen:
+            raise HTTPException(403, "Dieses Konto darf keine Projekte anlegen.")
         eigene = select(func.count()).where(
             Recht.benutzer_id == ich.id, Recht.rolle == Rolle.BESITZEN
         )

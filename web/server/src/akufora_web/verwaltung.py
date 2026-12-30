@@ -13,7 +13,15 @@ from akufora_web.datenbank import Benutzer, stelle_um, verbinde
 from akufora_web.einstellungen import aus_umgebung
 
 
-def konto(db: Session, name: str, anzeigename: str | None, verwaltung: bool, passwort: str) -> str:
+def konto(
+    db: Session,
+    name: str,
+    anzeigename: str | None,
+    verwaltung: bool,
+    passwort: str,
+    anlegen: bool = False,
+    ohne_faktor: bool = False,
+) -> str:
     """Legt ein Konto an oder setzt sein Passwort neu; sagt, was geschehen ist."""
     name = name.lower()
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", name):
@@ -22,12 +30,17 @@ def konto(db: Session, name: str, anzeigename: str | None, verwaltung: bool, pas
     benutzer = db.scalar(select(Benutzer).where(Benutzer.name == name).with_for_update())
     neu = benutzer is None
     if neu:
-        benutzer = Benutzer(name=name, anzeigename=anzeigename or name, verwaltung=False)
+        benutzer = Benutzer(
+            name=name, anzeigename=anzeigename or name, verwaltung=False, anlegen=False
+        )
         db.add(benutzer)
     elif anzeigename:
         benutzer.anzeigename = anzeigename
     benutzer.passwort, benutzer.aktiv = verschluesselt, True
     benutzer.verwaltung = benutzer.verwaltung or verwaltung
+    benutzer.anlegen = benutzer.anlegen or anlegen or verwaltung
+    if ohne_faktor:
+        benutzer.totp = None
     db.flush()
     anmeldung.beende_alle(db, benutzer.id)
     db.commit()
@@ -41,6 +54,10 @@ def main():
     k.add_argument("name")
     k.add_argument("--anzeigename")
     k.add_argument("--verwaltung", action="store_true", help="darf Konten anlegen und sperren")
+    k.add_argument("--anlegen", action="store_true", help="darf Projekte anlegen")
+    k.add_argument(
+        "--ohne-zweiten-faktor", action="store_true", help="entfernt ihn, etwa nach Handyverlust"
+    )
     a = p.parse_args()
     passwort = getpass.getpass("Passwort (mindestens 12 Zeichen): ")
     if passwort != getpass.getpass("Noch einmal: "):
@@ -49,7 +66,17 @@ def main():
     stelle_um(maschine)
     with Session(maschine) as db:
         try:
-            print(konto(db, a.name, a.anzeigename, a.verwaltung, passwort))
+            print(
+                konto(
+                    db,
+                    a.name,
+                    a.anzeigename,
+                    a.verwaltung,
+                    passwort,
+                    anlegen=a.anlegen,
+                    ohne_faktor=a.ohne_zweiten_faktor,
+                )
+            )
         except ValueError as fehler:
             p.error(str(fehler))
 

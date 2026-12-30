@@ -37,10 +37,14 @@ class Anmeldung(_Dialog):
         self.adresse, self.name = QLineEdit(adresse), QLineEdit(name)
         self.adresse.setPlaceholderText("https://")
         self.passwort = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
-        formular = Formular()
+        self.code = QLineEdit(maxLength=10)
+        self.code.setPlaceholderText("123456")
+        self.formular = formular = Formular()
         formular.addRow(_t("Adresse"), self.adresse)
         formular.addRow(_t("Anmeldename"), self.name)
         formular.addRow(_t("Passwort"), self.passwort)
+        formular.addRow(_t("Code aus der App"), self.code)
+        formular.setRowVisible(self.code, False)
         hinweis = Beschriftung(
             _t(
                 "Konten legt an, wer die Plattform betreut. Akufora merkt sich Adresse und Name, "
@@ -58,32 +62,45 @@ class Anmeldung(_Dialog):
         for teil in (hinweis, self.meldung, self.knoepfe):
             aufbau.addWidget(teil)
         self.setMinimumWidth(px(self, 440))
-        for feld in (self.adresse, self.name, self.passwort):
+        for feld in (self.adresse, self.name, self.passwort, self.code):
             feld.textChanged.connect(self._pruefe)
         self._pruefe()
         leer = [f for f in (self.adresse, self.name) if not f.text()]
         (leer or [self.passwort])[0].setFocus()
 
     def _pruefe(self):
-        self.ok.setEnabled(
-            bool(self.adresse.text().strip() and self.name.text().strip() and self.passwort.text())
-        )
+        felder = [self.adresse, self.name, self.passwort] + [self.code] * self._mit_code
+        self.ok.setEnabled(all(f.text().strip() for f in felder))
+
+    @property
+    def _mit_code(self) -> bool:
+        return self.formular.isRowVisible(self.code)
 
     def accept(self):
         self.ok.setEnabled(False)
         try:
             plattform = Plattform(self.adresse.text())
             with wartezeiger():
-                plattform.melde_an(self.name.text().strip(), self.passwort.text())
+                plattform.melde_an(self.name.text().strip(), self.passwort.text(), self.code.text())
         except (ValueError, Plattformfehler) as fehler:
-            self.meldung.setText(str(fehler))
+            code_noetig = getattr(fehler, "status", 0) == 428
+            erstmals = code_noetig and not self._mit_code
+            if erstmals:
+                self.formular.setRowVisible(self.code, True)
+            self.meldung.setText(
+                _t("Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App eingeben.")
+                if erstmals
+                else str(fehler)
+            )
             self.meldung.show()
             self._pruefe()
             falsch = self.adresse if isinstance(fehler, ValueError) else self.passwort
+            falsch = self.code if code_noetig else falsch
             falsch.setFocus()
             falsch.selectAll()
             return
         self.passwort.clear()
+        self.code.clear()
         self.plattform = plattform
         merkliste.merke_plattform(plattform.adresse, self.name.text().strip())
         super().accept()
@@ -97,6 +114,7 @@ class Webziel(QWidget):
     def __init__(self, plattform: Plattform, projekte: list[dict], name: str):
         super().__init__()
         self.projekte = projekte
+        self.darf_anlegen = plattform.ich.get("anlegen") is not False
         self.wechseln = False
         konto = Beschriftung(
             _t(
@@ -114,7 +132,8 @@ class Webziel(QWidget):
         kopf.addWidget(konto, 1)
         kopf.addWidget(abmelden)
         self.ziel = Auswahl()
-        self.ziel.addItem(_t("Neues Projekt"))
+        # Ohne das Recht bleibt der erste Eintrag, sonst waere ungefragt ein Projekt gewaehlt
+        self.ziel.addItem(_t("Neues Projekt") if self.darf_anlegen else _t("Bitte wählen"))
         self.ziel.addItems([_mit_besitzer(p) for p in projekte])
         self.name = QLineEdit(name[:200], maxLength=200)
         self.kommentar = QLineEdit(maxLength=1000)
@@ -134,10 +153,10 @@ class Webziel(QWidget):
         gleich = [
             i for i, p in enumerate(projekte, 1) if p["name"] == name and p["rolle"] == "besitzen"
         ]
-        self.ziel.currentIndexChanged.connect(self._zeige)
-        self.name.textChanged.connect(self._zeige)
+        self.ziel.currentIndexChanged.connect(self.zeige)
+        self.name.textChanged.connect(self.zeige)
         self.ziel.setCurrentIndex(gleich[0] if len(gleich) == 1 else 0)
-        self._zeige()
+        self.zeige()
 
     @property
     def projekt(self) -> dict | None:
@@ -145,10 +164,18 @@ class Webziel(QWidget):
         i = self.ziel.currentIndex()
         return self.projekte[i - 1] if i > 0 else None
 
-    def _zeige(self):
+    def zeige(self):
         neu = self.projekt is None
-        self.formular.setRowVisible(self.name, neu)
-        self.bereit.emit(not neu or bool(self.name.text().strip()))
+        self.formular.setRowVisible(self.name, neu and self.darf_anlegen)
+        self.bereit.emit(not neu or (self.darf_anlegen and bool(self.name.text().strip())))
+        if neu and not self.darf_anlegen:
+            self.hinweis.setText(
+                _t(
+                    "Dein Konto darf keine Projekte anlegen. Wähle eines, das dir zum Bearbeiten "
+                    "freigegeben ist, oder frage, wer die Plattform betreut."
+                )
+            )
+            return
         self.hinweis.setText(
             _t("Zuerst siehst nur du das Projekt. Freigeben kannst du es danach im Browser.")
             if neu

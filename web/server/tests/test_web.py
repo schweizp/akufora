@@ -23,12 +23,17 @@ from sqlalchemy import select, text
 
 from akufora_web import anmeldung
 from akufora_web.app import erstelle_app
-from akufora_web.datenbank import Basis, Sitzung, jetzt, stelle_um, verbinde
+from akufora_web.datenbank import Basis, Benutzer, Sitzung, jetzt, stelle_um, verbinde
 from akufora_web.einstellungen import Einstellungen
 from akufora_web.verwaltung import konto
 
 GEHEIM = "sehr geheimes Wort"
 ADRESSE = "https://akufora.test"
+GEHEIMNIS = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # aus RFC 6238: 12345678901234567890
+
+
+def code(versatz=0, geheimnis=GEHEIMNIS) -> str:
+    return anmeldung.einmalcode(geheimnis, int(time.time()) // 30 + versatz)
 
 
 def projektdatei(name="Stadtsaal", dateien=None, **mehr) -> bytes:
@@ -67,14 +72,22 @@ class Haus:
         self.app = erstelle_app(einstellungen)
         with self.app.state.sitzungen() as db:
             for name in ("chef", "anna", "ben", "carl"):
-                konto(db, name, name.title(), name == "chef", GEHEIM)
+                konto(db, name, name.title(), name == "chef", GEHEIM, anlegen=name != "carl")
+            db.scalar(select(Benutzer).where(Benutzer.name == "chef")).totp = GEHEIMNIS
+            db.commit()
 
     def fremd(self) -> TestClient:
         return TestClient(self.app, base_url=ADRESSE)
 
     def als(self, name) -> TestClient:
         c = self.fremd()
-        assert c.post("/api/anmeldung", json={"name": name, "passwort": GEHEIM}).status_code == 200
+        daten = {"name": name, "passwort": GEHEIM}
+        if name == "chef":
+            with self.app.state.sitzungen() as db:  # auch zweimal in derselben halben Minute
+                db.execute(text("UPDATE benutzer SET totp_zuletzt = 0"))
+                db.commit()
+            daten["code"] = code()
+        assert c.post("/api/anmeldung", json=daten).status_code == 200
         return c
 
 
@@ -728,3 +741,147 @@ def test_protokoll_ohne_dateinamen():
     werte = ("192.0.2.1:1", "POST", "/api/x?dateiname=geheim", "1.1", 201)
     zeile = logging.LogRecord("a", 20, "", 0, "%s %s %s %s %d", werte, None)
     assert _ohne_angaben(zeile) and zeile.getMessage() == "192.0.2.1:1 POST /api/x 1.1 201"
+
+
+@pytest.mark.parametrize(
+    "zeit_s, erwartet",
+    [
+        (59, "287082"),
+        (1111111109, "081804"),
+        (1111111111, "050471"),
+        (1234567890, "005924"),
+        (2000000000, "279037"),
+        (20000000000, "353130"),
+    ],
+)
+def test_einmalcodes_nach_rfc_6238(zeit_s, erwartet):
+    assert anmeldung.einmalcode(GEHEIMNIS, zeit_s // 30) == erwartet
+
+
+def test_einmalcode_gilt_kurz_und_nur_einmal(monkeypatch):
+    monkeypatch.setattr(time, "time", lambda: 3000.0)
+    gut = [s for s in range(95, 106) if anmeldung.loese_ein(GEHEIMNIS, code(s - 100)) == s]
+    assert gut == [99, 100, 101]
+    assert anmeldung.loese_ein(GEHEIMNIS, code(), zuletzt=100) is None
+    assert anmeldung.loese_ein(GEHEIMNIS, code()[:3] + " " + code()[3:]) == 100
+    for falsch in ("", "ä", "٠٠٠٠٠٠", "1" * 20):
+        assert anmeldung.loese_ein(GEHEIMNIS, falsch) is None
+
+
+def test_anmelden_mit_zweitem_faktor(haus):
+    c, daten = haus.fremd(), {"name": "chef", "passwort": GEHEIM}
+    ohne = c.post("/api/anmeldung", json=daten)
+    assert ohne.status_code == 428 and "set-cookie" not in ohne.headers
+    assert c.post("/api/anmeldung", json=daten | {"code": code(5)}).status_code == 428
+    # Ein falsches Passwort verraet nicht, dass es den zweiten Faktor gibt
+    falsch = daten | {"passwort": "falsch", "code": code()}
+    assert c.post("/api/anmeldung", json=falsch).status_code == 401
+    assert c.get("/api/ich").status_code == 401
+    benutzt = daten | {"code": code()}
+    gut = c.post("/api/anmeldung", json=benutzt)
+    assert gut.status_code == 200 and gut.json()["zweiter_faktor"] is True
+    assert GEHEIMNIS not in gut.text and "totp" not in gut.text
+    assert haus.fremd().post("/api/anmeldung", json=benutzt).status_code == 428
+
+
+def test_codes_durchprobieren_wird_gebremst(haus):
+    daten = {"name": "chef", "passwort": GEHEIM, "code": "000000"}
+    zahlen = []
+    for i in range(12):  # auch von wechselnden Anschluessen
+        c = TestClient(haus.app, base_url=ADRESSE, client=(f"192.0.2.{i}", 1))
+        zahlen.append(c.post("/api/anmeldung", json=daten).status_code)
+    assert zahlen == [428] * 10 + [429] * 2
+    assert c.post("/api/anmeldung", json=daten | {"code": code()}).status_code == 429
+
+
+def test_faktor_einrichten_und_entfernen(haus):
+    anna, handy = haus.als("anna"), haus.als("anna")
+    weg = "/api/ich/zweiter-faktor"
+    neu = anna.get(weg).json()
+    assert neu["geheimnis"] in neu["adresse"] and neu["bild"].startswith("data:image/svg+xml")
+    assert anna.get("/api/ich").json()["zweiter_faktor"] is False  # erst nach der Bestaetigung
+    daten = {"passwort": GEHEIM, "geheimnis": neu["geheimnis"]}
+    daten["code"] = code(geheimnis=neu["geheimnis"])
+    assert anna.put(weg, json=daten | {"passwort": "falsch"}).status_code == 403
+    assert anna.put(weg, json=daten | {"code": "12"}).status_code == 428
+    assert anna.put(weg, json=daten | {"geheimnis": "KURZ"}).status_code == 422
+    assert anna.get("/api/ich").json()["zweiter_faktor"] is False
+    assert anna.put(weg, json=daten).json()["zweiter_faktor"] is True
+    assert handy.get("/api/ich").status_code == 401  # andere Geraete sind abgemeldet
+    assert anna.put(weg, json=daten).status_code == 409
+    ab = {"passwort": GEHEIM, "code": daten["code"]}
+    assert anna.post(f"{weg}/entfernen", json=ab).status_code == 428  # schon benutzt
+    ab["code"] = code(1, neu["geheimnis"])
+    assert anna.post(f"{weg}/entfernen", json=ab | {"passwort": "falsch"}).status_code == 403
+    assert anna.post(f"{weg}/entfernen", json=ab).json()["zweiter_faktor"] is False
+    haus.als("anna")
+
+
+def test_verwaltung_nur_mit_zweitem_faktor(haus):
+    chef, anna = haus.als("chef"), haus.als("anna")
+    nummern = {b["name"]: b["id"] for b in chef.get("/api/benutzer").json()}
+    hoch = chef.patch(f"/api/benutzer/{nummern['anna']}", json={"verwaltung": True})
+    assert hoch.json()["verwaltung"] is True
+    neu = {"name": "dora", "anzeigename": "Dora", "passwort": GEHEIM}
+    for antwort in (
+        anna.get("/api/benutzer"),
+        anna.post("/api/benutzer", json=neu),
+        anna.patch(f"/api/benutzer/{nummern['ben']}", json={"aktiv": False}),
+    ):
+        assert antwort.status_code == 403 and "zweiten Faktor" in antwort.json()["detail"]
+    # Den eigenen nur mit Passwort und Code, den von anderen etwa nach Handyverlust
+    ohne = {"zweiter_faktor": False}
+    assert chef.patch(f"/api/benutzer/{nummern['chef']}", json=ohne).status_code == 409
+    vorschlag = anna.get("/api/ich/zweiter-faktor").json()["geheimnis"]
+    daten = {"passwort": GEHEIM, "geheimnis": vorschlag, "code": code(geheimnis=vorschlag)}
+    assert anna.put("/api/ich/zweiter-faktor", json=daten).status_code == 200
+    assert anna.get("/api/benutzer").status_code == 200
+    ziel = f"/api/benutzer/{nummern['anna']}"
+    assert chef.patch(ziel, json={"zweiter_faktor": True}).status_code == 422
+    assert chef.patch(ziel, json=ohne).json()["zweiter_faktor"] is False
+    assert anna.get("/api/ich").status_code == 401
+    # Ein neues Passwort allein nimmt den zweiten Faktor nicht weg
+    with haus.app.state.sitzungen() as db:
+        konto(db, "chef", None, False, GEHEIM)
+        assert db.get(Benutzer, nummern["chef"]).zweiter_faktor
+        konto(db, "chef", None, False, GEHEIM, ohne_faktor=True)
+        assert not db.get(Benutzer, nummern["chef"]).zweiter_faktor
+
+
+def test_recht_projekte_anzulegen(haus):
+    chef, carl, anna = haus.als("chef"), haus.als("carl"), haus.als("anna")
+    assert carl.get("/api/ich").json()["anlegen"] is False
+    assert carl.post("/api/projekte", json={"name": "x"}).status_code == 403
+    # In freigegebenen Projekten arbeitet das Konto wie bisher
+    p = neues_projekt(anna)
+    anna.put(f"{p}/rechte/carl", json={"rolle": "bearbeiten"})
+    assert lade_hoch(carl, p).status_code == 201
+    nr = carl.get("/api/ich").json()["id"]
+    assert chef.patch(f"/api/benutzer/{nr}", json={"anlegen": True}).status_code == 200
+    neues_projekt(carl)
+    dora = {"name": "dora", "anzeigename": "Dora", "passwort": GEHEIM}
+    assert chef.post("/api/benutzer", json=dora).json()["anlegen"] is False
+
+
+def test_umstellung_behaelt_das_recht(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    from akufora_web import datenbank
+
+    maschine = verbinde(f"sqlite:///{tmp_path / 'alt.db'}")
+    angaben = Config()
+    ordner = os.path.join(os.path.dirname(datenbank.__file__), "umstellungen")
+    angaben.set_main_option("script_location", ordner)
+    with maschine.begin() as v:
+        angaben.attributes["connection"] = v
+        command.upgrade(angaben, "0002")
+        v.execute(
+            text("INSERT INTO benutzer (name, anzeigename, passwort, verwaltung, aktiv, erstellt)"
+                 " VALUES ('alt', 'Alt', 'x', true, true, '2026-12-30')")
+        )  # fmt: skip
+    stelle_um(maschine)
+    with maschine.begin() as v:
+        assert v.execute(text("SELECT anlegen, totp, totp_zuletzt FROM benutzer")).one() == (
+            1, None, 0,
+        )  # fmt: skip

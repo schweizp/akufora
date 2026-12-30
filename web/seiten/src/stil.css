@@ -44,8 +44,10 @@ button:disabled { opacity: .55; cursor: default; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: .55rem .75rem .55rem 0; border-bottom: 1px solid var(--linie); vertical-align: top; }
 th { font-weight: 500; }
-td.knoepfe { display: table-cell; white-space: nowrap; text-align: right; }
-td.knoepfe > * { display: inline-block; margin-left: .5rem; }
+td.knoepfe { display: table-cell; text-align: right; }
+td.knoepfe > * { display: inline-block; margin: 0 0 .35rem .5rem; }
+.qr { width: 14rem; max-width: 100%; border-radius: 4px; }
+code { font-size: 1rem; }
 small { display: block; color: var(--leise); overflow-wrap: anywhere; }
 .klein { font-size: .9rem; color: var(--leise); margin: 0; }
 .beschreibung { white-space: pre-line; max-width: 45rem; }

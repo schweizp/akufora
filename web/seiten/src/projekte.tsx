@@ -10,7 +10,7 @@ const Betrachter = lazy(() => import("./betrachter"));
 const rollenname = (r: Rolle) =>
   ({ ansehen: t("Ansehen"), lesen: t("Lesen"), bearbeiten: t("Bearbeiten"), besitzen: t("Besitzen") })[r];
 
-export function Projektliste({ abgemeldet }: { abgemeldet: () => void }) {
+export function Projektliste({ ich, abgemeldet }: { ich: Konto; abgemeldet: () => void }) {
   const { daten, fehler, laeuft, tue } = useDaten<ProjektKurz[]>("/projekte", abgemeldet);
   const lege_an = (f: FormData) => tue(async () => {
     const p = await api<Projekt>("POST", "/projekte", Object.fromEntries(f));
@@ -21,7 +21,8 @@ export function Projektliste({ abgemeldet }: { abgemeldet: () => void }) {
       <h1>{t("Projekte")}</h1>
       <Hinweis fehler={fehler} />
       {!daten && !fehler && <p>{t("Wird geladen …")}</p>}
-      {daten?.length === 0 && <p>{t("Noch keine Projekte. Lege eines an, oder lass dir eines freigeben.")}</p>}
+      {daten?.length === 0 && <p>{ich.anlegen ? t("Noch keine Projekte. Lege eines an, oder lass dir eines freigeben.")
+        : t("Noch keine Projekte. Hier steht, was dir jemand freigibt.")}</p>}
       {!!daten?.length && (
         <div className="tabelle"><table>
           <thead><tr>
@@ -35,14 +36,14 @@ export function Projektliste({ abgemeldet }: { abgemeldet: () => void }) {
           ))}</tbody>
         </table></div>
       )}
-      <section>
+      {ich.anlegen && <section>
         <h2>{t("Neues Projekt")}</h2>
         <form onSubmit={(e) => { e.preventDefault(); void lege_an(new FormData(e.currentTarget)); }}>
           <Feld text={t("Name")}><input name="name" required maxLength={200} /></Feld>
           <Feld text={t("Beschreibung")}><textarea name="beschreibung" rows={2} maxLength={5000} /></Feld>
           <button className="haupt" disabled={laeuft}>{t("Projekt anlegen")}</button>
         </form>
-      </section>
+      </section>}
     </>
   );
 }

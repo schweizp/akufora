@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Passwoerter, Sitzungen und Bremse gegen Durchprobieren."""
 
+import base64
 import hashlib
+import hmac
 import ipaddress
 import secrets
 import threading
@@ -98,6 +100,34 @@ def anschluss(adresse: str) -> str:
     if ip.version == 4:
         return str(ip)
     return str(ip.ipv4_mapped or ipaddress.ip_network((ip, 64), strict=False))
+
+
+CODE_S = 30  # so lange gilt ein Einmalcode, wie in allen gaengigen Apps
+
+
+def neues_geheimnis() -> str:
+    return base64.b32encode(secrets.token_bytes(20)).decode()
+
+
+def einmalcode(geheimnis: str, schritt: int) -> str:
+    """Sechsstelliger Code nach RFC 6238 (TOTP mit SHA-1, das verstehen alle Apps)."""
+    wert = hmac.digest(base64.b32decode(geheimnis), schritt.to_bytes(8), "sha1")
+    ab = wert[-1] & 15
+    return f"{(int.from_bytes(wert[ab : ab + 4]) & 0x7FFFFFFF) % 1_000_000:06}"
+
+
+def loese_ein(geheimnis: str, code: str, zuletzt: int = 0) -> int | None:
+    """Zeitschritt des Codes, None wenn er nicht stimmt. Jeder gilt nur einmal.
+
+    zuletzt: Zeitschritt des letzten benutzten Codes. Die Uhren duerfen 30 s auseinander sein.
+    """
+    code = "".join(code.split()).encode()
+    jetziger = int(time.time()) // CODE_S
+    for schritt in (jetziger - 1, jetziger, jetziger + 1):
+        passt = hmac.compare_digest(einmalcode(geheimnis, schritt).encode(), code)
+        if passt and schritt > zuletzt:
+            return schritt
+    return None
 
 
 class Bremse:

@@ -41,7 +41,8 @@ _ANTWORTEN = {
     404: _t("Dieses Projekt gibt es auf der Plattform nicht mehr, oder das Recht dazu fehlt."),
     413: _t("Die Datei ist für die Plattform zu groß. Ohne Ergebnisse ist sie meist viel kleiner."),
     422: _t("Die Plattform kann diese Projektdatei nicht lesen."),
-    429: _t("Zu viele Versuche. Bitte in 15 Minuten noch einmal."),
+    428: _t("Der Code stimmt nicht oder wurde schon benutzt."),
+    429: _t("Zu viele Versuche. Bitte später noch einmal."),
     503: _t("Gerade lädt jemand anderes hoch. Bitte gleich noch einmal."),
     507: _t("Auf dem Server ist nicht genug Platz."),
 }
@@ -81,9 +82,11 @@ class Plattform:
         QNetworkProxyFactory.setUseSystemConfiguration(True)
         self._netz = QNetworkAccessManager()
 
-    def melde_an(self, name: str, passwort: str):
+    def melde_an(self, name: str, passwort: str, code: str = ""):
+        """Plattformfehler 428, wenn der Code des zweiten Faktors fehlt oder falsch ist."""
         try:
-            ich = self._rufe("POST", "/anmeldung", {"name": name, "passwort": passwort})
+            angaben = {"name": name, "passwort": passwort} | ({"code": code} if code else {})
+            ich = self._rufe("POST", "/anmeldung", angaben)
             self.ich = _pruefe(ich, "anzeigename")
         except Plattformfehler as fehler:
             if fehler.status == 401:

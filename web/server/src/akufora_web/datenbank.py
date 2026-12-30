@@ -73,8 +73,15 @@ class Benutzer(Basis):
     anzeigename: Mapped[str] = mapped_column(String(100))
     passwort: Mapped[str] = mapped_column(String(200))  # Argon2
     verwaltung: Mapped[bool] = mapped_column(default=False)  # darf Konten anlegen und sperren
+    anlegen: Mapped[bool] = mapped_column(default=False, server_default=false())  # neue Projekte
     aktiv: Mapped[bool] = mapped_column(default=True)
+    totp: Mapped[str | None] = mapped_column(String(32))  # Geheimnis der App, Base32
+    totp_zuletzt: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     erstellt: Mapped[datetime] = mapped_column(Zeitpunkt, default=jetzt)
+
+    @property
+    def zweiter_faktor(self) -> bool:
+        return self.totp is not None
 
 
 class Sitzung(Basis):

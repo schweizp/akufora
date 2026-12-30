@@ -14,6 +14,11 @@ im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*.
 - Auch die Verwaltung sieht fremde Projekte nur, wenn sie freigegeben sind. **Sie kann aber jedem Konto ein neues Passwort geben und
   sich dann damit anmelden.** Dieses Recht bekommen daher nur wenige. Wer den Server selbst betreut, kommt an alle Dateien.
 
+- **Zweiter Faktor:** Einmalcodes aus einer Authenticator-App (TOTP), jeder richtet sie unter seinem Namen selbst ein. Ohne sie kommt
+  auch die Verwaltung nicht an die Konten. Für alle anderen sind sie freiwillig.
+- **Projekte anlegen** darf ein Konto nur mit eigenem Recht, vergeben unter *Konten*. Personen außerhalb des Teams bekommen es nicht und
+  sehen nur, was ihnen freigegeben ist.
+
 | Recht | erlaubt |
 | --- | --- |
 | `ansehen` | nur die 3D-Ansicht, ohne Kommentare, Dateinamen und die Namen der anderen. Sie enthält keine Messdaten von Lautsprechern, aber geladene 3D-Modelle von Gehäusen. Gedacht für Personen außerhalb des Teams |
@@ -58,7 +63,7 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 3. **Einstellungen:** `cp .env.example .env`, ausfüllen, `chmod 600 .env` (alles in `web/betrieb`).
 4. **Starten:** `docker compose up -d --build`, dann `docker compose ps`: `akufora-web` und `db` müssen `healthy` sein.
 5. **Erstes Konto:** `docker compose exec akufora-web akufora-web konto <name> --verwaltung` fragt nach dem Passwort. Derselbe
-   Befehl setzt ein vergessenes Passwort neu.
+   Befehl setzt ein vergessenes Passwort neu, mit `--ohne-zweiten-faktor` hilft er nach einem verlorenen Handy.
 6. **Caddy:** In dessen `docker-compose.yml` beim Dienst `caddy` das Netz ergänzen und den Block aus
    `akufora.caddy` in das `Caddyfile` übernehmen:
 
@@ -74,7 +79,10 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
    Vor dem Neustart prüfen: `docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile`.
    Beim Übernehmen startet der Caddy-Container neu, die anderen Seiten sind dabei einige Sekunden nicht erreichbar.
 
-7. **Prüfen:** Nach der ersten Anmeldung muss in `docker compose logs akufora-web` die echte Adresse des Besuchers stehen, nicht die von
+7. **Zweiter Faktor:** Sofort anmelden und unter dem eigenen Namen einrichten. Bis dahin schützt nur das Passwort, und die Seite
+   *Konten* bleibt gesperrt. Ein zweites Konto mit Verwaltung hilft, wenn ein Handy verloren geht. Die Uhr des Servers muss auf 30
+   Sekunden genau gehen (`timedatectl`).
+8. **Prüfen:** Nach der ersten Anmeldung muss in `docker compose logs akufora-web` die echte Adresse des Besuchers stehen, nicht die von
    Caddy. Steht im Caddyfile `trusted_proxies`, vorher klären, ob sich die Adresse damit vortäuschen lässt.
 
 ## Sicherung
@@ -122,6 +130,8 @@ Startet die neue Fassung nicht, zeigt `docker compose logs akufora-web` den Grun
 
 ## Schutz
 
+- Codes des zweiten Faktors: jeder gilt nur einmal, höchstens 10 falsche je Konto und Stunde. Ihre Geheimnisse stehen in der Datenbank
+  und damit auch in den Sicherungen. Diese daher so hüten wie Passwörter.
 - Wer nur `ansehen` darf, bekommt vom Server weder die Projektdatei noch Namen, Kommentare oder Dateinamen.
 - Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten. Von einem
   Anschluss, an dem das Konto schon angemeldet war, gilt nur die erste Grenze: So sperren Fremde niemanden aus.
@@ -132,10 +142,10 @@ Startet die neue Fassung nicht, zeigt `docker compose logs akufora-web` den Grun
 - Verdacht auf ein fremdes Konto: unter *Konten* sperren. Das beendet alle seine Anmeldungen sofort, und auch ein laufendes
   Hochladen kommt nicht mehr an.
 
-**Noch nicht begrenzt:** Jedes Konto darf Projekte anlegen, höchstens 200, und den gemeinsamen Platz (`ABLAGE_MAX_GB`) allein füllen. Konten
-deshalb nur an bekannte Personen vergeben.
+**Noch nicht begrenzt:** Wer Projekte anlegen oder in einem fremden *bearbeiten* darf, kann den gemeinsamen Platz (`ABLAGE_MAX_GB`) allein
+füllen. Beides deshalb nur an bekannte Personen vergeben.
 
 ## Lizenzen der Bausteine
 
-FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. React, three.js, Vite: MIT. Uvicorn, Starlette: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
+FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. React, three.js, Vite: MIT. Uvicorn, Starlette: BSD-3-Clause. segno: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
 PostgreSQL-Lizenz. Alle verträglich mit GPL-3.0-or-later.

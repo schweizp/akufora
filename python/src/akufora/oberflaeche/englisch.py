@@ -2428,9 +2428,7 @@ ENGLISCH = {
     "Die Plattform kann diese Projektdatei nicht lesen.": (
         "The platform cannot read this project file."
     ),
-    "Zu viele Versuche. Bitte in 15 Minuten noch einmal.": (
-        "Too many attempts. Please try again in 15 minutes."
-    ),
+    "Zu viele Versuche. Bitte später noch einmal.": "Too many attempts. Please try again later.",
     "Gerade lädt jemand anderes hoch. Bitte gleich noch einmal.": (
         "Someone else is uploading right now. Please try again in a moment."
     ),
@@ -2470,6 +2468,19 @@ ENGLISCH = {
     "Angemeldet als {name} bei {adresse}": "Signed in as {name} at {adresse}",
     "Was ist neu? Zum Beispiel: Delays ergänzt": "What is new? For example: delays added",
     "Hochladen in": "Upload to",
+    "Code aus der App": "Code from the app",
+    "Der Code stimmt nicht oder wurde schon benutzt.": (
+        "The code is wrong or has already been used."
+    ),
+    "Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App eingeben.": (
+        "Your account has a second factor. Please enter the code from the app."
+    ),
+    "Bitte wählen": "Please choose",
+    "Dein Konto darf keine Projekte anlegen. Wähle eines, das dir zum Bearbeiten "
+    "freigegeben ist, oder frage, wer die Plattform betreut.": (
+        "Your account may not create projects. Choose one shared with you for editing, or ask "
+        "whoever runs the platform."
+    ),
     "{projekt} (gehört {namen})": "{projekt} (owned by {namen})",
     "Kommentar": "Comment",
     "Hochladen": "Upload",

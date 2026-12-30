@@ -1,12 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useState } from "react";
-import { api, type Konto } from "./api";
+import { useEffect, useState } from "react";
+import { api, type FaktorNeu, type Konto } from "./api";
 import { t } from "./sprache";
-import { Feld, Hinweis, useDaten } from "./teile";
+import { Codefeld, Feld, Hinweis, useDaten } from "./teile";
 
 type Angaben = { ich: Konto; abgemeldet: () => void };
 
-export function Kontoseite({ ich, abgemeldet }: Angaben) {
+/** Einrichten und Entfernen verlangen Passwort und Code: Ein offener Browser allein genuegt nicht. */
+function ZweiterFaktor({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (ich: Konto) => void }) {
+  const { fehler, laeuft, tue } = useDaten<Konto>("/ich", abgemeldet);
+  const [offen, setzeOffen] = useState(false);
+  const [neu, setzeNeu] = useState<FaktorNeu>();
+  const an = ich.zweiter_faktor;
+  useEffect(() => {
+    setzeNeu(undefined);
+    if (offen && !an) void tue(async () => setzeNeu(await api<FaktorNeu>("GET", "/ich/zweiter-faktor")), false);
+  }, [offen, an, tue]);
+  async function sende(daten: FormData) {
+    const angaben = Object.fromEntries(daten);
+    const gut = await tue(async () => geaendert(an
+      ? await api<Konto>("POST", "/ich/zweiter-faktor/entfernen", angaben)
+      : await api<Konto>("PUT", "/ich/zweiter-faktor", { ...angaben, geheimnis: neu!.geheimnis })), false);
+    if (gut) setzeOffen(false);
+  }
+  return (
+    <section>
+      <h2>{t("Zweiter Faktor")}</h2>
+      {an ? <Hinweis erfolg={t("Eingerichtet. Beim Anmelden fragt Akufora zusätzlich nach einem Code vom Handy.")} />
+        : <p>{t("Mit einem Code vom Handy kommt niemand in dein Konto, der nur das Passwort kennt.")}{" "}
+          {ich.verwaltung && <strong>{t("Für die Verwaltung der Konten ist er nötig.")}</strong>}</p>}
+      {!offen && <button onClick={() => setzeOffen(true)}>{an ? t("Entfernen") : t("Einrichten")}</button>}
+      {!offen || (!an && !neu) ? <Hinweis fehler={fehler} /> : (
+        <form onSubmit={(e) => { e.preventDefault(); void sende(new FormData(e.currentTarget)); }}>
+          {neu && <>
+            <p>{t("1. Eine Authenticator-App öffnen, zum Beispiel Aegis, 2FAS, Google oder Microsoft Authenticator.")}</p>
+            <p>{t("2. Dieses Bild damit scannen, oder am Handy den Link darunter antippen.")}</p>
+            <img className="qr" src={neu.bild} alt={t("QR-Code für die Authenticator-App")} />
+            <p><a href={neu.adresse}>{t("In der App öffnen")}</a>
+              <small>{t("Von Hand eintippen:")} <code>{neu.geheimnis.match(/.{4}/g)!.join(" ")}</code></small></p>
+            <p>{t("3. Den Code aus der App und dein Passwort eingeben.")}</p>
+          </>}
+          <Codefeld />
+          <Feld text={t("Jetziges Passwort")}>
+            <input name="passwort" type="password" autoComplete="current-password" required />
+          </Feld>
+          <Hinweis fehler={fehler} />
+          <div className="knoepfe">
+            <button className="haupt" disabled={laeuft}>{an ? t("Entfernen") : t("Einrichten")}</button>
+            <button type="button" onClick={() => setzeOffen(false)}>{t("Abbrechen")}</button>
+          </div>
+        </form>
+      )}
+      {!an && <p><small>{t("Handy verloren? Die Verwaltung kann den zweiten Faktor entfernen.")}</small></p>}
+    </section>
+  );
+}
+
+export function Kontoseite({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (ich: Konto) => void }) {
   const { fehler, laeuft, tue } = useDaten<Konto>("/ich", abgemeldet);
   const [erfolg, setzeErfolg] = useState("");
   async function sende(formular: HTMLFormElement) {
@@ -22,7 +72,7 @@ export function Kontoseite({ ich, abgemeldet }: Angaben) {
       <h2>{t("Passwort ändern")}</h2>
       <form onSubmit={(e) => { e.preventDefault(); void sende(e.currentTarget); }}>
         <input type="text" name="username" autoComplete="username" value={ich.name} readOnly hidden disabled />
-        <Feld text={t("Bisheriges Passwort")}>
+        <Feld text={t("Jetziges Passwort")}>
           <input name="bisher" type="password" autoComplete="current-password" required />
         </Feld>
         <Feld text={`${t("Neues Passwort")} (${t("Mindestens 12 Zeichen")})`}>
@@ -31,11 +81,22 @@ export function Kontoseite({ ich, abgemeldet }: Angaben) {
         <Hinweis fehler={fehler} erfolg={erfolg} />
         <button className="haupt" disabled={laeuft}>{t("Passwort ändern")}</button>
       </form>
+      <ZweiterFaktor ich={ich} geaendert={geaendert} abgemeldet={abgemeldet} />
     </>
   );
 }
 
-export function Kontenseite({ ich, abgemeldet }: Angaben) {
+export function Kontenseite(angaben: Angaben) {
+  return angaben.ich.zweiter_faktor ? <Konten {...angaben} /> : (
+    <>
+      <h1>{t("Konten")}</h1>
+      <p>{t("Dafür zuerst den zweiten Faktor einrichten.")}{" "}
+        <a href="#/konto">{t("Zum eigenen Konto")}</a></p>
+    </>
+  );
+}
+
+function Konten({ ich, abgemeldet }: Angaben) {
   const { daten, fehler, laeuft, tue } = useDaten<Konto[]>("/benutzer", abgemeldet);
   const [gewaehlt, waehle] = useState<Konto>();
   const aendere = (b: Konto, aenderung: object) => tue(() => api("PATCH", `/benutzer/${b.id}`, aenderung));
@@ -48,8 +109,17 @@ export function Kontenseite({ ich, abgemeldet }: Angaben) {
         <tbody>{daten?.map((b) => (
           <tr key={b.id}>
             <td>{b.anzeigename}<small>{b.name}{!b.aktiv && ` · ${t("gesperrt")}`}</small></td>
-            <td>{b.verwaltung && t("Verwaltung")}</td>
-            <td className="knoepfe">{b.id !== ich.id && <>
+            <td>{[b.verwaltung && t("Verwaltung"), b.anlegen && t("Projekte anlegen")].filter(Boolean).join(", ")}
+              <small>{b.zweiter_faktor && t("mit zweitem Faktor")}</small></td>
+            <td className="knoepfe">
+              <button disabled={laeuft} onClick={() => void aendere(b, { anlegen: !b.anlegen })}>
+                {b.anlegen ? t("Anlegen verbieten") : t("Anlegen erlauben")}
+              </button>
+              {b.id !== ich.id && <>
+              {b.zweiter_faktor && <button disabled={laeuft} onClick={() => {
+                if (confirm(t("Zweiten Faktor von {name} entfernen? Danach genügt das Passwort.", { name: b.anzeigename })))
+                  void aendere(b, { zweiter_faktor: false });
+              }}>{t("Zweiten Faktor entfernen")}</button>}
               <button disabled={laeuft} onClick={() => waehle(b)}>{t("Passwort neu setzen")}</button>
               <button disabled={laeuft} onClick={() => void aendere(b, { aktiv: !b.aktiv })}>
                 {b.aktiv ? t("Sperren") : t("Entsperren")}
@@ -78,7 +148,7 @@ export function Kontenseite({ ich, abgemeldet }: Angaben) {
         <form onSubmit={(e) => {
           e.preventDefault();
           const formular = e.currentTarget, f = new FormData(formular);
-          const angaben = { ...Object.fromEntries(f), verwaltung: f.has("verwaltung") };
+          const angaben = { ...Object.fromEntries(f), verwaltung: f.has("verwaltung"), anlegen: f.has("anlegen") };
           void tue(() => api("POST", "/benutzer", angaben)).then((gut) => gut && formular.reset());
         }}>
           <Feld text={t("Anzeigename")}><input name="anzeigename" required maxLength={100} /></Feld>
@@ -88,6 +158,7 @@ export function Kontenseite({ ich, abgemeldet }: Angaben) {
           <Feld text={`${t("Passwort")} (${t("Mindestens 12 Zeichen")})`}>
             <input name="passwort" type="password" autoComplete="new-password" minLength={12} maxLength={200} required />
           </Feld>
+          <label className="haken"><input name="anlegen" type="checkbox" /> {t("Darf Projekte anlegen (für Personen im Team)")}</label>
           <label className="haken"><input name="verwaltung" type="checkbox" /> {t("Verwaltung: darf Konten anlegen und sperren")}</label>
           <button className="haupt" disabled={laeuft}>{t("Konto anlegen")}</button>
         </form>

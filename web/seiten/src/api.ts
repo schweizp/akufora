@@ -3,7 +3,8 @@
 
 export type Rolle = "ansehen" | "lesen" | "bearbeiten" | "besitzen";
 export type Person = { id: number; name: string; anzeigename: string };
-export type Konto = Person & { verwaltung: boolean; aktiv: boolean };
+export type Konto = Person & { verwaltung: boolean; anlegen: boolean; aktiv: boolean; zweiter_faktor: boolean };
+export type FaktorNeu = { geheimnis: string; adresse: string; bild: string };
 export type Recht = { benutzer: Person; rolle: Rolle };
 export type ProjektKurz = {
   id: string; name: string; beschreibung: string; rolle: Rolle; besitzer: string[]; fassungen: number; geaendert: string;

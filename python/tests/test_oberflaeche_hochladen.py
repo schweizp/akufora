@@ -45,7 +45,7 @@ class Server(ThreadingHTTPServer):
             {"id": "a", "name": "Saal", "rolle": "besitzen", "besitzer": ["Anna"]},
             {"id": "b", "name": "Fremder Saal", "rolle": "lesen"},
         ]
-        self.pause_s, self.fordert = 0, None
+        self.pause_s, self.fordert, self.code, self.anlegen = 0, None, None, True
         self.stoerung, self.anfragen, self.dateien, self.koepfe = {}, [], [], []
 
     def handle_error(self, *_):
@@ -71,8 +71,12 @@ class Antwort(BaseHTTPRequestHandler):
             status = s.stoerung[weg]
             mehr = {"Location": "/api/projekte"} if status == 302 else {}
         elif weg == "POST /anmeldung":
-            if json.loads(inhalt) == {"name": "anna", "passwort": GEHEIM}:
-                wert = {"id": 1, "name": "anna", "anzeigename": "Anna"}
+            daten = json.loads(inhalt)
+            code = daten.pop("code", None)
+            if daten == {"name": "anna", "passwort": GEHEIM} and code != s.code:
+                status = 428
+            elif daten == {"name": "anna", "passwort": GEHEIM}:
+                wert = {"id": 1, "name": "anna", "anzeigename": "Anna", "anlegen": s.anlegen}
                 mehr = {"Set-Cookie": "akufora=schluessel; HttpOnly; Path=/; SameSite=strict"}
             else:
                 status = 401
@@ -261,6 +265,46 @@ def test_anmeldung_merkt_sich_kein_passwort(server):
     assert dialog.plattform.ich["anzeigename"] == "Anna" and not dialog.passwort.text()
     assert merkliste.plattform() == (server.adresse, "anna")
     assert GEHEIM not in (benutzerordner() / "fenster.json").read_text(encoding="utf-8")
+
+
+def test_anmeldung_mit_zweitem_faktor(server):
+    server.code = "123456"
+    dialog = hochladen.Anmeldung()
+    dialog.adresse.setText(server.adresse)
+    dialog.name.setText("anna")
+    dialog.passwort.setText("falsches Wort")
+    dialog.accept()
+    assert not dialog.formular.isRowVisible(dialog.code)
+    dialog.passwort.setText(GEHEIM)
+    dialog.accept()
+    # Erst jetzt kommt das Feld dazu, das Passwort bleibt stehen
+    assert dialog.plattform is None and dialog.formular.isRowVisible(dialog.code)
+    assert dialog.passwort.text() == GEHEIM and not dialog.ok.isEnabled()
+    erste = dialog.meldung.text()
+    dialog.code.setText("999999")
+    dialog.accept()
+    assert dialog.plattform is None and dialog.meldung.text() != erste
+    dialog.code.setText("123456")
+    dialog.accept()
+    assert dialog.plattform is not None and not dialog.code.text() + dialog.passwort.text()
+
+
+def test_ohne_recht_zum_anlegen(f, server, monkeypatch):
+    server.anlegen = False
+    server.projekte[0] |= {"name": "Anderer Saal", "rolle": "bearbeiten"}
+    f.plattform = Plattform(server.adresse)
+    f.plattform.melde_an("anna", GEHEIM)
+
+    def tue(dialog, ziel):
+        ok = dialog.knoepfe.buttons()[0]
+        assert not ok.isEnabled() and not ziel.formular.isRowVisible(ziel.name)
+        ziel.ziel.setCurrentIndex(1)
+        assert ok.isEnabled()
+        return True
+
+    bediene(monkeypatch, tue)
+    f._lade_hoch()
+    assert [d[0] for d in server.dateien] == ["POST /projekte/a/fassungen"] and not f.meldungen
 
 
 def test_neue_fassung_im_gleichnamigen_projekt(f, anna, server, monkeypatch, tmp_path):

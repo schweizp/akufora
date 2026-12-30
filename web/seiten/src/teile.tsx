@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { api, Fehler } from "./api";
-import { meldung } from "./sprache";
+import { meldung, t } from "./sprache";
 
 export function Feld({ text, children }: { text: string; children: ReactNode }) {
   return <label className="feld"><span>{text}</span>{children}</label>;
+}
+
+/** Sechs Ziffern aus der App; Handys schlagen dafuer die Zifferntastatur vor. */
+export function Codefeld() {
+  return (
+    <Feld text={t("Code aus der Authenticator-App")}>
+      <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6}" maxLength={10} required autoFocus />
+    </Feld>
+  );
 }
 
 export function Hinweis({ fehler = "", erfolg = "" }: { fehler?: string; erfolg?: string }) {

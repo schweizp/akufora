@@ -5,7 +5,7 @@ import { api, Fehler, type Konto } from "./api";
 import { Kontoseite, Kontenseite } from "./konten";
 import { Projektliste, Projektseite } from "./projekte";
 import { meldung, sprache, t, wechsle } from "./sprache";
-import { Feld, Hinweis } from "./teile";
+import { Codefeld, Feld, Hinweis } from "./teile";
 import "./stil.css";
 
 function useWeg(): string {
@@ -33,13 +33,17 @@ function Sprachwahl() {
 function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
   const [fehler, setzeFehler] = useState("");
   const [laeuft, setzeLaeuft] = useState(false);
+  const [mitCode, setzeMitCode] = useState(false);
   async function sende(daten: FormData) {
     setzeLaeuft(true);
     setzeFehler("");
     try {
       fertig(await api<Konto>("POST", "/anmeldung", Object.fromEntries(daten)));
     } catch (e) {
-      setzeFehler((e as Fehler).message);
+      const { status, message } = e as Fehler;
+      // 428: Das Passwort stimmt, es fehlt der Code. Beim ersten Mal ist das kein Fehler
+      if (status === 428) setzeMitCode(true);
+      if (status !== 428 || mitCode) setzeFehler(message);
       setzeLaeuft(false);
     }
   }
@@ -53,6 +57,7 @@ function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
         <Feld text={t("Passwort")}>
           <input name="passwort" type="password" autoComplete="current-password" required />
         </Feld>
+        {mitCode && <Codefeld />}
         <Hinweis fehler={fehler} />
         <button className="haupt" disabled={laeuft}>{t("Anmelden")}</button>
       </form>
@@ -101,9 +106,9 @@ function Anwendung() {
       </header>
       <main>
         {projekt ? <Projektseite key={projekt} id={projekt} ich={ich} abgemeldet={abgemeldet} />
-          : weg === "/konto" ? <Kontoseite ich={ich} abgemeldet={abgemeldet} />
+          : weg === "/konto" ? <Kontoseite ich={ich} geaendert={setzeIch} abgemeldet={abgemeldet} />
           : weg === "/konten" && ich.verwaltung ? <Kontenseite ich={ich} abgemeldet={abgemeldet} />
-          : <Projektliste abgemeldet={abgemeldet} />}
+          : <Projektliste ich={ich} abgemeldet={abgemeldet} />}
       </main>
     </>
   );

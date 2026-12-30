@@ -160,6 +160,7 @@ class Weitergabe(_Dialog):
         if ziel is not None:
             self.web.setChecked(karten is not None)  # dafuer ist die Plattform da
             ziel.bereit.connect(ok.setEnabled)
+            ziel.zeige()
         ab = self.knoepfe.button(QDialogButtonBox.StandardButton.Cancel)
         self._vorgabe = ab if daten else ok
         aufbau.addWidget(self.knoepfe)
