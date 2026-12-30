@@ -303,30 +303,35 @@ Tabellenwerte. Median des Fehlers je Zustand und Terz:
 
 | Bereich | Simulation, Tabellenwerte | Simulation, kalibriert | Eyring, Tabellenwerte | Eyring, kalibriert |
 | --- | --- | --- | --- | --- |
-| 50–200 Hz (FDTD) | 49 % | **16 %** | 37 % | 18 % |
-| 250–1250 Hz (Ray Tracing) | 59 % | **13 %** | 39 % | 12 % |
-| 1,6–8 kHz (Ray Tracing) | 51 % | **5 %** | 36 % | 3 % |
+| 50–200 Hz (FDTD) | 49 % | **23 %** | 37 % | 19 % |
+| 250–1250 Hz (Ray Tracing) | 61 % | **13 %** | 39 % | 13 % |
+| 1,6–8 kHz (Ray Tracing) | 50 % | **5 %** | 36 % | 3 % |
 
-- **Die Kalibrierung lohnt sich.** Zwei gemessene Zustände senken den Fehler der Vorhersage auf ein Drittel
-  bis ein Zehntel. Das Ziel von 5 % wird aber nur ab 1,6 kHz und nur im Median erreicht.
+Stand 30.12.2026, mit dem an diesem Tag umgebauten Anpassungsverfahren.
+
+- **Die Kalibrierung lohnt sich.** Zwei gemessene Zustände senken den Fehler der Vorhersage auf die Hälfte
+  (Bass) bis ein Zehntel. Das Ziel von 5 % wird aber nur ab 1,6 kHz und nur im Median erreicht.
+- **Im Bass bleibt die Anpassung selbst ungenau.** Mit allen Elementen offen ist die gerechnete T20 bei 50, 80, 100 und
+  200 Hz nicht auswertbar, und bei 125 Hz bleibt mit allen Elementen geschlossen ein Rest von 60 %. Früher standen hier 16 %.
+  Dieser Wert ließ sich nicht wiederholen, auch nicht mit dem alten Verfahren: Nur mit den Bassterzen angepasst, kommt es
+  heute auf 47 %, das neue auf 22 %.
 - **Im Durchschnitt ist die Simulation hier nicht besser als die Eyring-Formel,** wenn beide gleich
   kalibriert sind. In einem kleinen Quader mit meist verteilter Absorption ist das plausibel.
 - **Der Unterschied liegt bei ungleich verteilter Absorption.** Sind nur Ost- und Westwand hart, entsteht ein
   Flatterecho: bei 1 kHz gemessen 1,8 s, mehr als mit allen Elementen geschlossen (1,2 s). Die Simulation
-  ergibt 0,8 s, Eyring 0,4 s. Sind nur Süd- und Nordwand hart: gemessen 0,46 s, Simulation 0,55 s,
+  ergibt 0,8 s, Eyring 0,4 s. Sind nur Süd- und Nordwand hart: gemessen 0,46 s, Simulation 0,58 s,
   Eyring 0,39 s. Die Simulation erkennt also, welches Wandpaar flattert, unterschätzt aber die Dauer.
 - **Warum die Dauer nicht stimmt, liegt nicht an der Strahlenrechnung.** Mit denselben Materialien ergibt
   auch die Wellenrechnung (FDTD, Terzen 250 bis 500 Hz) mit harter Ost- und Westwand 0,73 bis 1,08 s, die
   Strahlen ohne Streuung 0,93 s, die Messung 0,9 bis 1,55 s. Modell oder Materialwerte von Arni sind also
   ungenau. Ein harter Boden und kleinere Streugrade allein bringen bei 500 Hz nur 0,81 bis 0,94 s.
-- **Diese Werte entstanden noch ohne die exakten [Pendelwege](#flatterechos).** Sie ändern in Arni im Mittel
-  nichts.
+- **Die Werte enthalten die exakten [Pendelwege](#flatterechos).** Sie ändern in Arni im Mittel nichts.
 - **Flatterechos brauchen viele Strahlen.** Mit 2.000 Strahlen schwankte T20 in diesen Fällen je nach
   Startwert um bis zu 60 %, selbst mit 50.000 noch um rund 50 %, wenn die Wände wenig streuen. Auch der
   Streugrad wirkt stark: 0,03 statt 0,1 verdoppelt T20.
 - **Angepasste Werte sind Rechengrößen.** Die Hülle kommt auf 0,03 bis 0,2, weil in ihr auch Vorhänge, Tür,
   Heizung und die Seiten der Elemente stecken, die das Modell nicht einzeln kennt. Offene Elemente stoßen von
-  160 bis 500 Hz an die Grenze von 0,95.
+  125 bis 400 Hz an die Grenze von 0,95.
 - **Grenzen:** ein kleiner Raum; Temperatur und Feuchte sind angenommen, ebenso der Streugrad (Vorgabe 0,05
   für glatte Flächen). Bei 50 Hz ist die Messung mit allen Elementen offen (1,57 s) länger als geschlossen
   (0,88 s); solche Werte bildet kein Absorptionsgrad ab.
@@ -343,7 +348,7 @@ Fehler von T20, 50 bis 200 Hz; in CR2 ist T20 zugleich die Größe, an die angep
 | nicht angepasst (Tabellenwerte) | 117 % | 49 % |
 | Eyring | 20 % | 26 % |
 | Moden eines Quaders | **7 %** | 58 % |
-| FDTD im echten Raummodell (`kalibriere`) | nicht gerechnet | **16 %** |
+| FDTD im echten Raummodell (`kalibriere`), Stand 30.12.2026 | nicht gerechnet | **23 %** |
 
 - **In CR2 trifft die Schätzung,** einem fast quaderförmigen Raum mit schwacher Absorption: 4 % zu kurz
   statt 20 % zu lang.
