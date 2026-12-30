@@ -1,10 +1,10 @@
 # Akufora: Umsetzungsstand
 
-Stand: 29.12.2026 · **Zum Testen: Version 0.1.2** (Testpaket nur für das Team, auf GitHub steht 0.1.1) · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 30.12.2026 · **Zum Testen: Version 0.1.2** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
-fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3. Es fehlen vor allem der CLF-Import, das Anhören am Hörplatz (ab 0.1.2 dabei) und die Web-Plattform. Die angestrebte Genauigkeit ist noch
+fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3, in Version 0.1.2 25, 2 und 1. Es fehlen vor allem der CLF-Import und die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
 
 ## Welche Version gilt für mich?
@@ -13,7 +13,8 @@ Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In d
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| **0.1.1** | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
+| **0.1.2** | 30.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.2) | Säle ohne 3D-Modell bauen, mit freiem Grundriss oder aus einem DXF-Plan, Publikumsflächen als Rechteck, Oberfläche auf Englisch, Einstellungen, Werkzeugleiste, Vorschläge für Delays und Ausrichtung, Anhören am Hörplatz, Nachhall auf der Grafikkarte, schnellere Impulsantwort, Karten wechseln sofort |
+| 0.1.1 | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
 | 0.1.0 | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |
 
 - **fertig:** im Programm benutzbar. Ob es im Alltag taugt, zeigt euer [Praxistest](praxistest.md).

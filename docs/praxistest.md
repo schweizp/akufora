@@ -30,10 +30,10 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-0.1.2 ist ein Testpaket, ihr bekommt es direkt von uns. Auf GitHub steht bisher
-[0.1.1](https://github.com/schweizp/akufora/releases/tag/v0.1.1). Welche Version läuft, zeigt *Hilfe → Über Akufora*.
+Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.1.2) stehen auf GitHub. Welche Version läuft, zeigt
+*Hilfe → Über Akufora*.
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, ebenfalls direkt. Wer sie schon importiert hat, muss nichts
+**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, nicht über GitHub, sondern direkt. Wer sie schon importiert hat, muss nichts
 tun; in der Lautsprechersammlung sind nur vier Boxen dazugekommen (LX-11, LX-61, LX-501, LX-601). Für den Beispielsaal braucht
 ihr sie nicht, erst für Teil 3. **Entpacken ist nicht mehr nötig:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien
 importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
