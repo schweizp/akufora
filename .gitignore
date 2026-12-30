@@ -36,3 +36,6 @@ Thumbs.db
 
 # Web-Plattform: Einstellungen des Servers
 /web/betrieb/.env
+
+node_modules/
+/web/seiten/dist/

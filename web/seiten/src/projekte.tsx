@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { useEffect, useRef, useState } from "react";
+import { api, type Konto, ladeHoch, type Projekt, type ProjektKurz, type Rolle } from "./api";
+import { datum, groesse, t } from "./sprache";
+import { Feld, Hinweis, useDaten } from "./teile";
+
+const rollenname = (r: Rolle) =>
+  ({ lesen: t("Lesen"), bearbeiten: t("Bearbeiten"), besitzen: t("Besitzen") })[r];
+
+export function Projektliste({ abgemeldet }: { abgemeldet: () => void }) {
+  const { daten, fehler, laeuft, tue } = useDaten<ProjektKurz[]>("/projekte", abgemeldet);
+  const lege_an = (f: FormData) => tue(async () => {
+    const p = await api<Projekt>("POST", "/projekte", Object.fromEntries(f));
+    location.hash = `/projekt/${p.id}`;
+  }, false);
+  return (
+    <>
+      <h1>{t("Projekte")}</h1>
+      <Hinweis fehler={fehler} />
+      {!daten && !fehler && <p>{t("Wird geladen …")}</p>}
+      {daten?.length === 0 && <p>{t("Noch keine Projekte. Lege eines an, oder lass dir eines freigeben.")}</p>}
+      {!!daten?.length && (
+        <div className="tabelle"><table>
+          <thead><tr>
+            <th>{t("Name")}</th><th>{t("Fassungen")}</th><th>{t("Zuletzt geändert")}</th><th>{t("Recht")}</th>
+          </tr></thead>
+          <tbody>{daten.map((p) => (
+            <tr key={p.id}>
+              <td><a href={`#/projekt/${p.id}`}>{p.name}</a><small>{p.beschreibung}</small></td>
+              <td>{p.fassungen}</td><td>{datum(p.geaendert)}</td><td>{rollenname(p.rolle)}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
+      <section>
+        <h2>{t("Neues Projekt")}</h2>
+        <form onSubmit={(e) => { e.preventDefault(); void lege_an(new FormData(e.currentTarget)); }}>
+          <Feld text={t("Name")}><input name="name" required maxLength={200} /></Feld>
+          <Feld text={t("Beschreibung")}><textarea name="beschreibung" rows={2} maxLength={5000} /></Feld>
+          <button className="haupt" disabled={laeuft}>{t("Projekt anlegen")}</button>
+        </form>
+      </section>
+    </>
+  );
+}
+
+type Angaben = { id: string; ich: Konto; abgemeldet: () => void };
+
+export function Projektseite({ id, ich, abgemeldet }: Angaben) {
+  const pfad = `/projekte/${id}`;
+  const { daten: p, fehler, laeuft, tue } = useDaten<Projekt>(pfad, abgemeldet);
+  const [bearbeitet, setzeBearbeitet] = useState(false);
+  const zurueck = <p><a href="#/">← {t("Alle Projekte")}</a></p>;
+  if (!p) return <>{zurueck}{fehler ? <Hinweis fehler={fehler} /> : <p>{t("Wird geladen …")}</p>}</>;
+  const besitzt = p.rolle === "besitzen";
+  const speichere = async (f: FormData) => {
+    if (await tue(() => api("PATCH", pfad, Object.fromEntries(f)))) setzeBearbeitet(false);
+  };
+  return (
+    <>
+      {zurueck}
+      {bearbeitet ? (
+        <form onSubmit={(e) => { e.preventDefault(); void speichere(new FormData(e.currentTarget)); }}>
+          <Feld text={t("Name")}><input name="name" defaultValue={p.name} required maxLength={200} /></Feld>
+          <Feld text={t("Beschreibung")}>
+            <textarea name="beschreibung" defaultValue={p.beschreibung} rows={3} maxLength={5000} />
+          </Feld>
+          <div className="knoepfe">
+            <button className="haupt" disabled={laeuft}>{t("Speichern")}</button>
+            <button type="button" onClick={() => setzeBearbeitet(false)}>{t("Abbrechen")}</button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <h1>{p.name}</h1>
+          {p.beschreibung && <p className="beschreibung">{p.beschreibung}</p>}
+          {p.rolle !== "lesen" && <button onClick={() => setzeBearbeitet(true)}>{t("Bearbeiten")}</button>}
+        </>
+      )}
+      <Hinweis fehler={fehler} />
+      <section>
+        <h2>{t("Fassungen")}</h2>
+        {p.fassungen.length === 0 ? <p>{t("Noch keine Fassung. Die erste kommt unten dazu.")}</p> : (
+          <div className="tabelle"><table>
+            <thead><tr><th>#</th><th>{t("Hochgeladen")}</th><th>{t("Kommentar")}</th><th>{t("Größe")}</th><th /></tr></thead>
+            <tbody>{p.fassungen.map((f) => (
+              <tr key={f.id}>
+                <td>{f.nummer}</td>
+                <td>{datum(f.hochgeladen)}<small>{f.benutzer.anzeigename}</small></td>
+                <td>{f.kommentar}<small>{f.dateiname}{f.programmversion && ` · Akufora ${f.programmversion}`}</small></td>
+                <td>{groesse(f.groesse_byte)}</td>
+                <td className="knoepfe">
+                  <a className="knopf" href={`/api${pfad}/fassungen/${f.id}/datei`} download>{t("Herunterladen")}</a>
+                  {besitzt && <button disabled={laeuft} onClick={() => {
+                    if (confirm(t("Fassung {n} endgültig löschen?", { n: f.nummer })))
+                      void tue(() => api("DELETE", `${pfad}/fassungen/${f.id}`));
+                  }}>{t("Löschen")}</button>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        )}
+        {p.rolle !== "lesen" && <Hochladen projekt={id} tue={tue} laeuft={laeuft} />}
+      </section>
+      <section>
+        <h2>{t("Freigegeben für")}</h2>
+        <div className="tabelle"><table>
+          <thead><tr><th>{t("Person")}</th><th>{t("Recht")}</th><th /></tr></thead>
+          <tbody>{p.rechte.map(({ benutzer: b, rolle }) => (
+            <tr key={b.id}>
+              <td>{b.anzeigename}<small>{b.name}</small></td><td>{rollenname(rolle)}</td>
+              <td>{(besitzt || b.id === ich.id) && <button disabled={laeuft} onClick={() => {
+                if (!confirm(t("Zugriff für {name} wegnehmen?", { name: b.anzeigename }))) return;
+                void tue(() => api("DELETE", `${pfad}/rechte/${b.name}`), b.id !== ich.id)
+                  .then((gut) => { if (gut && b.id === ich.id) location.hash = "/"; });
+              }}>{t("Wegnehmen")}</button>}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        {besitzt && (
+          <form className="zeile" onSubmit={(e) => {
+            e.preventDefault();
+            const formular = e.currentTarget, f = new FormData(formular);
+            const name = encodeURIComponent(String(f.get("name")).trim());
+            void tue(() => api("PUT", `${pfad}/rechte/${name}`, { rolle: f.get("rolle") }))
+              .then((gut) => gut && formular.reset());
+          }}>
+            <Feld text={t("Anmeldename")}><input name="name" required maxLength={64} autoCapitalize="none" /></Feld>
+            <Feld text={t("Recht")}>
+              <select name="rolle">
+                <option value="lesen">{t("Lesen: ansehen und herunterladen")}</option>
+                <option value="bearbeiten">{t("Bearbeiten: dazu neue Fassungen hochladen")}</option>
+                <option value="besitzen">{t("Besitzen: dazu freigeben und löschen")}</option>
+              </select>
+            </Feld>
+            <button disabled={laeuft}>{t("Freigeben")}</button>
+            <p className="klein">{t("Mit dem Projekt gehen auch enthaltene Daten von Herstellern an alle Personen, für die es freigegeben ist.")}</p>
+          </form>
+        )}
+      </section>
+      {besitzt && <section><button className="gefahr" disabled={laeuft} onClick={() => {
+        if (confirm(t("Das Projekt „{name}“ mit allen Fassungen endgültig löschen?", { name: p.name })))
+          void tue(() => api("DELETE", pfad), false).then((gut) => { if (gut) location.hash = "/"; });
+      }}>{t("Projekt löschen")}</button></section>}
+    </>
+  );
+}
+
+type Tue = (aenderung: () => Promise<unknown>) => Promise<boolean>;
+
+function Hochladen({ projekt, tue, laeuft }: { projekt: string; tue: Tue; laeuft: boolean }) {
+  const [anteil, setzeAnteil] = useState<number>();
+  const abbruch = useRef<AbortController>(null);
+  useEffect(() => {
+    if (anteil === undefined) return;
+    const warne = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warne);
+    return () => removeEventListener("beforeunload", warne);
+  }, [anteil]);
+  useEffect(() => () => abbruch.current?.abort(), []); // Seite verlassen
+  async function sende(formular: HTMLFormElement) {
+    const f = new FormData(formular);
+    abbruch.current = new AbortController();
+    const { signal } = abbruch.current;
+    setzeAnteil(0);
+    const gut = await tue(() =>
+      ladeHoch(projekt, f.get("datei") as File, String(f.get("kommentar")), setzeAnteil, signal));
+    setzeAnteil(undefined);
+    if (gut) formular.reset();
+  }
+  const n = Math.floor((anteil ?? 0) * 100);
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void sende(e.currentTarget); }}>
+      <h3>{t("Neue Fassung hochladen")}</h3>
+      <Feld text={t("Akufora-Projekt (.akufora)")}>
+        <input name="datei" type="file" accept=".akufora,.raumakustik" required disabled={laeuft} />
+      </Feld>
+      <Feld text={t("Kommentar")}><input name="kommentar" maxLength={1000} disabled={laeuft} /></Feld>
+      <p className="klein">{t("In Akufora unter „Datei → Kopie zum Weitergeben“ lässt sich eine kleine Kopie ohne Ergebnisse erstellen.")}</p>
+      {anteil === undefined ? <button className="haupt" disabled={laeuft}>{t("Hochladen")}</button> : (
+        <div className="knoepfe" role="status">
+          <progress value={anteil} aria-label={t("Hochladen")} />
+          <span>{anteil < 1 ? t("{n} % hochgeladen", { n }) : t("Datei wird geprüft …")}</span>
+          <button type="button" onClick={() => abbruch.current?.abort()}>{t("Abbrechen")}</button>
+        </div>
+      )}
+    </form>
+  );
+}

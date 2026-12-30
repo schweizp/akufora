@@ -11,6 +11,7 @@ from typing import Annotated
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +24,12 @@ from akufora_web.einstellungen import Einstellungen, aus_umgebung
 Text200 = Annotated[str, Field(min_length=1, max_length=200)]
 Text5000 = Annotated[str, Field(max_length=5000)]
 Anmeldename = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{1,63}$")]
+
+# Der Browser laedt und startet nur, was von der Plattform selbst kommt
+INHALTSREGELN = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
+    "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 
 class Anmeldedaten(BaseModel):
@@ -141,7 +148,9 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         antwort.headers["X-Content-Type-Options"] = "nosniff"
         antwort.headers["Referrer-Policy"] = "same-origin"
         antwort.headers["X-Frame-Options"] = "DENY"
-        antwort.headers.setdefault("Cache-Control", "no-store")
+        antwort.headers["Content-Security-Policy"] = INHALTSREGELN
+        fest = anfrage.url.path.startswith("/assets/") and antwort.status_code == 200
+        antwort.headers["Cache-Control"] = "max-age=31536000, immutable" if fest else "no-store"
         return antwort
 
     def _db():
@@ -475,6 +484,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         db.commit()
         ablage.pfad(e.ablage, projekt_id, fassung_id).unlink(missing_ok=True)
 
+    if e.seiten is not None:  # zuletzt, sonst verdecken die Seiten die Schnittstelle
+        app.mount("/", StaticFiles(directory=e.seiten, html=True))
     return app
 
 

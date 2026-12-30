@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Zugriff auf den Server, siehe web/server/src/akufora_web/app.py
+
+export type Rolle = "lesen" | "bearbeiten" | "besitzen";
+export type Person = { id: number; name: string; anzeigename: string };
+export type Konto = Person & { verwaltung: boolean; aktiv: boolean };
+export type Recht = { benutzer: Person; rolle: Rolle };
+export type ProjektKurz = {
+  id: string; name: string; beschreibung: string; rolle: Rolle; fassungen: number; geaendert: string;
+};
+export type Fassung = {
+  id: string; nummer: number; hochgeladen: string; benutzer: Person; kommentar: string;
+  dateiname: string; groesse_byte: number; sha256: string; programmversion: string;
+};
+export type Projekt = {
+  id: string; name: string; beschreibung: string; erstellt: string; rolle: Rolle;
+  rechte: Recht[]; fassungen: Fassung[];
+};
+
+export class Fehler extends Error {
+  constructor(readonly status: number, text: string) {
+    super(text);
+  }
+}
+
+export const KEINE_VERBINDUNG = "Der Server antwortet nicht. Bitte die Verbindung prüfen und noch einmal versuchen.";
+const UNERWARTET = "Das hat nicht geklappt. Bitte noch einmal versuchen.";
+
+function ausAntwort(status: number, text: string): Fehler {
+  try {
+    const { detail } = JSON.parse(text);
+    if (typeof detail === "string") return new Fehler(status, detail);
+  } catch {
+    // keine Meldung vom Server
+  }
+  return new Fehler(status, UNERWARTET);
+}
+
+export async function api<T = void>(art: string, pfad: string, daten?: unknown): Promise<T> {
+  let antwort: Response;
+  try {
+    antwort = await fetch(`/api${pfad}`, {
+      method: art,
+      headers: daten === undefined ? {} : { "Content-Type": "application/json" },
+      body: daten === undefined ? undefined : JSON.stringify(daten),
+    });
+  } catch {
+    throw new Fehler(0, KEINE_VERBINDUNG);
+  }
+  const text = await antwort.text();
+  if (!antwort.ok) throw ausAntwort(antwort.status, text);
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** XMLHttpRequest statt fetch: Nur damit ist der Fortschritt beim Hochladen zu sehen. */
+export function ladeHoch(
+  projekt: string, datei: File, kommentar: string, fortschritt: (anteil: number) => void,
+  abbruch: AbortSignal,
+): Promise<Fassung> {
+  return new Promise((fertig, gescheitert) => {
+    const x = new XMLHttpRequest();
+    const angaben = new URLSearchParams({ dateiname: datei.name, kommentar });
+    x.open("POST", `/api/projekte/${projekt}/fassungen?${angaben}`);
+    x.upload.onprogress = (e) => fortschritt(e.loaded / e.total);
+    x.onload = () =>
+      x.status === 201 ? fertig(JSON.parse(x.responseText)) : gescheitert(ausAntwort(x.status, x.responseText));
+    x.onerror = () => gescheitert(new Fehler(0, KEINE_VERBINDUNG));
+    x.onabort = () => gescheitert(new Fehler(0, "Hochladen abgebrochen."));
+    abbruch.addEventListener("abort", () => x.abort());
+    x.send(datei);
+  });
+}

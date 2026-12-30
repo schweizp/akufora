@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { StrictMode, useCallback, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { api, Fehler, type Konto } from "./api";
+import { Kontoseite, Kontenseite } from "./konten";
+import { Projektliste, Projektseite } from "./projekte";
+import { meldung, sprache, t, wechsle } from "./sprache";
+import { Feld, Hinweis } from "./teile";
+import "./stil.css";
+
+function useWeg(): string {
+  const [weg, setze] = useState(location.hash.slice(1) || "/");
+  useEffect(() => {
+    const neu = () => {
+      setze(location.hash.slice(1) || "/");
+      window.scrollTo(0, 0);
+    };
+    addEventListener("hashchange", neu);
+    return () => removeEventListener("hashchange", neu);
+  }, []);
+  return weg;
+}
+
+function Sprachwahl() {
+  const andere = sprache === "de" ? "en" : "de";
+  return (
+    <button className="schlicht" lang={andere} onClick={() => wechsle(andere)}>
+      {andere === "en" ? "English" : "Deutsch"}
+    </button>
+  );
+}
+
+function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
+  const [fehler, setzeFehler] = useState("");
+  const [laeuft, setzeLaeuft] = useState(false);
+  async function sende(daten: FormData) {
+    setzeLaeuft(true);
+    setzeFehler("");
+    try {
+      fertig(await api<Konto>("POST", "/anmeldung", Object.fromEntries(daten)));
+    } catch (e) {
+      setzeFehler((e as Fehler).message);
+      setzeLaeuft(false);
+    }
+  }
+  return (
+    <main className="anmeldung">
+      <h1>Akufora</h1>
+      <form onSubmit={(e) => { e.preventDefault(); void sende(new FormData(e.currentTarget)); }}>
+        <Feld text={t("Anmeldename")}>
+          <input name="name" autoComplete="username" autoCapitalize="none" required autoFocus />
+        </Feld>
+        <Feld text={t("Passwort")}>
+          <input name="passwort" type="password" autoComplete="current-password" required />
+        </Feld>
+        <Hinweis fehler={fehler} />
+        <button className="haupt" disabled={laeuft}>{t("Anmelden")}</button>
+      </form>
+      <Sprachwahl />
+    </main>
+  );
+}
+
+function Anwendung() {
+  const [ich, setzeIch] = useState<Konto | null>();
+  const [fehler, setzeFehler] = useState("");
+  const weg = useWeg();
+  useEffect(() => {
+    api<Konto>("GET", "/ich").then(setzeIch, (e: Fehler) =>
+      e.status === 401 ? setzeIch(null) : setzeFehler(e.message));
+  }, []);
+  // Abgelaufene Sitzung: zurueck zur Anmeldung, danach geht es auf derselben Seite weiter
+  const abgemeldet = useCallback(() => setzeIch(null), []);
+
+  if (fehler) return <main><Hinweis fehler={fehler} /></main>;
+  if (ich === undefined) return <main><p>{t("Wird geladen …")}</p></main>;
+  if (ich === null) return <Anmeldung fertig={setzeIch} />;
+
+  async function meldeAb() {
+    try {
+      await api("DELETE", "/anmeldung");
+      location.hash = "";
+      setzeIch(null);
+    } catch (e) {
+      alert(meldung((e as Fehler).message)); // sonst glaubt man, abgemeldet zu sein
+    }
+  }
+  const projekt = /^\/projekt\/([\w-]+)$/.exec(weg)?.[1];
+  const hier = (ziel: string) => (weg === ziel ? ("page" as const) : undefined);
+  return (
+    <>
+      <header>
+        <a className="marke" href="#/">Akufora</a>
+        <nav>
+          <a href="#/" aria-current={hier("/")}>{t("Projekte")}</a>
+          {ich.verwaltung && <a href="#/konten" aria-current={hier("/konten")}>{t("Konten")}</a>}
+          <a href="#/konto" aria-current={hier("/konto")}>{ich.anzeigename}</a>
+          <Sprachwahl />
+          <button className="schlicht" onClick={() => void meldeAb()}>{t("Abmelden")}</button>
+        </nav>
+      </header>
+      <main>
+        {projekt ? <Projektseite key={projekt} id={projekt} ich={ich} abgemeldet={abgemeldet} />
+          : weg === "/konto" ? <Kontoseite ich={ich} abgemeldet={abgemeldet} />
+          : weg === "/konten" && ich.verwaltung ? <Kontenseite ich={ich} abgemeldet={abgemeldet} />
+          : <Projektliste abgemeldet={abgemeldet} />}
+      </main>
+    </>
+  );
+}
+
+createRoot(document.getElementById("akufora")!).render(<StrictMode><Anwendung /></StrictMode>);

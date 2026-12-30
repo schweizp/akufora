@@ -4,7 +4,9 @@
 name: akufora
 services:
   web:
-    build: ../server
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     environment:
       AKUFORA_WEB_DATENBANK: postgresql+psycopg://akufora:${DB_PASSWORT:?fehlt in .env}@db/akufora

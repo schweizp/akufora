@@ -2,8 +2,8 @@
 
 Projekte im Team austauschen und im Browser ansehen. Der Server rechnet nicht.
 
-**Stand:** Konten, Rechte, Hoch- und Herunterladen gehen über die Schnittstelle. Die Seiten im Browser und der
-Knopf zum Hochladen in der Desktop-Anwendung fehlen noch.
+**Stand:** Im Browser (deutsch und englisch) gehen Anmelden, Konten verwalten, Projekte anlegen, freigeben, hoch- und
+herunterladen. Die 3D-Ansicht und der Knopf zum Hochladen in der Desktop-Anwendung fehlen noch.
 
 ## Wer sieht was
 
@@ -28,7 +28,18 @@ cd web/server
 pytest && ruff check .
 ```
 
-Die Tests laufen mit SQLite. Mit `AKUFORA_WEB_TESTDATENBANK=postgresql+psycopg://…` laufen sie wie im Betrieb gegen
+Die Browserseiten liegen in `web/seiten` (TypeScript, React, Vite; Node ab 22):
+
+```
+cd web/seiten
+npm ci
+npm run dev                  # Seiten, /api geht an einen Server auf Port 8000
+npm test && npm run build    # Übersetzung prüfen, bauen nach dist/
+```
+
+Der Server liefert sie aus, wenn `AKUFORA_WEB_SEITEN` auf `dist` zeigt; im Container ist das eingerichtet.
+
+Die Tests des Servers laufen mit SQLite. Mit `AKUFORA_WEB_TESTDATENBANK=postgresql+psycopg://…` laufen sie wie im Betrieb gegen
 PostgreSQL. **Diese Datenbank wird dabei geleert.** Neue Tabellen oder Spalten brauchen eine Datei in
 `src/akufora_web/umstellungen/versions`; ein Test meldet, wenn sie fehlt.
 
@@ -69,5 +80,5 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 
 ## Lizenzen der Bausteine
 
-FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. Uvicorn, Starlette: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
+FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. React, Vite: MIT. Uvicorn, Starlette: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
 PostgreSQL-Lizenz. Alle verträglich mit GPL-3.0-or-later.

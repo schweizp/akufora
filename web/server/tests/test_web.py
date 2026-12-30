@@ -285,6 +285,21 @@ def test_platz_ist_begrenzt(einstellungen, grenze, status):
     assert lade_hoch(anna, neues_projekt(anna)).status_code == status
 
 
+def test_browserseiten(einstellungen, tmp_path):
+    (tmp_path / "seiten/assets").mkdir(parents=True)
+    (tmp_path / "seiten/index.html").write_text("<p>Start</p>")
+    (tmp_path / "seiten/assets/a-1.js").write_text("1")
+    c = Haus(replace(einstellungen, seiten=tmp_path / "seiten")).fremd()
+    start = c.get("/")
+    assert "Start" in start.text and start.headers["cache-control"] == "no-store"
+    assert "script-src 'self'" in start.headers["content-security-policy"]
+    assert "immutable" in c.get("/assets/a-1.js").headers["cache-control"]
+    assert c.get("/api/projekte").status_code == 401
+    assert c.get("/api/gibtesnicht").status_code == 404
+    for pfad in ("/../web.db", "/%2e%2e/web.db", "/..%5cweb.db"):  # nichts ausserhalb der Seiten
+        assert c.get(pfad).status_code == 404
+
+
 def test_zwei_uebertragungen_zugleich(haus):
     """Jede wird entweder ganz angenommen oder klar abgewiesen; Nummern bleiben eindeutig."""
     anna = haus.als("anna")

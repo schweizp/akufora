@@ -97,8 +97,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   aus der CI) und Linux (deb, tar.gz), [`docs/installation.md`](docs/installation.md).
 - GPU: Ray Tracing läuft über wgpu ([`docs/rechenkern.md`](docs/rechenkern.md)), geprüft nur auf einer NVIDIA-Karte unter
   Windows. Offen: AMD, Apple, Linux (Team), FDTD auf der Karte, eigene Vulkan-Anbindung in C++ (Option).
-- Web-Plattform: Server mit Konten, Rechten je Projekt, Hoch- und Herunterladen steht lokal in `web/`
-  ([`web/README.md`](web/README.md)). Offen: Seiten im Browser, 3D-Betrachter, Hochladen aus der Desktop-Anwendung, Betrieb auf dem Server.
+- Web-Plattform: Konten, Rechte je Projekt, Hoch- und Herunterladen gehen im Browser, Code in `web/`
+  ([`web/README.md`](web/README.md)). Offen: 3D-Betrachter, Hochladen aus der Desktop-Anwendung, Betrieb auf dem Server.
 
 ## Aufbau des Repositories
 
@@ -106,7 +106,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 python/                 Prototyp, Paket "akufora" (src-Layout), Tests in python/tests
 installation/           Installationspakete (PyInstaller, WiX)
 cpp/                    Eigener Rechenkern (Bibliothek akufora_kern), Tests in cpp/tests
-web/                    Web-Plattform: server/ (FastAPI, Paket "akufora_web"), betrieb/ (Docker)
+web/                    Web-Plattform: server/ (FastAPI, Paket "akufora_web"), seiten/ (React), betrieb/ (Docker)
 docs/pflichtenheft.md   Pflichtenheft
 .vscode/                Einstellungen, Aufgaben, Debug-Konfigurationen
 .github/workflows/      CI auf Windows, macOS, Linux (ohne GPU)

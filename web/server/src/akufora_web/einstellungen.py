@@ -17,6 +17,7 @@ class Einstellungen:
     ablage_max_byte: int = 20 * GB  # alle Projekte zusammen
     frei_min_byte: int = 5 * GB  # so viel bleibt auf der Platte frei, auch fuer andere Dienste
     sitzung_tage: int = 14
+    seiten: Path | None = None  # gebaute Browserseiten (web/seiten/dist)
 
     @property
     def sicher(self) -> bool:
@@ -34,4 +35,5 @@ def aus_umgebung() -> Einstellungen:
         datei_max_byte=gb("DATEI_MAX_GB", 1),
         ablage_max_byte=gb("ABLAGE_MAX_GB", 20),
         frei_min_byte=gb("FREI_MIN_GB", 5),
+        seiten=Path(s) if (s := os.environ.get("AKUFORA_WEB_SEITEN")) else None,
     )
