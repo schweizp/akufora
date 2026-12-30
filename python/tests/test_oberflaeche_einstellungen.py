@@ -204,3 +204,26 @@ def test_dach_aus_werkzeugleiste_und_einstellungen(app, monkeypatch):
     merkliste.merke_einstellungen({"dachhoehe_m": "hoch"})  # Unsinn in der Datei
     assert einstellungen.dachhoehe_m() == 3.0
     merkliste.merke_einstellungen({"dachdeckkraft": "10", "dachhoehe_m": 3.0})
+
+
+def test_rahmen_um_schalter_und_felder(app):
+    fenster_ = fenster.Fenster(beispielprojekt(), Ansicht())
+    fenster_.resize(3000, 700)  # die Schrift ohne Bildschirm ist breit
+    fenster_.show()
+    leiste = fenster_.leiste
+    assert not leiste.rahmen()
+    fenster_.ohrhoehe.trigger()
+    fenster_.dach.trigger()
+    app.processEvents()
+    karte, dach = leiste.rahmen()
+    assert not karte.intersects(dach)
+    ort = [w.geometry() for w in (fenster_.deckkraft, fenster_.dachhoehe, fenster_.dachdeckkraft)]
+    assert [karte.contains(o) for o in ort] == [True, False, False]
+    assert [dach.contains(o) for o in ort] == [False, True, True]
+    assert dach.contains(leiste.widgetForAction(fenster_.dach).geometry())
+    assert not leiste.grab().isNull()
+    fenster_.resize(900, 700)  # die Felder rutschen in den Ueberlauf
+    app.processEvents()
+    assert len(leiste.rahmen()) < 2
+    fenster_.close()
+    merkliste.merke_einstellungen({"publikumshoehe": "boden", "dach": "fest"})

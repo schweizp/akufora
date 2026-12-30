@@ -9,8 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QPalette
+from PySide6.QtCore import QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -65,6 +65,35 @@ ECKENHINWEIS = _t(
 )
 
 
+class Leiste(QToolBar):
+    """Umrandet eingeschaltete Schalter samt ihren Feldern, damit man sieht, was wozu gehoert."""
+
+    gruppen: tuple[tuple[QAction, list[QAction]], ...] = ()
+
+    def rahmen(self) -> list[QRect]:
+        """Je Gruppe mit sichtbaren Feldern; was im Ueberlauf steckt, zaehlt nicht."""
+        alle = []
+        for schalter, teile in self.gruppen:
+            knopf, *felder = (self.widgetForAction(a) for a in (schalter, *teile))
+            felder = [f for f in felder if f.isVisible() and f.parentWidget() is self]
+            if schalter.isChecked() and knopf.isVisible() and felder:
+                umriss = knopf.geometry()
+                for feld in felder:
+                    umriss = umriss.united(feld.geometry())
+                alle.append(umriss.adjusted(-2, -2, 2, 2))
+        return alle
+
+    def paintEvent(self, ereignis):
+        super().paintEvent(ereignis)
+        maler, farbe = QPainter(self), self.palette().color(QPalette.ColorRole.Highlight)
+        maler.setRenderHint(QPainter.RenderHint.Antialiasing)
+        maler.setPen(QPen(farbe, 1))
+        farbe.setAlpha(45)
+        maler.setBrush(farbe)
+        for umriss in self.rahmen():
+            maler.drawRoundedRect(QRectF(umriss).adjusted(0.5, 0.5, -0.5, -0.5), 5, 5)
+
+
 class Baumodus:
     """Erwartet, was `Fenster` hat; `modus` ist einer aus `MODI`."""
 
@@ -78,7 +107,7 @@ class Baumodus:
         self._bereich_offen: dict[str, bool] = {}
         self._details_vorn = True  # beim Rechnen, vor der Tabelle der Hoerplaetze
         self._bereich_gross = {"Grundriss": (440, 700)}  # Breite und Hoehe
-        self.leiste = QToolBar(_t("Werkzeugleiste"), self)
+        self.leiste = Leiste(_t("Werkzeugleiste"), self)
         self.leiste.setObjectName("Werkzeugleiste")
         self.leiste.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(self.leiste)
@@ -161,12 +190,17 @@ class Baumodus:
         self.leiste.addWidget(blick)
         self.leiste.addActions([self.messen, self.ohrhoehe])
         kartenteil = self.leiste.addWidget(self.deckkraft)
+        strich = self.leiste.addSeparator()  # haelt die Rahmen der beiden auseinander
         self.leiste.addAction(self.dach)
-        self._leistenteile["rechnen"] += [self.ohrhoehe, self.dach]
+        self._leistenteile["rechnen"] += [self.ohrhoehe, strich, self.dach]
         #: Schalter und ihre Felder; nur bei Bedarf zu sehen, sonst wird die Leiste zu lang
         self._schalterteile = (
             (self.ohrhoehe, [kartenteil]),
             (self.dach, [self.leiste.addWidget(f) for f in (self.dachhoehe, self.dachdeckkraft)]),
+        )
+        self.leiste.gruppen = (
+            (self.mit_raster, [self._leistenteile["bauen"][2]]),
+            *self._schalterteile,
         )
         self._bebildert = [  # was ein Symbol traegt; beim Wechsel des Farbschemas neu gesetzt
             (teil, "teil-hinzufuegen"),

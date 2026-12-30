@@ -28,7 +28,7 @@ chosen.
   Unless you change it, everything stays as before.
 - **Roof transparent:** *Roof* in the toolbar or in the *View* menu makes everything above an adjustable height transparent,
   including beams and the upper part of the walls. Complex roof structures no longer hide the hall, and clicks go through them.
-  Height and opacity are next to it and under *Settings*. Calculations use the whole room.
+  Height and opacity are next to it in the same frame and under *Settings*. Calculations use the whole room.
 - **Plumb line below listening positions:** A thin line leads from each listening position to the floor, so its height can be
   seen in the 3D view.
 - **Room dimensions at a glance:** Under *Calculate acoustics*, clicking *Room* in the project tree shows length, width, height,
