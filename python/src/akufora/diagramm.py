@@ -7,6 +7,8 @@ Braucht matplotlib, Extra "karte".
 """
 
 from collections.abc import Mapping, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +39,17 @@ _ZEICHEN = "osD^vPX*"
 _STRICHE = ("-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1)), (0, (8, 3)))
 _FREQUENZEN = (31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000)
 VORLAUF_MS = 5.0
+_GROESSE_ZOLL = ContextVar("groesse_zoll", default=(8.0, 4.2))
+
+
+@contextmanager
+def bildgroesse(breite_zoll: float, hoehe_zoll: float):
+    """Diagramme in diesem Block haben diese Groesse; die Schrift bleibt gleich gross."""
+    marke = _GROESSE_ZOLL.set((breite_zoll, hoehe_zoll))
+    try:
+        yield
+    finally:
+        _GROESSE_ZOLL.reset(marke)
 
 
 def zeichne_frequenzgang(
@@ -286,7 +299,7 @@ def _bild(titel: str, unterzeile: str):
         from matplotlib.figure import Figure
     except ImportError as fehler:
         raise ImportError('Diagramme brauchen matplotlib: pip install "akufora[karte]"') from fehler
-    bild = Figure(figsize=(8, 4.2), dpi=150, facecolor="white")
+    bild = Figure(figsize=_GROESSE_ZOLL.get(), dpi=150, facecolor="white")
     FigureCanvasAgg(bild)
     achse = bild.add_subplot()
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")

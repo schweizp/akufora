@@ -542,6 +542,27 @@ Die Farben gelten auf eine von drei Arten:
   beim Ändern legt eine zweite Skala an.
 - Braucht eine andere Größe die Skala noch, lässt sie sich nicht löschen.
 
+## Detailauswertung
+
+Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Projektbaum oder mit einem Klick im Saal:
+
+| Gewählt | Diagramme |
+| --- | --- |
+| Hörplatz | Frequenzgang, Nachhallzeit je Terz, Energie-Zeit-Kurve, Impulsantwort, Reflektogramm |
+| Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon |
+| Publikumsfläche, Schnittebene | Karte von oben in Größe und Terz aus dem Bereich *Karte*, Ankunftszeit |
+| Ergebnis | Bei Hörplätzen alle Plätze in einem Diagramm (bis zu acht), sonst die Karte |
+
+- **Läuft mit:** Direktschall und Reflektogramm folgen jeder Änderung, auch beim Ziehen mit der Maus. Nachhall, Impulsantwort und
+  Bassbereich gelten nach einer Änderung als veraltet, F5 rechnet sie neu.
+- **Graue Reiter** gehen gerade nicht. Anklicken zeigt den Grund und was hilft, etwa welches Verfahren fehlt.
+- **Mehrere Ergebnisse:** Rechts oben lässt sich wählen, woraus das Diagramm entsteht. Zuerst gilt, was in Karte oder Tabelle steht.
+- **Mehr Platz:** Den Rand zum 3D-Bild ziehen oder den Bereich an seiner Titelzeile herausziehen, etwa auf einen zweiten Bildschirm.
+- **Ausblenden:** *Ansicht → Detailauswertung*. Die Tabelle der Hörplätze liegt als Reiter daneben und lässt sich ebenso
+  herausziehen.
+
+Zum Speichern der Bilder gibt es *Ausgabe → Diagramme und Bilder*.
+
 ## Ergebnisse ausgeben
 
 Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben, sie müssen neu gerechnet werden.
@@ -593,7 +614,8 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
-| Hörplätze (unten) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
+| Detailauswertung (unten) | Diagramme zum gewählten Objekt, siehe [Detailauswertung](#detailauswertung) |
+| Hörplätze (unten, eigener Reiter) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
   Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle.
@@ -637,6 +659,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `vorschlagdialog.py` | Vorschläge für Delays und Ausrichtung zeigen und übernehmen |
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
+| `details.py`, `detailfeld.py` | Detailauswertung: welche Diagramme es zum gewählten Objekt gibt, warum gerade keine, und ihr Bereich |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
 | `erklaerungen.py`, `kenngroessenfenster.py` | Texte zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |

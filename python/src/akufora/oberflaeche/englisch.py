@@ -1940,4 +1940,49 @@ ENGLISCH = {
     "Bitte warten": "Please wait",
     "Aufgabe läuft": "Task running",
     "\nläuft seit {dauer:.0f} s": "\nrunning for {dauer:.0f} s",
+    "Detailauswertung": "Detailed analysis",
+    "Aus welchem Ergebnis die Auswertung stammt": "Which result the analysis is based on",
+    (
+        "Zu Materialien gibt es keine Detailauswertung. Ihre Absorptionsgrade stehen unter "
+        "„Eigenschaften“."
+    ): (
+        "There is no detailed analysis for materials. Their absorption coefficients are "
+        "shown under “Properties”."
+    ),
+    (
+        "Wähle im Projekt oder im 3D-Bild einen Hörplatz, einen Lautsprecher, eine "
+        "Publikumsfläche oder eine Schnittebene. Dann erscheint hier die Auswertung dazu."
+    ): (
+        "Select a listening position, a loudspeaker, an audience area or a section plane in"
+        " the project or in the 3D view. Its analysis then appears here."
+    ),
+    "Es gibt noch keinen Lautsprecher: „Einfügen → Lautsprecher“.": (
+        "There is no loudspeaker yet: “Insert → Loudspeaker”."
+    ),
+    "Alle Lautsprecher sind stumm. Schalte links mindestens einen ein.": (
+        "All loudspeakers are muted. Switch on at least one on the left."
+    ),
+    "Reflexionen brauchen einen Saal. Importiere ein Raummodell oder baue einen.": (
+        "Reflections need a hall. Import a room model or build one."
+    ),
+    "Dieses Diagramm zeigt immer nur einen Hörplatz. Wähle einen aus.": (
+        "This diagram always shows a single listening position. Select one."
+    ),
+    (
+        "Das Ergebnis ist veraltet: Seit der Rechnung haben sich Saal, Lautsprecher, Plätze"
+        " oder Luft geändert. F5 rechnet veraltete Ergebnisse neu."
+    ): (
+        "The result is out of date: the hall, loudspeakers, positions or air have changed "
+        "since the calculation. F5 recalculates outdated results."
+    ),
+    "„Breitband-Impulsantwort“": "“Broadband impulse response”",
+    "„Nachhall und Kennwerte“ oder „Breitband-Impulsantwort“": (
+        "“Reverberation and parameters” or “Broadband impulse response”"
+    ),
+    "ein beliebiges, am schnellsten „Direktschall“": "any of them, the quickest is “Direct sound”",
+    "Die vorhandenen Ergebnisse enthalten das nicht.": "The existing results do not contain this.",
+    "Hier ist noch nichts gerechnet.": "Nothing has been calculated here yet.",
+    " Wähle unter „Rechnen“ bei „Orte“ {ort} und als Verfahren {verfahren}.": (
+        " Under “Calculate”, choose {ort} for “Places” and as the method {verfahren}."
+    ),
 }

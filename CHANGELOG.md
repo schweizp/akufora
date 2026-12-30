@@ -4,6 +4,22 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
 
+## 0.1.3 (in Arbeit)
+
+Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
+
+### Neu
+
+- **Detailauswertung unter dem 3D-Bild:** Hörplatz, Lautsprecher, Publikumsfläche oder Schnittebene anklicken, und die Diagramme
+  dazu stehen sofort da: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Reflektogramm, Karte, Ankunftszeit und
+  Abstrahlung. Sie laufen bei Änderungen mit, auch beim Ziehen mit der Maus. Geht etwas gerade nicht, steht dort der Grund und
+  was hilft. Ein- und ausblenden unter *Ansicht → Detailauswertung*.
+
+### Verbessert
+
+- Die Tabelle *Hörplätze* liegt jetzt als Reiter neben der Detailauswertung. Die Aufteilung des Fensters beginnt deshalb einmal
+  von vorn.
+
 ## 0.1.2, 30.12.2026
 
 Projektdateien aus 0.1.0 und 0.1.1 lassen sich weiter öffnen.

@@ -108,7 +108,7 @@ def test_modus_wechselt_bereiche_und_werkzeuge(f):
     assert f.mit_raster.isVisible() and f.teilmenue.isEnabled()
     f.modi["rechnen"].trigger()
     offen = {t for t, d in f._docks.items() if not d.isHidden()}
-    assert offen == {"Projekt", "Eigenschaften", "Rechnen", "Karte"}  # Hoerplaetze bleibt zu
+    assert offen == {"Projekt", "Eigenschaften", "Rechnen", "Karte", "Detailauswertung"}
     assert not f.mit_raster.isVisible() and f._ansicht.szene.bau is None
     assert f.saal.text() == "Saa&l ändern"
 

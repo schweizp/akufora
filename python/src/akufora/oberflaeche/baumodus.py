@@ -53,7 +53,10 @@ MODI = {
     ),
 }
 #: Modus -> Bereiche des Fensters, die es nur in ihm gibt
-BEREICHE = {"bauen": ("Grundriss",), "rechnen": ("Rechnen", "Karte", "Hörplätze")}
+BEREICHE = {
+    "bauen": ("Grundriss",),
+    "rechnen": ("Rechnen", "Karte", "Hörplätze", "Detailauswertung"),
+}
 NUR_BEIM_RECHNEN = _t("Zum Ändern oben „Akustik rechnen“ wählen")
 BAUHINWEIS = _t("Anklicken und ziehen, an den Kästchen die Größe ändern.")
 ECKENHINWEIS = _t(
@@ -73,6 +76,7 @@ class Baumodus:
         self._zugplan: Saalplan | None = None  # Plan zu Beginn des Ziehens
         self._zu_legen: tuple[Teil, bool] | None = None  # sucht eine Flaeche; ob es neu ist
         self._bereich_offen: dict[str, bool] = {}
+        self._details_vorn = True  # beim Rechnen, vor der Tabelle der Hoerplaetze
         self._bereich_gross = {"Grundriss": (440, 700)}  # Breite und Hoehe
         self.leiste = QToolBar(_t("Werkzeugleiste"), self)
         self.leiste.setObjectName("Werkzeugleiste")
@@ -242,6 +246,8 @@ class Baumodus:
 
     def _zeige_bereiche(self, modus: str):
         """Tauscht die Bereiche aus; was der Nutzer geschlossen hat, bleibt zu."""
+        if self.modus == "rechnen" != modus:
+            self._details_vorn = self.details.offen
         # Erst schliessen, dann oeffnen: Alle zusammen draengten das Fenster groesser
         for name in sorted(BEREICHE, key=lambda n: n == modus):
             for t in BEREICHE[name]:
@@ -255,6 +261,8 @@ class Baumodus:
                     dock.hide()
                 elif modus != self.modus:
                     dock.setVisible(self._bereich_offen.get(t, True))
+        if modus == "rechnen" != self.modus and self._details_vorn:
+            self._docks["Detailauswertung"].raise_()
         if modus != self.modus:  # sonst verteilt Qt den Platz neu
             gross = {t: self._bereich_gross[t] for t in BEREICHE[modus] if t in self._bereich_gross}
             docks = [self._docks[t] for t in gross]

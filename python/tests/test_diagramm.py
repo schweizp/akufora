@@ -18,6 +18,7 @@ from akufora import (
     zeichne_reflektogramm,
 )
 from akufora.baender import exakte_mittenfrequenzen, oktavenergie, oktavmitten
+from akufora.diagramm import bildgroesse
 from akufora.direktschall import P_BEZUG_PA
 from akufora.spiegelquellen import Ankunft
 
@@ -258,3 +259,16 @@ def test_projekt_mit_impulsantwort(achse, tmp_path):
     for art in ("impulsantwort", "energie_zeit_kurve"):
         projekt.zeichne_diagramm("IR", ziel, art, plaetze="Seite")
         assert "Seite" in texte(achse())[0]
+
+
+def test_bildgroesse_gilt_nur_im_block(tmp_path):
+    pytest.importorskip("matplotlib")
+
+    def breite(name):
+        zeichne_frequenzgang({"A": np.full(28, 80.0)}, tmp_path / name, "T")
+        return int.from_bytes((tmp_path / name).read_bytes()[16:20], "big")
+
+    vorher = breite("a.png")
+    with bildgroesse(5, 2.5):
+        assert breite("b.png") < 0.8 * vorher
+    assert breite("c.png") == vorher

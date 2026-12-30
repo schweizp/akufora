@@ -42,6 +42,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QToolTip,
     QTreeWidget,
     QTreeWidgetItem,
@@ -89,6 +90,7 @@ from akufora.oberflaeche.datenbankdialog import (
     importiere_ordner,
     importiere_zip,
 )
+from akufora.oberflaeche.detailfeld import Detailauswertung
 from akufora.oberflaeche.dialoge import (
     Arrayangaben,
     Boxangaben,
@@ -177,7 +179,7 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
-AUFTEILUNG = 2  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
+AUFTEILUNG = 3  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
 
@@ -257,6 +259,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._baue_eigenschaften()
         self._baue_rechnen()
         self._baue_ergebnis()
+        self._baue_details()
         self._baue_grundriss()
         self._baue_publikumsmodus()
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
@@ -271,6 +274,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             ansicht.gezeigt.connect(self._zeige_wert)
         # Baum und Eigenschaften brauchen die Hoehe mehr als die Tabelle die Breite
         self.setCorner(Qt.Corner.BottomLeftCorner, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.setCorner(Qt.Corner.BottomRightCorner, Qt.DockWidgetArea.RightDockWidgetArea)
         self._zeige_bereiche(self.modus)
         self._teile_auf()
         self._grundaufteilung = self.saveState(AUFTEILUNG)
@@ -302,7 +306,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         senkrecht = Qt.Orientation.Vertical
         self.resizeDocks([docks["Projekt"], docks["Eigenschaften"]], [400, 400], senkrecht)
         self.resizeDocks([docks["Rechnen"], docks["Karte"]], [240, 620], senkrecht)
-        self.resizeDocks([docks["Hörplätze"]], [150], senkrecht)
+        self.resizeDocks([docks["Detailauswertung"]], [320], senkrecht)
+        docks["Detailauswertung"].raise_()
 
     def stelle_aufteilung_her(self):
         """Wie beim letzten Schliessen; ab jetzt merkt sich das Fenster seine Aufteilung."""
@@ -646,6 +651,33 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.tafel.verticalHeader().hide()
         self.tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self._dock("Hörplätze", _t("Hörplätze"), self.tafel, Qt.DockWidgetArea.BottomDockWidgetArea)
+
+    def _baue_details(self):
+        self.details = Detailauswertung()
+        dock = self._dock(
+            "Detailauswertung", _t("Detailauswertung"), self.details,
+            Qt.DockWidgetArea.BottomDockWidgetArea,
+        )  # fmt: skip
+        # Nebeneinander waeren Tabelle und Diagramm zu schmal
+        self.setTabPosition(Qt.DockWidgetArea.BottomDockWidgetArea, QTabWidget.TabPosition.North)
+        docks = self._docks
+        self.tabifyDockWidget(docks["Hörplätze"], dock)
+        dock.visibilityChanged.connect(self._oeffne_details)
+
+    def _oeffne_details(self, offen: bool):
+        """Auch beim Wechsel zwischen den Reitern; verdeckt wird nichts gezeichnet."""
+        self.details.offen = offen
+        if offen and not self.baut:
+            self._fuehre_nach()
+            self._zeige_details()
+
+    def _zeige_details(self):
+        projekt = self.projekt
+        if self._vorschau and (not self.auswahl or self.auswahl[0] in {"flaeche", "schnitt"}):
+            projekt = self._vorschau[0]  # die Karte in grobem Raster, solange gerechnet wird
+        groesse = self.groesse.currentData() or "pegel"
+        gezeigt = (self._ergebnis, self._tafelergebnis)
+        self.details.zeige(projekt, self.auswahl, gezeigt, groesse, self._band_hz())
 
     # Projekt
 
@@ -2346,6 +2378,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 return e if e.verfahren == nachfuehrung.VERFAHREN else None
         return None
 
+    def _fuer_details(self) -> list[str]:
+        """Direktschall an Hoerplaetzen, damit die Detailauswertung immer mitlaufen kann."""
+        if not self.details.offen:
+            return []
+        ergebnisse = self.projekt.ergebnisse.items()
+        return [n for n, e in ergebnisse if e.punkte and e.verfahren == nachfuehrung.VERFAHREN]
+
     def _fuehre_nach(self):
         """Rechnet angezeigten Direktschall neu, wenn er fehlt oder veraltet ist.
 
@@ -2362,7 +2401,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if self._ergebnis in stand.ergebnisse:
                 namen = zugehoerige(stand, self._ergebnis, auch_veraltete=True)
                 break
-        for name in dict.fromkeys((*namen, self._tafelergebnis)):
+        for name in dict.fromkeys((*namen, self._tafelergebnis, *self._fuer_details())):
             vorlage = self._direktschall(name)
             if vorlage is None:
                 continue
@@ -2470,6 +2509,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
                     )
                 self.tafel.setItem(i, j, feld)
+        self._zeige_details()
 
     def _band_hz(self):
         """Terz oder Bereich der Karte; None fuer alle und fuer Groessen ohne Terzwahl."""
@@ -2508,6 +2548,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             with wartezeiger():
                 self._zeichne_karte_neu()
+            self._zeige_details()
         finally:
             self.beschriftung.setStyleSheet("")
             if self.statusBar().currentMessage().endswith(_t(" wird berechnet …")):
