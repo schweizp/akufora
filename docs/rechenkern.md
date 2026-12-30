@@ -170,16 +170,34 @@ Seit dem 30.12.2026 dauert dieselbe Rechnung 87 s:
   800 Plätzen ergaben volle und verkürzte Rate dasselbe C80 (3,58 und 3,56 bis 3,57 dB). Am Stadtsaal mit 500 Plätzen
   unterschieden sich alter und neuer Stand nur zufällig.
 
-**FDTD auf der Grafikkarte: geprüft, nicht eingebaut.** Ein Versuch über wgpu rechnete den fächerförmigen Saal richtig (größte
-Abweichung vom Kern 7 · 10⁻⁷ des höchsten Drucks), war auf der GTX 1060 aber nicht schneller:
+**FDTD auf der Grafikkarte: geprüft, nicht eingebaut.** Ein Versuch über wgpu rechnet den fächerförmigen Saal richtig (größte
+Abweichung vom Kern 1 · 10⁻⁶ des höchsten Drucks), ist auf der GTX 1060 aber nicht schneller:
 
 | Saal | Kern, i5-13500 | GTX 1060 |
 | --- | --- | --- |
-| 3.000 m³ | 0,45 ms je Schritt | 0,61 ms |
-| 12.000 m³ | 1,5 bis 2,2 ms | 1,8 ms |
+| 3.100 m³, 1,8 Mio. Zellen | 0,50 ms je Schritt | 0,56 ms |
+| 12.500 m³, 7,1 Mio. Zellen | 1,51 ms | 1,76 ms |
 
-Die Karte wartet dabei auf ihren Speicher, und der Kern nutzt den Cache des Prozessors bereits gut aus. Karten mit schnellerem
-Speicher könnten im Vorteil sein, das ist nicht gemessen. Am Stadtsaal hat die FDTD zudem nur noch 8 von 87 s Anteil.
+`python validierung/bass_karte.py` misst das auf anderen Rechnern: Kartenname, Zeit je Schritt für Karte und Kern, Abweichung.
+Am Stadtsaal hat die FDTD nur noch 8 von 87 s Anteil, viel wäre dort also auch mit einer schnelleren Karte nicht zu gewinnen.
+
+So viel liest und schreibt der Shader je Zelle und Schritt, gemittelt über alle Zellen des Gitters. Gezählt ist jeder Wert je
+Programm einmal, Nachbarzellen kommen im besten Fall aus dem Cache der Karte. Großer Saal, die drei Fassungen im Wechsel gemessen:
+
+| Fassung | Luft | Wände und geschnittene Zellen | zusammen | Zeit |
+| --- | --- | --- | --- | --- |
+| volle Koeffizientenfelder | 16,0 Byte | 11,0 Byte | 27,0 Byte | 2,97 ms |
+| Materialnummer mit 16 Bit, Zustände der Wände neu geordnet | 10,0 Byte | 11,0 Byte | 21,0 Byte | 1,85 ms |
+| Materialnummer mit 8 Bit, Summe der Wandkreise nicht mehr gespeichert | 9,0 Byte | 10,2 Byte | 19,2 Byte | 1,74 ms |
+
+- In den Sälen gibt es nur 13 bis 14 verschiedene Koeffizientenpaare. Ab 256 nimmt das Skript von selbst 16 Bit.
+- Eine Luftzelle braucht mindestens 12 Byte (alten und neuen Druck lesen, neuen schreiben), dazu kommt jetzt 1 Byte. Leere Zellen der
+  Box lesen nur ihre Nummer. Hier ist kaum noch etwas zu holen.
+- Bei den Wänden überwiegen die Zustände der Resonanzkreise mit 12 Byte je Kreis. Weniger ginge nur mit weniger Kreisen, also einem
+  anderen Wandmodell, oder mit geringerer Genauigkeit.
+- Den größten Gewinn an den Wänden brachte die Anordnung im Speicher, nicht die Menge (1,63 auf 0,67 ms).
+- Die Karte kommt so auf rund 80 GB/s, nominell schafft sie 192. Der Durchsatz allein erklärt die Zeit also nicht; was sonst
+  bremst, ist nicht untersucht.
 
 Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadtsaal mit 168 Plätzen: Vorher kostete jede
 Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je
