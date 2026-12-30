@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog  # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox  # noqa: E402
 from test_oberflaeche_abfrage import Ansicht  # noqa: E402
 
 from akufora import gpu  # noqa: E402
@@ -36,7 +36,7 @@ def waehle(dialog, **werte):
 
 def test_merkt_und_wendet_an(app):
     assert [einstellungen.lies(n) for n in einstellungen.MOEGLICH] == [
-        "system", "de", "system", "boden", "70", "auto",
+        "system", "de", "system", "boden", "70", "fest", "10", "auto",
     ]  # fmt: skip
     dialog = einstellungen.Einstellungen()
     waehle(dialog, ausgabesprache="en", grafikkarte="aus", farbschema="dunkel")
@@ -46,7 +46,7 @@ def test_merkt_und_wendet_an(app):
     assert gpu.wahl() == "aus" and not gpu.lohnt_sich(10_000, 1_000_000)
     dialog = einstellungen.Einstellungen()
     assert [f.currentData() for f in dialog.felder.values()] == [
-        "system", "en", "dunkel", "boden", "70", "aus",
+        "system", "en", "dunkel", "boden", "70", "fest", "10", "aus",
     ]  # fmt: skip
     merkliste.merke("projekt.akufora")  # anderes in derselben Datei laesst sie stehen
     assert einstellungen.lies("grafikkarte") == "aus"
@@ -140,7 +140,10 @@ def test_ohrhoehe_aus_der_werkzeugleiste(app):
     szene, schalter, deckkraft = fenster_._ansicht.szene, fenster_.ohrhoehe, fenster_.deckkraft
     assert not schalter.isChecked() and not deckkraft.isEnabled()
     assert deckkraft.currentText() == _t("Karte {prozent} %", prozent=70)
+    ((_, (feld,)), _) = fenster_._schalterteile
+    assert not feld.isVisible()
     schalter.trigger()
+    assert feld.isVisible()
     assert szene.hebt and szene.kartendeckkraft == 0.7 and deckkraft.isEnabled()
     deckkraft.setCurrentIndex(deckkraft.findData("30"))
     assert szene.kartendeckkraft == 0.3
@@ -160,3 +163,44 @@ def test_ohrhoehe_aus_der_werkzeugleiste(app):
     assert not neu._ansicht.szene.hebt and einstellungen.lies("publikumshoehe") == "boden"
     neu.close()
     merkliste.merke_einstellungen({"publikumshoehe": "boden", "kartendeckkraft": "70"})
+
+
+def test_dach_aus_werkzeugleiste_und_einstellungen(app, monkeypatch):
+    ja = QMessageBox.StandardButton.Yes  # im Baumodus ein neuer Saal statt des Beispiels
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: ja)
+    fenster_ = fenster.Fenster(beispielprojekt(), Ansicht())
+    szene, hoehe, deckkraft = fenster_._ansicht.szene, fenster_.dachhoehe, fenster_.dachdeckkraft
+    felder = fenster_._schalterteile[1][1]
+    assert szene.kappt is None and not any(a.isVisible() for a in felder)
+    assert (hoehe.value(), deckkraft.currentData()) == (3.0, "10")
+    fenster_.dach.trigger()
+    assert szene.kappt == szene._gekappt == (3.0, 0.1) and all(a.isVisible() for a in felder)
+    hoehe.setValue(4.5)
+    deckkraft.setCurrentIndex(deckkraft.findData("0"))
+    assert szene._gekappt == (4.5, 0.0) and szene._oberhalb.any()
+    hoehe.setValue(20.0)  # der Saal ist 9 m hoch
+    assert "9,00 m" in fenster_.statusBar().currentMessage()
+    fenster_.setze_modus("bauen")
+    assert szene.kappt is None and not any(a.isVisible() for a in felder)
+    fenster_.setze_modus("rechnen")
+    assert szene.kappt == (20.0, 0.0) and all(a.isVisible() for a in felder)
+    fenster_.close()
+
+    def bestaetige(dialog):
+        assert dialog.dachhoehe.value() == 20.0 and dialog.dachhoehe.isEnabled()
+        waehle(dialog, dachdeckkraft="30")
+        dialog.dachhoehe.setValue(5.0)
+        dialog.accept()
+        return dialog.result()
+
+    monkeypatch.setattr(einstellungen.Einstellungen, "exec", bestaetige)
+    neu = fenster.Fenster(beispielprojekt(), Ansicht())  # gilt auch nach dem Neustart
+    assert neu.dach.isChecked() and neu._ansicht.szene._gekappt == (20.0, 0.0)
+    neu._stelle_ein()
+    assert neu._ansicht.szene._gekappt == (5.0, 0.3) and neu.dachhoehe.value() == 5.0
+    neu.dach.trigger()
+    assert neu._ansicht.szene._gekappt is None and einstellungen.lies("dach") == "fest"
+    neu.close()
+    merkliste.merke_einstellungen({"dachhoehe_m": "hoch"})  # Unsinn in der Datei
+    assert einstellungen.dachhoehe_m() == 3.0
+    merkliste.merke_einstellungen({"dachdeckkraft": "10", "dachhoehe_m": 3.0})

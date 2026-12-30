@@ -182,6 +182,11 @@ class Szene:
         #: Karte und Umriss der Publikumsflaechen in Ohrhoehe statt am Boden, siehe `hebt`
         self.ohrhoehe = False
         self.kartendeckkraft = 1.0  # der Karte in Ohrhoehe, von 0 bis 1
+        #: Ueber dieser Hoehe ab dem tiefsten Punkt ist der Raum durchsichtig, siehe `kappt`
+        self.dachhoehe_m: float | None = None
+        self.dachdeckkraft = 0.1  # des Raums darueber, von 0 bis 1
+        self._gekappt: tuple[float, float] | None = None  # Hoehe und Deckkraft im Bild
+        self._oberhalb = np.empty(0, dtype=bool)  # je Dreieck, ob es zum gekappten Teil gehoert
         self.platzblick: str | None = None  # Hoerplatz, an dem die Kamera steht
         # Hoechstens zwei Punkte: Schluessel in `_ziele` oder None, und Ort
         self.messpunkte: list[tuple[tuple[str, str] | None, np.ndarray]] = []
@@ -214,6 +219,16 @@ class Szene:
         """
         return self.ohrhoehe and self.platzblick is None and self.bau is None
 
+    @property
+    def kappt(self) -> tuple[float, float] | None:
+        """Hoehe und Deckkraft des durchsichtigen oberen Teils, None ohne.
+
+        Beim Blick vom Hoerplatz gehoert die Decke dazu, im Baumodus wird auch an ihr gebaut.
+        """
+        if self.dachhoehe_m is None or self.platzblick is not None or self.bau is not None:
+            return None
+        return self.dachhoehe_m, self.dachdeckkraft
+
     def zeige(self, projekt: Projekt, mit_karte: bool = False):
         """Zeichnet Raum, Quellen, Plaetze und Umrisse neu, `auswahl` farbig.
 
@@ -222,6 +237,8 @@ class Szene:
         if projekt.raum is not self._raum or projekt.raum is None:
             self._raum = projekt.raum
             self._zeichne_raum(projekt)
+        elif self.kappt != self._gekappt:
+            self.zeichne_waende()
         if not mit_karte:
             self.zeige_karte(None)
         self._ersetze("projekt", [])
@@ -481,9 +498,11 @@ class Szene:
     ) -> tuple[int | None, np.ndarray | None]:
         """Nummer des Dreiecks an einem Bildpunkt und der Ort darauf; ausgeblendete zaehlen nicht.
 
-        durchsichtige: ob solche Schichten zaehlen oder der Blick hindurchgeht.
+        durchsichtige: ob solche Schichten zaehlen oder der Blick hindurchgeht. Durch den
+        gekappten oberen Teil geht er immer.
         """
-        nummern = np.flatnonzero(self._deckkraft > (0 if durchsichtige else DURCHSICHTIG))
+        grenze = 0 if durchsichtige else DURCHSICHTIG
+        nummern = np.flatnonzero((self._deckkraft > grenze) & ~self._oberhalb)
         ort, richtung = self.strahl(x, y, seitenverhaeltnis)
         (nr,), (weite,) = _erste_dreiecke(self._dreiecke[nummern], ort, [richtung])
         return (int(nummern[nr]), ort + weite * richtung) if np.isfinite(weite) else (None, None)
@@ -649,7 +668,9 @@ class Szene:
         if self.markiert:
             self._faerbe_waende(np.isin(self._flaeche, list(self.markiert)), 1.0)
         elif art == "schicht":
-            self._faerbe_waende(self._schicht == name, self.sichtbarkeit.get(name, 1.0))
+            wahl = self._schicht == name
+            for deckkraft in np.unique(self._deckkraft[wahl]):
+                self._faerbe_waende(wahl & (self._deckkraft == deckkraft), deckkraft)
         elif art == "teil":
             self._faerbe_waende(
                 np.isin(self._schicht, [name, name + self.bau.plan.schichten[3]]), 1.0
@@ -682,6 +703,8 @@ class Szene:
         self._ersetze("raum", [])
         self._dreiecke, self._schicht = np.empty((0, 3, 3)), np.empty(0, dtype=object)
         self._deckkraft, self._flaeche = np.empty(0), np.empty(0, dtype=int)
+        self._oberhalb, self._gekappt = np.empty(0, dtype=bool), None
+        self._ungeteilt = self._dreiecke, self._schicht, self._flaeche
         if projekt.raum is None:
             orte = [q.position_m for q in projekt.alle_quellen().values()]
             orte += list(projekt.punkte_m.values())
@@ -698,12 +721,24 @@ class Szene:
             [f.material.name for f, n in zip(projekt.raum.flaechen, netze, strict=True) for _ in n],
             dtype=object,
         )
+        self._ungeteilt = self._dreiecke, self._schicht, self._flaeche
         self.zeichne_waende()
 
     def zeichne_waende(self):
-        """Raumflaechen mit der Deckkraft aus `sichtbarkeit`; betrifft nur das Bild."""
+        """Raumflaechen mit der Deckkraft aus `sichtbarkeit` und `kappt`, nur fuer das Bild."""
         self._ersetze("raum", [])
+        self._dreiecke, self._schicht, self._flaeche = self._ungeteilt
+        self._gekappt = self.kappt
+        self._oberhalb = np.zeros(len(self._dreiecke), dtype=bool)
+        if self._gekappt is not None:
+            z = self._unten[2] + self._gekappt[0]
+            self._dreiecke, nummern = _teile_in_hoehe(self._dreiecke, z)
+            self._schicht, self._flaeche = self._schicht[nummern], self._flaeche[nummern]
+            self._oberhalb = self._dreiecke[:, :, 2].mean(axis=1) > z
         self._deckkraft = np.array([self.sichtbarkeit.get(s, 1.0) for s in self._schicht])
+        if self._gekappt is not None:
+            oben = self._oberhalb
+            self._deckkraft[oben] = np.minimum(self._deckkraft[oben], self._gekappt[1])
         for deckkraft in np.unique(self._deckkraft[self._deckkraft > 0]):
             waende = _koerper(_netz(self._dreiecke[self._deckkraft == deckkraft], 3), WAND)
             waende.GetProperty().BackfaceCullingOn()
@@ -711,15 +746,17 @@ class Szene:
             waende.GetProperty().SetDiffuse(0.45)
             waende.GetProperty().SetOpacity(deckkraft)
             self._lege("raum", waende)
-        if not (self._deckkraft > 0).any():
-            return
-        netz = _netz(self._dreiecke[self._deckkraft > 0], 3)
-        verbunden, kanten = vtkCleanPolyData(), vtkFeatureEdges()
-        verbunden.SetInputData(netz)
-        kanten.SetInputConnection(verbunden.GetOutputPort())
-        kanten.SetFeatureAngle(5)  # flachere Knicke bekommen keine Linie
-        kanten.ColoringOff()
-        self._lege("raum", _koerper(kanten, KANTE, 1))
+        for teil, deckkraft in ((~self._oberhalb, 1.0), (self._oberhalb, self.dachdeckkraft)):
+            if not (sichtbar := teil & (self._deckkraft > 0)).any():
+                continue
+            verbunden, kanten = vtkCleanPolyData(), vtkFeatureEdges()
+            verbunden.SetInputData(_netz(self._dreiecke[sichtbar], 3))
+            kanten.SetInputConnection(verbunden.GetOutputPort())
+            kanten.SetFeatureAngle(5)  # flachere Knicke bekommen keine Linie
+            kanten.ColoringOff()
+            linien = _koerper(kanten, KANTE, 1)
+            linien.GetProperty().SetOpacity(deckkraft)
+            self._lege("raum", linien)
 
     def _zeichne_quellen(self, projekt: Projekt):
         ueblich, symbole = boxmasse_m(self.groesse_m), projekt._symbole()
@@ -1054,6 +1091,36 @@ class Szene:
         art.SetColor(*_rgb(TEXT))
         art.SetJustificationToCentered()
         self._lege(gruppe, schild)
+
+
+def _teile_in_hoehe(dreiecke_m: np.ndarray, z: float) -> tuple[np.ndarray, np.ndarray]:
+    """Dreiecke (D, 3, 3), an der waagrechten Ebene z geteilt, und je Teil die alte Nummer.
+
+    Kein Teil liegt zu beiden Seiten; der Umlaufsinn bleibt.
+    """
+    hoehe = dreiecke_m[:, :, 2] - z
+    hoehe = np.where(np.abs(hoehe) < 1e-6, 0.0, hoehe)
+    quer = (hoehe.min(axis=1) < 0) & (hoehe.max(axis=1) > 0)
+    nummern = np.flatnonzero(quer)
+    if not len(nummern):
+        return dreiecke_m, np.arange(len(dreiecke_m))
+    # Die erste Ecke liegt danach allein auf ihrer Seite, die beiden anderen nicht auf dieser.
+    # Liegt eine Ecke auf der Ebene, zaehlt eine der beiden uebrigen
+    h, zeilen = hoehe[nummern], np.arange(len(nummern))[:, None]
+    seite = np.sign(h)
+    allein = (seite != 0) & ((seite[:, :, None] == seite[:, None, :]).sum(axis=2) == 1)
+    folge = (allein.argmax(axis=1)[:, None] + np.arange(3)) % 3
+    a, b, c = np.moveaxis(dreiecke_m[nummern][zeilen, folge], 1, 0)
+    ha, hb, hc = h[zeilen, folge].T
+    ab = a + (ha / (ha - hb))[:, None] * (b - a)
+    ac = a + (ha / (ha - hc))[:, None] * (c - a)
+    neu = np.concatenate([np.stack(t, axis=1) for t in ((a, ab, ac), (ab, b, c), (ab, c, ac))])
+    herkunft = np.concatenate([np.flatnonzero(~quer), np.tile(nummern, 3)])
+    alle = np.concatenate([dreiecke_m[~quer], neu])
+    # Ohne Flaeche bleibt ein Teil, wenn eine Ecke genau auf der Ebene liegt
+    gross = np.linalg.norm(np.cross(alle[:, 1] - alle[:, 0], alle[:, 2] - alle[:, 0]), axis=1)
+    behalten = (gross > 1e-12) | (np.arange(len(alle)) < (~quer).sum())
+    return alle[behalten], herkunft[behalten]
 
 
 def _erste_dreiecke(dreiecke_m: np.ndarray, ort, richtungen) -> tuple[np.ndarray, np.ndarray]:

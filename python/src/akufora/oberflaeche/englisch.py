@@ -2238,4 +2238,39 @@ ENGLISCH = {
         "shorter. To change this, click the area and choose the “Occupancy” under "
         "Properties.\n\nCalculate anyway?"
     ),
+    "&Dach durchsichtig": "Roof &transparent",
+    "Dach": "Roof",
+    "wie gebaut": "as built",
+    "Dach {prozent} %": "Roof {prozent} %",
+    "Dach aus": "Roof off",
+    "durchsichtig": "transparent",
+    "ausgeblendet": "hidden",
+    "Deckkraft des Dachs": "Opacity of the roof",
+    "Deckkraft des Dachs: je kleiner, desto mehr scheint durch": (
+        "Opacity of the roof: the lower, the more shows through"
+    ),
+    "Dach im 3D-Bild": "Roof in the 3D view",
+    "Durchsichtig ab": "Transparent from",
+    "Höhe, ab der das Dach durchsichtig ist": "Height from which the roof is transparent",
+    (
+        "Über dieser Höhe ist der Raum durchsichtig, gemessen ab seinem tiefsten Punkt. "
+        "Niedriger, wenn noch Träger oder Decken die Sicht verdecken."
+    ): (
+        "Above this height the room is transparent, measured from its lowest point. "
+        "Lower it if beams or ceilings still block the view."
+    ),
+    (
+        "Macht alles über einer einstellbaren Höhe durchsichtig, damit Dach und Träger die Sicht "
+        "in den Saal nicht verdecken. Nur im Bild, gerechnet wird immer mit dem ganzen Raum."
+    ): (
+        "Makes everything above an adjustable height transparent, so that roof and beams do not "
+        "block the view into the hall. Only in the view, calculations always use the whole room."
+    ),
+    "Beim Blick vom Hörplatz bleibt das Dach fest": (
+        "In the view from a listening position the roof stays solid"
+    ),
+    (
+        "Der Raum ist nur {hoehe} m hoch. Für ein durchsichtiges Dach eine kleinere "
+        "Höhe einstellen."
+    ): "The room is only {hoehe} m high. Set a lower height for a transparent roof.",
 }

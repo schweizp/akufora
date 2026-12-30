@@ -253,6 +253,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._gedrueckt_s = -np.inf  # wann der Knopf die Rechnung gestartet hat
         self._bild: Karte | None = None  # die gezeigte Karte
         self._publikumshoehe: tuple[bool, float] | None = None  # in Ohrhoehe, Deckkraft
+        self._dachlage: tuple[float | None, float] | None = None  # durchsichtig ab, Deckkraft
         self._laeufe: dict[str, nachfuehrung.Direktschalllauf] = {}  # fuellen die Karte nach
         self._je_platz_s = 0.0  # Rechenzeit des letzten Laufs
         # Projekt und Vergleichsstand in grobem Raster, solange `_laeufe` rechnen
@@ -289,6 +290,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._baue_publikumsmodus()
         self.eigenschaften.sichtbarkeit = self.sichtbarkeit
         self._zeige_publikumshoehe()
+        self._zeige_dach()
         if ansicht is not None:
             ansicht.szene.sichtbarkeit = self.sichtbarkeit
             ansicht.gemessen.connect(self._zeige_messung)
@@ -502,6 +504,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         )
         self.ohrhoehe.toggled.connect(self._stelle_publikumshoehe_um)
         self._ansichtsmenue.addAction(self.ohrhoehe)
+        self.dach = QAction(_t("&Dach durchsichtig"), self, checkable=True)
+        self.dach.setIconText(_t("Dach"))
+        self.dach.setToolTip(einstellungen.dachhilfe())
+        self.dach.toggled.connect(self._stelle_dach_um)
+        self._ansichtsmenue.addAction(self.dach)
         self._ansichtsmenue.addSeparator()
         aktion = QAction(_t("Fensteraufteilung &zurücksetzen"), self)
         aktion.triggered.connect(lambda _=False: self._setze_aufteilung_zurueck())
@@ -2979,6 +2986,51 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _stelle_ein(self):
         if einstellungen.Einstellungen(self).exec():
             self._zeige_publikumshoehe()
+            self._zeige_dach()
+
+    def _stelle_dach_um(self):
+        """Aus Menue und Werkzeugleiste, gemerkt wie `_stelle_publikumshoehe_um`."""
+        neu = {
+            "dach": "durchsichtig" if self.dach.isChecked() else "fest",
+            "dachdeckkraft": self.dachdeckkraft.currentData(),
+        }
+        neu = {n: w for n, w in neu.items() if w != einstellungen.lies(n)}
+        if (hoehe := self.dachhoehe.value()) != einstellungen.dachhoehe_m():
+            neu["dachhoehe_m"] = hoehe
+        if neu:
+            merkliste.merke_einstellungen(neu)
+        self._zeige_dach()
+        if not self.dach.isChecked() or self._ansicht is None:
+            return
+        if self._ansicht.szene.platzblick is not None:
+            self.statusBar().showMessage(_t("Beim Blick vom Hörplatz bleibt das Dach fest"), 10_000)
+        elif self.projekt.raum is not None:
+            z = np.concatenate([f.ecken_m[:, 2] for f in self.projekt.raum.flaechen])
+            if (oben := float(np.ptp(z))) <= hoehe:
+                text = _t(
+                    "Der Raum ist nur {hoehe} m hoch. Für ein durchsichtiges Dach eine kleinere "
+                    "Höhe einstellen.",
+                    hoehe=zahlentext(f"{oben:.2f}"),
+                )
+                self.statusBar().showMessage(text, 10_000)
+
+    def _zeige_dach(self):
+        """Uebernimmt aus den Einstellungen, ab welcher Hoehe der Raum durchsichtig ist."""
+        an, prozent = (einstellungen.lies(n) for n in ("dach", "dachdeckkraft"))
+        an = an == "durchsichtig"
+        with QSignalBlocker(self.dachdeckkraft), QSignalBlocker(self.dachhoehe):
+            self.dachdeckkraft.setCurrentIndex(self.dachdeckkraft.findData(prozent))
+            self.dachhoehe.setValue(einstellungen.dachhoehe_m())
+        if self.dach.isChecked() != an:
+            self.dach.setChecked(an)
+        self._zeige_schalterteile(self.modus)
+        if self._ansicht is None:
+            return
+        szene, vorher = self._ansicht.szene, self._dachlage
+        self._dachlage = einstellungen.dachhoehe_m() if an else None, int(prozent) / 100
+        szene.dachhoehe_m, szene.dachdeckkraft = self._dachlage
+        if vorher not in (None, self._dachlage):
+            self._zeige_auswahl()
 
     def _stelle_publikumshoehe_um(self):
         """Aus Menue und Werkzeugleiste; gilt wie die Einstellungen auch nach dem Neustart."""
@@ -3004,6 +3056,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.deckkraft.setEnabled(an)
         if self.ohrhoehe.isChecked() != an:
             self.ohrhoehe.setChecked(an)  # meldet sich, damit der Knopf in der Leiste folgt
+        self._zeige_schalterteile(self.modus)
         if self._ansicht is None:
             return
         szene, vorher = self._ansicht.szene, self._publikumshoehe

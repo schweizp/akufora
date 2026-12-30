@@ -416,6 +416,10 @@ areas and section planes, and with *Difference to* the difference.
   the floor to the height used for the calculation. The opacity of the map is next to it, preset to 70 %. Thin lines show the
   floor below, and the cubes for dragging stay there. In the view from a listening position and under *Build hall*,
   everything lies on the floor.
+- **Roof transparent:** *Roof* in the toolbar or *View → Roof transparent* makes everything above a height transparent, including beams
+  and the upper part of the walls. The height, measured from the lowest point of the room (preset 3 m), and the opacity (10 %, *Roof
+  off* hides it completely) then appear next to it. Clicks go through the roof. Calculations always use the whole room. In the view
+  from a listening position and under *Build hall* the roof stays solid.
 - **Room dimensions:** Click *Room* on the left. *Properties* shows length, width, height, volume, surface area and parts. They can
   only be changed under *Build hall*; the button there takes you to it. For imported models these are the largest dimensions;
   their shape can only be changed in the program they come from.
@@ -611,6 +615,7 @@ Which images are possible depends on the result. Reflectogram, reflection paths,
   dialog.
 - **Colour scheme:** light, dark or as the operating system.
 - **Audience areas, Opacity of the map:** the same choice as *Ear height* in the toolbar. Calculations always use ear height.
+- **Roof in the 3D view, Transparent from, Opacity of the roof:** the same choice as *Roof* in the toolbar.
 - **Graphics card:** *automatic* calculates reverberation and parameters on it from 300 positions on, if the computer has a dedicated card. *always* also uses it for few positions
   and with integrated graphics. *Test graphics card* shows which one was found and whether it calculates correctly. If the variable `AKUFORA_GPU` is set, it takes precedence.
 

@@ -9,14 +9,16 @@ from PySide6.QtWidgets import QGroupBox, QLabel, QPushButton, QVBoxLayout
 
 from akufora import gpu
 from akufora.oberflaeche import merkliste
-from akufora.oberflaeche.dialoge import _Dialog
-from akufora.oberflaeche.felder import Auswahl, Formular, px
+from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
+from akufora.oberflaeche.felder import Auswahl, Formular, Zahlenfeld, px
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import warte_auf
 from akufora.texte import grundsprache
 
 _AUSGABEN = {"de": _t("Deutsch"), "en": _t("Englisch")}
+_DACHPROZENT = (10, 0, 20, 30, 40, 50, 60, 70)
+DACHHOEHE_M = (3.0, 0.5, 50.0)  # ohne eigene Wahl, kleinste und groesste
 #: Name -> moegliche Werte und ihre Beschriftung, der erste gilt ohne eigene Wahl
 MOEGLICH = {
     "sprache": {"system": _t("wie das Betriebssystem"), "de": "Deutsch", "en": "English"},
@@ -30,6 +32,8 @@ MOEGLICH = {
     "publikumshoehe": {"boden": _t("auf dem Boden"), "ohr": _t("in Ohrhöhe")},
     # In Prozent; nur in Ohrhoehe, wo die Karte sonst Hoerplaetze und Boden verdeckt
     "kartendeckkraft": {str(p): f"{p} %" for p in (70, 20, 30, 40, 50, 60, 80, 90, 100)},
+    "dach": {"fest": _t("wie gebaut"), "durchsichtig": _t("durchsichtig")},
+    "dachdeckkraft": {str(p): f"{p} %" if p else _t("ausgeblendet") for p in _DACHPROZENT},
     "grafikkarte": {
         "auto": _t("automatisch, wenn es sich lohnt"),
         "an": _t("immer, auch eingebaute Grafik"),
@@ -51,6 +55,13 @@ def lies(name: str) -> str:
     return wert if isinstance(wert, str) and wert in MOEGLICH[name] else next(iter(MOEGLICH[name]))
 
 
+def dachhilfe() -> str:
+    return _t(
+        "Macht alles über einer einstellbaren Höhe durchsichtig, damit Dach und Träger die Sicht "
+        "in den Saal nicht verdecken. Nur im Bild, gerechnet wird immer mit dem ganzen Raum."
+    )
+
+
 def wende_an():
     """Beim Start und nach jeder Aenderung. Der Rechenprozess erbt die Umgebung."""
     if not _VON_AUSSEN:
@@ -61,14 +72,34 @@ def wende_an():
         hinweise.setColorScheme(schema)
 
 
-def deckkraefte() -> list[str]:
-    """Moegliche Werte der Deckkraft in Prozent, der Groesse nach."""
-    return sorted(MOEGLICH["kartendeckkraft"], key=int)
+def dachhoehe_m() -> float:
+    """Ab welcher Hoehe ueber dem tiefsten Punkt des Raums das Dach durchsichtig wird."""
+    vorgabe, von, bis = DACHHOEHE_M
+    wert = merkliste.einstellungen().get("dachhoehe_m")
+    zahl = isinstance(wert, int | float) and not isinstance(wert, bool)
+    return float(wert) if zahl and von <= wert <= bis else vorgabe
+
+
+def hoehenfeld() -> Zahlenfeld:
+    feld = zahlenfeld(dachhoehe_m(), *DACHHOEHE_M[1:], schritt=0.25, einheit="m")
+    feld.setAccessibleName(_t("Höhe, ab der das Dach durchsichtig ist"))
+    feld.setToolTip(
+        _t(
+            "Über dieser Höhe ist der Raum durchsichtig, gemessen ab seinem tiefsten Punkt. "
+            "Niedriger, wenn noch Träger oder Decken die Sicht verdecken."
+        )
+    )
+    return feld
+
+
+def deckkraefte(name: str = "kartendeckkraft") -> list[str]:
+    """Moegliche Werte einer Deckkraft in Prozent, der Groesse nach."""
+    return sorted(MOEGLICH[name], key=int)
 
 
 def _wahl(name: str) -> Auswahl:
     feld = Auswahl()
-    for wert in deckkraefte() if name == "kartendeckkraft" else MOEGLICH[name]:
+    for wert in deckkraefte(name) if name.endswith("deckkraft") else MOEGLICH[name]:
         text = MOEGLICH[name][wert]
         feld.addItem(text, wert)
     feld.setCurrentIndex(feld.findData(lies(name)))
@@ -111,6 +142,20 @@ class Einstellungen(_Dialog):
 
         hoehe.currentIndexChanged.connect(schalte)
         schalte()
+        dach, dachkraft = self.felder["dach"], self.felder["dachdeckkraft"]
+        self.dachhoehe = hoehenfeld()
+        form.addRow(_t("Dach im 3D-Bild"), dach)
+        form.addRow(_t("Durchsichtig ab"), self.dachhoehe)
+        form.addRow(_t("Deckkraft des Dachs"), dachkraft)
+        dach.setToolTip(dachhilfe())
+
+        def schalte_dach():
+            an = dach.currentData() == "durchsichtig"
+            self.dachhoehe.setEnabled(an)
+            dachkraft.setEnabled(an)
+
+        dach.currentIndexChanged.connect(schalte_dach)
+        schalte_dach()
         form = gruppe(_t("Grafikkarte"))
         form.addRow(_t("Beim Rechnen"), self.felder["grafikkarte"])
         self.pruefen, self.befund = QPushButton(_t("Grafikkarte prüfen")), QLabel(wordWrap=True)
@@ -150,6 +195,9 @@ class Einstellungen(_Dialog):
     def accept(self):
         # Nur Geaendertes: Der Report folgt sonst nicht mehr der Sprache der Oberflaeche
         neu = {name: feld.currentData() for name, feld in self.felder.items() if feld.isEnabled()}
-        merkliste.merke_einstellungen({n: w for n, w in neu.items() if w != self._vorher[n]})
+        neu = {n: w for n, w in neu.items() if w != self._vorher[n]}
+        if self.dachhoehe.isEnabled() and self.dachhoehe.value() != dachhoehe_m():
+            neu["dachhoehe_m"] = self.dachhoehe.value()
+        merkliste.merke_einstellungen(neu)
         wende_an()
         super().accept()

@@ -26,6 +26,9 @@ gewählt ist.
 - **Publikumsflächen in Ohrhöhe:** *Ohrhöhe* in der Werkzeugleiste oder im Menü *Ansicht* hebt Umriss und Karte im 3D-Bild vom
   Boden auf die Ohrhöhe. Daneben lässt sich die Deckkraft der Karte einstellen. Dünne Linien zeigen, zu welchem Boden die
   Fläche gehört. Ohne eigene Wahl bleibt alles wie bisher.
+- **Dach durchsichtig:** *Dach* in der Werkzeugleiste oder im Menü *Ansicht* macht alles über einer einstellbaren Höhe
+  durchsichtig, auch Träger und den oberen Teil der Wände. So verdecken aufwendige Dachkonstruktionen den Saal nicht mehr, und
+  Klicks gehen hindurch. Höhe und Deckkraft stehen daneben, auch unter *Einstellungen*. Gerechnet wird mit dem ganzen Raum.
 - **Lot unter den Hörplätzen:** Eine dünne Linie führt von jedem Hörplatz zum Boden. So ist seine Höhe im 3D-Bild zu erkennen.
 - **Maße des Raums nachsehen:** Unter *Akustik rechnen* zeigt ein Klick auf *Raum* im Projektbaum Länge, Breite, Höhe, Volumen,
   Oberfläche und Teile unter *Eigenschaften*. Zum Ändern führt dort ein Knopf zu *Saal bauen*.

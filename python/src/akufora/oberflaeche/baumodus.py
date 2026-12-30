@@ -136,6 +136,18 @@ class Baumodus:
             _t("Deckkraft der Karte in Ohrhöhe: je kleiner, desto mehr scheint durch")
         )
         self.deckkraft.currentIndexChanged.connect(self._stelle_publikumshoehe_um)
+        self.dachhoehe = einstellungen.hoehenfeld()
+        self.dachhoehe.setPrefix(_t("ab") + " ")
+        self.dachdeckkraft = Auswahl()
+        for prozent in einstellungen.deckkraefte("dachdeckkraft"):
+            text = _t("Dach {prozent} %", prozent=prozent) if prozent != "0" else _t("Dach aus")
+            self.dachdeckkraft.addItem(text, prozent)
+        self.dachdeckkraft.setAccessibleName(_t("Deckkraft des Dachs"))
+        self.dachdeckkraft.setToolTip(
+            _t("Deckkraft des Dachs: je kleiner, desto mehr scheint durch")
+        )
+        self.dachhoehe.valueChanged.connect(self._stelle_dach_um)
+        self.dachdeckkraft.currentIndexChanged.connect(self._stelle_dach_um)
         self._leistenteile = {
             "bauen": [
                 self.leiste.addWidget(teil),
@@ -148,7 +160,14 @@ class Baumodus:
         self.leiste.addSeparator()
         self.leiste.addWidget(blick)
         self.leiste.addActions([self.messen, self.ohrhoehe])
-        self._leistenteile["rechnen"] += [self.ohrhoehe, self.leiste.addWidget(self.deckkraft)]
+        kartenteil = self.leiste.addWidget(self.deckkraft)
+        self.leiste.addAction(self.dach)
+        self._leistenteile["rechnen"] += [self.ohrhoehe, self.dach]
+        #: Schalter und ihre Felder; nur bei Bedarf zu sehen, sonst wird die Leiste zu lang
+        self._schalterteile = (
+            (self.ohrhoehe, [kartenteil]),
+            (self.dach, [self.leiste.addWidget(f) for f in (self.dachhoehe, self.dachdeckkraft)]),
+        )
         self._bebildert = [  # was ein Symbol traegt; beim Wechsel des Farbschemas neu gesetzt
             (teil, "teil-hinzufuegen"),
             (objekt, "hinzufuegen"),
@@ -160,10 +179,15 @@ class Baumodus:
         for aktion in self.findChildren(QAction, options=Qt.FindChildOption.FindDirectChildrenOnly):
             if name := befehlssymbol(aktion.text()):
                 self._bebildert.append((aktion, name))
-        for aktion in (*self.modi.values(), self.mit_raster, self.messen, self.ohrhoehe):
+        for aktion in (*self.modi.values(), self.mit_raster, self.messen, self.ohrhoehe, self.dach):
             # Nach jeder Aenderung uebernimmt der Knopf wieder das Symbol der Aktion
             aktion.changed.connect(lambda a=aktion: self._bebildere_schalter(a))
         self._bebildere()
+
+    def _zeige_schalterteile(self, modus: str):
+        for schalter, teile in self._schalterteile:
+            for aktion in teile:
+                aktion.setVisible(modus == "rechnen" and schalter.isChecked())
 
     def _bebildere_schalter(self, aktion: QAction):
         name = next(name for ziel, name in self._bebildert if ziel is aktion)
@@ -282,6 +306,7 @@ class Baumodus:
         for name, teile in self._leistenteile.items():
             for aktion in teile:
                 aktion.setVisible(name == modus)
+        self._zeige_schalterteile(modus)
         if modus == "bauen" and self.rechnung is not None:
             self._rechendock.show()  # dort laesst sie sich abbrechen
 

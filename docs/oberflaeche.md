@@ -439,6 +439,10 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
   Karte vom Boden auf die Höhe, für die gerechnet wird. Daneben steht die Deckkraft der Karte, voreingestellt sind 70 %. Dünne
   Linien zeigen den Boden dazu, die Würfel zum Ziehen bleiben dort. Beim Blick vom Hörplatz und unter *Saal bauen* liegt
   alles auf dem Boden.
+- **Dach durchsichtig:** *Dach* in der Werkzeugleiste oder *Ansicht → Dach durchsichtig* macht alles über einer Höhe durchsichtig,
+  auch Träger und den oberen Teil der Wände. Daneben stehen dann die Höhe, gemessen ab dem tiefsten Punkt des Raums (vorgegeben
+  3 m), und die Deckkraft (10 %, *Dach aus* blendet ganz aus). Klicks gehen durch das Dach hindurch. Gerechnet wird immer mit dem
+  ganzen Raum. Beim Blick vom Hörplatz und unter *Saal bauen* bleibt das Dach fest.
 - **Maße des Raums:** Links auf *Raum* klicken. *Eigenschaften* zeigt Länge, Breite, Höhe, Volumen, Oberfläche und Teile. Ändern
   geht nur unter *Saal bauen*, der Knopf dort führt hin. Bei importierten Modellen sind es die größten Maße; ihre Form ändert
   nur das Programm, aus dem sie stammen.
@@ -668,6 +672,7 @@ nächsten Start:
   Reportdialog lässt sich die Sprache noch einmal ändern.
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
 - **Publikumsflächen, Deckkraft der Karte:** dieselbe Wahl wie *Ohrhöhe* in der Werkzeugleiste. Gerechnet wird immer in Ohrhöhe.
+- **Dach im 3D-Bild, Durchsichtig ab, Deckkraft des Dachs:** dieselbe Wahl wie *Dach* in der Werkzeugleiste.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
   ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.

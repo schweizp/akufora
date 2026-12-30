@@ -270,7 +270,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 ### Bedienung der 3D-Ansicht
 
 - **Navigation:** Drehen, Verschieben und Zoomen; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
-- **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen.
+- **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen. Zusätzlich lässt sich der ganze Raum ab einer einstellbaren Höhe durchsichtig schalten, damit Dachkonstruktionen die Sicht nicht verdecken.
 - **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
 - **Gehäuse:** Lautsprecher stehen mit ihren Außenmaßen oder als importiertes 3D-Modell (GLB, glTF, OBJ, DXF, SKP) maßstäblich im Bild; ohne Angaben steht ein Symbol. Das Gehäuse dient nur der Darstellung und ändert keine Ergebnisse.
 - **Abfrage:** Klick auf eine Fläche zeigt Material und Kennwerte; Abstände im Modell messen.

@@ -25,7 +25,7 @@ from akufora import (  # noqa: E402
 from akufora.darstellung import Darstellung  # noqa: E402
 from akufora.oberflaeche import fenster  # noqa: E402
 from akufora.oberflaeche.karte import karte  # noqa: E402
-from akufora.oberflaeche.szene import Szene  # noqa: E402
+from akufora.oberflaeche.szene import Szene, _teile_in_hoehe  # noqa: E402
 
 SEITE = 1.5
 # Steigt nach hinten von 0 auf 2 m
@@ -80,6 +80,55 @@ def test_jede_zelle_wird_getroffen(blick, ort):
     assert s.zelle(-0.99, 0.99, SEITE) is None  # neben dem Saal
     s.zeige_karte(None)
     assert s.zelle(*lage[0], SEITE) is None
+
+
+def flaeche_m2(dreiecke_m):
+    a, b, c = np.moveaxis(dreiecke_m, 1, 0)
+    return np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2
+
+
+def test_dreiecke_an_einer_hoehe_teilen():
+    ecken = np.random.default_rng(1).uniform(-1, 1, (300, 3, 3))
+    ecken[:40, 0, 2] = 0.0  # Ecke genau auf der Ebene
+    ecken[40:50, :, 2] = 0.0  # ganz in der Ebene
+    teile, nummern = _teile_in_hoehe(ecken, 0.0)
+    hoehe = teile[:, :, 2]
+    assert ((hoehe.min(axis=1) > -1e-9) | (hoehe.max(axis=1) < 1e-9)).all()
+    for nr in range(len(ecken)):  # jedes behaelt Flaeche und Richtung
+        eigene = teile[nummern == nr]
+        assert flaeche_m2(eigene) == pytest.approx(flaeche_m2(ecken[[nr]]))
+        kreuz = np.cross(eigene[:, 1] - eigene[:, 0], eigene[:, 2] - eigene[:, 0])
+        assert (kreuz @ np.cross(*np.diff(ecken[nr], axis=0)) > 0).all()
+
+
+def test_dach_durchsichtig():
+    p, s = saal(), Szene()
+    p.punkte_m["Platz"] = (10, 2, 3)
+    s.zeige(p)
+    s.blicke("schraeg")
+    ganz = flaeche_m2(s._dreiecke)
+    s.dachhoehe_m, s.dachdeckkraft = 2.0, 0.1
+    s.zeige(p)
+    # Von 6 m Wandhoehe liegen 4 m darueber, dazu die Decke
+    assert flaeche_m2(s._dreiecke) == pytest.approx(ganz)
+    assert flaeche_m2(s._dreiecke[s._oberhalb]) == pytest.approx(2 * (14 + 8) * 4 + 14 * 8)
+    assert set(s._deckkraft[s._oberhalb]) == {0.1} and set(s._deckkraft[~s._oberhalb]) == {1.0}
+    # Der Klick geht durch den oberen Teil einer Wand, an der unteren trifft er sie
+    ((oben, unten),) = [s.bildlage([(7, 8, 5), (7, 8, 1)], SEITE)]
+    assert s._wand(*unten, SEITE)[1][2] == pytest.approx(1)
+    assert s._wand(*oben, SEITE)[0] is None
+    # Eine staerker durchsichtige Schicht bleibt es, und die Auswahl deckt nichts zu
+    s.sichtbarkeit["Putz"], s.auswahl = 0.05, ("schicht", "Putz")
+    s.zeichne_waende()
+    s.zeige(p)
+    assert set(s._deckkraft) == {0.05}
+    s.sichtbarkeit.clear()
+    s.blicke_vom_platz(p, "Platz")
+    s.zeige(p)
+    assert s.kappt is None and not s._oberhalb.any() and set(s._deckkraft) == {1.0}
+    s.blicke("schraeg")
+    s.zeige(p)
+    assert s._oberhalb.any()
 
 
 @pytest.mark.parametrize("blick", ["schraeg", "oben"])
