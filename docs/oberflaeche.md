@@ -232,6 +232,21 @@ Rechnungen starten* rechts unter *Rechnen* oder im Menü *Bearbeiten* rechnet si
 *Abbrechen* bleibt der Rest in der Liste. Was du nicht brauchst, nimmst du mit *Entf* heraus. Version 0.1.2 öffnet solche Dateien
 auch, zeigt die Liste aber nicht und verliert sie beim Speichern.
 
+### Auf die Web-Plattform hochladen
+
+*Datei → Auf die Web-Plattform hochladen* legt dieselbe Kopie direkt auf der Plattform ab, ohne Umweg über eine Datei. Die Plattform ist
+noch in Arbeit; Adresse und Konto bekommst du, sobald sie läuft.
+
+1. Beim ersten Mal mit Adresse, Anmeldename und Passwort anmelden. Akufora merkt sich Adresse und Name, aber nie das Passwort, und
+   du bleibst angemeldet, bis du Akufora beendest.
+2. Ziel wählen: ein neues Projekt oder eines, in dem du das Recht *bearbeiten* hast. Gibt es dort genau eines mit demselben Namen, ist es
+   schon gewählt. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
+3. Inhalt wählen wie bei der Kopie zum Weitergeben. Die 3D-Ansicht für den Browser ist hier vorgewählt.
+
+Ein neues Projekt siehst zuerst nur du. Freigeben kannst du es im Browser. Enthält das Projekt importierte Daten, können alle mit dem
+Recht *lesen* sie herunterladen; mit dem Recht *ansehen* gibt es nur die 3D-Ansicht. Akufora verbindet sich nur mit der Plattform, wenn du
+hochlädst, und nur verschlüsselt.
+
 ## Lautsprecher ausrichten
 
 1. Lautsprecher oder Array anklicken. Seine Achse erscheint bis zur ersten Raumfläche, am Ende steht der Zielpunkt

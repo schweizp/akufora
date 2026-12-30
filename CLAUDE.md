@@ -97,8 +97,8 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   aus der CI) und Linux (deb, tar.gz), [`docs/installation.md`](docs/installation.md).
 - GPU: Ray Tracing läuft über wgpu ([`docs/rechenkern.md`](docs/rechenkern.md)), geprüft nur auf einer NVIDIA-Karte unter
   Windows. Offen: AMD, Apple, Linux (Team), FDTD auf der Karte, eigene Vulkan-Anbindung in C++ (Option).
-- Web-Plattform: Konten, Rechte je Projekt, Hoch- und Herunterladen und 3D-Ansicht gehen im Browser, Code in `web/`
-  ([`web/README.md`](web/README.md)). Offen: Hochladen aus der Desktop-Anwendung, Betrieb auf dem Server.
+- Web-Plattform: Konten, Rechte je Projekt, Hoch- und Herunterladen und 3D-Ansicht gehen im Browser, Hochladen auch aus der Desktop-Anwendung, Code in `web/`
+  ([`web/README.md`](web/README.md)). Offen: Sicherheitsprüfung, Betrieb auf dem Server.
 
 ## Aufbau des Repositories
 

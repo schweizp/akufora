@@ -2403,4 +2403,94 @@ ENGLISCH = {
     "Oktaven": "Octaves",
     "Terzen": "Third octaves",
     "Nachhallzeit": "Reverberation time",
+    "Auf die Web-&Plattform hochladen …": "&Upload to the web platform …",
+    "Auf die Web-Plattform hochladen": "Upload to the web platform",
+    "Diese Adresse gibt es nicht, oder das Internet fehlt.": (
+        "This address does not exist, or there is no internet connection."
+    ),
+    "Unter dieser Adresse antwortet kein Server.": "No server answers at this address.",
+    (
+        "Die Verbindung ist nicht sicher: Das Zertifikat des Servers stimmt nicht. Es "
+        "wurde nichts gesendet."
+    ): ("The connection is not secure: the server's certificate is not valid. Nothing was sent."),
+    "Die Anmeldung ist abgelaufen. Bitte neu anmelden.": (
+        "Your session has expired. Please sign in again."
+    ),
+    "Für dieses Projekt fehlt das Recht zum Bearbeiten.": (
+        "You do not have permission to edit this project."
+    ),
+    "Dieses Projekt gibt es auf der Plattform nicht mehr, oder das Recht dazu fehlt.": (
+        "This project no longer exists on the platform, or you do not have access to it."
+    ),
+    ("Die Datei ist für die Plattform zu groß. Ohne Ergebnisse ist sie meist viel kleiner."): (
+        "The file is too large for the platform. Without results it is usually much smaller."
+    ),
+    "Die Plattform kann diese Projektdatei nicht lesen.": (
+        "The platform cannot read this project file."
+    ),
+    "Zu viele Versuche. Bitte in 15 Minuten noch einmal.": (
+        "Too many attempts. Please try again in 15 minutes."
+    ),
+    "Gerade lädt jemand anderes hoch. Bitte gleich noch einmal.": (
+        "Someone else is uploading right now. Please try again in a moment."
+    ),
+    "Auf dem Server ist nicht genug Platz.": "There is not enough space on the server.",
+    "Das ist keine Internetadresse, Beispiel: akufora.beispiel.org": (
+        "This is not a web address. Example: akufora.example.org"
+    ),
+    "Die Adresse muss mit https:// beginnen, sonst ist nichts geschützt.": (
+        "The address must start with https://, otherwise nothing is protected."
+    ),
+    "Name oder Passwort stimmt nicht.": "User name or password is wrong.",
+    "Das Hochladen wurde abgebrochen.": "The upload was cancelled.",
+    "Die Verbindung zum Server ist abgerissen oder zu langsam.": (
+        "The connection to the server was lost or is too slow."
+    ),
+    (
+        "Unter dieser Adresse antwortet keine Akufora-Plattform, oder sie ist gestört "
+        "(Antwort {status})."
+    ): (
+        "There is no Akufora platform at this address, or it is not working properly "
+        "(response {status})."
+    ),
+    "An der Web-Plattform anmelden": "Sign in to the web platform",
+    "Adresse": "Address",
+    "Anmeldename": "User name",
+    "Passwort": "Password",
+    "Anmelden": "Sign in",
+    "Abmelden": "Sign out",
+    (
+        "Konten legt an, wer die Plattform betreut. Akufora merkt sich Adresse und Name, "
+        "aber nicht das Passwort. Du bleibst angemeldet, bis du Akufora beendest."
+    ): (
+        "Accounts are created by whoever runs the platform. Akufora remembers the "
+        "address and name, but not the password. You stay signed in until you close "
+        "Akufora."
+    ),
+    "Angemeldet als {name} bei {adresse}": "Signed in as {name} at {adresse}",
+    "Was ist neu? Zum Beispiel: Delays ergänzt": "What is new? For example: delays added",
+    "Hochladen in": "Upload to",
+    "Kommentar": "Comment",
+    "Hochladen": "Upload",
+    "Zuerst siehst nur du das Projekt. Freigeben kannst du es danach im Browser.": (
+        "At first only you can see the project. You can share it afterwards in the browser."
+    ),
+    (
+        "Es entsteht eine neue Fassung, frühere bleiben erhalten. Sehen können sie alle, "
+        "denen das Projekt freigegeben ist."
+    ): (
+        "This creates a new version; earlier ones are kept. Everyone the project is "
+        "shared with can see it."
+    ),
+    "Wird hochgeladen": "Uploading",
+    "{fertig} von {gesamt} hochgeladen": "{fertig} of {gesamt} uploaded",
+    "Alles übertragen, der Server prüft die Datei": (
+        "Transfer complete, the server is checking the file"
+    ),
+    "Das Projekt ist hochgeladen.": "The project has been uploaded.",
+    "Im Browser kannst du es ansehen und freigeben. Dort meldest du dich eigens an.": (
+        "You can view and share it in the browser. You sign in there separately."
+    ),
+    "Im Browser öffnen": "Open in browser",
+    "Hochladen geht nicht: ": "Upload is not possible: ",
 }

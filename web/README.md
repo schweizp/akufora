@@ -4,7 +4,8 @@ Projekte im Team austauschen und im Browser ansehen. Der Server rechnet nicht.
 
 **Stand:** Im Browser (deutsch und englisch) gehen Anmelden, Konten verwalten, Projekte anlegen, freigeben, hoch- und
 herunterladen. Dazu kommt die 3D-Ansicht mit Karten, wenn die Projektdatei sie enthält:
-in Akufora *Datei → Kopie zum Weitergeben → Mit 3D-Ansicht für den Browser*. Der Knopf zum Hochladen in der Desktop-Anwendung fehlt noch.
+in Akufora *Datei → Kopie zum Weitergeben → Mit 3D-Ansicht für den Browser*. Hochladen geht
+im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*. Auf einem Server läuft die Plattform noch nicht.
 
 ## Wer sieht was
 

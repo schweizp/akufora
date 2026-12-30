@@ -6,6 +6,7 @@ import sys
 import time
 import traceback
 import warnings
+from collections.abc import Callable
 from contextlib import contextmanager, suppress
 from dataclasses import replace
 from datetime import datetime
@@ -222,6 +223,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.grund = self.projekt  # das Projekt der Datei, zu dem die Varianten gehoeren
         self.gegen: Projekt | None = None  # Stand, mit dem verglichen wird
         self.pfad: Path | None = None
+        self.plattform = None  # Anmeldung an der Web-Plattform, siehe `hochladen`
         self._stand = 0  # zaehlt die Aenderungen
         self._gesichert = 0  # Stand der letzten Sicherung
         self._speichert = False
@@ -369,6 +371,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             (_t("&Speichern"), taste.Save, self._speichere),
             (_t("Speichern &unter …"), taste.SaveAs, self._speichere_unter),
             (_t("Kopie zum &Weitergeben …"), None, self._gib_weiter),
+            (_t("Auf die Web-&Plattform hochladen …"), None, self._lade_hoch),
             None,
             (_t("Raummodell &importieren …"), None, self._importiere_modell),
             (_t("Saa&l bauen"), None, lambda: self.setze_modus("bauen")),
@@ -840,25 +843,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _gib_weiter(self):
         """Schreibt eine Kopie; vorher steht da, wie gross sie wird und was sie enthaelt."""
         self.eigenschaften.uebernimm_eingabe()
-        stand = sicherung.kopie(self.grund)
-        ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
-        hat_ergebnisse = any(p.ergebnisse for p in self.staende())
-        mit, gewaehlt, karten = True, None, []
-        mit_raum = any(p.raum is not None for p in self.staende())
-        if hat_ergebnisse or daten or mit_raum:
-
-            def bereite_vor():
-                return ohne.dateigroesse(), webansicht.moegliche_karten(stand)
-
-            klein, karten = warte_auf(self, _t("Kopie wird vorbereitet"), bereite_vor)
-            gross = klein + stand.ergebnisgroesse() if hat_ergebnisse else None
-            namen = [p.name for p in self.staende()]
-            titel = [k.titel + (f" ({namen[k.stand]})" if k.stand else "") for k in karten]
-            dialog = Weitergabe(klein, gross, daten, self, titel if mit_raum else None)
-            if not dialog.exec():
-                return
-            mit = dialog.mit_ergebnissen or not hat_ergebnisse
-            gewaehlt = dialog.gewaehlte_karten()
+        inhalt = self._frage_inhalt()
+        if inhalt is None:
+            return
+        schreibe, mit, ansicht = inhalt
         pfad = self._frage_ziel(
             _t("Kopie zum Weitergeben speichern"),
             _t("{name} - Kopie", name=self.grund.name)
@@ -868,15 +856,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             DATEIEN,
         )
         if not self._ist_offene_datei(pfad):
-
-            def schreibe():
-                beilagen = {}
-                if gewaehlt is not None:
-                    beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
-                (stand if mit else ohne).speichere(pfad, beilagen)
-
-            self._schreibe(pfad, schreibe)
-        elif gewaehlt is not None:
+            self._schreibe(pfad, schreibe, pfad)
+        elif ansicht:
             self._melde(
                 _t(
                     "Das ist die geöffnete Projektdatei. "
@@ -893,6 +874,58 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     "wären sie dort verloren. Bitte einen anderen Namen wählen."
                 )
             )
+
+    def _lade_hoch(self):
+        """Dieselbe Kopie wie beim Weitergeben, als neue Fassung auf die Web-Plattform."""
+        from akufora.oberflaeche import hochladen  # Netzwerk erst laden, wenn es jemand braucht
+
+        self.eigenschaften.uebernimm_eingabe()
+        self.plattform, ziel, inhalt = hochladen.frage_ziel(
+            self, self.plattform, self.grund.name, self._frage_inhalt
+        )
+        if inhalt is None:
+            return
+        name = _dateinamen([self.grund.name])[0][:150] + ".akufora"
+        try:
+            projekt = hochladen.uebertrage(self, self.plattform, ziel, name, inhalt[0])
+        except (OSError, ValueError, ImportError) as fehler:
+            self._melde_datei(_t("Das Speichern ist fehlgeschlagen"), name, fehler)
+            return
+        if projekt is not None:
+            hochladen.zeige_fertig(self, self.plattform.seite(projekt))
+
+    def _frage_inhalt(self, ziel: QWidget | None = None) -> tuple[Callable, bool, bool] | None:
+        """Was in die Kopie kommt: schreibe(pfad), mit Ergebnissen, mit 3D-Ansicht; None = Abbruch.
+
+        ziel: Feld fuer das Ziel auf der Web-Plattform, siehe `dialoge.Weitergabe`.
+        """
+        stand = sicherung.kopie(self.grund)
+        ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
+        hat_ergebnisse = any(p.ergebnisse for p in self.staende())
+        mit, gewaehlt, karten = True, None, []
+        mit_raum = any(p.raum is not None for p in self.staende())
+        if hat_ergebnisse or daten or mit_raum or ziel is not None:
+
+            def bereite_vor():
+                return ohne.dateigroesse(), webansicht.moegliche_karten(stand)
+
+            klein, karten = warte_auf(self, _t("Kopie wird vorbereitet"), bereite_vor)
+            gross = klein + stand.ergebnisgroesse() if hat_ergebnisse else None
+            namen = [p.name for p in self.staende()]
+            titel = [k.titel + (f" ({namen[k.stand]})" if k.stand else "") for k in karten]
+            dialog = Weitergabe(klein, gross, daten, self, titel if mit_raum else None, ziel)
+            if not dialog.exec():
+                return None
+            mit = dialog.mit_ergebnissen or not hat_ergebnisse
+            gewaehlt = dialog.gewaehlte_karten()
+
+        def schreibe(pfad: Path):
+            beilagen = {}
+            if gewaehlt is not None:
+                beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
+            (stand if mit else ohne).speichere(pfad, beilagen)
+
+        return schreibe, mit, gewaehlt is not None
 
     def _ist_offene_datei(self, pfad: Path | None) -> bool:
         if pfad is None or self.pfad is None:

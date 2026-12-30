@@ -22,6 +22,13 @@ def _kern():
         raise RuntimeError("Der Rechenkern in C++ fehlt")
 
 
+def _netz():
+    from PySide6.QtNetwork import QSslSocket
+
+    if not QSslSocket.supportsSsl():
+        raise RuntimeError("Verschluesselte Verbindungen zur Web-Plattform gehen nicht")
+
+
 def _warte(lauf):
     ende = time.monotonic() + HOECHSTENS_S
     while (ergebnis := lauf.abfrage()) is None:
@@ -150,6 +157,7 @@ TEILE = {
     "Importe": _importe,
     "Fenster": _fenster,
     "3D-Bild": _bild_3d,
+    "Netz": _netz,
 }
 
 

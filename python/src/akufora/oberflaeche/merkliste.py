@@ -85,3 +85,15 @@ def aufteilung() -> tuple[bytes, bytes] | None:
 
 def merke_aufteilung(lage: bytes, bereiche: bytes):
     _schreibe(lage=lage.hex(), bereiche=bereiche.hex())
+
+
+def plattform() -> tuple[str, str]:
+    """Adresse der Web-Plattform und Anmeldename von zuletzt."""
+    werte = _lies().get("plattform")
+    if isinstance(werte, list) and len(werte) == 2 and all(isinstance(w, str) for w in werte):
+        return werte[0], werte[1]
+    return "", ""
+
+
+def merke_plattform(adresse: str, name: str):
+    _schreibe(plattform=[adresse, name])

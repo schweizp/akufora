@@ -220,6 +220,21 @@ calculations*, on the right under *Calculate* or in the *Edit* menu, runs them o
 *Cancel*, the rest stays in the list. Remove what you do not need with *Del*. Version 0.1.2 opens such files too, but does not show the list
 and loses it when saving.
 
+### Uploading to the web platform
+
+*File → Upload to the web platform* stores the same copy directly on the platform, without saving a file first. The platform is still
+being built; you will receive the address and an account once it is running.
+
+1. The first time, sign in with address, user name and password. Akufora remembers the address and name but never the password, and
+   you stay signed in until you close Akufora.
+2. Choose the destination: a new project or one for which you have the *edit* permission. If exactly one there has the same name, it is
+   already selected. Every upload creates a new version; earlier ones are kept.
+3. Choose the contents as for the copy to pass on. The 3D view for the browser is preselected here.
+
+At first only you can see a new project. You can share it in the browser. If the project contains imported data, everyone with the
+*read* permission can download it; with the *view* permission there is only the 3D view. Akufora only connects to the platform when you
+upload, and only with encryption.
+
 ## Aiming loudspeakers
 
 1. Click a loudspeaker or array. Its axis appears up to the first room surface, with the target point and distance at the end.

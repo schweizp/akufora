@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from starlette.requests import ClientDisconnect
 
 from akufora_web import ablage, anmeldung
 from akufora_web.datenbank import Benutzer, Fassung, Projekt, Recht, Rolle, stelle_um, verbinde
@@ -387,6 +388,11 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         if frei < e.frei_min_byte or belegt > e.ablage_max_byte:
             raise HTTPException(507, "Auf dem Server ist nicht genug Platz.")
 
+    @app.get("/api/platz", status_code=204)
+    def pruefe_platz(_: Ich, groesse_byte: Annotated[int, Query(ge=0)]):
+        """Vor dem Hochladen, denn mittendrin abgelehnt, sieht mancher nur einen Abriss."""
+        _pruefe_platz(groesse_byte)
+
     @app.post("/api/projekte/{projekt_id}/fassungen", status_code=201)
     async def lade_hoch(
         projekt_id: str,
@@ -428,6 +434,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                     kommentar,
                     pruefsumme.hexdigest(),
                 )
+            except ClientDisconnect as abbruch:  # vom Nutzer abgebrochen, kein Fehler im Protokoll
+                raise HTTPException(400, "Die Übertragung ist unvollständig.") from abbruch
             finally:
                 teil.unlink(missing_ok=True)
 

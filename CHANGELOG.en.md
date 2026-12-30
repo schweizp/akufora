@@ -40,6 +40,8 @@ chosen.
   other with the same settings, including those of the variants. Version 0.1.2 opens the file too but ignores the list.
 - **3D view for the browser:** *File → Copy to pass on* can add the hall, loudspeakers and maps to the copy as finished 3D
   models. This is meant for the web platform, which is still in progress. Older versions open such copies too.
+- **Upload to the web platform:** *File → Upload to the web platform* stores the project there directly, as a new project or as a new
+  version of an existing one. The password is not saved. The platform itself is still being built.
 - **Loudspeakers at their real size:** With the outer dimensions from the data sheet, loudspeakers and line arrays appear to
   scale in the 3D view, the report and the glTF export. Click a loudspeaker, then *Enclosure and 3D model* under *Properties*.
   Without dimensions a horn symbol is shown. The enclosure does not affect the results.

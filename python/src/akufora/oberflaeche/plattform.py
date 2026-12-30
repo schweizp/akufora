@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Verbindung zur Web-Plattform (web/server): anmelden, Projekte auflisten, hochladen.
+
+Ueber Qt statt ueber Python: So gelten Zertifikate und Proxy des Betriebssystems, auch im
+Installationspaket. Das Passwort wird nirgends gespeichert, die Sitzung lebt nur im Speicher.
+"""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+from PySide6.QtCore import QEventLoop, QFile, QIODevice, QUrl
+from PySide6.QtNetwork import (
+    QNetworkAccessManager,
+    QNetworkProxyFactory,
+    QNetworkReply,
+    QNetworkRequest,
+)
+
+from akufora import __version__
+from akufora.oberflaeche.sprache import uebersetze as _t
+
+STILLE_MS = 30_000  # so lange darf gar nichts ankommen oder abgehen
+DIESER_RECHNER = {"localhost", "127.0.0.1", "::1"}
+_FEHLER = QNetworkReply.NetworkError
+_VERBINDUNG = {
+    _FEHLER.HostNotFoundError: _t("Diese Adresse gibt es nicht, oder das Internet fehlt."),
+    _FEHLER.ConnectionRefusedError: _t("Unter dieser Adresse antwortet kein Server."),
+    _FEHLER.SslHandshakeFailedError: _t(
+        "Die Verbindung ist nicht sicher: Das Zertifikat des Servers stimmt nicht. Es wurde "
+        "nichts gesendet."
+    ),
+}
+# Eigene Worte statt der Texte des Servers: So stehen sie auch auf Englisch da
+_ANTWORTEN = {
+    401: _t("Die Anmeldung ist abgelaufen. Bitte neu anmelden."),
+    403: _t("Für dieses Projekt fehlt das Recht zum Bearbeiten."),
+    404: _t("Dieses Projekt gibt es auf der Plattform nicht mehr, oder das Recht dazu fehlt."),
+    413: _t("Die Datei ist für die Plattform zu groß. Ohne Ergebnisse ist sie meist viel kleiner."),
+    422: _t("Die Plattform kann diese Projektdatei nicht lesen."),
+    429: _t("Zu viele Versuche. Bitte in 15 Minuten noch einmal."),
+    503: _t("Gerade lädt jemand anderes hoch. Bitte gleich noch einmal."),
+    507: _t("Auf dem Server ist nicht genug Platz."),
+}
+
+
+class Plattformfehler(Exception):
+    """Grund in Worten fuer Anwender; status ist die Antwort des Servers oder 0."""
+
+    def __init__(self, text: str, status: int = 0):
+        super().__init__(text)
+        self.status = status
+
+
+class Abgebrochen(Plattformfehler):
+    """Der Nutzer hat die Uebertragung beendet."""
+
+
+def bereinige_adresse(text: str) -> str:
+    """Adresse ohne Pfad; unverschluesselt nur auf diesem Rechner, zum Entwickeln."""
+    text = text.strip()
+    url = QUrl(text if "://" in text else f"https://{text}")
+    if not url.isValid() or not url.host() or url.scheme() not in ("https", "http"):
+        raise ValueError(_t("Das ist keine Internetadresse, Beispiel: akufora.beispiel.org"))
+    if url.scheme() == "http" and url.host() not in DIESER_RECHNER:
+        raise ValueError(_t("Die Adresse muss mit https:// beginnen, sonst ist nichts geschützt."))
+    host = f"[{url.host()}]" if ":" in url.host() else url.host()
+    port = f":{url.port()}" if url.port() != -1 else ""
+    return f"{url.scheme()}://{host}{port}"
+
+
+class Plattform:
+    """Eine Anmeldung an einer Plattform. Alle Aufrufe warten auf die Antwort."""
+
+    def __init__(self, adresse: str):
+        self.adresse = bereinige_adresse(adresse)
+        self.ich: dict | None = None
+        QNetworkProxyFactory.setUseSystemConfiguration(True)
+        self._netz = QNetworkAccessManager()
+
+    def melde_an(self, name: str, passwort: str):
+        try:
+            self.ich = self._rufe("POST", "/anmeldung", {"name": name, "passwort": passwort})
+        except Plattformfehler as fehler:
+            if fehler.status == 401:
+                text = _t("Name oder Passwort stimmt nicht.")
+                raise Plattformfehler(text, 401) from fehler
+            raise
+
+    def melde_ab(self):
+        self._rufe("DELETE", "/anmeldung")
+        self.ich = None
+
+    def projekte(self) -> list[dict]:
+        """Projekte, in die das Konto hochladen darf, das zuletzt geaenderte zuerst."""
+        return [p for p in self._rufe("GET", "/projekte") if p["rolle"] in _SCHREIBT]
+
+    def neues_projekt(self, name: str) -> str:
+        return self._rufe("POST", "/projekte", {"name": name})["id"]
+
+    def entferne_leeres(self, projekt: str):
+        """Loescht ein Projekt nur, wenn nichts darin liegt."""
+        if not self._rufe("GET", f"/projekte/{quote(projekt)}")["fassungen"]:
+            self._rufe("DELETE", f"/projekte/{quote(projekt)}")
+
+    def pruefe_platz(self, groesse_byte: int):
+        """Vor der Uebertragung, damit niemand umsonst wartet."""
+        self._rufe("GET", f"/platz?groesse_byte={groesse_byte}")
+
+    def lade_hoch(
+        self,
+        projekt: str,
+        pfad: Path,
+        kommentar: str = "",
+        fortschritt: Callable[[int, int], bool] = lambda fertig, gesamt: True,
+    ) -> dict:
+        """Neue Fassung; fortschritt(fertig, gesamt) in Byte gibt False zurueck zum Abbrechen."""
+        angaben = {"dateiname": pfad.name, "kommentar": kommentar}
+        datei = QFile(str(pfad))
+        if not datei.open(QIODevice.OpenModeFlag.ReadOnly):
+            raise Plattformfehler(datei.errorString())
+        try:
+            weg = f"/projekte/{quote(projekt)}/fassungen?{urlencode(angaben, quote_via=quote)}"
+            return self._rufe("POST", weg, datei, fortschritt)
+        finally:
+            datei.close()
+
+    def seite(self, projekt: str) -> str:
+        """Adresse des Projekts im Browser."""
+        return f"{self.adresse}/#/projekt/{quote(projekt, safe='')}"
+
+    def _rufe(self, art: str, weg: str, inhalt: dict | QFile | None = None, fortschritt=None):
+        anfrage = QNetworkRequest(QUrl(f"{self.adresse}/api{weg}"))
+        anfrage.setHeader(QNetworkRequest.KnownHeaders.UserAgentHeader, f"Akufora/{__version__}")
+        # Passwort und Projekt gehen nur an die eingegebene Adresse, nie an eine Weiterleitung
+        anfrage.setAttribute(
+            QNetworkRequest.Attribute.RedirectPolicyAttribute,
+            QNetworkRequest.RedirectPolicy.ManualRedirectPolicy,
+        )
+        anfrage.setTransferTimeout(STILLE_MS)
+        inhaltsart = QNetworkRequest.KnownHeaders.ContentTypeHeader
+        if isinstance(inhalt, dict):
+            anfrage.setHeader(inhaltsart, "application/json")
+            inhalt = json.dumps(inhalt).encode()
+        elif inhalt is not None:
+            anfrage.setHeader(inhaltsart, "application/octet-stream")
+        if inhalt is None:
+            antwort = self._netz.sendCustomRequest(anfrage, art.encode())
+        else:
+            antwort = self._netz.sendCustomRequest(anfrage, art.encode(), inhalt)
+        abgebrochen = []
+        if fortschritt is not None:
+
+            def melde(fertig: int, gesamt: int):
+                if gesamt > 0 and not abgebrochen and not fortschritt(fertig, gesamt):
+                    abgebrochen.append(True)
+                    antwort.abort()
+
+            antwort.uploadProgress.connect(melde)
+        schleife = QEventLoop()
+        antwort.finished.connect(schleife.quit)
+        if not antwort.isFinished():
+            arten = QEventLoop.ProcessEventsFlag
+            schleife.exec(arten.AllEvents if fortschritt else arten.ExcludeUserInputEvents)
+        try:
+            if abgebrochen:
+                raise Abgebrochen(_t("Das Hochladen wurde abgebrochen."))
+            return self._werte_aus(antwort)
+        finally:
+            antwort.deleteLater()
+
+    def _werte_aus(self, antwort: QNetworkReply):
+        status = antwort.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute) or 0
+        if status == 0:
+            grund = _VERBINDUNG.get(
+                antwort.error(), _t("Die Verbindung zum Server ist abgerissen oder zu langsam.")
+            )
+            raise Plattformfehler(grund)
+        if status == 401:
+            self.ich = None
+        if 200 <= status < 300 and antwort.error() == _FEHLER.NoError:
+            if status == 204:
+                return None
+            try:
+                return json.loads(antwort.readAll().data())
+            except ValueError:
+                pass  # eine andere Seite unter dieser Adresse
+        elif status in _ANTWORTEN:
+            raise Plattformfehler(_ANTWORTEN[status], status)
+        raise Plattformfehler(
+            _t(
+                "Unter dieser Adresse antwortet keine Akufora-Plattform, oder sie ist gestört "
+                "(Antwort {status}).",
+                status=status,
+            ),
+            status,
+        )
+
+
+_SCHREIBT = {"bearbeiten", "besitzen"}

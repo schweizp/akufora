@@ -77,6 +77,14 @@ def haus(einstellungen):
     return Haus(einstellungen)
 
 
+def test_platz_vor_dem_hochladen(einstellungen):
+    haus = Haus(replace(einstellungen, datei_max_byte=50))
+    c = haus.als("anna")
+    assert c.get("/api/platz?groesse_byte=50").status_code == 204
+    assert c.get("/api/platz?groesse_byte=51").status_code == 413
+    assert haus.fremd().get("/api/platz?groesse_byte=1").status_code == 401
+
+
 def neues_projekt(c, name="Saal") -> str:
     antwort = c.post("/api/projekte", json={"name": name})
     assert antwort.status_code == 201

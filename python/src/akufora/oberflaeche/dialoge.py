@@ -89,15 +89,19 @@ class Weitergabe(_Dialog):
         bytes_mit None, wenn das Projekt keine Ergebnisse hat.
     daten: Zeilen aus `Projekt.importierte_daten`.
     karten: Titel der Karten, die in die 3D-Ansicht fuer den Browser koennen; None ohne Raum.
+    ziel: Feld ueber dem Inhalt, wenn die Kopie auf die Web-Plattform geht statt in eine Datei.
     """
 
     def __init__(
         self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None,
-        karten: list[str] | None = None,
+        karten: list[str] | None = None, ziel: QWidget | None = None,
     ):  # fmt: skip
-        super().__init__(_t("Kopie zum Weitergeben"), eltern)
+        titel = _t("Auf die Web-Plattform hochladen") if ziel else _t("Kopie zum Weitergeben")
+        super().__init__(titel, eltern)
         aufbau = QVBoxLayout(self)
         aufbau.setSpacing(px(self, 8))
+        if ziel is not None:
+            aufbau.addWidget(ziel)
         self.ohne = QRadioButton(
             _t("Ohne Rechenergebnisse (rund {groesse})", groesse=groessentext(bytes_ohne))
         )
@@ -151,7 +155,10 @@ class Weitergabe(_Dialog):
                 )
             )
         ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
-        ok.setText(_t("Kopie speichern …"))
+        ok.setText(_t("Hochladen") if ziel else _t("Kopie speichern …"))
+        if ziel is not None:
+            self.web.setChecked(karten is not None)  # dafuer ist die Plattform da
+            ziel.bereit.connect(ok.setEnabled)
         ab = self.knoepfe.button(QDialogButtonBox.StandardButton.Cancel)
         self._vorgabe = ab if daten else ok
         aufbau.addWidget(self.knoepfe)
