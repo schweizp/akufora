@@ -208,7 +208,12 @@ If the project has results, you also choose what goes into the copy. The approxi
   settings. The file is usually only a few MB.
 - **With calculation results:** maps and parameters are there as soon as the file is opened. For large halls this can be several GB.
 
-Your open project stays as it is in both cases. The open file cannot be overwritten without results.
+With *With 3D view for the browser*, Akufora adds the hall, loudspeakers, listener positions and the ticked maps (level, T30, C80, STI) as
+finished 3D models. The web platform shows them in the browser, even without calculation results. The view contains no measured data of
+the loudspeakers, but it does contain loaded 3D models of enclosures. It shows the state when the copy was saved; opening the copy in
+Akufora and saving it again removes the view. The web platform is still in progress.
+
+Your open project stays as it is in any case. The open file cannot be overwritten without results.
 
 Whoever opens a copy without results sees the calculations in the project tree under *Results* as *still to calculate*. *Start outstanding
 calculations*, on the right under *Calculate* or in the *Edit* menu, runs them one after the other, including those of the variants. After

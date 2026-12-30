@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
@@ -28,7 +28,7 @@ Anmeldename = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9._-]{1,63}$")]
 # Der Browser laedt und startet nur, was von der Plattform selbst kommt
 INHALTSREGELN = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; "
-    "connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+    "connect-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 
 
@@ -100,6 +100,7 @@ class FassungAus(_Aus):
     groesse_byte: int
     sha256: str
     programmversion: str
+    ansicht: bool
 
 
 class ProjektKurz(BaseModel):
@@ -279,14 +280,15 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
 
     # --- Projekte ---
 
-    def als_projekt(projekt: Projekt, rolle: Rolle) -> ProjektAus:
+    def als_projekt(ich: Benutzer, projekt: Projekt, rolle: Rolle) -> ProjektAus:
         return ProjektAus(
             id=projekt.id,
             name=projekt.name,
             beschreibung=projekt.beschreibung,
             erstellt=projekt.erstellt,
             rolle=rolle,
-            rechte=projekt.rechte,
+            # Wer nur ansieht, etwa ein Veranstalter, erfaehrt nicht, wer sonst Zugriff hat
+            rechte=[r for r in projekt.rechte if rolle != Rolle.ANSEHEN or r.benutzer == ich],
             fassungen=projekt.fassungen,
         )
 
@@ -319,11 +321,11 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         projekt.rechte.append(Recht(benutzer=ich, rolle=Rolle.BESITZEN))
         db.add(projekt)
         db.commit()
-        return als_projekt(projekt, Rolle.BESITZEN)
+        return als_projekt(ich, projekt, Rolle.BESITZEN)
 
     @app.get("/api/projekte/{projekt_id}")
     def zeige_projekt(projekt_id: str, ich: Ich, db: Db) -> ProjektAus:
-        return als_projekt(*projekt_mit(db, ich, projekt_id, Rolle.LESEN))
+        return als_projekt(ich, *projekt_mit(db, ich, projekt_id, Rolle.ANSEHEN))
 
     @app.patch("/api/projekte/{projekt_id}")
     def aendere_projekt(projekt_id: str, daten: Projektaenderung, ich: Ich, db: Db) -> ProjektAus:
@@ -331,7 +333,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         for feld, wert in daten.model_dump(exclude_none=True).items():
             setattr(projekt, feld, wert)
         db.commit()
-        return als_projekt(projekt, rolle)
+        return als_projekt(ich, projekt, rolle)
 
     @app.delete("/api/projekte/{projekt_id}", status_code=204)
     def loesche_projekt(projekt_id: str, ich: Ich, db: Db):
@@ -360,7 +362,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     @app.delete("/api/projekte/{projekt_id}/rechte/{name}", status_code=204)
     def nimm_recht(projekt_id: str, name: str, ich: Ich, db: Db):
         selbst = name.lower() == ich.name  # austreten darf jeder
-        noetig = Rolle.LESEN if selbst else Rolle.BESITZEN
+        noetig = Rolle.ANSEHEN if selbst else Rolle.BESITZEN
         projekt, _ = projekt_mit(db, ich, projekt_id, noetig, sperre=True)
         projekt.rechte = [r for r in projekt.rechte if r.benutzer.name != name.lower()]
         _pruefe_besitz(projekt)
@@ -433,7 +435,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         db: Session, ich_id: int, projekt_id: str, teil, dateiname: str, kommentar: str, summe: str
     ) -> FassungAus:
         try:
-            kopf = ablage.lies_kopf(teil)
+            kopf, ansicht = ablage.lies_kopf(teil), ablage.lies_ansicht(teil)
         except ablage.Abgelehnt as fehler:
             raise HTTPException(422, str(fehler)) from fehler
         # Noch einmal: Das Recht kann waehrend der Uebertragung entzogen worden sein
@@ -449,6 +451,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             groesse_byte=teil.stat().st_size,
             sha256=summe,
             programmversion=kopf["programmversion"][:40],
+            ansicht=ansicht is not None,
         )
         ziel = ablage.pfad(e.ablage, projekt.id, fassung.id)
         ziel.parent.mkdir(exist_ok=True)
@@ -476,6 +479,27 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             media_type="application/octet-stream",
             filename=fassung.dateiname,
         )
+
+    def _mit_ansicht(db: Session, ich: Benutzer, projekt_id: str, fassung_id: str):
+        projekt_mit(db, ich, projekt_id, Rolle.ANSEHEN)
+        fassung = _fassung(db, projekt_id, fassung_id)
+        if not fassung.ansicht:
+            raise HTTPException(404, "Diese Fassung hat keine 3D-Ansicht.")
+        return ablage.pfad(e.ablage, projekt_id, fassung.id)
+
+    @app.get("/api/projekte/{projekt_id}/fassungen/{fassung_id}/ansicht")
+    def zeige_ansicht(projekt_id: str, fassung_id: str, ich: Ich, db: Db) -> dict:
+        return ablage.lies_ansicht(_mit_ansicht(db, ich, projekt_id, fassung_id))
+
+    @app.get("/api/projekte/{projekt_id}/fassungen/{fassung_id}/ansicht/{name}")
+    def ansichtsdatei(
+        projekt_id: str, fassung_id: str, name: str, ich: Ich, db: Db
+    ) -> StreamingResponse:
+        datei = _mit_ansicht(db, ich, projekt_id, fassung_id)
+        if not ablage.ANSICHT_DATEI.fullmatch(name) or not ablage.enthaelt(datei, name):
+            raise HTTPException(404, "Diese Datei gibt es nicht.")
+        art = "image/png" if name.endswith(".png") else "model/gltf-binary"
+        return StreamingResponse(ablage.stuecke(datei, name), media_type=art)
 
     @app.delete("/api/projekte/{projekt_id}/fassungen/{fassung_id}", status_code=204)
     def loesche_fassung(projekt_id: str, fassung_id: str, ich: Ich, db: Db):

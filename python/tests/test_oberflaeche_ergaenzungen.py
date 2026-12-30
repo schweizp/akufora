@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Kopie zum Weitergeben, Solo, Luft, Eyring, Terzbereiche, Ankunftszeit und Reflexionswege."""
 
+import json
 import os
 import time
+import zipfile
 from dataclasses import replace
 
 import numpy as np
@@ -144,6 +146,31 @@ def test_kopie_mit_ergebnissen(mit_ergebnis, monkeypatch, tmp_path):
     assert list(lade_projekt(ziel).ergebnisse) == ["Direktschall: Parkett"]
 
 
+def test_kopie_mit_webansicht(mit_ergebnis, monkeypatch, tmp_path):
+    ziel = tmp_path / "web.akufora"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    gezeigt = []
+
+    def exec_(dialog):
+        assert not dialog.web.isChecked() and not dialog.karten.isEnabled()
+        dialog.web.setChecked(True)
+        assert dialog.karten.isEnabled()
+        gezeigt.extend(dialog.karten.item(i).text() for i in range(dialog.karten.count()))
+        return True
+
+    monkeypatch.setattr(Weitergabe, "exec", exec_)
+    mit_ergebnis._gib_weiter()
+    assert len(gezeigt) == 1 and "Direktschall: Parkett" in gezeigt[0]
+    with zipfile.ZipFile(ziel) as archiv:
+        staende = json.loads(archiv.read("web/ansicht.json"))["staende"]
+        assert "ergebnisse.h5" not in archiv.namelist()
+    assert [len(s["karten"]) for s in staende] == [1, 0]
+    antworte(monkeypatch, True)
+    mit_ergebnis._gib_weiter()  # ohne Haken auch keine Ansicht
+    with zipfile.ZipFile(ziel) as archiv:
+        assert not [n for n in archiv.namelist() if n.startswith("web/")]
+
+
 def test_kopie_ohne_ergebnisse_ersetzt_nie_die_offene_datei(mit_ergebnis, monkeypatch, tmp_path):
     f, ziel = mit_ergebnis, tmp_path / "saal.akufora"
     f.speichere(ziel)
@@ -179,12 +206,19 @@ def test_offene_rechnung_folgt_der_umbenannten_flaeche(mit_ergebnis):
     assert not f.projekt.offen
 
 
-def test_kopie_ohne_importierte_daten_fragt_nicht(f, monkeypatch, tmp_path):
+def test_kopie_ohne_ergebnisse_und_fremde_daten(f, monkeypatch, tmp_path):
+    """Zu waehlen ist dann nur die 3D-Ansicht; ohne Raum gibt es gar keine Frage."""
     ziel = tmp_path / "kopie"
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
-    monkeypatch.setattr(Weitergabe, "exec", lambda _: pytest.fail("unnötige Frage"))
+    dialoge = antworte(monkeypatch, True)
     f._gib_weiter()
     assert (tmp_path / "kopie.akufora").exists()
+    dialoge[0].show()
+    sichtbar = [x for x in dialoge[0].findChildren(QListWidget) if x.isVisible()]
+    assert dialoge[0].web.isVisible() and not dialoge[0].ohne.isVisible() and not sichtbar
+    f.setze_projekt(Projekt("Leer"))
+    monkeypatch.setattr(Weitergabe, "exec", lambda _: pytest.fail("unnötige Frage"))
+    f._gib_weiter()
 
 
 def test_speichern_weist_auf_importierte_daten_hin(mit_daten, monkeypatch, tmp_path):

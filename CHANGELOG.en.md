@@ -38,6 +38,8 @@ chosen.
 - **Copy without calculation results:** *File → Copy to pass on* can leave out the results. Several GB usually shrink to a few
   MB. The file keeps a list of the calculations: after opening it, *Start outstanding calculations* runs them one after the
   other with the same settings, including those of the variants. Version 0.1.2 opens the file too but ignores the list.
+- **3D view for the browser:** *File → Copy to pass on* can add the hall, loudspeakers and maps to the copy as finished 3D
+  models. This is meant for the web platform, which is still in progress. Older versions open such copies too.
 - **Loudspeakers at their real size:** With the outer dimensions from the data sheet, loudspeakers and line arrays appear to
   scale in the 3D view, the report and the glTF export. Click a loudspeaker, then *Enclosure and 3D model* under *Properties*.
   Without dimensions a horn symbol is shown. The enclosure does not affect the results.

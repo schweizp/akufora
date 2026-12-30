@@ -3,17 +3,19 @@
 Projekte im Team austauschen und im Browser ansehen. Der Server rechnet nicht.
 
 **Stand:** Im Browser (deutsch und englisch) gehen Anmelden, Konten verwalten, Projekte anlegen, freigeben, hoch- und
-herunterladen. Die 3D-Ansicht und der Knopf zum Hochladen in der Desktop-Anwendung fehlen noch.
+herunterladen. Dazu kommt die 3D-Ansicht mit Karten, wenn die Projektdatei sie enthält:
+in Akufora *Datei → Kopie zum Weitergeben → Mit 3D-Ansicht für den Browser*. Der Knopf zum Hochladen in der Desktop-Anwendung fehlt noch.
 
 ## Wer sieht was
 
 - Ohne Konto ist nichts zu sehen. Konten legt nur die Verwaltung an, eine Selbstanmeldung gibt es nicht.
-- **Projektdateien können Daten von Herstellern enthalten.** Sie gehen nur an Personen, denen das Projekt freigegeben ist.
+- **Projektdateien können Daten von Herstellern enthalten.** Herunterladen lassen sie sich erst ab dem Recht `lesen`.
 - Auch die Verwaltung sieht fremde Projekte nur, wenn sie freigegeben sind. Wer den Server selbst betreut, kommt an alle Dateien.
 
 | Recht | erlaubt |
 | --- | --- |
-| `lesen` | ansehen und herunterladen |
+| `ansehen` | nur die 3D-Ansicht. Sie enthält keine Messdaten von Lautsprechern, aber geladene 3D-Modelle von Gehäusen. Gedacht für Personen außerhalb des Teams |
+| `lesen` | dazu die Projektdatei herunterladen |
 | `bearbeiten` | dazu neue Fassungen hochladen, Name und Beschreibung ändern |
 | `besitzen` | dazu Rechte vergeben, Fassungen und Projekt löschen |
 
@@ -80,5 +82,5 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 
 ## Lizenzen der Bausteine
 
-FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. React, Vite: MIT. Uvicorn, Starlette: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
+FastAPI, SQLAlchemy, Alembic, argon2-cffi: MIT. React, three.js, Vite: MIT. Uvicorn, Starlette: BSD-3-Clause. psycopg: LGPL-3.0. PostgreSQL:
 PostgreSQL-Lizenz. Alle verträglich mit GPL-3.0-or-later.

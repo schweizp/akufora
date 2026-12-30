@@ -21,6 +21,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     event,
+    false,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -44,7 +45,8 @@ class Zeitpunkt(TypeDecorator):
 
 
 class Rolle(enum.StrEnum):
-    LESEN = "lesen"  # ansehen und herunterladen
+    ANSEHEN = "ansehen"  # nur die 3D-Ansicht, ohne Messdaten von Herstellern
+    LESEN = "lesen"  # dazu die Projektdatei herunterladen
     BEARBEITEN = "bearbeiten"  # dazu neue Fassungen hochladen
     BESITZEN = "besitzen"  # dazu Rechte vergeben und loeschen
 
@@ -120,6 +122,7 @@ class Fassung(Basis):
     groesse_byte: Mapped[int] = mapped_column(BigInteger)
     sha256: Mapped[str] = mapped_column(String(64))
     programmversion: Mapped[str] = mapped_column(String(40), default="")
+    ansicht: Mapped[bool] = mapped_column(default=False, server_default=false())  # 3D-Ansicht dabei
     benutzer: Mapped[Benutzer] = relationship()
 
 

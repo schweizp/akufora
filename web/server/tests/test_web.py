@@ -25,11 +25,13 @@ GEHEIM = "sehr geheimes Wort"
 ADRESSE = "https://akufora.test"
 
 
-def projektdatei(name="Stadtsaal", **mehr) -> bytes:
+def projektdatei(name="Stadtsaal", dateien=None, **mehr) -> bytes:
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as archiv:
         kopf = {"format": "akufora-projekt", "version": 1, "name": name, "programmversion": "0.1.3"}
         archiv.writestr("projekt.json", json.dumps(kopf | mehr))
+        for datei, inhalt in (dateien or {}).items():
+            archiv.writestr(datei, inhalt)
     return puffer.getvalue()
 
 
@@ -213,6 +215,55 @@ def test_rechte_je_projekt(haus):
     assert anna.delete(f"{p}/rechte/anna").status_code == 409
     assert anna.put(f"{p}/rechte/anna", json=recht).status_code == 409
     assert anna.get(p).json()["rolle"] == "besitzen"
+
+
+def mit_ansicht(saal="saal_0.glb", **mehr) -> bytes:
+    karte = {"titel": "Pegel", "text": "dB(A)", "modell": "karte_0.glb", "legende": "legende_0.png"}
+    stand = {"name": "Saal", "saal": saal, "karten": [karte]}
+    kopf = {"format": "akufora-ansicht", "version": 1, "staende": [stand]} | mehr
+    dateien = {"web/saal_0.glb": b"glTF saal", "web/karte_0.glb": b"glTF karte"}
+    dateien |= {"web/legende_0.png": b"PNG", "web/geheim.h5": b"x", "lautsprecher/0.h5": b"Messung"}
+    return projektdatei(dateien=dateien | {"web/ansicht.json": json.dumps(kopf)})
+
+
+def test_nur_ansehen(haus):
+    """Ein Veranstalter sieht den Saal, bekommt aber keine Projektdatei mit Messdaten."""
+    anna, ben = haus.als("anna"), haus.als("ben")
+    p = neues_projekt(anna)
+    f = lade_hoch(anna, p, mit_ansicht()).json()
+    ohne = lade_hoch(anna, p).json()
+    assert f["ansicht"] and not ohne["ansicht"]
+    pfad = f"{p}/fassungen/{f['id']}"
+    assert ben.get(f"{pfad}/ansicht").status_code == 404
+    assert ben.get(f"{pfad}/ansicht/saal_0.glb").status_code == 404
+    anna.put(f"{p}/rechte/ben", json={"rolle": "ansehen"})
+    stand = ben.get(f"{pfad}/ansicht").json()["staende"][0]
+    assert stand["saal"] == "saal_0.glb" and stand["karten"][0]["modell"] == "karte_0.glb"
+    modell = ben.get(f"{pfad}/ansicht/saal_0.glb")
+    assert modell.content == b"glTF saal" and modell.headers["content-type"] == "model/gltf-binary"
+    assert ben.get(f"{pfad}/ansicht/legende_0.png").headers["content-type"] == "image/png"
+    assert ben.get(f"{pfad}/datei").status_code == 403
+    assert lade_hoch(ben, p).status_code == 403
+    for name in ("geheim.h5", "ansicht.json", "saal_9.glb", "..%2Flautsprecher%2F0.h5", "0.h5"):
+        assert ben.get(f"{pfad}/ansicht/{name}").status_code == 404, name
+    assert ben.get(f"{p}/fassungen/{ohne['id']}/ansicht").status_code == 404
+    assert [r["benutzer"]["name"] for r in ben.get(p).json()["rechte"]] == ["ben"]
+    assert ben.delete(f"{p}/rechte/ben").status_code == 204
+
+
+@pytest.mark.parametrize(
+    "inhalt",
+    [
+        mit_ansicht(saal="../projekt.json"),
+        mit_ansicht(saal="saal_7.glb"),  # genannt, aber nicht dabei
+        mit_ansicht(version=99),
+        mit_ansicht(staende=5),
+    ],
+)
+def test_unlesbare_ansicht(haus, inhalt):
+    anna = haus.als("anna")
+    antwort = lade_hoch(anna, neues_projekt(anna), inhalt)
+    assert antwort.status_code == 422 and "3D-Ansicht" in antwort.json()["detail"]
 
 
 def test_fassung_nur_ueber_ihr_projekt(haus):

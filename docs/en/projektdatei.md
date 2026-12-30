@@ -37,7 +37,7 @@ To compare: `kopie.zeichne_differenz(...)` and `projekt.zeichne_vergleich(...)`,
 
 ## Passing it on
 
-`projekt.exportiere(pfad)` writes the same file as `speichere` and warns if it contains data from manufacturers or other imported data. `projekt.importierte_daten()` lists them. With `mit_ergebnissen=False` the results are left out, and the file is usually only a few MB. After loading, `projekt.offen` holds the settings of these calculations; `projekt.noch_zu_rechnen()` returns their names, and `projekt.berechne(name, **projekt.rechenangaben(name))` runs one of them again. In the window, *File → Copy to pass on* does the same.
+`projekt.exportiere(pfad)` writes the same file as `speichere` and warns if it contains data from manufacturers or other imported data. `projekt.importierte_daten()` lists them. With `mit_ergebnissen=False` the results are left out, and the file is usually only a few MB. After loading, `projekt.offen` holds the settings of these calculations; `projekt.noch_zu_rechnen()` returns their names, and `projekt.berechne(name, **projekt.rechenangaben(name))` runs one of them again. With `mit_webansicht=True`, the hall and maps are added as 3D models for the web platform. In the window, *File → Copy to pass on* does the same.
 Whether they may be passed on must be clarified first. Project files do not belong in the repository (`.gitignore`).
 
 ## File format
@@ -52,6 +52,8 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | `gehaeuse/<n>.h5` | dimensions and 3D model per loudspeaker type, format as in the user database; missing without details |
 | `ergebnisse.h5` | one group per result with its number, plus `auswertung <number>` with the finished quantities per position (from 0.1.2 for reverberation and impulse response; older versions skip them); missing without results |
 | `varianten/<n>.akufora` | a complete project file per variant, counted from 0; missing without variants |
+| `web/ansicht.json` | 3D view for the web platform: `format` (`akufora-ansicht`), `version` (1) and `staende` with `name`, `saal` and `karten` (`titel`, `text`, `modell`, `legende`); usually missing, Akufora ignores it when loading |
+| `web/*.glb`, `web/*.png` | models of the hall and maps in m, y pointing up, and their legends |
 
 | Field in `projekt.json` | Content |
 | --- | --- |

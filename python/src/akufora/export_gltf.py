@@ -481,6 +481,25 @@ def _schreibe_wege(datei: _Datei, wege: Sequence[Weg], groesse_m: float):
         datei.objekt(f"Weg {nr}: " + text.replace("\n", ", "), [datei.teil(np.array(ecken), stoff)])
 
 
+def karte_als_glb(
+    titel: str, flaechen: Sequence[tuple], namen: Sequence[str], unterzeile: str, **farben
+) -> tuple[bytes, bytes]:
+    """Nur die Karten ohne Raum als .glb und ihre Legende als PNG, fuer `webansicht`.
+
+    Flaechen ohne Werte bleiben weg. Orte wie bei `speichere_gltf`, beide Dateien passen zusammen.
+    """
+    from PIL import Image
+
+    skala, zellfarben = _faerbe(flaechen, farben)
+    datei = _Datei()
+    for name, (flaeche, _), farbe in zip(namen, flaechen, zellfarben, strict=True):
+        if farbe is not None:
+            _schreibe_karte(datei, name, flaeche, farbe)
+    puffer = io.BytesIO()
+    Image.fromarray(_legendenbild(skala, titel, unterzeile)).convert("RGB").save(puffer, "PNG")
+    return datei.als_glb(titel, {}), puffer.getvalue()
+
+
 def _schreibe_legende(
     datei: _Datei, skala: Einfaerbung, titel: str, unterzeile: str, unten, oben, groesse_m: float
 ):

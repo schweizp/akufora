@@ -37,6 +37,8 @@ gewählt ist.
 - **Kopie ohne Rechenergebnisse:** *Datei → Kopie zum Weitergeben* lässt auf Wunsch die Ergebnisse weg. Aus mehreren GB werden so
   meist wenige MB. Welche Rechnungen es gab, steht mit in der Datei: Nach dem Öffnen startet *Offene Rechnungen starten* sie
   nacheinander mit denselben Einstellungen, auch in den Varianten. Version 0.1.2 öffnet die Datei auch, kennt aber die Liste nicht.
+- **3D-Ansicht für den Browser:** *Datei → Kopie zum Weitergeben* legt auf Wunsch Saal, Lautsprecher und Karten als fertige
+  3D-Modelle in die Kopie. Gedacht ist das für die Web-Plattform, die noch in Arbeit ist. Ältere Versionen öffnen solche Kopien auch.
 - **Lautsprecher in echter Größe:** Mit den Außenmaßen aus dem Datenblatt stehen Boxen und Line-Arrays maßstäblich im
   3D-Bild, im Report und im glTF-Export. Lautsprecher anklicken, dann *Gehäuse und 3D-Modell* unter *Eigenschaften*. Ohne
   Maße steht dort ein Trichter als Symbol. Auf die Ergebnisse hat das Gehäuse keinen Einfluss.

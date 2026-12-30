@@ -1496,13 +1496,22 @@ class Projekt:
                 zeilen.append(f"Material {e.name} (Hersteller: {e.hersteller or 'unbekannt'})")
         return list(dict.fromkeys(zeilen))
 
-    def exportiere(self, pfad: str | Path, mit_ergebnissen: bool = True):
+    def exportiere(
+        self, pfad: str | Path, mit_ergebnissen: bool = True, mit_webansicht: bool = False
+    ):
         """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt.
 
         mit_ergebnissen: False schreibt nur die Eingaben und die Liste der Rechnungen, siehe
             `ohne_ergebnisse`. Das Projekt selbst behaelt seine Ergebnisse.
+        mit_webansicht: legt den Saal und alle Karten als 3D-Modelle fuer die Web-Plattform dazu,
+            auch ohne Ergebnisse; siehe `webansicht`.
         """
-        (self if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad)
+        beilagen = {}
+        if mit_webansicht:
+            from akufora import webansicht
+
+            beilagen = webansicht.erstelle(self, webansicht.moegliche_karten(self))
+        (self if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad, beilagen)
         if daten := self.importierte_daten():
             warnings.warn(
                 "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte prüfen: "
@@ -1510,16 +1519,21 @@ class Projekt:
                 stacklevel=2,
             )
 
-    def speichere(self, pfad: str | Path):
-        """Schreibt die Projektdatei samt `varianten`; eine vorhandene bleibt bei Fehlern heil."""
+    def speichere(self, pfad: str | Path, beilagen: Mapping[str, bytes] | None = None):
+        """Schreibt die Projektdatei samt `varianten`; eine vorhandene bleibt bei Fehlern heil.
+
+        beilagen: weitere Dateien im Archiv, siehe `webansicht.erstelle`.
+        """
         namen = [self.name, *(v.name for v in self.varianten)]
         if len(set(namen)) < len(namen):
             raise ValueError("Die Varianten brauchen verschiedene Namen")
         if any(v.varianten for v in self.varianten):
             raise ValueError("Varianten dürfen keine eigenen Varianten haben")
-        _ersetze(Path(pfad), self._schreibe)
+        _ersetze(Path(pfad), lambda ziel: self._schreibe(ziel, beilagen=beilagen))
 
-    def _schreibe(self, ziel, mit_gehaeusen: bool = True):
+    def _schreibe(
+        self, ziel, mit_gehaeusen: bool = True, beilagen: Mapping[str, bytes] | None = None
+    ):
         """Schreibt das Archiv in eine Datei oder einen Puffer.
 
         mit_gehaeusen: False fuer Varianten, deren Gehaeuse schon beim Projekt stehen.
@@ -1598,6 +1612,8 @@ class Projekt:
                 inhalt = io.BytesIO()
                 variante._schreibe(inhalt, mit_gehaeusen=False)
                 archiv.writestr(f"varianten/{nr}.akufora", inhalt.getvalue())
+            for name, inhalt in (beilagen or {}).items():
+                archiv.writestr(name, inhalt, zipfile.ZIP_DEFLATED)
 
     def ergebnisgroesse(self) -> int:
         """Bytes der Ergebnisse samt Varianten vor dem Packen; die Projektdatei braucht weniger."""

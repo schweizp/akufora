@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, type Konto, ladeHoch, type Projekt, type ProjektKurz, type Rolle } from "./api";
 import { datum, groesse, t } from "./sprache";
 import { Feld, Hinweis, useDaten } from "./teile";
 
+// Eigene Datei: three.js laedt erst, wenn jemand die Ansicht oeffnet
+const Betrachter = lazy(() => import("./betrachter"));
+
 const rollenname = (r: Rolle) =>
-  ({ lesen: t("Lesen"), bearbeiten: t("Bearbeiten"), besitzen: t("Besitzen") })[r];
+  ({ ansehen: t("Ansehen"), lesen: t("Lesen"), bearbeiten: t("Bearbeiten"), besitzen: t("Besitzen") })[r];
 
 export function Projektliste({ abgemeldet }: { abgemeldet: () => void }) {
   const { daten, fehler, laeuft, tue } = useDaten<ProjektKurz[]>("/projekte", abgemeldet);
@@ -50,9 +53,14 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
   const pfad = `/projekte/${id}`;
   const { daten: p, fehler, laeuft, tue } = useDaten<Projekt>(pfad, abgemeldet);
   const [bearbeitet, setzeBearbeitet] = useState(false);
+  const [gezeigt, zeige] = useState<string>();
   const zurueck = <p><a href="#/">← {t("Alle Projekte")}</a></p>;
   if (!p) return <>{zurueck}{fehler ? <Hinweis fehler={fehler} /> : <p>{t("Wird geladen …")}</p>}</>;
   const besitzt = p.rolle === "besitzen";
+  const darfLaden = p.rolle !== "ansehen";
+  const darfAendern = besitzt || p.rolle === "bearbeiten";
+  // Ohne Klick steht die neueste Ansicht da
+  const ansicht = p.fassungen.find((f) => f.ansicht && (!gezeigt || f.id === gezeigt));
   const speichere = async (f: FormData) => {
     if (await tue(() => api("PATCH", pfad, Object.fromEntries(f)))) setzeBearbeitet(false);
   };
@@ -74,10 +82,21 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
         <>
           <h1>{p.name}</h1>
           {p.beschreibung && <p className="beschreibung">{p.beschreibung}</p>}
-          {p.rolle !== "lesen" && <button onClick={() => setzeBearbeitet(true)}>{t("Bearbeiten")}</button>}
+          {darfAendern && <button onClick={() => setzeBearbeitet(true)}>{t("Bearbeiten")}</button>}
         </>
       )}
       <Hinweis fehler={fehler} />
+      {ansicht && (
+        <section id="ansicht">
+          <h2>{t("3D-Ansicht")} <small>{t("Fassung {n}", { n: ansicht.nummer })}</small></h2>
+          <Suspense fallback={<p>{t("Wird geladen …")}</p>}>
+            <Betrachter key={ansicht.id} pfad={`${pfad}/fassungen/${ansicht.id}/ansicht`} abgemeldet={abgemeldet} />
+          </Suspense>
+        </section>
+      )}
+      {!ansicht && p.fassungen.length > 0 && (
+        <p>{t("Noch ohne 3D-Ansicht. In Akufora beim Weitergeben „Mit 3D-Ansicht für den Browser“ ankreuzen und die Kopie hochladen.")}</p>
+      )}
       <section>
         <h2>{t("Fassungen")}</h2>
         {p.fassungen.length === 0 ? <p>{t("Noch keine Fassung. Die erste kommt unten dazu.")}</p> : (
@@ -90,7 +109,11 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
                 <td>{f.kommentar}<small>{f.dateiname}{f.programmversion && ` · Akufora ${f.programmversion}`}</small></td>
                 <td>{groesse(f.groesse_byte)}</td>
                 <td className="knoepfe">
-                  <a className="knopf" href={`/api${pfad}/fassungen/${f.id}/datei`} download>{t("Herunterladen")}</a>
+                  {f.ansicht && f !== ansicht && <button onClick={() => {
+                    zeige(f.id);
+                    document.getElementById("ansicht")?.scrollIntoView();
+                  }}>{t("Ansehen")}</button>}
+                  {darfLaden && <a className="knopf" href={`/api${pfad}/fassungen/${f.id}/datei`} download>{t("Herunterladen")}</a>}
                   {besitzt && <button disabled={laeuft} onClick={() => {
                     if (confirm(t("Fassung {n} endgültig löschen?", { n: f.nummer })))
                       void tue(() => api("DELETE", `${pfad}/fassungen/${f.id}`));
@@ -100,7 +123,7 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
             ))}</tbody>
           </table></div>
         )}
-        {p.rolle !== "lesen" && <Hochladen projekt={id} tue={tue} laeuft={laeuft} />}
+        {darfAendern && <Hochladen projekt={id} tue={tue} laeuft={laeuft} />}
       </section>
       <section>
         <h2>{t("Freigegeben für")}</h2>
@@ -128,13 +151,14 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
             <Feld text={t("Anmeldename")}><input name="name" required maxLength={64} autoCapitalize="none" /></Feld>
             <Feld text={t("Recht")}>
               <select name="rolle">
-                <option value="lesen">{t("Lesen: ansehen und herunterladen")}</option>
+                <option value="ansehen">{t("Ansehen: nur 3D-Ansicht, kein Herunterladen")}</option>
+                <option value="lesen">{t("Lesen: dazu die Projektdatei herunterladen")}</option>
                 <option value="bearbeiten">{t("Bearbeiten: dazu neue Fassungen hochladen")}</option>
                 <option value="besitzen">{t("Besitzen: dazu freigeben und löschen")}</option>
               </select>
             </Feld>
             <button disabled={laeuft}>{t("Freigeben")}</button>
-            <p className="klein">{t("Mit dem Projekt gehen auch enthaltene Daten von Herstellern an alle Personen, für die es freigegeben ist.")}</p>
+            <p className="klein">{t("Die Projektdatei enthält Messdaten der Lautsprecher. Ab „Lesen“ lässt sie sich herunterladen, mit „Ansehen“ nicht.")}</p>
           </form>
         )}
       </section>
@@ -176,7 +200,7 @@ function Hochladen({ projekt, tue, laeuft }: { projekt: string; tue: Tue; laeuft
         <input name="datei" type="file" accept=".akufora,.raumakustik" required disabled={laeuft} />
       </Feld>
       <Feld text={t("Kommentar")}><input name="kommentar" maxLength={1000} disabled={laeuft} /></Feld>
-      <p className="klein">{t("In Akufora unter „Datei → Kopie zum Weitergeben“ lässt sich eine kleine Kopie ohne Ergebnisse erstellen.")}</p>
+      <p className="klein">{t("In Akufora unter „Datei → Kopie zum Weitergeben“ entsteht eine kleine Kopie, auf Wunsch mit 3D-Ansicht für den Browser.")}</p>
       {anteil === undefined ? <button className="haupt" disabled={laeuft}>{t("Hochladen")}</button> : (
         <div className="knoepfe" role="status">
           <progress value={anteil} aria-label={t("Hochladen")} />

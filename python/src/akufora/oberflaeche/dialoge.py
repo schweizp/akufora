@@ -88,9 +88,13 @@ class Weitergabe(_Dialog):
     bytes_ohne, bytes_mit: ungefaehre Groesse der Datei ohne und mit Rechenergebnissen;
         bytes_mit None, wenn das Projekt keine Ergebnisse hat.
     daten: Zeilen aus `Projekt.importierte_daten`.
+    karten: Titel der Karten, die in die 3D-Ansicht fuer den Browser koennen; None ohne Raum.
     """
 
-    def __init__(self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None):
+    def __init__(
+        self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None,
+        karten: list[str] | None = None,
+    ):  # fmt: skip
         super().__init__(_t("Kopie zum Weitergeben"), eltern)
         aufbau = QVBoxLayout(self)
         aufbau.setSpacing(px(self, 8))
@@ -123,6 +127,10 @@ class Weitergabe(_Dialog):
                     wordWrap=True,
                 )
             )
+        self.web = QCheckBox(_t("Mit 3D-Ansicht für den Browser"))
+        self.karten = QListWidget()
+        if karten is not None:
+            self._zeige_web(aufbau, karten)
         if daten:
             aufbau.addWidget(
                 QLabel(_t("Die Kopie enthält diese importierten Daten vollständig:"), wordWrap=True)
@@ -148,6 +156,39 @@ class Weitergabe(_Dialog):
         self._vorgabe = ab if daten else ok
         aufbau.addWidget(self.knoepfe)
         self.setMinimumWidth(px(self, 460))
+
+    def _zeige_web(self, aufbau: QVBoxLayout, karten: list[str]):
+        aufbau.addWidget(self.web)
+        text = _t(
+            "Auf der Web-Plattform sind Saal, Lautsprecher und Hörplätze dann im Browser zu sehen, "
+            "auch ohne Rechenergebnisse."
+        )
+        text += " " + (
+            _t("Diese Karten kommen dazu:")
+            if karten
+            else _t("Karten kommen dazu, sobald es aktuelle Ergebnisse für eine Fläche gibt.")
+        )
+        hinweis = QLabel(text, wordWrap=True)
+        hinweis.setContentsMargins(px(self, 22), 0, 0, 0)
+        aufbau.addWidget(hinweis)
+        if not karten:
+            return
+        for titel in karten:
+            zeile = QListWidgetItem(titel, self.karten)
+            zeile.setCheckState(Qt.CheckState.Checked)
+        self.karten.setAccessibleName(_t("Karten der 3D-Ansicht"))
+        zeilen = min(len(karten), KURZ) * self.karten.sizeHintForRow(0)
+        self.karten.setFixedHeight(zeilen + 2 * self.karten.frameWidth() + px(self, 4))
+        self.karten.setEnabled(False)
+        self.web.toggled.connect(self.karten.setEnabled)
+        aufbau.addWidget(self.karten)
+
+    def gewaehlte_karten(self) -> list[int] | None:
+        """Nummern der Karten fuer die 3D-Ansicht; None, wenn sie nicht gewuenscht ist."""
+        if not self.web.isChecked():
+            return None
+        an = Qt.CheckState.Checked
+        return [i for i in range(self.karten.count()) if self.karten.item(i).checkState() == an]
 
     def showEvent(self, ereignis):
         super().showEvent(ereignis)

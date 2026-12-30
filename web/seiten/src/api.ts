@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Zugriff auf den Server, siehe web/server/src/akufora_web/app.py
 
-export type Rolle = "lesen" | "bearbeiten" | "besitzen";
+export type Rolle = "ansehen" | "lesen" | "bearbeiten" | "besitzen";
 export type Person = { id: number; name: string; anzeigename: string };
 export type Konto = Person & { verwaltung: boolean; aktiv: boolean };
 export type Recht = { benutzer: Person; rolle: Rolle };
@@ -10,8 +10,10 @@ export type ProjektKurz = {
 };
 export type Fassung = {
   id: string; nummer: number; hochgeladen: string; benutzer: Person; kommentar: string;
-  dateiname: string; groesse_byte: number; sha256: string; programmversion: string;
+  dateiname: string; groesse_byte: number; sha256: string; programmversion: string; ansicht: boolean;
 };
+export type Karte = { titel: string; text: string; modell: string; legende: string };
+export type Stand = { name: string; saal: string; karten: Karte[] };
 export type Projekt = {
   id: string; name: string; beschreibung: string; erstellt: string; rolle: Rolle;
   rechte: Recht[]; fassungen: Fassung[];

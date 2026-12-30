@@ -30,6 +30,7 @@ from akufora.projekt import Projekt
 from akufora.publikum import flaechenstatistik, haeufigkeit
 from akufora.texte import zahlentext
 from akufora.vergleich import _STELLEN, _kennwerte, _namen
+from akufora.webansicht import zugehoerige
 
 OHNE_BAND = {"sti", "sprachpegel", "echo_sprache", "echo_musik"}
 #: Spalten der Tabelle: Groesse und Nachkommastellen
@@ -137,22 +138,6 @@ def ohne_auswertung(
         for name in ergebnisse
         if name in p.ergebnisse and hat_kurve(p, name) and p.ergebnisse[name].auswertung is None
     ]
-
-
-def zugehoerige(projekt: Projekt, ergebnis: str, auch_veraltete: bool = False) -> list[str]:
-    """Dieses Ergebnis und die gleich gerechneten auf den uebrigen Publikumsflaechen."""
-
-    def art(e):  # der Empfangsradius richtet sich nach dem Abstand der Plaetze zur Wand
-        return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
-
-    e = projekt.ergebnisse[ergebnis]
-    namen, flaechen = [ergebnis], {e.flaeche}
-    for name, anderes in projekt.ergebnisse.items() if e.flaeche else ():
-        if anderes.flaeche and anderes.flaeche not in flaechen and art(anderes) == art(e):
-            if auch_veraltete or projekt.ist_aktuell(name):
-                namen.append(name)
-                flaechen.add(anderes.flaeche)
-    return namen
 
 
 def _punkte_m(projekt: Projekt, e) -> np.ndarray:

@@ -60,7 +60,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from akufora import kern
+from akufora import kern, webansicht
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
@@ -843,14 +843,22 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         stand = sicherung.kopie(self.grund)
         ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
         hat_ergebnisse = any(p.ergebnisse for p in self.staende())
-        mit = True
-        if hat_ergebnisse or daten:
-            klein = warte_auf(self, _t("Kopie wird vorbereitet"), ohne.dateigroesse)
+        mit, gewaehlt, karten = True, None, []
+        mit_raum = any(p.raum is not None for p in self.staende())
+        if hat_ergebnisse or daten or mit_raum:
+
+            def bereite_vor():
+                return ohne.dateigroesse(), webansicht.moegliche_karten(stand)
+
+            klein, karten = warte_auf(self, _t("Kopie wird vorbereitet"), bereite_vor)
             gross = klein + stand.ergebnisgroesse() if hat_ergebnisse else None
-            dialog = Weitergabe(klein, gross, daten, self)
+            namen = [p.name for p in self.staende()]
+            titel = [k.titel + (f" ({namen[k.stand]})" if k.stand else "") for k in karten]
+            dialog = Weitergabe(klein, gross, daten, self, titel if mit_raum else None)
             if not dialog.exec():
                 return
             mit = dialog.mit_ergebnissen or not hat_ergebnisse
+            gewaehlt = dialog.gewaehlte_karten()
         pfad = self._frage_ziel(
             _t("Kopie zum Weitergeben speichern"),
             _t("{name} - Kopie", name=self.grund.name)
@@ -860,7 +868,22 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             DATEIEN,
         )
         if not self._ist_offene_datei(pfad):
-            self._schreibe(pfad, (stand if mit else ohne).speichere, pfad)
+
+            def schreibe():
+                beilagen = {}
+                if gewaehlt is not None:
+                    beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
+                (stand if mit else ohne).speichere(pfad, beilagen)
+
+            self._schreibe(pfad, schreibe)
+        elif gewaehlt is not None:
+            self._melde(
+                _t(
+                    "Das ist die geöffnete Projektdatei. "
+                    "Die 3D-Ansicht gibt es nur in einer Kopie. "
+                    "Bitte einen anderen Namen wählen."
+                )
+            )
         elif mit:
             self.speichere(pfad)  # keine Kopie, sondern die offene Datei
         else:

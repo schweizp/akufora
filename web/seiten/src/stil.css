@@ -51,4 +51,17 @@ small { display: block; color: var(--leise); overflow-wrap: anywhere; }
 .beschreibung { white-space: pre-line; max-width: 45rem; }
 .fehler, .erfolg { margin: .75rem 0; font-weight: 500; color: var(--fehler); }
 .erfolg { color: var(--erfolg); }
-@media (max-width: 44rem) { form.zeile { grid-template-columns: 1fr; } }
+.betrachter { display: grid; gap: .75rem; }
+.betrachter .feld { width: auto; }
+.betrachter .knoepfe { align-items: end; }
+.bild { position: relative; }
+.buehne { height: min(70vh, 40rem); border: 1px solid var(--linie); border-radius: 4px; overflow: hidden; touch-action: none; }
+.buehne canvas { display: block; }
+.legende { position: absolute; top: .75rem; right: .75rem; max-height: 46%; max-width: 30%; border-radius: 4px; pointer-events: none; }
+.laedt { position: absolute; left: .75rem; bottom: .75rem; margin: 0; padding: .25rem .6rem; border-radius: 4px; background: var(--leiste); }
+h2 small { display: inline; font-weight: 400; }
+@media (max-width: 44rem) {
+  form.zeile { grid-template-columns: 1fr; }
+  .buehne { height: 60vh; }
+  .legende { position: static; display: block; max-width: 13rem; max-height: none; margin-top: .75rem; }
+}

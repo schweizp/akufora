@@ -51,6 +51,7 @@ Herstellern oder andere importierte Daten enthalten sind. `projekt.importierte_d
 Mit `mit_ergebnissen=False` bleiben die Ergebnisse weg, die Datei ist dann meist nur wenige MB groß.
 Womit gerechnet wurde, steht nach dem Laden in `projekt.offen`; `projekt.noch_zu_rechnen()` nennt die Namen,
 und `projekt.berechne(name, **projekt.rechenangaben(name))` holt eine Rechnung nach.
+Mit `mit_webansicht=True` kommen Saal und Karten als 3D-Modelle für die Web-Plattform dazu.
 Im Fenster geht dasselbe mit *Datei → Kopie zum Weitergeben*.
 Ob sie weitergegeben werden dürfen, muss vorher geklärt sein. Projektdateien gehören nicht ins
 Repository (`.gitignore`).
@@ -66,6 +67,8 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `gehaeuse/<n>.h5` | je Lautsprechertyp Maße und 3D-Modell, Format wie in der Benutzerdatenbank; fehlt ohne Angaben |
 | `ergebnisse.h5` | je Ergebnis eine Gruppe mit seiner Nummer, dazu `auswertung <Nummer>` mit den fertigen Kenngrößen je Platz (ab 0.1.2 bei Nachhall und Impulsantwort; ältere Versionen übergehen sie); fehlt ohne Ergebnisse |
 | `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
+| `web/ansicht.json` | 3D-Ansicht für die Web-Plattform: `format` (`akufora-ansicht`), `version` (1) und `staende` mit `name`, `saal` und `karten` (`titel`, `text`, `modell`, `legende`); fehlt meist, Akufora übergeht sie beim Laden |
+| `web/*.glb`, `web/*.png` | Modelle von Saal und Karten in m, y nach oben, und die Legenden dazu |
 
 | Feld in `projekt.json` | Inhalt |
 | --- | --- |

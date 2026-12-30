@@ -220,7 +220,12 @@ Hat das Projekt Ergebnisse, wählst du außerdem, was in die Kopie kommt. Danebe
   Einstellungen. Die Datei hat meist nur wenige MB.
 - **Mit Rechenergebnissen:** Karten und Kennwerte sind nach dem Öffnen sofort da. Bei großen Sälen können das mehrere GB sein.
 
-Dein geöffnetes Projekt bleibt in beiden Fällen, wie es ist. Ohne Ergebnisse lässt sich die geöffnete Datei nicht überschreiben.
+Mit *Mit 3D-Ansicht für den Browser* legt Akufora Saal, Lautsprecher, Hörplätze und die angehakten Karten (Pegel, T30, C80, STI) als
+fertige 3D-Modelle dazu. Die Web-Plattform zeigt sie im Browser, auch ohne Rechenergebnisse. Messdaten der Lautsprecher stecken nicht
+in der Ansicht, geladene 3D-Modelle von Gehäusen schon. Die Ansicht zeigt den Stand beim Speichern der Kopie; wer die Kopie in Akufora
+öffnet und neu speichert, hat sie nicht mehr darin. Die Web-Plattform ist noch in Arbeit.
+
+Dein geöffnetes Projekt bleibt in jedem Fall, wie es ist. Ohne Ergebnisse lässt sich die geöffnete Datei nicht überschreiben.
 
 Wer eine Kopie ohne Ergebnisse öffnet, sieht die Rechnungen im Projektbaum unter *Ergebnisse* als *noch zu rechnen*. *Offene
 Rechnungen starten* rechts unter *Rechnen* oder im Menü *Bearbeiten* rechnet sie nacheinander, auch in den Varianten. Nach

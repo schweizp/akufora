@@ -1115,6 +1115,18 @@ ENGLISCH = {
         "same settings and in all variants"
     ),
     "Kopie zum Weitergeben": "Copy to pass on",
+    "Mit 3D-Ansicht für den Browser": "With 3D view for the browser",
+    "Auf der Web-Plattform sind Saal, Lautsprecher und Hörplätze dann im Browser zu sehen, "
+    "auch ohne Rechenergebnisse.": "On the web platform, the hall, loudspeakers and listener "
+    "positions can then be seen in the browser, even without calculation results.",
+    "Diese Karten kommen dazu:": "These maps are added:",
+    "Karten kommen dazu, sobald es aktuelle Ergebnisse für eine Fläche gibt.": "Maps are added "
+    "once there are current results for an area.",
+    "Karten der 3D-Ansicht": "Maps of the 3D view",
+    "Das ist die geöffnete Projektdatei. Die 3D-Ansicht gibt es nur "
+    "in einer Kopie. "
+    "Bitte einen anderen Namen wählen.": "This is the open project file. The 3D view is only "
+    "available in a copy. Please choose another name.",
     "Kopie wird vorbereitet": "Preparing the copy",
     "Ohne Rechenergebnisse (rund {groesse})": "Without calculation results (about {groesse})",
     "Mit Rechenergebnissen (bis zu {groesse})": "With calculation results (up to {groesse})",
