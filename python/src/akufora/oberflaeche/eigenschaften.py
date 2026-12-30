@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from akufora.direktschall import Quelle
+from akufora.geometrie import Raum
 from akufora.gruppe import Gruppe, LineArray
 from akufora.materialien import aus_oktaven
 from akufora.oberflaeche import bauen, bearbeiten
@@ -28,6 +29,7 @@ from akufora.oberflaeche.bearbeiten import (
     DURCHSICHTIG,
     FELDER,
     PEGELHINWEIS,
+    RAUM,
     SUMME_DB,
     boden_unter,
     lies_zahl,
@@ -78,6 +80,7 @@ class Eigenschaften(QScrollArea):
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
     filter_gewuenscht = Signal(str, str, int)  # Art, Name, Nummer des Elements oder `ALLE`
+    bau_gewuenscht = Signal()  # in den Baumodus wechseln
     wand_gewuenscht = Signal(str)  # Teil, dessen Wand im Bild gewaehlt werden soll
     fehler = Signal(str)
 
@@ -88,6 +91,7 @@ class Eigenschaften(QScrollArea):
         self.felder: dict[str, QWidget] = {}
         self._offen: list[tuple] = []  # Wuensche, die noch auf das Ende des Ereignisses warten
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
+        self.raumfehler = Raum.pruefe  # das Fenster setzt eines, das sich das Ergebnis merkt
         self.zeige(None, None)
 
     def zeige(
@@ -118,6 +122,8 @@ class Eigenschaften(QScrollArea):
             self._bauteil(projekt.saalplan, art, name)
         elif art == "nullpunkt":
             self._nullpunkt(projekt, art, name)
+        elif art == RAUM[0]:
+            self._raum(projekt)
         else:
             text = _t("Links oder im 3D-Bild ein Objekt wählen, um es zu ändern.")
             self._form.addRow(QLabel(text, wordWrap=True))
@@ -132,6 +138,70 @@ class Eigenschaften(QScrollArea):
                     self.felder[n].verticalScrollBar().setValue(stelle)
             inhalt.adjustSize()  # sonst kennt der Rollbalken seine Laenge noch nicht
             self.verticalScrollBar().setValue(blatt)
+
+    def _raum(self, projekt: Projekt):
+        """Masse des Raums zum Nachsehen; aendern lassen sie sich nur im Baumodus."""
+        raum, plan = projekt.raum, projekt.saalplan
+        if raum is None:
+            text = _t(
+                "Noch kein Raum. Oben „Saal bauen“ wählen oder unter Datei ein Modell importieren."
+            )
+            self._form.addRow(QLabel(text, wordWrap=True))
+            return
+
+        def zeile(schluessel, text, wert):
+            feld = QLabel(wert, wordWrap=True)
+            feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            self._zeile(schluessel, text, feld)
+
+        def zahl(schluessel, text, wert, einheit="m", stellen=2):
+            zeile(schluessel, text, zahlentext(f"{wert:,.{stellen}f}") + f" {einheit}")
+
+        if plan is None:
+            ecken = np.concatenate([f.ecken_m for f in raum.flaechen])
+            laenge, breite, hoehe = np.ptp(ecken, axis=0)
+            zahl("laenge", _t("Länge (x)"), laenge)
+            zahl("breite", _t("Breite (y)"), breite)
+            zahl("hoehe", _t("Höhe (z)"), hoehe)
+        else:
+            self._saalmasse(plan, zeile, zahl)
+        if fehler := self.raumfehler(raum):
+            zeile("huelle", _t("Hülle"), "\n".join([_t("offen"), *fehler]))
+        else:
+            zahl("volumen", _t("Volumen"), raum.volumen_m3, "m³", 0)
+            zeile("huelle", _t("Hülle"), _t("geschlossen"))
+        zahl("oberflaeche", _t("Raumoberfläche"), sum(f.flaeche_m2 for f in raum.flaechen), "m²", 0)
+        zeile("flaechen", _t("Flächen"), str(len(raum.flaechen)))
+        if plan is None:
+            text = _t(
+                "Größte Maße des Raums aus dem 3D-Modell. Seine Form lässt sich nur im "
+                "Ursprungsprogramm ändern, danach neu importieren. „Saal bauen“ oben beginnt "
+                "stattdessen einen neuen Saal."
+            )
+            self._form.addRow(QLabel(text, wordWrap=True))
+            return
+        text = _t("Hier nur zum Nachsehen. Maße und Teile ändern geht im Modus „Saal bauen“.")
+        self._form.addRow(QLabel(text, wordWrap=True))
+        self._knopf("bauen", _t("Saal bauen"), lambda: self._spaeter(self.bau_gewuenscht))
+
+    def _saalmasse(self, plan: Saalplan, zeile, zahl):
+        laenge, breite = bauen.grundmasse(plan)
+        trapez = not plan.ecken_m and plan.breite_hinten_m is not None
+        form = _t("trapezförmig") if trapez else _t("rechteckig")
+        if plan.ecken_m:
+            form = _t("frei, {anzahl} Ecken", anzahl=len(plan.ecken_m))
+        zeile("grundriss", _t("Grundriss"), form)
+        zahl("laenge", _t("Größte Länge") if plan.ecken_m else _t("Länge"), laenge)
+        zahl("breite", _t("Größte Breite") if plan.ecken_m else _t("Breite"), breite)
+        if trapez:
+            zahl("hinten", _t("Breite hinten"), plan.breite_hinten_m)
+        zahl("grundflaeche", _t("Grundfläche"), bauen.grundflaeche_m2(plan), "m²", 1)
+        zeile("dach", _t("Decke"), bauen.DAECHER[plan.dach])
+        zahl("hoehe", _t("Niedrigste Stelle") if plan.dach else _t("Höhe"), plan.hoehe_m)
+        if plan.dach:
+            zahl("first", _t("Höchste Stelle"), plan.first_m)
+        if plan.teile:
+            zeile("teile", _t("Teile"), ", ".join(t.name for t in plan.teile))
 
     def _objekt(self, projekt: Projekt, art: str, name: str):
         self._art, self._name = art, name

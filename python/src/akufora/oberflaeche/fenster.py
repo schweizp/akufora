@@ -575,6 +575,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
         self.eigenschaften.wand_gewuenscht.connect(self._waehle_wand)
+        self.eigenschaften.raumfehler = self._raumfehler
+        self.eigenschaften.bau_gewuenscht.connect(lambda: self.setze_modus("bauen"))
         self.eigenschaften.fehler.connect(self._lehne_ab)
         seite = Qt.DockWidgetArea.LeftDockWidgetArea
         self._eigenschaftendock = self._dock(
@@ -711,7 +713,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             projekt = self._vorschau[0]  # die Karte in grobem Raster, solange gerechnet wird
         groesse = self.groesse.currentData() or "pegel"
         gezeigt = (self._ergebnis, self._tafelergebnis)
-        auswahl = self.auswahl or (self._alle and (self._alle, ""))
+        alle = (
+            "" if self._alle == bearbeiten.RAUM[0] else self._alle
+        )  # der Raum hat keine Diagramme
+        auswahl = self.auswahl or (alle and (alle, ""))
         self.details.zeige(projekt, auswahl or None, gezeigt, groesse, self._band_hz())
 
     # Projekt
@@ -1073,7 +1078,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             for aktion in aktionen if titel != _t("Raum") else ():
                 aktion.setEnabled(rechnet)
         self._schalte_bearbeiten()
-        self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
+        raum = bearbeiten.RAUM if self._alle == bearbeiten.RAUM[0] and not self.baut else None
+        self.eigenschaften.zeige(self.projekt, self.auswahl or raum, self.gegen)
         if self.baut:
             self._zeige_bauplatz()
             return
@@ -1441,7 +1447,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         zweig = QTreeWidgetItem(self.baum, [titel])
         zweig.setFlags(Qt.ItemFlag.ItemIsEnabled)
         zweig.setIcon(0, symbol(ZWEIGE[titel]))
-        alle = {_t("Lautsprecher"): "quellen", _t("Hörplätze"): "plaetze"}.get(titel)
+        alle = {
+            _t("Raum"): bearbeiten.RAUM[0], _t("Lautsprecher"): "quellen",
+            _t("Hörplätze"): "plaetze",
+        }.get(titel)  # fmt: skip
         if alle and not self.baut:
             zweig.setFlags(zweig.flags() | Qt.ItemFlag.ItemIsSelectable)
             zweig.setData(0, ZWEIGART, alle)
@@ -1497,6 +1506,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for eintrag in self.baum.selectedItems():
             art, name = eintrag.data(0, GRUPPE), eintrag.data(0, NAME)
             self._alle = eintrag.data(0, ZWEIGART) or ""
+            if art is None and eintrag.parent() and not self.baut:
+                self._alle = eintrag.parent().data(0, ZWEIGART) or ""  # Zeile unter Raum
             if self._alle:
                 self.auswahl = None
                 self._zeige_auswahl()
@@ -2093,7 +2104,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.mittig.setEnabled(
             raum and bool(abs(bearbeiten.nullpunktbezug_m(self.projekt)[1]) > 5e-5)
         )
-        ergebnis = art is None and not self.baut and self._ergebnis in self.projekt.ergebnisse
+        ergebnis = (
+            art is None
+            and not self._alle
+            and not self.baut
+            and self._ergebnis in self.projekt.ergebnisse
+        )
         self.loeschen.setEnabled(objekt or ergebnis)
         self.einfuegen_kopie.setEnabled(self._kopie_passt())
         zusatz = f" ({_menuetext(self._kopie[1])})" if self._kopie else ""

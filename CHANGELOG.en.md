@@ -27,6 +27,8 @@ Project files from 0.1.0 to 0.1.2 can still be opened.
   Unless you change it, everything stays as before.
 - **Plumb line below listening positions:** A thin line leads from each listening position to the floor, so its height can be
   seen in the 3D view.
+- **Room dimensions at a glance:** Under *Calculate acoustics*, clicking *Room* in the project tree shows length, width, height,
+  volume, surface area and parts under *Properties*. A button there takes you to *Build hall* to change them.
 - **Directivity balloon you can rotate:** Click a loudspeaker, line array or sub array and choose *Directivity balloon* in the
   detailed analysis. Rotate and zoom with the mouse and set the third-octave band next to it.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the

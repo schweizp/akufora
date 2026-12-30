@@ -26,6 +26,8 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   Boden auf die Ohrhöhe. Daneben lässt sich die Deckkraft der Karte einstellen. Dünne Linien zeigen, zu welchem Boden die
   Fläche gehört. Ohne eigene Wahl bleibt alles wie bisher.
 - **Lot unter den Hörplätzen:** Eine dünne Linie führt von jedem Hörplatz zum Boden. So ist seine Höhe im 3D-Bild zu erkennen.
+- **Maße des Raums nachsehen:** Unter *Akustik rechnen* zeigt ein Klick auf *Raum* im Projektbaum Länge, Breite, Höhe, Volumen,
+  Oberfläche und Teile unter *Eigenschaften*. Zum Ändern führt dort ein Knopf zu *Saal bauen*.
 - **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
   wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente

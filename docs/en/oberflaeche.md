@@ -367,6 +367,9 @@ areas and section planes, and with *Difference to* the difference.
   the floor to the height used for the calculation. The opacity of the map is next to it, preset to 70 %. Thin lines show the
   floor below, and the cubes for dragging stay there. In the view from a listening position and under *Build hall*,
   everything lies on the floor.
+- **Room dimensions:** Click *Room* on the left. *Properties* shows length, width, height, volume, surface area and parts. They can
+  only be changed under *Build hall*; the button there takes you to it. For imported models these are the largest dimensions;
+  their shape can only be changed in the program they come from.
 - **Plumb line:** A thin line leads from each listening position straight down to the floor below and shows its height.
 - **Measuring distances:** *View → Measure distance* (Ctrl+M), then click two points. They snap to loudspeakers, listening positions and room corners. The
   distance is shown in the image, with the horizontal distance and height difference at the bottom. If a loudspeaker you snapped to is moved later, the line

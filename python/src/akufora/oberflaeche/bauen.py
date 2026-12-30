@@ -695,6 +695,15 @@ def grundmasse(plan: Saalplan) -> tuple[float, float]:
     return plan.laenge_m, plan.breite_m
 
 
+def grundflaeche_m2(plan: Saalplan) -> float:
+    """Flaeche des Grundrisses ohne Teile, etwa ein Buehnenhaus."""
+    if not plan.ecken_m:
+        hinten = plan.breite_m if plan.breite_hinten_m is None else plan.breite_hinten_m
+        return plan.laenge_m * (plan.breite_m + hinten) / 2
+    (x, y), (x2, y2) = (np.array(e).T for e in (plan.ecken_m, np.roll(plan.ecken_m, -1, axis=0)))
+    return float(abs(np.sum(x * y2 - x2 * y)) / 2)
+
+
 def wandname(plan: Saalplan, seite: str) -> str:
     if seite in SEITEN:
         return SEITEN[seite]

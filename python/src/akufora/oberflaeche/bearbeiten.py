@@ -51,6 +51,7 @@ FELDER = {
     "quelle": "quellen", "gruppe": "gruppen", "platz": "punkte_m", "flaeche": "publikum",
     "schnitt": "schnitte",
 }  # fmt: skip
+RAUM = ("raum", "")  # wie eine Auswahl, zeigt die Masse des Raums
 NULLPUNKT = ("nullpunkt", _t("Nullpunkt"))  # Art und Name, wie fuer Objekte
 
 

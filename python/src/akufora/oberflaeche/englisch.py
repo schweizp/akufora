@@ -643,6 +643,34 @@ ENGLISCH = {
     "Report und Tabellen": "Report and tables",
     "Darstellung": "Appearance",
     "Farbschema": "Colour scheme",
+    ("Noch kein Raum. Oben „Saal bauen“ wählen oder unter Datei ein Modell importieren."): (
+        "No room yet. Choose “Build hall” at the top or import a model under File."
+    ),
+    "Länge (x)": "Length (x)",
+    "Breite (y)": "Width (y)",
+    "Höhe (z)": "Height (z)",
+    "Hülle": "Hull",
+    "Volumen": "Volume",
+    "Raumoberfläche": "Room surface area",
+    (
+        "Größte Maße des Raums aus dem 3D-Modell. Seine Form lässt sich nur im "
+        "Ursprungsprogramm ändern, danach neu importieren. „Saal bauen“ oben beginnt "
+        "stattdessen einen neuen Saal."
+    ): (
+        "Largest dimensions of the room from the 3D model. Its shape can only be changed in the "
+        "original program; import it again afterwards. “Build hall” at the top starts a new hall "
+        "instead."
+    ),
+    ("Hier nur zum Nachsehen. Maße und Teile ändern geht im Modus „Saal bauen“."): (
+        "For viewing only. Change dimensions and parts in the “Build hall” mode."
+    ),
+    "trapezförmig": "trapezoidal",
+    "rechteckig": "rectangular",
+    "frei, {anzahl} Ecken": "free-form, {anzahl} corners",
+    "Größte Länge": "Largest length",
+    "Größte Breite": "Largest width",
+    "Grundfläche": "Floor plan area",
+    "Teile": "Parts",
     "auf dem Boden": "on the floor",
     "in Ohrhöhe": "at ear height",
     "Deckkraft der Karte": "Opacity of the map",

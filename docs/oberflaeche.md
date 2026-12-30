@@ -389,6 +389,9 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
   Karte vom Boden auf die Höhe, für die gerechnet wird. Daneben steht die Deckkraft der Karte, voreingestellt sind 70 %. Dünne
   Linien zeigen den Boden dazu, die Würfel zum Ziehen bleiben dort. Beim Blick vom Hörplatz und unter *Saal bauen* liegt
   alles auf dem Boden.
+- **Maße des Raums:** Links auf *Raum* klicken. *Eigenschaften* zeigt Länge, Breite, Höhe, Volumen, Oberfläche und Teile. Ändern
+  geht nur unter *Saal bauen*, der Knopf dort führt hin. Bei importierten Modellen sind es die größten Maße; ihre Form ändert
+  nur das Programm, aus dem sie stammen.
 - **Lot:** Eine dünne Linie führt von jedem Hörplatz senkrecht zum Boden darunter und macht seine Höhe sichtbar.
 - **Abstand messen:** *Ansicht → Abstand messen* (Strg+M), dann zwei Punkte anklicken. Sie rasten an Lautsprechern,
   Hörplätzen und Raumecken ein. Der Abstand steht im Bild, unten dazu die waagrechte Strecke und der
