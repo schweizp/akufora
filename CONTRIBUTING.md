@@ -1,5 +1,7 @@
 # Mitarbeit
 
+[English version](CONTRIBUTING.en.md)
+
 ## Lizenz und Herkunft der Beiträge
 
 Das Projekt steht unter GPL-3.0-or-later. Jede Quelldatei beginnt mit
@@ -33,3 +35,5 @@ GLL-Dateien werden nicht verwendet.
   grün sein.
 - Neue Berechnungen bekommen einen Test mit einem analytisch bekannten Ergebnis.
 - Python-Prototyp und C++-Kern werden gegen dieselben Testwerte geprüft.
+- **Dokumente in zwei Sprachen:** Deutsch ist der Master. Wer ein Dokument mit englischer Fassung ändert, zieht sie in
+  derselben Änderung nach. Ein Test vergleicht Aufbau und Codebeispiele.

@@ -1,5 +1,7 @@
 # Projektdatei
 
+[English version](en/projektdatei.md)
+
 Eine Projektdatei (`.akufora`, vor der Umbenennung des Programms `.raumakustik`; beide lassen sich öffnen) enthält alles, was zu einer Berechnung gehört: Raum, Materialien,
 Lautsprecher, Hörplätze, Publikumsflächen, Schnittebenen, Luftzustand und Ergebnisse. Die verwendeten Material- und Lautsprecherdaten
 stehen als Kopie darin. Das Projekt lässt sich deshalb auf jedem Rechner öffnen und nachrechnen, auch

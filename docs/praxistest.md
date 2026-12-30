@@ -1,5 +1,7 @@
 # Praxistest für das Technikerteam
 
+[English version](en/praxistest.md)
+
 Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr ohne Hilfe zurecht, und passen die
 Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.

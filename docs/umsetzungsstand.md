@@ -1,5 +1,7 @@
 # Akufora: Umsetzungsstand
 
+[English version](en/umsetzungsstand.md)
+
 Stand: 30.12.2026 · **Zum Testen: Version 0.1.2** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
@@ -85,7 +87,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 
 | Vorgabe | Priorität | 0.1.0 | 0.1.1 | Hinweis |
 | --- | --- | --- | --- | --- |
-| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Bis 0.1.1 Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 auch die Oberfläche englisch, wählbar unter *Datei → Einstellungen*; Anleitungen nur deutsch |
+| Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Bis 0.1.1 Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 auch die Oberfläche englisch, wählbar unter *Datei → Einstellungen*; ab 0.1.3 auch die Anleitungen |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
 | Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |

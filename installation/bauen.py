@@ -163,6 +163,7 @@ def main():
     if f"## {fassung} (in Arbeit)" in aenderungen:
         print(f"Achtung: {fassung} steht in CHANGELOG.md noch als in Arbeit")
     (ordner / "CHANGELOG.txt").write_text(aenderungen, encoding="utf-8")
+    shutil.copyfile(WURZEL / "CHANGELOG.en.md", ordner / "CHANGELOG.en.txt")
     stand = subprocess.run(
         ["git", "status", "--porcelain"], cwd=WURZEL, capture_output=True, check=True
     )

@@ -476,10 +476,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         *_, self.nachschlagen, _, _, _ = self._menue(
             _t("&Hilfe"),
             (_t("&Anleitung (im Browser)"), QKeySequence.StandardKey.HelpContents,
-             lambda: _oeffne_adresse(hilfe.ANLEITUNG)),
+             lambda: _oeffne_adresse(hilfe.dokument("oberflaeche"))),
             (_t("&Kenngrößen und Verfahren erklärt"), "Shift+F1", self._zeige_kenngroessen),
             (_t("&Praxistest und Rückmeldebogen (im Browser)"), None,
-             lambda: _oeffne_adresse(hilfe.PRAXISTEST)),
+             lambda: _oeffne_adresse(hilfe.dokument("praxistest"))),
             None,
             (_t("&Fehlerbericht zeigen"), None, self._zeige_fehlerbericht),
             (_t("&Über Akufora"), None, self._zeige_ueber),

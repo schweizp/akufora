@@ -1090,10 +1090,10 @@ ENGLISCH = {
     "Abstand &messen": "&Measure distance",
     "Fensteraufteilung &zurücksetzen": "&Reset window layout",
     "&Hilfe": "&Help",
-    "&Anleitung (im Browser)": "&Manual (in the browser, German)",
+    "&Anleitung (im Browser)": "&Manual (in the browser)",
     "&Kenngrößen und Verfahren erklärt": "&Quantities and methods explained",
     "&Praxistest und Rückmeldebogen (im Browser)": (
-        "&Field test and feedback form (in the browser, German)"
+        "&Field test and feedback form (in the browser)"
     ),
     "&Fehlerbericht zeigen": "Show &error report",
     "&Über Akufora": "&About Akufora",

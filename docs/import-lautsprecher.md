@@ -1,5 +1,7 @@
 # Lautsprecherdaten importieren
 
+[English version](en/import-lautsprecher.md)
+
 Einzelne Boxen kommen aus [SOFA](#sofa-aes69) oder [CSV](#csv-eigene-messungen-und-datenblätter), ganze
 Anlagen aus EASE Focus über [XLD](#xld-anlagen-aus-ease-focus).
 

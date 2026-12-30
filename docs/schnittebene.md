@@ -1,5 +1,7 @@
 # Schnittebenen
 
+[English version](en/schnittebene.md)
+
 Eine Schnittebene zeigt den Schalldruckpegel in einer waagrechten oder senkrechten Ebene durch den
 ganzen Raum. Im Bassbereich macht sie Raummoden und Auslöschungen zwischen Subwoofern sichtbar.
 

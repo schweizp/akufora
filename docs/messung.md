@@ -1,5 +1,7 @@
 # Einen Saal für den Vergleich mit der Simulation messen
 
+[English version](en/messung.md)
+
 Für Techniker, die einen Saal messen, damit wir die Simulation daran prüfen können. Schwerpunkt ist der
 Bass (50 bis 160 Hz), weil die Simulation dort bisher am weitesten von Messungen abweicht. Welche Angaben
 wie stark wirken, haben wir an einem Seminarraum (146 m³) und einem gerechneten Saal (1.500 m³)

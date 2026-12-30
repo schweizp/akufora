@@ -1,0 +1,158 @@
+# Akufora: Changes
+
+[Deutsche Fassung](https://github.com/schweizp/akufora/blob/main/CHANGELOG.md)
+
+What changes for users in each version, newest first. The version you are running is shown under *Help → About Akufora*.
+What already works overall and what is missing is listed in the
+[implementation status](https://github.com/schweizp/akufora/blob/main/docs/en/umsetzungsstand.md).
+
+## 0.1.3 (in progress)
+
+Project files from 0.1.0 to 0.1.2 can still be opened.
+
+### New
+
+- **Detailed analysis below the 3D view:** Click a listening position, loudspeaker, audience area or section plane and its
+  diagrams appear at once: frequency response, reverberation time, energy-time curve, impulse response, reflectogram, map,
+  arrival time and directivity. They follow your changes, even while you drag with the mouse. If something is not available
+  right now, the reason and what helps are shown there. Show or hide it with *View → Detailed analysis*.
+- **Reflection paths in the hall:** With the reflectogram in the detailed analysis, *Paths in the hall* shows the sound paths
+  to the listening position directly in the 3D view. Clicking a point in the diagram highlights its path, so you see at once
+  which wall or ceiling causes a strong reflection. The heading *Listening positions* in the project tree shows the strongest
+  paths of all listening positions together; clicking a loudspeaker shows only its own.
+- **Directivity balloon you can rotate:** Click a loudspeaker, line array or sub array and choose *Directivity balloon* in the
+  detailed analysis. Rotate and zoom with the mouse and set the third-octave band next to it.
+- **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the
+  other user documents are now available in English as well. With the English user interface, the *Help* menu opens the
+  English versions.
+
+### Improved
+
+- The table *Listening positions* is now a tab next to the detailed analysis. The window layout therefore starts afresh once.
+
+## 0.1.2, 30 December 2026
+
+Project files from 0.1.0 and 0.1.1 can still be opened.
+
+### New
+
+- **Build halls without a 3D model:** *Build hall* replaces the former rectangular hall dialog. With gable roof or sloped
+  ceiling, stage, stage house, balconies, raked floors, columns and areas for curtains, windows or seating. The hall can be
+  changed later.
+- **Free floor plan:** The hall no longer has to be rectangular. Corners can be inserted, deleted, dragged with the mouse or
+  entered as numbers, for example for L-shaped or oblique halls. Balconies and wall areas can be placed on any wall,
+  balconies also on just part of one.
+- **Floor plan from a DXF drawing:** *File → Floor plan from DXF* reads a 2D plan from a CAD program. Click the outline and the
+  front wall, enter the height, and the hall is ready. If the walls in the plan do not form a closed outline, you can trace it
+  with the mouse. After that you continue in build mode.
+- **Origin on the centre line:** In halls you build, it lies in the middle of the front wall, so a pair of loudspeakers has
+  equal values on the left (−) and right (+). You can move it with the mouse or under *Properties*, also for imported models.
+  Everything stays in place and results remain valid.
+- **Build mode in the main window:** You build with the mouse in the 3D view, floor plan and longitudinal section, or with
+  numbers under *Properties*. Dimensions snap to a grid of adjustable size (0.10 m). The parts are listed in the project tree;
+  right-click to copy, duplicate, rename and delete.
+- **Click the surface for a part:** Wall areas, balconies, floor areas, raked floors and columns go where you click, in the
+  floor plan, longitudinal section or 3D view. Akufora shows beforehand which wall it is and where the part will be. The wall
+  of the selected part is highlighted in all three views, even if you chose it from the list.
+- **Draw audience areas as rectangles:** *Insert → Audience area as rectangle*, click two corners on the floor, done. This lets
+  you calculate single zones even in irregular halls. Every audience area can then be moved and resized by its cubes in the
+  3D view, rectangles also by length, width and rotation.
+- **User interface in English:** Menus, dialogs, explanations and messages are now also available in English. Akufora follows
+  the language of the operating system; you can change it under *File → Settings*, effective from the next start. The manuals
+  and the names of the supplied materials stay as they are.
+- **Settings** in one place: *File → Settings* with the language of the user interface, the language of report and tables,
+  light or dark colour scheme and the graphics card, including a button to test the card.
+- **Toolbar** with the most frequent commands and the switch between *Build hall* and *Calculate acoustics*.
+- **Own icons** in the toolbar, menus and project tree, matching the light and dark colour schemes. Icons in the project tree
+  now also show what is missing, outside the room or out of date.
+- **Suggest delays:** *Edit → Suggest delays* calculates how much delay fill loudspeakers and line arrays need relative to the
+  main system and shows how much later they arrive at their positions.
+- **Suggest aiming:** *Edit → Suggest aiming* searches for the azimuth and tilt that give the most even direct sound and shows
+  the difference to before.
+- **Listen at a position:** *Output → Listen at a position* plays clapping, a sequence of notes or your own recording the way it
+  sounds at the listening position on headphones, optionally with a measured head-related transfer function (HRTF) from a SOFA
+  file.
+
+### Improved
+
+- **Section planes** keep 0.2 m away from walls, floor, ceiling and fixtures when created. This also allows reverberation and
+  parameters on them. The distance is shown under *Properties*. Such projects cannot be opened in 0.1.1 and older.
+- **Broadband impulse response much faster:** With many positions it calculates many times faster, especially with several
+  loudspeakers. A hall of 3,000 m³ with six loudspeakers and 2,576 positions (0.25 m grid) takes about 5 minutes, previously
+  more than an hour. It also needs much less memory.
+- **Calculating on the graphics card:** From 300 positions on, the graphics card calculates the reverberation (ray tracing) if
+  the computer has a dedicated one. The hall with 2,576 positions above then takes a good 2 minutes instead of 5. Akufora
+  briefly tests the card first; if something is wrong, the processor calculates as before. You can switch it off under
+  *Settings*. So far only an NVIDIA card has been tested; feedback on AMD and Apple is welcome.
+- **Saving shows that it is running:** If it takes longer, a window with the elapsed time appears. Large projects also save much
+  faster.
+- **Maps switch at once:** Strength G, C80, STI and all other quantities are now created during the calculation. Previously
+  Akufora calculated them only when you switched, which took several minutes per quantity for impulse responses at many
+  positions. For results from older projects it does this once; save the project afterwards.
+- The message that a quantity is being calculated is now bold on a yellow background.
+- Because of the new panels, the window layout starts afresh once.
+
+### Fixed
+
+- The fact that strength G applies only to a single loudspeaker appeared only after minutes of calculation. Akufora now checks
+  this and similar conditions first and gives the reason at once.
+- There was too much empty space around the explanation under *Method* and the texts under *Map*, especially on the Mac.
+- On the Mac, some selection boxes were too narrow and cut off their text, for example *Places* under *Calculate*.
+
+## 0.1.1 (Alpha), 28 December 2026
+
+Project files from 0.1.0 can still be opened.
+
+### New
+
+**Hall and loudspeakers**
+
+- **Regroup surfaces:** *Edit → Regroup surfaces* puts single surfaces into another or a new layer so that they get their own
+  material. Layers can be renamed.
+- **Database for loudspeakers and materials:** The *Database* menu imports whole ZIP files or folders at once. You can search,
+  view and delete the entries.
+- **Solo:** One command switches on only the selected loudspeaker.
+- **Cut, copy and paste** for loudspeakers, arrays, listening positions, audience areas and section planes, also into another
+  variant or another project.
+- **Right-click in the project tree:** On the headings it inserts new objects, on the entries it offers the matching commands.
+
+**Calculating**
+
+- **Everything at once, for example overnight:** *All places* and *All methods* calculate everything one after the other. An
+  error does not stop the remaining calculations, and the computer stays awake in the meantime.
+- **Map grid:** selectable from 2 m to 0.1 m when calculating, with the number of positions shown.
+- **Recalculate:** Right-clicking a result recalculates it with its previous settings, F5 recalculates everything that is out of
+  date.
+- **Temperature and humidity** of the air in the hall can be set. 0.1.0 always used 20 °C and 50 %.
+- **Eyring reverberation time** is shown next to the Sabine value for comparison.
+
+**Results**
+
+- **Section planes in the 3D view:** A new plane is visible in the hall at once and can be moved with the mouse.
+- **Arrival time:** For aligning delays, a map shows when the direct sound arrives.
+- **Reflection paths** can be seen in the hall.
+- **Ranges of several third-octave bands** can be shown as a map.
+- **Explanations** of quantities and methods are available in the program, all together under
+  *Help → Quantities and methods explained*.
+
+**Projects**
+
+- **Copy to pass on:** lists beforehand which imported loudspeaker and material data the project contains.
+
+### Improved
+
+- Maps switch faster between quantities and bands. While a calculation is running, this is shown below the map.
+- When importing, opening and exporting, a window shows that work is in progress.
+- *Duplicate* also works for audience areas and section planes, F2 renames.
+- Vertical section planes reach from wall to wall when created.
+
+### Fixed
+
+- A possible crash when importing, backing up and calculating is fixed.
+- On macOS, Akufora could crash when importing a model and in *Diagrams and images*.
+
+## 0.1.0 (Alpha), 28 December 2026
+
+First version for the field test: import or create halls, place loudspeakers, calculate, compare variants and output a report.
+Packages and details are on the page of
+[release 0.1.0](https://github.com/schweizp/akufora/releases/tag/v0.1.0).

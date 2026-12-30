@@ -1,5 +1,9 @@
 # Dokumentation
 
+[English version](en/README.md)
+
+Die deutsche Fassung ist maßgeblich. Pflichtenheft, Validierung und Rechenkern gibt es nur auf Deutsch.
+
 - [Pflichtenheft](pflichtenheft.md) (Kopie, Stand 24.12.2026)
 - [Umsetzungsstand: was schon geht, was fehlt](umsetzungsstand.md)
 - [Änderungen je Version](../CHANGELOG.md)

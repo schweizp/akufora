@@ -1,5 +1,7 @@
 # Diagramme je Hörplatz
 
+[English version](en/diagramme.md)
+
 Frequenzgang, Nachhallzeit, Impulsantwort, Energie-Zeit-Kurve und Reflektogramm einzelner Plätze,
 als PNG, SVG oder PDF (nach der Dateiendung). Benötigt matplotlib:
 `pip install "akufora[karte]"`.

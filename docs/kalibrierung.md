@@ -1,5 +1,7 @@
 # Materialien an eine gemessene Nachhallzeit anpassen
 
+[English version](en/kalibrierung.md)
+
 Absorptionsgrade aus Tabellen sind vor allem im Bass unsicher. Liegt für einen Saal eine gemessene
 Nachhallzeit vor, passt die Kalibrierung die Absorptionsgrade so an, dass die Simulation sie trifft.
 Danach lassen sich Umbauten und andere Lautsprecher auf dieser Grundlage beurteilen.

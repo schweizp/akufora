@@ -1,5 +1,7 @@
 # EQ und Frequenzweichen
 
+[English version](en/eq.md)
+
 Jede Quelle kann beliebig viele Filter in Reihe haben. Sie wirken auf Betrag und Phase und gelten in
 allen Verfahren, vom Direktschall bis zur Impulsantwort.
 

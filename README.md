@@ -1,5 +1,7 @@
 # Akufora – Raumakustik-Simulation für Veranstaltungssäle
 
+[English version](README.en.md)
+
 Desktop-Applikation zur Simulation von Lautsprechern in Veranstaltungssälen: Direktschall,
 Reflexionen, Nachhall und Bassbereich (wellenbasiert bis 250 Hz), mit Web-Plattform zum
 Austausch und Betrachten von Projekten. Anforderungen: siehe [docs/README.md](docs/README.md).

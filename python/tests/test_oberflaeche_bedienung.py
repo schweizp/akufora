@@ -156,7 +156,7 @@ def test_hilfe(f, monkeypatch):
     eintraege = {a.text().replace("&", ""): a for a in menue.actions() if a.text()}
     eintraege["Anleitung (im Browser)"].trigger()
     eintraege["Praxistest und Rückmeldebogen (im Browser)"].trigger()
-    assert adressen == [hilfe.ANLEITUNG, hilfe.PRAXISTEST]
+    assert adressen == [hilfe.dokument("oberflaeche"), hilfe.dokument("praxistest")]
     eintraege["Fehlerbericht zeigen"].trigger()
     assert len(adressen) == 2 and "keinen Fehlerbericht" in f.statusBar().currentMessage()
     benutzerordner().mkdir(parents=True, exist_ok=True)

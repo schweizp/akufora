@@ -1,5 +1,7 @@
 # Tabellen (CSV) und Impulsantworten (WAV, SOFA) exportieren
 
+[English version](en/export-daten.md)
+
 ```python
 projekt.berechne("Hörplätze")
 projekt.berechne("Breitband", "impulsantwort")

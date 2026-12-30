@@ -1,5 +1,7 @@
 # Desktop-Oberfläche
 
+[English version](en/oberflaeche.md)
+
 ```
 pip install --only-final=:all: -e "./python[desktop]"
 akufora                          # oder: akufora saal.akufora
@@ -600,7 +602,7 @@ nächsten Start:
 
 - **Oberfläche:** Deutsch, Englisch oder wie das Betriebssystem (bei anderen Sprachen Englisch). Der Wechsel gilt ab dem
   nächsten Start. Namen im Projekt, etwa von Flächen und Hörplätzen, bleiben, wie sie sind, ebenso die Namen der
-  mitgelieferten Materialien. Diese Anleitung gibt es nur auf Deutsch.
+  mitgelieferten Materialien. *Hilfe* öffnet die Anleitung in der Sprache der Oberfläche.
 - **Report und Tabellen:** Deutsch oder Englisch für Report und Tabellen (CSV), ohne eigene Wahl wie die Oberfläche. Im
   Reportdialog lässt sich die Sprache noch einmal ändern.
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
@@ -654,7 +656,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 ## Was noch fehlt
 
 In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern und rechnen, die Projektdatei ist dieselbe. Form und Lage der Raumflächen lassen sich nicht verändern, das bleibt Sache des
-3D-Programms. Anleitung und Praxistest gibt es nur auf Deutsch.
+3D-Programms.
 
 ## Aufbau
 

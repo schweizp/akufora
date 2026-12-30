@@ -145,6 +145,9 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
   [`CHANGELOG.md`](CHANGELOG.md), in Worten für Anwender. Er liegt jedem Release bei.
 - Texte der Oberfläche stehen im Code deutsch in `_t("…")`, die englische Fassung in `oberflaeche/englisch.py`,
   Meldungen des Rechenkerns in `oberflaeche/englisch_kern.py`. Ein Test meldet, was fehlt.
+- **Dokumente für Anwender gibt es deutsch und englisch** (`docs/en/`, `README.en.md`, `CHANGELOG.en.md`,
+  `CONTRIBUTING.en.md`). Deutsch ist der Master; jede Änderung zieht die englische Fassung im selben Commit nach.
+  `test_dokumente.py` prüft Links, Überschriften, Tabellen und Codebeispiele. Nur deutsch: Pflichtenheft, Validierung, Rechenkern.
 - Commits mit `git commit -s` (Developer Certificate of Origin).
 - Jede neue Berechnung bekommt einen Test mit analytisch bekanntem Ergebnis. Python-Prototyp und
   C++-Kern werden gegen **dieselben Testwerte** geprüft; wer eine Formel ändert, ändert beide Seiten.

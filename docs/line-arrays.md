@@ -1,5 +1,7 @@
 # Line-Arrays und Gruppen
 
+[English version](en/line-arrays.md)
+
 Ein Line-Array oder Sub-Array wird als Ganzes angelegt, ausgerichtet und gepegelt. Gerechnet wird mit
 jedem Element einzeln, die Richtwirkung des Arrays entsteht aus der phasenrichtigen Summe.
 

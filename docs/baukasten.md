@@ -1,5 +1,7 @@
 # Säle ohne 3D-Modell bauen
 
+[English version](en/baukasten.md)
+
 Im Fenster geht das ohne Python, auch mit freiem Grundriss: [*Datei → Saal bauen*](oberflaeche.md#einen-saal-ohne-3d-modell-bauen).
 
 Für Säle, zu denen es nur einen Grundriss, einen Schnitt oder ein eigenes Aufmaß gibt:

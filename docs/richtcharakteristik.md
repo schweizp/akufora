@@ -1,5 +1,7 @@
 # Richtcharakteristik ansehen
 
+[English version](en/richtcharakteristik.md)
+
 Wie eine Box in welcher Terz abstrahlt, zum Auswählen, Ausrichten und Prüfen importierter Daten.
 Benötigt matplotlib: `pip install "akufora[karte]"`.
 

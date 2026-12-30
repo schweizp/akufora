@@ -1,5 +1,7 @@
 # Akufora: Änderungen
 
+[English version](https://github.com/schweizp/akufora/blob/main/CHANGELOG.en.md)
+
 Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche Version läuft, steht unter
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
@@ -20,6 +22,8 @@ Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen.
   zugleich, ein Klick auf einen Lautsprecher nur seine.
 - **Abstrahlballon zum Drehen:** Lautsprecher, Line-Array oder Sub-Array anklicken und in der Detailauswertung *Abstrahlballon*
   wählen. Mit der Maus drehen und zoomen, daneben die Terz einstellen.
+- **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente
+  für Anwender gibt es jetzt auch auf Englisch. Mit englischer Oberfläche öffnet das Menü *Hilfe* die englische Fassung.
 
 ### Verbessert
 

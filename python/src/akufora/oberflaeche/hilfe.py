@@ -8,13 +8,18 @@ from PySide6.QtCore import qVersion
 
 from akufora import kern
 from akufora.benutzerdatenbank import benutzerordner
+from akufora.oberflaeche.sprache import gewaehlte
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import _programmversion
 
 PROGRAMM = "Akufora"
 QUELLTEXT = "https://github.com/schweizp/akufora"
-ANLEITUNG = f"{QUELLTEXT}/blob/main/docs/oberflaeche.md"
-PRAXISTEST = f"{QUELLTEXT}/blob/main/docs/praxistest.md"
+DOKUMENTE = f"{QUELLTEXT}/blob/main/docs"
+
+
+def dokument(name: str) -> str:
+    """Adresse einer Anleitung in der Sprache der Oberflaeche."""
+    return f"{DOKUMENTE}/{'en/' if gewaehlte() == 'en' else ''}{name}.md"
 
 
 def fehlerbericht() -> Path:

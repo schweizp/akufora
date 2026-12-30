@@ -1,5 +1,7 @@
 # Publikumsflächen und Karten
 
+[English version](en/publikum.md)
+
 Eine Publikumsfläche ist ein ebenes Stück Boden, waagrecht oder ansteigend. Das Programm verteilt
 darauf ein Raster aus Hörplätzen in Ohrhöhe. Daraus entstehen Karten und Statistiken.
 
