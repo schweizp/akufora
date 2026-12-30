@@ -211,6 +211,7 @@ class Projekt:
         `ohne_ergebnisse` und `noch_zu_rechnen`.
     gehaeuse: Masse und 3D-Modell je Lautsprechertyp, nur zum Zeichnen; siehe `setze_gehaeuse` und
         `hole_gehaeuse`. Schluessel: `gehaeusekennungen`.
+    nachhall_gemessen_s: im Saal gemessene Nachhallzeit je Terzmittenfrequenz, siehe `kalibriere`.
     """
 
     name: str
@@ -233,6 +234,7 @@ class Projekt:
     nullpunkt_m: tuple[float, float] = (0.0, 0.0)
     offen: dict[str, dict] = field(default_factory=dict)
     gehaeuse: dict[str, Gehaeuse] = field(default_factory=dict)
+    nachhall_gemessen_s: dict[float, float] = field(default_factory=dict)
 
     def lautsprecher(self) -> list[Lautsprecher]:
         """Verwendete Lautsprecher mit Messdaten, auch stumme und die der Varianten, je einmal."""
@@ -412,28 +414,46 @@ class Projekt:
     ) -> tuple["Projekt", Kalibrierung]:
         """Variante, deren Absorptionsgrade an gemessene Nachhallzeiten angepasst sind.
 
+        Angaben wie bei `kalibriere`.
+        """
+        stand = self.kalibriere(nachhallzeit_s, **angaben)
+        return self.mit_kalibrierung(name, stand), stand
+
+    def kalibriere(
+        self,
+        nachhallzeit_s: Mapping[float, float],
+        quellen: Sequence[Quelle] | None = None,
+        **angaben,
+    ) -> Kalibrierung:
+        """Sucht Absorptionsgrade, mit denen die Rechnung gemessene Nachhallzeiten trifft.
+
         nachhallzeit_s: T20 oder T30 in s je Terzmittenfrequenz, etwa {125: 1.8, 160: 1.6}.
-        angaben: weitere Parameter von `kalibriere`. Gerechnet wird mit den aktiven Quellen und den
-        Hoerplaetzen; sie sollten etwa dort liegen, wo gemessen wurde.
+        quellen: wo bei der Messung die Quelle stand; ohne Angabe die aktiven Quellen des Projekts.
+            Gerechnet wird an den Hoerplaetzen; auch sie sollten etwa dort liegen, wo gemessen
+            wurde.
+        angaben: weitere Parameter von `kalibrierung.kalibriere`.
         """
         if self.raum is None:
             raise ValueError("Zum Kalibrieren braucht das Projekt einen Raum")
-        quellen = list(self.aktive_quellen().values())
+        quellen = list(self.aktive_quellen().values()) if quellen is None else list(quellen)
         if not quellen or not self.punkte_m:
             raise ValueError("Zum Kalibrieren braucht das Projekt aktive Quellen und Hörplätze")
         if fremd := set(nachhallzeit_s) - set(TERZ_MITTENFREQUENZEN):
             raise ValueError(f"Keine Terzmittenfrequenzen: {', '.join(map(str, sorted(fremd)))}")
         soll = [nachhallzeit_s.get(f, np.nan) for f in TERZ_MITTENFREQUENZEN]
-        stand = kalibriere(
+        return kalibriere(
             [(self.rechenraum, soll)], quellen, list(self.punkte_m.values()), self.luft, **angaben
         )
+
+    def mit_kalibrierung(self, name: str, stand: Kalibrierung) -> "Projekt":
+        """Variante mit den angepassten Materialien, auch auf den Publikumsflaechen."""
         publikum = dict(self.publikum)
         for flaeche, stoff in stoffnamen(self.raum, publikum).items():
             alt = publikum[flaeche].material
             if (neu := stand.materialien.get(stoff)) is not None:
                 neu = replace(neu, name=alt.name)
                 publikum[flaeche] = replace(publikum[flaeche], material=neu)
-        return self.variante(name, raum=stand.auf(self.raum), publikum=publikum), stand
+        return self.variante(name, raum=stand.auf(self.raum), publikum=publikum)
 
     @property
     def rechenraum(self) -> Raum | None:
@@ -1554,6 +1574,8 @@ class Projekt:
             kopf["gehaeuse"] = {k: nr for nr, k in enumerate(gehaeuse)}
         if offen := {n: self.offen[n] for n in self.noch_zu_rechnen()}:
             kopf["offene_rechnungen"] = offen  # Versionen bis 0.1.2 uebergehen sie
+        if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
+            kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -1772,6 +1794,9 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
             for n, a in daten.get("offene_rechnungen", {}).items()
         },
         gehaeuse=gehaeuse,
+        nachhall_gemessen_s={
+            float(f): float(t) for f, t in daten.get("nachhall_gemessen_s", {}).items()
+        },
     )
 
 

@@ -146,7 +146,7 @@ zählt eure Erfahrung.
 3. **Materialien:** Jeder Schicht eines zuweisen. Sie entscheiden am stärksten über die Nachhallzeit. Notiert, wo ihr
    raten musstet. Nach dem Import der Herstellermaterialien (siehe Teil 1) findet die Suche auch Hersteller und Produktnamen.
 4. **Lautsprecher:** Nach dem Import unter *Eigenschaften* mit *Aus der Datenbank wählen* nach eurer Box suchen. Eigene Daten gehen
-   als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL-Dateien kann Akufora nicht lesen, CLF noch nicht. Ohne
+   als SOFA oder CSV, Anlagen aus EASE Focus als XLD. GLL- und CLF-Dateien kann Akufora nicht lesen. Ohne
    Messdaten ein einfaches Muster nehmen und das in der Rückmeldung angeben.
    - **Line-Arrays:** *Einfügen → Line-Array* und die Daten des einzelnen Elements verwenden.
    - **Pegel:** Ihn über die *Verstärkung* an euren Betrieb anpassen. Nachhallzeit, C80 und die Unterschiede zwischen den

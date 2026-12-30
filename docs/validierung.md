@@ -814,6 +814,27 @@ bekanntem C80 ist unsere Auswertung richtig. Schneidet man dagegen das gefiltert
 ab, geht die halbe Energie des Direktschalls verloren und C80 fällt rund 1 dB zu niedrig aus
 (`test_direktschall_zaehlt_ganz`). Das erklärt den Unterschied vermutlich.
 
+### Nachhallzeit aus einem Knall
+
+Reicht statt einer Impulsantwort ein Knall? Dafür sind die je 10 gemessenen Impulsantworten von CR2, CR3 und CR4 mit
+nachgebildeten Knallen gefaltet und mit rosa Rauschen gemischt (`validierung/knall.py`): der Luftballon als N-Welle von 3 ms, das
+Klatschen als kurzes Rauschen um 1,5 kHz. Verglichen ist das mittlere T20 mit dem aus der Impulsantwort, jede zweite Terz
+von 80 Hz bis 8 kHz.
+
+| Aufnahme | Spitze über dem Rauschen | auswertbar | Abweichung |
+| --- | --- | --- | --- |
+| Luftballon | 60 dB | alle Terzen, meist alle Plätze | ab 125 Hz bis 4 %, bei 80 Hz bis 6 % |
+| Luftballon | 45 dB | fast nur 125 bis 315 Hz | bis 10 % |
+| Klatschen | 60 dB | ab 500 Hz gut, 315 Hz nur teilweise | ab 500 Hz bis 4 %, bei 315 Hz bis 9 % |
+| Klatschen | 45 dB | 800 Hz bis 5 kHz teilweise | bis 4 % |
+
+- **Leer statt falsch:** Eine Terz zählt nur, wenn die Spitze 35 dB über dem Rauschen liegt und der Schall am Ende
+  abgeklungen ist. Ohne diese Prüfung lagen verrauschte Terzen bis Faktor 2 daneben.
+- **Einzelne Treffer** in sonst zu leisen Terzen weichen bis 15 % ab. Das Programm nimmt eine Terz deshalb nur, wenn
+  mindestens die Hälfte der Aufnahmen dort auswertbar ist.
+- **Grenzen des Versuchs:** Die Knalle sind vereinfacht. Richtwirkung, Übersteuern und die Eigenheiten echter
+  Aufnahmegeräte fehlen.
+
 ### Echo-Kriterium
 
 Das Kriterium nach Dietsch und Kraak ist für Impulsantworten festgelegt. Das Ray Tracing liefert Energie je
@@ -911,6 +932,8 @@ Sekunden.
 
 Die Daten der Nikolauskapelle (270 MB) lädt `python validierung/nikolauskapelle.py laden`; der Vergleich
 `python validierung/nikolauskapelle.py` dauert gut eine Minute.
+
+Die Knalle rechnet `python validierung/knall.py` in rund einer Minute, je Raum auch einzeln (`knall.py CR2`).
 
 Danach im Ordner `python` (Beispiel für PowerShell; CR2 dauert rund 2, CR3 rund 3, CR4 rund 7 Minuten):
 

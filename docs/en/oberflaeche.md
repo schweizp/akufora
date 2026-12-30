@@ -469,6 +469,8 @@ file.
    brackets.
 4. *Variants → Maps side by side* shows all versions with a common colour scale and the means of the parameters, *Parameters as table (CSV)* saves the numbers.
 
+- **Fitting to a measurement:** *Variants → Fit to measured reverberation time* changes the absorption coefficients so that the calculation matches the
+  measured reverberation time, and creates the result as a variant, see [Fitting materials](kalibrierung.md#in-the-program).
 - **Same positions:** Differences exist only if the positions are in the same place in both versions. Maps side by side also work with different seating.
 - **Small differences:** T30 varies per position (see *Accuracy* below). At single positions a difference of this size does not mean anything yet, the mean over the
   area is more reliable.
@@ -681,6 +683,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `rechnung.py` | calculation and report in a separate process so that the window stays responsive |
 | `hoerdialog.py` | listening at a position and playback |
 | `vorschlagdialog.py` | showing and applying suggestions for delays and aiming |
+| `anpassdialog.py` | entering measured values for fitting the materials, showing the result |
 | `ausrichtung.py` | axes, aiming at a point, coverage cones |
 | `nachfuehrung.py` | direct sound in short sections and as a preview, in the window's process |
 | `details.py`, `detailfeld.py` | detailed analysis: which diagrams exist for the selected object, why there are none right now, and the panel |

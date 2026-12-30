@@ -501,6 +501,9 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 4. *Varianten → Karten nebeneinander* zeigt alle Stände mit gemeinsamer Farbskala und den Mitteln der Kennwerte,
    *Kennwerte als Tabelle (CSV)* speichert die Zahlen.
 
+- **An eine Messung anpassen:** *Varianten → An gemessene Nachhallzeit anpassen* ändert die Absorptionsgrade so, dass die
+  Rechnung die gemessene Nachhallzeit trifft, und legt das Ergebnis als Variante an, siehe
+  [Materialien anpassen](kalibrierung.md#im-programm).
 - **Gleiche Plätze:** Differenzen gibt es nur, wenn die Plätze in beiden Ständen am selben Ort liegen. Karten
   nebeneinander gehen auch mit anderer Bestuhlung.
 - **Kleine Unterschiede:** T30 streut je Platz (siehe *Genauigkeit* unten). Bei einzelnen Plätzen ist ein
@@ -742,6 +745,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
 | `hoerdialog.py` | Anhören am Hörplatz und Wiedergabe |
 | `vorschlagdialog.py` | Vorschläge für Delays und Ausrichtung zeigen und übernehmen |
+| `anpassdialog.py` | Messwerte für die Anpassung der Materialien eingeben, Ergebnis zeigen |
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `details.py`, `detailfeld.py` | Detailauswertung: welche Diagramme es zum gewählten Objekt gibt, warum gerade keine, und ihr Bereich |

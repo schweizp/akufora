@@ -85,7 +85,7 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F02 | Prüfung der Geometrie: geschlossene Hülle, Normalen, Lücken, doppelte Flächen | Muss |
 | F03 | Gruppieren von Flächen zu Materialschichten (Layer), auch nachträglich im Programm | Muss |
 | F04 | Materialdatenbank mit Absorption und Streuung in Terzbändern (Oktavwerte daraus abgeleitet) | Muss |
-| F05 | Lautsprecherdatenbank, Import der offenen Formate CLF und SOFA (AES69) | Muss |
+| F05 | Lautsprecherdatenbank, Import aus SOFA (AES69) und eigenen Messdaten (CSV). Optional CLF, sobald die Formatbeschreibung verfügbar ist | Muss |
 | F06 | Platzieren und Ausrichten von Lautsprechern, Pegel, Delay, Polarität, einfacher EQ | Muss |
 | F07 | Definition von Publikumsflächen und Einzel-Hörplätzen. Publikumsflächen auch als Rechteck mit der Maus zeichnen und danach mit Maus oder Zahlen ändern, für Säle mit verwinkeltem Grundriss. Je Fläche ist die Besetzung wählbar (besetzte oder leere Stuhlreihen, anderes Material, wie der Boden); bei blankem Boden warnt das Programm vor dem Rechnen | Muss |
 | F08 | Direktschall-Mapping (SPL, Frequenzgang) mit komplexer Summation | Muss |
@@ -109,6 +109,7 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F26 | Bedienung nur mit der Tastatur, Unterstützung von Bildschirmlesern, dunklem Farbschema und großer Schrift | Soll |
 | F27 | Lautsprecher und Materialien gesammelt importieren (ZIP-Datei, Ordner) und in einer durchsuchbaren Datenbank verwalten | Soll |
 | F28 | Kenngrößen und Verfahren direkt im Programm erklären, mit Richtwerten | Soll |
+| F29 | Materialien im Programm an gemessene Nachhallzeiten anpassen: Werte je Oktave oder Terz eingeben oder aus einer Aufnahme lesen (Impulsantwort, Luftballon), veränderliche Materialien wählen, Ergebnis als Variante | Soll |
 
 ## Berechnungsverfahren
 
@@ -176,13 +177,13 @@ Die EASE-Focus-Datenbank ist für eine eigene Applikation nicht direkt nutzbar. 
 
 | Format | Offenheit | Inhalt | Vorschlag |
 | --- | --- | --- | --- |
-| [CLF](http://www.clfgroup.org/index.htm) (CF1/CF2) | offen, herstellerunabhängig | Ballon in Betrag, Empfindlichkeit, Spezifikationen; auch in ODEON und CATT nutzbar | Muss |
+| [CLF](http://www.clfgroup.org/index.htm) (CF1/CF2) | offen, herstellerunabhängig | Ballon in Betrag, Empfindlichkeit, Spezifikationen; auch in ODEON und CATT nutzbar | Kann: sobald die Formatbeschreibung verfügbar ist. Nach Auskunft der CLF-Gruppe (Dezember 2026) ist das nicht absehbar |
 | [SOFA / AES69](https://www.mathworks.com/help/audio/ref/audio.sofa.freefielddirectivitytf.html), Konventionen FreeFieldDirectivityTF und GeneralFIR | offener AES-Standard | komplexe Übertragungsfunktionen oder Impulsantworten je Richtung; nötig ist eine volle Kugel | Muss: bestes offenes Format für phasenrichtige Simulation |
 | [XLD](https://www.afmg.eu/sites/default/files/2024-03/Loudspeaker%20Data%20Format%20XLD_0.pdf) | dokumentiertes Textformat | Positionen, Ausrichtung, Delay, Terz-EQ einer ganzen Anlage, exportierbar aus EASE Focus | Kann: Anlagen aus EASE Focus übernehmen |
 | GLL / XGLC | proprietär, lizenziert | vollständige Systembeschreibung | nicht vorgesehen (festgelegt: nur offene Formate) |
 | Eigenes Messformat (CSV) | eigen | Pegel und wahlweise Phase je Terzband aus eigenen Messungen oder Datenblättern, als zwei Messrunden (horizontal und vertikal) oder volle Kugel. Bei zwei Runden werden die Richtungen dazwischen geschätzt: beim Genelec 8030B bis 60° neben der Achse meist unter 1 dB Abweichung, bei 2,5 kHz bis 3 dB | Soll: Import für eigene Messungen und Datenblätter |
 
-**Datenquellen:** CLF-Dateien von Herstellern und der CLF-Gruppe; Rohdaten auf Anfrage bei Herstellern (viele messen ohnehin komplex für GLL); eigene Messungen mit Drehteller und Messsoftware; Richtcharakteristiken natürlicher Quellen (Sprecher, Instrumente) aus offenen Datenbanken im SOFA-Format, z. B. von der TU Berlin ([arXiv](https://arxiv.org/html/2307.02110v1)).
+**Datenquellen:** Messdaten von Herstellern als SOFA oder CSV, später eventuell CLF-Dateien; Rohdaten auf Anfrage bei Herstellern (viele messen ohnehin komplex für GLL); eigene Messungen mit Drehteller und Messsoftware; Richtcharakteristiken natürlicher Quellen (Sprecher, Instrumente) aus offenen Datenbanken im SOFA-Format, z. B. von der TU Berlin ([arXiv](https://arxiv.org/html/2307.02110v1)).
 
 Rechtlicher Hinweis: GLL-Dateien nicht entschlüsseln oder nachbauen. Herstellerdaten in offenen Formaten werden genutzt, aber nicht mit der Software verteilt (siehe Umgang mit Herstellerdaten).
 
@@ -213,12 +214,12 @@ Vorschlag: eigenes JSON-Schema angelehnt an openMat, Import aus CSV/Excel, Start
 
 Lautsprecher- und Materialdaten von Herstellern werden in der Software ausdrücklich genutzt. Sie sind aber nicht Teil des Quellcodes, werden nicht ins Repository eingecheckt und nicht mit der Software verteilt. Der Nutzer importiert sie selbst.
 
-- **Import:** Importfunktionen für Lautsprecher (CLF, SOFA, XLD, eigene Messdaten und Datenblätter als CSV) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller. Viele Datensätze lassen sich in einem Schritt aus ZIP-Dateien oder Ordnern übernehmen. In der Datenbank sind sie als Baum geordnet, durchsuchbar und löschbar.
+- **Import:** Importfunktionen für Lautsprecher (SOFA, XLD, eigene Messdaten und Datenblätter als CSV) und Materialien (CSV/Excel nach dem eigenen Datenschema). Der Nutzer bezieht die Dateien selbst beim Hersteller. Viele Datensätze lassen sich in einem Schritt aus ZIP-Dateien oder Ordnern übernehmen. In der Datenbank sind sie als Baum geordnet, durchsuchbar und löschbar.
 - **Speicherort:** eine Benutzerdatenbank je Benutzer außerhalb des Programmordners, getrennt von der mitgelieferten offenen Startdatenbank (PTB, pyroomacoustics, eigene Messungen).
 - **Herkunft:** jeder importierte Datensatz speichert Hersteller, Originaldatei, Version und Importdatum.
 - **Projektdateien:** enthalten eine Kopie der verwendeten Daten, damit Ergebnisse reproduzierbar bleiben. Wer ein Projekt weitergibt oder auf die Web-Plattform lädt, gibt diese Daten mit; die Applikation weist beim Export darauf hin.
 - **Entwicklung:** Herstellerdaten dürfen während der Entwicklung verwendet und lokal gespeichert werden, z. B. für Tests. Sie liegen in einem Ordner, den `.gitignore` ausschließt. Tests, die solche Daten brauchen, werden übersprungen, wenn die Daten fehlen; Repository und automatische Builds nutzen nur offene oder selbst erzeugte Testdaten.
-- **GLL:** bleibt ausgenommen, weil das Format verschlüsselt und nicht offen spezifiziert ist. Hersteller bieten ihre Lautsprecher meist auch als CLF oder als Messdaten an.
+- **GLL:** bleibt ausgenommen, weil das Format verschlüsselt und nicht offen spezifiziert ist. Messdaten lassen sich beim Hersteller anfragen und als SOFA oder CSV importieren.
 
 ## Ergebnisse und Kennwerte
 
@@ -372,7 +373,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 Festgelegt: ein eigener Rechenkern in C++ mit Python-Anbindung, getrennt von der Oberfläche. Bestehende Open-Source-Werkzeuge dienen nur als Referenz beim Validieren. So lässt sich der Kern zuerst in Python prototypisch entwickeln und gegen BRAS validieren, bevor die Oberfläche entsteht.
 
 ```text
-Raumgeometrie (IFC, OBJ, DXF, glTF)   Lautsprecher (CLF, SOFA, XLD)   Materialien (alpha, s je Terzband)
+Raumgeometrie (IFC, OBJ, DXF, glTF)   Lautsprecher (SOFA, CSV, XLD)   Materialien (alpha, s je Terzband)
                  \                            |                            /
                   +---------------- Projektmodell (JSON + HDF5) -----------+
                                               |
@@ -391,7 +392,7 @@ Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rec
 | Prototyp und Tests | Python mit NumPy/SciPy, pyroomacoustics als Vergleich | Julia, MATLAB | BSD, MIT |
 | Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), Eigen, oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), MPL 2.0 (Eigen), BSD (pybind11) |
 | Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export, optional direkt über openskp | Open CASCADE | LGPL, BSD |
-| Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python, eigener CLF-Parser | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
+| Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python; eigener CLF-Parser, falls das Format verfügbar wird | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
 | Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später auf demselben Weg wie beim Ray Tracing (siehe Plattformen); kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
 | Oberfläche Desktop | Qt 6 mit VTK oder Qt 3D; alternativ PySide6 | Tauri + Three.js | LGPL, BSD |
 | Web-Plattform (Austausch, Betrachter) | TypeScript, React, Three.js; Backend in Python (z. B. FastAPI) mit PostgreSQL; rechnet selbst nicht (Vorschlag); Betrieb auf eigenem Server als Docker-Container | CHORAS (TU Eindhoven) als Vorbild oder Basis | MIT |
@@ -403,7 +404,7 @@ Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit 
 
 1. Prototyp in Python mit NumPy: Direktschall, Spiegelquellen, Ray Tracing, FDTD für den Bassbereich und Kennwerte; Validierung an analytischen Fällen, BRAS und im Vergleich mit pyroomacoustics und PFFDTD.
 2. Portierung des Kerns nach C++20 (Embree, oneTBB); die Python-API bleibt. Kombination von wellenbasiertem und geometrischem Teil zu einer Breitband-Impulsantwort.
-3. Datenbanken für Lautsprecher (CLF, SOFA) und Materialien in Terzbändern, mit Importern.
+3. Datenbanken für Lautsprecher (SOFA, CSV; CLF optional) und Materialien in Terzbändern, mit Importern.
 4. Desktop-Oberfläche (Qt) mit 3D-Ansicht, Lautsprecherplatzierung, Mappings und Report-Export; automatische Builds für Windows, macOS und Linux von Anfang an.
 5. Web-Plattform zum Austausch und Betrachten von Projekten.
 6. Ausbau: GPU-Beschleunigung, Line-Arrays, Auralisation.
@@ -456,7 +457,7 @@ Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Obe
 | [C4DM Octagon und Great Hall](https://isophonics.net/content/room-impulse-response-data-set.html) (Queen Mary London) | Octagon rund 9.500 m³; je 169 Impulsantworten auf einem Raster | Stichprobe nahe dem größten betreuten Saal | CC BY-NC-SA: nur lokal |
 | [GRAP](https://depositonce.tu-berlin.de/items/version/155) | 35 virtuelle Raummodelle mit Impulsantworten und Hörtestdaten | Plausibilität und Wahrnehmung | CC BY-NC-SA: nur lokal |
 | Lautsprecher-Richtcharakteristiken | [Aalto-Datensatz](https://zenodo.org/records/10255555) (Genelec 8030B, 8331A, Kugelstrahler), [Genelec 8030C](https://zenodo.org/records/21486919), QSC K8 aus BRAS | SOFA-Import, Interpolation, Direktschall einer PA-nahen Box | CC BY 4.0 bzw. CC BY-SA 4.0: Repository |
-| Herstellerdaten | CLF-Dateien und Datenblätter von PA-Lautsprechern, Line-Array-Elementen und Subwoofern; Materialdaten von Herstellern | CLF-Import, PA-typische Richtcharakteristiken, realistische Materialien | nur lokal in `daten/hersteller/`, nie im Repository |
+| Herstellerdaten | Messdaten und Datenblätter von PA-Lautsprechern, Line-Array-Elementen und Subwoofern; Materialdaten von Herstellern | Importe, PA-typische Richtcharakteristiken, realistische Materialien | nur lokal in `daten/hersteller/`, nie im Repository |
 | Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen | Ergebnisse lokal |
 | Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme | – |
 

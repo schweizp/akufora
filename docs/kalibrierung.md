@@ -6,6 +6,26 @@ Absorptionsgrade aus Tabellen sind vor allem im Bass unsicher. Liegt für einen 
 Nachhallzeit vor, passt die Kalibrierung die Absorptionsgrade so an, dass die Simulation sie trifft.
 Danach lassen sich Umbauten und andere Lautsprecher auf dieser Grundlage beurteilen.
 
+## Im Programm
+
+Ab Version 0.1.3: *Varianten → An gemessene Nachhallzeit anpassen*.
+
+1. **Saal wie bei der Messung:** Bestuhlung, Vorhänge und Personen im Modell so einstellen, wie es damals war. Je einen
+   Lautsprecher und die Hörplätze etwa dorthin setzen, wo Schallquelle und Mikrofone standen.
+2. **Messwerte eintragen,** je Oktave oder Terz, T20 oder T30. Was nicht gemessen ist, bleibt leer. Oder mit *Aus Aufnahme
+   (WAV)* aus Impulsantworten oder einem [platzenden Luftballon](messung.md#nachhall-ohne-messausrüstung) auslesen.
+3. **Materialien wählen:** Wo die Werte sicher stimmen, den Haken entfernen.
+4. **Rechnen.** Der Bass bis 200 Hz geht genau mit der Wellenrechnung oder schneller mit Strahlen. Der Lauf steht rechts oben,
+   mit Durchgang und Fortschritt, und lässt sich dort abbrechen.
+5. **Ergebnis ansehen:** gemessene, bisherige und neue Nachhallzeit, dazu die Absorptionsgrade vorher und nachher. Akufora
+   nennt Bänder, die nicht erreicht sind, und Materialien, die sich auffällig stark geändert haben. *Als Variante
+   übernehmen* legt eine neue Variante an, der bisherige Stand bleibt.
+
+Die Messwerte bleiben im Projekt und stehen beim nächsten Mal wieder da. Als Messquelle rechnet Akufora mit einer Quelle, die
+rundum gleich laut strahlt, nicht mit dem gewählten Lautsprecher; von ihm zählt nur der Ort.
+
+## Mit Python
+
 ```python
 neu, stand = projekt.kalibriert("Stadthalle kalibriert", {
     63: 2.4, 125: 1.9, 250: 1.6, 500: 1.5, 1000: 1.4, 2000: 1.3, 4000: 1.1,
@@ -18,7 +38,10 @@ neu.speichere("stadthalle-kalibriert.akufora")
 - **Messwerte:** T20 oder T30 in s je Terzmittenfrequenz. Fehlende Terzen übernehmen den Faktor der
   nächsten gemessenen. Quellen und Hörplätze des Projekts sollten etwa dort liegen, wo gemessen wurde.
 - **Rechenweg:** Terzen bis 200 Hz rechnet die Wellenrechnung (FDTD), darüber das Ray Tracing. Beides wird
-  bis zu sechsmal wiederholt; ein großer Saal braucht entsprechend lange.
+  bis zu sechsmal wiederholt (`runden=6`, im Fenster zehnmal); ein großer Saal braucht entsprechend lange. Der Beispielsaal
+  mit 3.000 m³ dauert mit Wellenrechnung rund anderthalb Minuten, nur mit Strahlen wenige Sekunden.
+- **Flatterechos:** Zwischen harten, parallelen Wänden kann mehr Absorption an der Decke die Nachhallzeit sogar verlängern. Kommt
+  die Anpassung nicht voran, rechnet sie deshalb jedes Material einmal einzeln durch (*Einfluss der Materialien*).
 - **`anpassen=["Vorhang", "Holz"]`** beschränkt die Anpassung auf unsichere Materialien. Gut bekannte,
   etwa Beton, sollten fest bleiben.
 - **`spielraum=1.5`:** Faktor, um den die Startwerte typisch falsch sein können. Je größer er ist, desto

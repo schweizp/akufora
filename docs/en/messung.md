@@ -41,6 +41,21 @@ The accuracies in the third column are estimated from this.
 - Save impulse responses as WAV, unprocessed and not normalised.
 - Temperature and humidity at the beginning and end.
 
+## Reverberation without measuring equipment
+
+For [fitting the materials](kalibrierung.md), a bursting balloon and a recorder are often enough:
+
+- **Loud and single:** inflate a large balloon firmly and burst it once per recording. Wear hearing protection.
+- **Silence:** ventilation off, doors closed. After the bang, stay quiet until nothing can be heard any more, then wait another 2 seconds.
+- **Recording:** as WAV, without automatic level control, without noise reduction and without clipping. Keep the recorder at least a few metres
+  away from the balloon.
+- **Several places:** at least 3 to 5 recordings with a different place for balloon or recorder. Akufora averages them.
+
+Akufora leaves empty what a recording does not provide. Clapping is only sufficient above about 400 Hz. Simulated with real impulse responses of
+three rooms, the balloon matched the reverberation time from 125 Hz upwards to within 4 % when it was 60 dB above the background noise; at 45 dB
+most third-octave bands stayed empty ([details](../validierung.md#nachhallzeit-aus-einem-knall), German). This has not yet been checked with real
+balloons.
+
 ## Measuring two states
 
 If possible, measure the hall twice and change only one thing, for example all curtains open and then closed. With the first measurement the uncertain absorption coefficients can be fitted, with the second we check whether the

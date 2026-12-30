@@ -74,7 +74,7 @@ from akufora.import_dxf import NurPlan, OhneEinheit
 from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
-from akufora.kalibrierung import mit_materialien
+from akufora.kalibrierung import Kalibrierung, mit_materialien
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.nullpunkt import raum_ab
@@ -94,6 +94,7 @@ from akufora.oberflaeche import (
     vorschlagdialog,
 )
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
+from akufora.oberflaeche.anpassdialog import Anpassung, Messung
 from akufora.oberflaeche.ballonansicht import Ballonansicht
 from akufora.oberflaeche.baumodus import Baumodus
 from akufora.oberflaeche.beispiel import beispielprojekt
@@ -149,6 +150,7 @@ from akufora.oberflaeche.kenngroessenfenster import Kenngroessenfenster
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.publikumsmodus import Publikumsmodus
 from akufora.oberflaeche.rechnung import (
+    Anpassungslauf,
     Rechnung,
     Reportlauf,
     bytes_je_platz,
@@ -237,7 +239,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.geaendert = False
         self._merkt_aufteilung = False
         self.flaechenwahl: Flaechenwahl | None = None  # offen, solange umgruppiert wird
-        self.rechnung: Rechnung | Reportlauf | None = None  # was gerade laeuft
+        self.rechnung: Rechnung | Reportlauf | Anpassungslauf | None = None  # was gerade laeuft
         # Art, Name und Objekt der letzten Kopie; gilt auch in anderen Varianten und Projekten
         self._kopie: tuple[str, str, object] | None = None
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
@@ -448,6 +450,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             (_t("&Neue Variante …"), "Ctrl+Shift+N", self._neue_variante),
             (_t("&Umbenennen …"), None, self._benenne_variante_um),
             (_t("&Löschen"), None, self._loesche_variante),
+            None,
+            (_t("An &gemessene Nachhallzeit anpassen …"), None, self._passe_an_messung_an),
             None,
             (_t("Karten neben&einander …"), None, self._zeige_vergleich),
             (_t("&Kennwerte als Tabelle (CSV) …"), None, self._exportiere_vergleich),
@@ -1750,12 +1754,66 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def lege_variante_an(self, name: str):
         """Kopie des angezeigten Stands ohne Ergebnisse; danach ist sie zu sehen."""
-        neu, vorher = self.projekt.variante(name), self.projekt
+        self._nimm_variante_auf(self.projekt.variante(name))
+
+    def _nimm_variante_auf(self, neu: Projekt):
+        vorher = self.projekt
         self.grund.varianten.append(neu)
         self.geaendert = True
         self.waehle_variante(neu)
         self.gegen = vorher
         self._zeige_projekt()
+
+    def _passe_an_messung_an(self):
+        """Sucht Materialien, mit denen die Rechnung eine gemessene Nachhallzeit trifft."""
+        if self.rechnung is not None:
+            self._melde(_t("Bitte warten, bis die laufende Rechnung fertig ist."))
+            return
+        self.eigenschaften.uebernimm_eingabe()
+        p = self.projekt
+        if fehlt := self._fehlt_zum_anpassen(p):
+            self._melde(fehlt)
+            return
+        dialog = Messung(p, self)
+        if not dialog.exec():
+            return
+        if dialog.messwerte() != p.nachhall_gemessen_s:
+            p.nachhall_gemessen_s, self.geaendert = dialog.messwerte(), True
+            self._zeige_titel()
+        angaben = {**dialog.angaben(), "radius_m": empfangsradius_m(p)}
+        self.rechnung = Anpassungslauf(p, dialog.messwerte(), **angaben)
+        self._beginne_lauf()
+
+    def _fehlt_zum_anpassen(self, p: Projekt) -> str:
+        if p.raum is None:
+            return _t("Diese Rechnung braucht einen Raum.")
+        if fehler := self._raumfehler(p.raum):
+            return _t("Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n") + _kurz(fehler)
+        if not p.punkte_m:
+            return _t("Es gibt keine Hörplätze.")
+        if not p.quellen and not p.gruppen:
+            return _t(
+                "Für die Anpassung braucht es einen Lautsprecher dort, wo bei der Messung die "
+                "Schallquelle stand."
+            )
+        try:
+            empfangsradius_m(p)
+        except ValueError as fehler:
+            return fehlertext(fehler)
+        return ""
+
+    def _zeige_anpassung(self, lauf: Anpassungslauf, stand: Kalibrierung):
+        QApplication.alert(self)
+        vorschlag = _t("{name}, angepasst", name=lauf.projekt.name)
+        if vorschlag in self._belegt():
+            vorschlag = bearbeiten.neuer_name(vorschlag, self._belegt())
+        dialog = Anpassung(lauf.projekt, stand, vorschlag, self)
+        if not dialog.exec():
+            return
+        name = dialog.name.text().strip() or vorschlag
+        if name in self._belegt():
+            name = bearbeiten.neuer_name(name, self._belegt())
+        self._nimm_variante_auf(lauf.projekt.mit_kalibrierung(name, stand))
 
     def _belegt(self) -> set[str]:
         return {p.name for p in self.staende()}
@@ -3525,7 +3583,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 rechnung.brich_ab()
                 fehler = _t("Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus.")
             self._beende_rechnung()
-            if isinstance(rechnung, Reportlauf):
+            if isinstance(rechnung, Reportlauf | Anpassungslauf):
                 self._melde(
                     _t("{was}: fehlgeschlagen\n\n{fehler}", was=was, fehler=fehlertext(fehler))
                 )
@@ -3561,6 +3619,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._beende_rechnung()
         if isinstance(rechnung, Reportlauf):
             self._biete_an(ergebnis)
+            return
+        if isinstance(rechnung, Anpassungslauf):
+            self._zeige_anpassung(rechnung, ergebnis)
             return
         try:
             self._zeige_fertiges(rechnung)

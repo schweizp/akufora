@@ -33,7 +33,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 | Plattformen | Desktop auf **Windows, macOS (inkl. Apple Silicon) und Linux** als Muss; Web: aktuelle Browser |
 | Parallelisierung | **oneTBB**, nicht OpenMP (fehlt im Standard-Compiler unter macOS) |
 | GPU | Optional und abschaltbar, herstellerunabhängig über **wgpu** (Paket `wgpu`, Shader in WGSL; nutzt Vulkan, unter macOS Metal). Eigene **Vulkan-Anbindung in C++** (macOS über MoltenVK) bleibt als spätere Option vorgemerkt. **Kein CUDA**. CPU-Pfad muss immer funktionieren |
-| Lautsprecherdaten | **Nur offene Formate**: CLF (CF1/CF2) und SOFA/AES69 (FreeFieldDirectivityTF); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC** (verschlüsselt, nicht offen spezifiziert), nichts davon entschlüsseln oder nachbauen. Herstellerdaten in diesen Formaten werden per Import genutzt, aber nicht mitverteilt |
+| Lautsprecherdaten | **Nur offene Formate**: SOFA/AES69 (FreeFieldDirectivityTF) und eigene Messdaten als CSV; CLF (CF1/CF2) optional, sobald die Formatbeschreibung verfügbar ist (Stand 30.12.2026: nicht absehbar); XLD optional für Anlagenkonfigurationen. **Kein GLL/XGLC** (verschlüsselt, nicht offen spezifiziert), nichts davon entschlüsseln oder nachbauen. Herstellerdaten in diesen Formaten werden per Import genutzt, aber nicht mitverteilt |
 | Lizenz | **GPL-3.0-or-later**. Keine Abhängigkeit, die nur GPL-2.0-only ist; keine proprietären SDKs. SketchUp: OBJ/glTF-Export als abgesicherter Weg, SKP direkt nur **optional** über openskp (MIT, feste Version) |
 | Web-Plattform | Eigener Server, Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, Backups |
 | Projektformat | Offen und versioniert: JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten |
@@ -44,7 +44,7 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 - Kern: C++20, CMake ≥ 3.25 mit Presets, Ninja; Intel Embree (Strahl-Geometrie-Schnitte), Eigen,
   oneTBB, pybind11
 - Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF), optional openskp (SKP)
-- SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser
+- SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser, falls das Format verfügbar wird
 - Desktop-Oberfläche: Qt 6 mit VTK, über PySide6 (Python)
 - Grafikkarte: wgpu (BSD-2-Clause, darin wgpu-native unter MIT oder Apache-2.0), optional
 - Web: TypeScript, React, Three.js; Backend Python (FastAPI) + PostgreSQL; CHORAS (TU Eindhoven)
@@ -59,7 +59,7 @@ prüfen (siehe Tabelle „Lizenz des Projekts“ im Pflichtenheft).
    Kennwerte; Validierung an analytischen Fällen, BRAS und im Vergleich mit pyroomacoustics/PFFDTD.
 2. Portierung des Kerns nach C++20 (Embree, oneTBB), Python-API bleibt; Kombination von
    wellenbasiertem und geometrischem Teil zu einer Breitband-Impulsantwort.
-3. Datenbanken für Lautsprecher (CLF, SOFA) und Materialien (Terz), mit Importern.
+3. Datenbanken für Lautsprecher (SOFA, CSV; CLF optional) und Materialien (Terz), mit Importern.
 4. Desktop-Oberfläche (Qt): 3D-Ansicht, Lautsprecherplatzierung, Mappings, Report-Export.
 5. Web-Plattform zum Austausch und Betrachten.
 6. Ausbau: GPU-Beschleunigung, Line-Arrays, Auralisation.
@@ -86,13 +86,13 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - C++-Kern: bisher Statistik, Geometrie, Strahl-Schnitte, Spiegelquellen, Beugung, Ray Tracing, FDTD
   und Auswertung (Embree, oneTBB). Python nutzt ihn, wenn er gebaut ist ([`docs/rechenkern.md`](docs/rechenkern.md));
   Pendelwege rechnen noch in Python, kosten aber kaum Zeit.
-- CLF-Import (Formatbeschreibung fehlt), weitere Referenzdatensätze aus dem Pflichtenheft,
+- Weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
-- IACC, Animation der Wellenausbreitung (Priorität „Kann“).
+- Optional: CLF-Import, sobald die Formatbeschreibung verfügbar ist. IACC, Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche (deutsch und englisch): Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, Karte wahlweise in Ohrhöhe, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
-  XLD-Import, STI mit Störgeräusch, Variantenvergleich, Report, Export und automatische Sicherung gehen
+  XLD-Import, STI mit Störgeräusch, Anpassung der Materialien an gemessene Nachhallzeiten (auch aus Aufnahmen), Variantenvergleich, Report, Export und automatische Sicherung gehen
   ([`docs/oberflaeche.md`](docs/oberflaeche.md)). Installationspakete für Windows (MSI), macOS (DMG,
   aus der CI) und Linux (deb, tar.gz), [`docs/installation.md`](docs/installation.md).
 - GPU: Ray Tracing läuft über wgpu ([`docs/rechenkern.md`](docs/rechenkern.md)), geprüft nur auf einer NVIDIA-Karte unter
@@ -158,7 +158,7 @@ cmake --preset debug && cmake --build --preset debug && ctest --preset debug    
 - Material- und Lautsprecherdaten nur mit Quellenangabe je Eintrag. Mitgelieferte Startdatenbank
   nur aus offenen Quellen: PTB-Absorptionsgrad-Datenbank, pyroomacoustics, eigene Messungen.
 - **Herstellerdaten** (Lautsprecher, Materialien) werden genutzt, aber nie eingecheckt oder
-  mitverteilt: Der Nutzer importiert sie selbst (Importfunktionen für CLF, SOFA, XLD, CSV/JSON,
+  mitverteilt: Der Nutzer importiert sie selbst (Importfunktionen für SOFA, XLD, CSV/JSON,
   Excel). Während der Entwicklung dürfen sie lokal liegen, nur in `daten/hersteller/` (per
   `.gitignore` ausgeschlossen). Tests, die sie brauchen, überspringen sich, wenn die Daten fehlen
   (`pytest.mark.skipif`); CI und Repository nutzen nur offene oder selbst erzeugte Testdaten.

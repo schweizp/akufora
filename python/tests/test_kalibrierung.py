@@ -4,12 +4,20 @@
 import numpy as np
 import pytest
 
+from akufora import fortschritt
+from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.direktschall import Quelle
 from akufora.geometrie import Material, quader
-from akufora.kalibrierung import kalibriere, mit_materialien, nachhallzeit_gerechnet_s
+from akufora.kalibrierung import (
+    kalibriere,
+    mit_materialien,
+    nachhallzeit_gerechnet_s,
+    nachhallzeit_geschaetzt_s,
+)
+from akufora.luft import Luft
 from akufora.materialien import Eintrag
 from akufora.projekt import Projekt
-from akufora.statistik import nachhallzeit_eyring
+from akufora.statistik import SABINE_KONSTANTE, nachhallzeit_eyring
 
 MASSE = (10.0, 8.0, 4.0)
 QUELLEN = [Quelle((2.0, 3.0, 1.5))]
@@ -129,3 +137,46 @@ def test_im_projekt():
         projekt.kalibriert("x", {440: 1.0})
     with pytest.raises(ValueError, match="Raum"):
         Projekt("leer").kalibriert("x", {500: 1.0})
+
+
+def test_schaetzung_nach_eyring_mit_luft():
+    raum, luft = saal(0.2), Luft()
+    soll = eyring(raum, 0, None)
+    geschaetzt = nachhallzeit_geschaetzt_s(raum, luft)
+    # 1/T addiert sich: Waende nach Eyring und Luft allein mit 24 ln(10) / (c m)
+    m = luft.daempfung_db_m(exakte_mittenfrequenzen()) / (10 * np.log10(np.e))
+    np.testing.assert_allclose(1 / geschaetzt, 1 / soll + 4 * m / SABINE_KONSTANTE)
+
+
+def test_projekt_nimmt_kalibrierung_als_variante():
+    p = Projekt("Saal", raum=saal(0.1), punkte_m={"A": PUNKTE[0]})
+    soll = dict(zip(TERZ_MITTENFREQUENZEN, eyring(saal(0.2), 0, None), strict=True))
+    schritte = []
+    fortschritt.empfange(lambda schritt, _: schritte.append(schritt))
+    try:
+        stand = p.kalibriere(soll, QUELLEN, anpassen=["Wand"], rechne=_mit_meldung)
+    finally:
+        fortschritt.empfange(None)
+    assert schritte[0] == "Durchgang 1 von höchstens 6: Formel"
+    neu = p.mit_kalibrierung("Angepasst", stand)
+    np.testing.assert_allclose(neu.raum.flaechen[0].material.absorptionsgrad, 0.2, rtol=0.03)
+    assert p.raum.flaechen[0].material.absorptionsgrad == 0.1 and neu.name == "Angepasst"
+
+
+def _mit_meldung(raum, dauer_s, baender):
+    fortschritt.melde("Formel")
+    return eyring(raum, dauer_s, baender)
+
+
+def test_wo_mehr_absorption_am_vorhang_nichts_hilft():
+    # Wie beim Flattern zwischen harten Waenden: Der Vorhang macht T sogar etwas laenger
+    def flattern(raum, dauer_s, baender):
+        stoffe = {f.material.name: f.material.absorptionsgrad for f in raum.flaechen}
+        wand, vorhang = (np.broadcast_to(stoffe[n], 28) for n in ("Wand", "Vorhang"))
+        return np.where(np.isin(np.arange(28), baender), 0.2 / wand * (1 + 2 * vorhang), np.nan)
+
+    soll = flattern(saal(0.16, 0.3, 0.5), 0, range(28))
+    ergebnis = kalibriere(
+        [(saal(0.1, 0.3, 0.5), soll)], QUELLEN, PUNKTE, rechne=flattern, runden=10
+    )
+    assert np.abs(ergebnis.abweichung_prozent()).max() < 5

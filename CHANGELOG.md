@@ -49,6 +49,10 @@ gewählt ist.
   Datenbank oder wie der Boden. Neue Flächen auf hartem Boden fragen gleich danach. So lassen sich leer und besetzt auch als
   Varianten vergleichen. **Bitte vorhandene Projekte prüfen:** Bisher galt immer der Boden darunter. Ist er blank und hat keine
   eigene Schicht für Bestuhlung, war der Nachhall für den besetzten Saal zu lang. Akufora weist jetzt vor dem Rechnen darauf hin.
+- **Materialien an eine Messung anpassen:** *Varianten → An gemessene Nachhallzeit anpassen* ändert die Absorptionsgrade so, dass
+  die gerechnete Nachhallzeit zur gemessenen passt. Die Messwerte lassen sich eintippen oder aus Aufnahmen lesen, etwa von einem
+  platzenden Luftballon. Welche Materialien sich ändern dürfen, wählt ihr selbst. Das Ergebnis wird eine neue Variante, der
+  bisherige Stand bleibt.
 - **Dokumente auf Englisch:** Anleitung, Praxistest, Installation, Umsetzungsstand, diese Änderungen und die übrigen Dokumente
   für Anwender gibt es jetzt auch auf Englisch. Mit englischer Oberfläche öffnet das Menü *Hilfe* die englische Fassung.
 

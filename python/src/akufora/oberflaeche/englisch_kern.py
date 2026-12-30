@@ -656,4 +656,7 @@ MELDUNGEN = {
         "There is no free floor below {0}, the material of the audience area cannot be applied "
         "there"
     ),
+    "Einfluss der Materialien: ": "Influence of the materials: ",
+    "Durchgang {} von höchstens {}: ": "Pass {0} of at most {1}: ",
+    "Die Aufnahme ist länger als {} Sekunden": "The recording is longer than {0} seconds",
 }

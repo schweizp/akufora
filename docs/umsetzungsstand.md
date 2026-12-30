@@ -5,8 +5,8 @@
 Stand: 30.12.2026 · **Zum Testen: Version 0.1.2** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
-Von den 28 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 20 fertig, 3 teilweise
-fertig und 5 offen; in Version 0.1.1 sind es 23, 2 und 3, in Version 0.1.2 25, 2 und 1. Es fehlen vor allem der CLF-Import und die Web-Plattform. Die angestrebte Genauigkeit ist noch
+Von den 29 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 21 fertig, 3 teilweise
+fertig und 5 offen; in Version 0.1.1 sind es 24, 2 und 3, in Version 0.1.2 26, 2 und 1. Es fehlt vor allem die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
 
 ## Welche Version gilt für mich?
@@ -33,7 +33,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F02 | Geometrie prüfen | Muss | fertig | fertig | Links steht, ob die Hülle geschlossen ist. Lücken im 3D-Programm schließen, Akufora repariert sie nicht |
 | F03 | Flächen zu Materialschichten gruppieren | Muss | teilweise | fertig | Ab 0.1.1 *Bearbeiten → Flächen umgruppieren*. In 0.1.0 gelten die Schichten des 3D-Modells |
 | F04 | Materialdatenbank in Terzen | Muss | fertig | fertig | Schicht anklicken, *Material zuweisen*. Eigene Materialien als CSV oder JSON |
-| F05 | Lautsprecherdatenbank, CLF und SOFA | Muss | teilweise | teilweise | SOFA und CSV gehen. **CLF fehlt**, weil die Formatbeschreibung noch nicht vorliegt |
+| F05 | Lautsprecherdatenbank, SOFA und CSV | Muss | fertig | fertig | *Eigenschaften → Aus der Datenbank wählen* oder *Datei …*. CLF ist nur noch optional: Es kommt, falls die Formatbeschreibung verfügbar wird |
 | F06 | Lautsprecher platzieren, Pegel, Delay, Polarität, EQ | Muss | fertig | fertig | *Einfügen → Lautsprecher*, dann ziehen oder *Eigenschaften* |
 | F07 | Publikumsflächen und Hörplätze | Muss | fertig | fertig | *Einfügen*. Ab 0.1.2 Publikumsflächen auch als Rechteck zeichnen und mit der Maus ändern. Ab 0.1.3 im 3D-Bild wahlweise in Ohrhöhe und mit Besetzung (besetzte oder leere Stuhlreihen, anderes Material) |
 | F08 | Direktschall-Karte | Muss | fertig | fertig | *Verfahren: Direktschall*, folgt beim Ziehen |
@@ -57,6 +57,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |
 | F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren. Ab 0.1.3 auch Gehäusedaten, mit Zuordnung zu den Lautsprechern |
 | F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt* |
+| F29 | Materialien an gemessene Nachhallzeiten anpassen | Soll | teilweise | teilweise | Bis 0.1.2 nur mit Python. Ab 0.1.3 fertig: *Varianten → An gemessene Nachhallzeit anpassen*, mit eingetippten Werten oder aus Aufnahmen. An einem unserer Säle noch nicht erprobt, weil Messwerte fehlen |
 
 ## Ergebnisse und Darstellung
 

@@ -147,7 +147,7 @@ experience counts.
 3. **Materials:** assign one to each layer. They have the greatest influence on the reverberation time. Note where you had to guess. After
    importing the manufacturer materials (see part 1), the search also finds manufacturers and product names.
 4. **Loudspeakers:** after the import, look for your model under *Properties* with *Choose from database*. Your own data can be SOFA or CSV,
-   systems from EASE Focus XLD. Akufora cannot read GLL files, and CLF not yet. Without measured data, take a simple pattern and say so in
+   systems from EASE Focus XLD. Akufora cannot read GLL or CLF files. Without measured data, take a simple pattern and say so in
    your feedback.
    - **Line arrays:** *Insert → Line array* and use the data of the single element.
    - **Level:** adapt it to your operation with the *Gain*. Reverberation time, C80 and the differences between positions do not depend on

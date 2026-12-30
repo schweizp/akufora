@@ -50,6 +50,9 @@ chosen.
   the floor. New areas on a hard floor ask for it at once. Empty and occupied can thus be compared as variants. **Please check
   existing projects:** Until now the floor below always applied. If it is bare and has no layer of its own for seating, the
   reverberation was too long for the occupied hall. Akufora now points this out before calculating.
+- **Fit materials to a measurement:** *Variants → Fit to measured reverberation time* changes the absorption coefficients so that
+  the calculated reverberation time matches the measured one. Type in the measured values or read them from recordings, for example
+  of a bursting balloon. You choose which materials may change. The result becomes a new variant, the previous state stays.
 - **Documents in English:** The manual, field test, installation guide, implementation status, this list of changes and the
   other user documents are now available in English as well. With the English user interface, the *Help* menu opens the
   English versions.

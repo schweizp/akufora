@@ -4,7 +4,8 @@
 Tabellenwerte sind vor allem im Bass oft um den Faktor 2 falsch. Hier wird die Simulation selbst so
 lange wiederholt, bis ihre Nachhallzeit zur Messung passt: FDTD unter dem Uebergang, Ray Tracing
 darueber. Sabine liefert nur die erste Schrittweite, nicht das Ergebnis, denn im Bass gilt die
-Formel in halligen Raeumen mit parallelen Waenden nicht.
+Formel in halligen Raeumen mit parallelen Waenden nicht. Fuehrt ein Schritt weiter weg, wird der
+Einfluss jedes Materials einmal gerechnet; weiter geht es immer vom besten Stand.
 
 Je Terz gesucht: Faktoren exp(x) je Material, die
 
@@ -23,6 +24,7 @@ from functools import partial
 import numpy as np
 from scipy.optimize import lsq_linear
 
+from akufora import fortschritt
 from akufora.baender import TERZ_MITTENFREQUENZEN, bandgrenzen, exakte_mittenfrequenzen
 from akufora.direktschall import Quelle
 from akufora.fdtd import wellenantwort
@@ -31,12 +33,18 @@ from akufora.kennwerte import kennwerte
 from akufora.luft import Luft
 from akufora.messung import kurve_aus_impulsantworten
 from akufora.raytracing import energie_zeit_kurve
+from akufora.statistik import SABINE_KONSTANTE
 
 MESSUNSICHERHEIT = 0.03  # der Nachhallzeit, relativ
 ALPHA_GRENZEN = (0.005, 0.95)  # mehr kann die FDTD mit reeller Wandimpedanz nicht
 SCHRITT_MAX = np.log(2.0)  # groesste Aenderung von ln(alpha) je Runde
 DAUER = 2.0  # Laenge der Rechnung, Vielfaches der laengsten gemessenen Nachhallzeit
 FERTIG = 0.005  # hoechste erwartete Aenderung von ln(T), ab der keine Runde mehr folgt
+ABLEITUNG_GRENZEN = (-3.0, 0.0)  # von ln(T) nach ln(alpha): mehr Absorption, kuerzerer Nachhall
+UNGENAU = 0.05  # Rest von ln(T), ab dem sich der Einfluss der Materialien auszurechnen lohnt
+WIRKT = 0.7  # bleibt nach einem Schritt mehr vom Rest, stimmt die Ableitung nicht
+PROBEN_MAX = 2  # je Terz
+PROBE = np.log(1.35)  # so viel aendert sich dafuer jedes Material einzeln
 ANZAHL_BAENDER = len(TERZ_MITTENFREQUENZEN)
 
 
@@ -68,6 +76,17 @@ def mit_materialien(raum: Raum, materialien: Mapping[str, Material]) -> Raum:
     return Raum(
         [replace(f, material=materialien.get(f.material.name, f.material)) for f in raum.flaechen]
     )
+
+
+def nachhallzeit_geschaetzt_s(raum: Raum, luft: Luft | None = None) -> np.ndarray:
+    """Nachhallzeit je Terz (28,) in s nach Eyring mit Luftdaempfung; sofort da, aber grob."""
+    flaechen = np.array([f.flaeche_m2 for f in raum.flaechen])
+    alpha = np.array([_je_terz(f.material) for f in raum.flaechen])
+    mittel = np.minimum(flaechen @ alpha / flaechen.sum(), 1 - 1e-9)
+    daempfung = (luft or Luft()).daempfung_db_m(exakte_mittenfrequenzen()) / (10 * np.log10(np.e))
+    volumen = abs(raum.volumen_m3)
+    absorption = -flaechen.sum() * np.log(1 - mittel) + 4 * volumen * daempfung
+    return SABINE_KONSTANTE * volumen / absorption
 
 
 def nachhallzeit_gerechnet_s(
@@ -172,40 +191,80 @@ def kalibriere(
     grenzen = np.log(ALPHA_GRENZEN)
     beginn = np.clip(np.log(np.maximum(start, 1e-9)), *grenzen)
     x = np.zeros_like(start)
-    beste, vorher, ableitung = None, None, None
-    x_alt, rest_alt = x, x
+    x_neu, weite = x.copy(), np.full(ANZAHL_BAENDER, SCHRITT_MAX)
+    ausgerechnet = np.zeros(ANZAHL_BAENDER, dtype=int)
 
-    for runde in range(1, runden + 1):
-        neue = _angepasst(stoffe, namen, start, beginn, x, baender if runde > 1 else [])
-        aktuelle = [mit_materialien(raum, neue) for raum in raeume]
-        auftraege = aktuelle, [dauer_s] * len(raeume), [baender.tolist()] * len(raeume)
+    def rechne_zeiten(x_versuche, terzen, angepasst=True):
+        """Je Versuch (Zustaende, 28): T20 und ln(gerechnet/gemessen)."""
+        raeume_neu = []
+        for x_versuch in x_versuche:
+            neue = _angepasst(stoffe, namen, start, beginn, x_versuch, baender if angepasst else [])
+            raeume_neu += [mit_materialien(raum, neue) for raum in raeume]
+        zahl = len(raeume_neu)
+        auftraege = raeume_neu, [dauer_s] * zahl, [list(map(int, terzen))] * zahl
         t = np.array(list((pool.map if pool else map)(rechne, *auftraege)))
+        t = t.reshape(len(x_versuche), len(raeume), ANZAHL_BAENDER)
         fehlt = np.isfinite(gemessen) & ~np.isfinite(t)
         # Nicht auswertbar heisst: Der Schall klingt in der gerechneten Dauer nicht weit genug ab
-        ersatz = np.where(fehlt, dauer_s / 0.58, t)
-        rest = np.log(ersatz / gemessen)
-        guete = _guete(rest, x, spielraum)
+        return np.where(fehlt, np.nan, t), np.log(np.where(fehlt, dauer_s / 0.58, t) / gemessen)
+
+    def rechne_einfluss(terzen) -> bool:
+        """Setzt die Ableitung aus Rechnungen, in denen sich je ein Material aendert.
+
+        Noetig, wo Sabine danebenliegt, etwa bei Flatterechos: Dort zaehlt fast nur, was zwischen
+        den harten Waenden liegt.
+        """
+        terzen = terzen & (ausgerechnet < PROBEN_MAX)
+        if not terzen.any():
+            return False
+        probe = np.where(x + beginn + PROBE < grenzen[1], PROBE, -PROBE)
+        versuche = [x + np.where(np.arange(len(x))[:, None] == i, probe, 0) for i in range(len(x))]
+        with fortschritt.abschnitt("Einfluss der Materialien: "):
+            _, reste = rechne_zeiten(versuche, np.flatnonzero(terzen))
+        for i, rest_probe in enumerate(reste):
+            neu = (rest_probe - rest)[:, terzen] / probe[i, terzen]
+            neu = np.where(np.isfinite(neu), neu, 0)
+            ableitung[:, i, terzen] = np.clip(neu, *ABLEITUNG_GRENZEN)
+        ausgerechnet[terzen] += 1
+        weite[terzen] = SCHRITT_MAX
+        return True
+
+    aktiv = np.isin(np.arange(ANZAHL_BAENDER), baender)  # was noch nicht fertig ist
+    # x, t, rest und guete gehoeren immer zum besten Stand je Terz
+    for runde in range(1, runden + 1):
+        with fortschritt.abschnitt(f"Durchgang {runde} von höchstens {runden}: "):
+            (t_neu,), (rest_neu,) = rechne_zeiten([x_neu], np.flatnonzero(aktiv), runde > 1)
+        guete_neu = _guete(rest_neu, x_neu, spielraum)
         if runde == 1:
-            vorher = np.where(fehlt, np.nan, t)
-            beste = [guete, x.copy(), vorher.copy()]
+            vorher = t_neu.copy()
+            t, rest, guete = t_neu, rest_neu, guete_neu
+            erste = [mit_materialien(r, _angepasst(stoffe, namen, start, beginn, x, []))
+                     for r in raeume]  # fmt: skip
+            ableitung = _ableitung(erste, namen, luft)
         else:
-            besser = guete < beste[0]
-            beste[0] = np.where(besser, guete, beste[0])
-            beste[1][:, besser] = x[:, besser]
-            beste[2][:, besser] = np.where(fehlt, np.nan, t)[:, besser]
-        neu = _ableitung(aktuelle, namen, luft)
-        if ableitung is None:
-            ableitung = neu
-        else:
-            _verbessere(ableitung, x - x_alt, rest - rest_alt, baender)
-        x_alt, rest_alt = x.copy(), rest.copy()
-        x = _schritt(x, rest, ableitung, beginn, grenzen, spielraum, baender)
-        erwartet = np.einsum("zmb,mb->zb", ableitung, x - x_alt)
-        if np.abs(erwartet).max() < FERTIG:
+            _verbessere(ableitung, x_neu - x, rest_neu - rest, np.flatnonzero(aktiv))
+            besser = aktiv & (guete_neu < guete)
+            zuvor = _groesster_rest(rest)
+            t[:, besser], rest[:, besser] = t_neu[:, besser], rest_neu[:, besser]
+            x[:, besser], guete[besser] = x_neu[:, besser], guete_neu[besser]
+            weite[aktiv & ~besser] /= 2
+            jetzt = _groesster_rest(rest)
+            falsch = aktiv & (jetzt > UNGENAU) & (jetzt > WIRKT * zuvor)
+            if runde < runden:
+                rechne_einfluss(falsch)
+        for _ in range(2):
+            x_neu = _schritt(x, rest, ableitung, beginn, grenzen, spielraum, baender, weite)
+            erwartet = np.abs(np.einsum("zmb,mb->zb", ableitung, x_neu - x)).max(axis=0)
+            steht = aktiv & (erwartet < FERTIG) & (_groesster_rest(rest) > UNGENAU)
+            if runde == runden or not rechne_einfluss(steht):
+                break
+        aktiv &= erwartet >= FERTIG
+        x_neu[:, ~aktiv] = x[:, ~aktiv]
+        if not aktiv.any():
             break
 
-    fertig = _angepasst(stoffe, namen, start, beginn, beste[1], baender)
-    return Kalibrierung({n: fertig[n] for n in namen}, gemessen, vorher, beste[2], runde)
+    fertig = _angepasst(stoffe, namen, start, beginn, x, baender)
+    return Kalibrierung({n: fertig[n] for n in namen}, gemessen, vorher, t, runde)
 
 
 def _rechne(quellen, punkte_m, angaben, raum, dauer_s, baender) -> np.ndarray:
@@ -267,7 +326,11 @@ def _verbessere(ableitung, dx, dr, baender):
         for z in np.flatnonzero(np.isfinite(dr[:, b])):
             fehler = dr[z, b] - ableitung[z, :, b] @ dx[:, b]
             neu = ableitung[z, :, b] + fehler * dx[:, b] / betrag
-            ableitung[z, :, b] = np.clip(neu, -3.0, 0.0)  # mehr Absorption, kuerzerer Nachhall
+            ableitung[z, :, b] = np.clip(neu, *ABLEITUNG_GRENZEN)
+
+
+def _groesster_rest(rest) -> np.ndarray:
+    return np.where(np.isfinite(rest), np.abs(rest), 0).max(axis=0)
 
 
 def _guete(rest, x, spielraum) -> np.ndarray:
@@ -275,7 +338,7 @@ def _guete(rest, x, spielraum) -> np.ndarray:
     return messung + np.sum(x**2, axis=0) / np.log(spielraum) ** 2
 
 
-def _schritt(x, rest, ableitung, beginn, grenzen, spielraum, baender) -> np.ndarray:
+def _schritt(x, rest, ableitung, beginn, grenzen, spielraum, baender, weite) -> np.ndarray:
     """Naechste Faktoren: lineare Ausgleichsrechnung je Band innerhalb der Grenzen."""
     neu = x.copy()
     for b in baender:
@@ -285,8 +348,8 @@ def _schritt(x, rest, ableitung, beginn, grenzen, spielraum, baender) -> np.ndar
         vorwissen = np.eye(len(x)) / np.log(spielraum)
         matrix = np.concatenate([j, vorwissen])
         ziel = np.concatenate([j @ x[:, b] - r, np.zeros(len(x))])
-        unten = np.maximum(grenzen[0] - beginn[:, b], x[:, b] - SCHRITT_MAX)
-        oben = np.minimum(grenzen[1] - beginn[:, b], x[:, b] + SCHRITT_MAX)
+        unten = np.maximum(grenzen[0] - beginn[:, b], x[:, b] - weite[b])
+        oben = np.minimum(grenzen[1] - beginn[:, b], x[:, b] + weite[b])
         neu[:, b] = _ausgleich(matrix, ziel, unten, oben)
     return neu
 

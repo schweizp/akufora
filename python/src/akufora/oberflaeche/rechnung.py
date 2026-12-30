@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from akufora import fortschritt
+from akufora.kalibrierung import Kalibrierung
 from akufora.oberflaeche.bearbeiten import KLEINSTER_RADIUS_M, RADIUS_M, sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -201,6 +202,23 @@ class Reportlauf(_Auftrag):
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
         super().__init__(_t("Report"), _berichte, _kopie(projekt, wahl), pfad, angaben)
+
+
+def _passe_an(projekt: Projekt, gemessen_s: dict[float, float], angaben: dict) -> Kalibrierung:
+    return projekt.kalibriere(gemessen_s, **angaben)
+
+
+class Anpassungslauf(_Auftrag):
+    """Passt Materialien an eine gemessene Nachhallzeit an; Rueckgabe: `Kalibrierung`.
+
+    projekt: Stand beim Start; das Ergebnis gilt fuer ihn, auch wenn sich danach etwas aendert.
+    """
+
+    def __init__(self, projekt: Projekt, gemessen_s: dict[float, float], **angaben):
+        self.projekt = projekt.variante(projekt.name)
+        super().__init__(
+            _t("Anpassung an die Messung"), _passe_an, self.projekt, gemessen_s, angaben
+        )
 
 
 class Importlauf(_Auftrag):

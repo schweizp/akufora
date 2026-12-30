@@ -4,9 +4,9 @@
 
 As of 30 December 2026 · **For testing: version 0.1.2** · Claude Doc (German): https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
-Setting up a hall, placing loudspeakers, calculating, comparing and producing a report: this works and can be tested. Of the 28
-requirements in the [specification](../pflichtenheft.md) (German), 20 are done in version 0.1.0, 3 partly done and 5 open; in version
-0.1.1 it is 23, 2 and 3, in version 0.1.2 25, 2 and 1. The main gaps are the CLF import and the web platform. The intended accuracy has
+Setting up a hall, placing loudspeakers, calculating, comparing and producing a report: this works and can be tested. Of the 29
+requirements in the [specification](../pflichtenheft.md) (German), 21 are done in version 0.1.0, 3 partly done and 5 open; in version
+0.1.1 it is 24, 2 and 3, in version 0.1.2 26, 2 and 1. The main gap is the web platform. The intended accuracy has
 not been reached everywhere yet.
 
 ## Which version applies to me?
@@ -34,7 +34,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F02 | Check geometry | Must | done | done | The left side shows whether the hull is closed. Close gaps in the 3D program, Akufora does not repair them |
 | F03 | Group surfaces into material layers | Must | partly | done | From 0.1.1 *Edit → Regroup surfaces*. In 0.1.0 the layers of the 3D model apply |
 | F04 | Material database in third-octave bands | Must | done | done | Click a layer, *Assign material*. Your own materials as CSV or JSON |
-| F05 | Loudspeaker database, CLF and SOFA | Must | partly | partly | SOFA and CSV work. **CLF is missing** because the format description is not yet available |
+| F05 | Loudspeaker database, SOFA and CSV | Must | done | done | *Properties → Choose from database* or *File …*. CLF is now only optional: it will come if the format description becomes available |
 | F06 | Place loudspeakers, level, delay, polarity, EQ | Must | done | done | *Insert → Loudspeaker*, then drag or use *Properties* |
 | F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.1.3 optionally at ear height in the 3D view and with occupancy (occupied or empty rows of chairs, other material) |
 | F08 | Direct sound map | Must | done | done | *Method: Direct sound*, follows while dragging |
@@ -58,6 +58,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
 | F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.1.3 also enclosure data, assigned to the loudspeakers |
 | F28 | Quantities and methods explained in the program | Should | open | done | From 0.1.1 under *Method* and *Quantity*, all together under *Help → Quantities and methods explained* |
+| F29 | Fit materials to measured reverberation times | Should | partly | partly | Up to 0.1.2 only with Python. Done from 0.1.3: *Variants → Fit to measured reverberation time*, with typed values or from recordings. Not yet tried in one of our halls because measured values are missing |
 
 ## Results and presentation
 

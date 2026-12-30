@@ -5,6 +5,26 @@
 Absorption coefficients from tables are uncertain, especially in the bass. If there is a measured reverberation time for a hall, the calibration adjusts the absorption coefficients so that the simulation matches it. After
 that, alterations and other loudspeakers can be assessed on this basis.
 
+## In the program
+
+From version 0.1.3: *Variants → Fit to measured reverberation time*.
+
+1. **Hall as during the measurement:** Set seating, curtains and people in the model the way they were then. Place a loudspeaker and the
+   listening positions roughly where the sound source and the microphones stood.
+2. **Enter the measured values** per octave or third octave, T20 or T30. Leave empty what was not measured. Or read them with *From recording
+   (WAV)* from impulse responses or a [bursting balloon](messung.md#reverberation-without-measuring-equipment).
+3. **Choose the materials:** untick those whose values are known to be right.
+4. **Calculate.** The bass up to 200 Hz is calculated accurately with waves or faster with rays. The run is shown at the top right with pass and
+   progress, and can be cancelled there.
+5. **Check the result:** measured, previous and new reverberation time, plus the absorption coefficients before and after. Akufora names
+   bands that were not reached and materials that changed conspicuously. *Keep as variant* creates a new variant; the previous state
+   stays.
+
+The measured values stay in the project and are there again next time. As the measurement source, Akufora uses a source that is equally loud in
+all directions, not the chosen loudspeaker; only its location counts.
+
+## With Python
+
 ```python
 neu, stand = projekt.kalibriert("Stadthalle kalibriert", {
     63: 2.4, 125: 1.9, 250: 1.6, 500: 1.5, 1000: 1.4, 2000: 1.3, 4000: 1.1,
@@ -16,7 +36,10 @@ neu.speichere("stadthalle-kalibriert.akufora")
 
 - **Measured values:** T20 or T30 in s per third-octave centre frequency. Missing bands take the factor of the nearest measured one. The sources and listening positions of the project should be roughly where the measurement
   was made.
-- **Calculation:** Bands up to 200 Hz are calculated with the wave calculation (FDTD), those above with ray tracing. Both are repeated up to six times; a large hall takes correspondingly long.
+- **Calculation:** Bands up to 200 Hz are calculated with the wave calculation (FDTD), those above with ray tracing. Both are repeated up to six times (`runden=6`, ten times in the program); a large hall takes
+  correspondingly long. The example hall with 3,000 m³ takes about one and a half minutes with the wave calculation, and only a few seconds with rays.
+- **Flutter echoes:** Between hard parallel walls, more absorption on the ceiling can even lengthen the reverberation time. If the fitting makes no
+  progress, it therefore calculates each material once on its own (*Influence of the materials*).
 - **`anpassen=["Vorhang", "Holz"]`** restricts the fitting to uncertain materials. Well-known ones, such as concrete, should stay fixed.
 - **`spielraum=1.5`:** factor by which the initial values may typically be wrong. The larger it is, the further the values may move.
 - The source of a material from the database is kept and gets the addition “an Messung angepasst” (fitted to measurement).

@@ -41,6 +41,7 @@ BEFEHLE = {
     "Schnittebene, waagrecht": "schnitt-waagrecht", "Schnittebene, senkrecht": "schnitt-senkrecht",
     "Material zuweisen": "material", "Im Bild ausblenden": "ausblenden", "Blick von hier": "blick",
     "Hier anhören": "anhoeren", "Karten nebeneinander": "vergleich",
+    "An gemessene Nachhallzeit anpassen": "material",
     "Kennwerte als Tabelle (CSV)": "tabelle", "Lautsprecher verwalten": "datenbank",
     "Materialien verwalten": "datenbank", "Am Hörplatz anhören": "anhoeren",
     "Diagramme und Bilder": "diagramme", "Report erstellen (PDF)": "report",

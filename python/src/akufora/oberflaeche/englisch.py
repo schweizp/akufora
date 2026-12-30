@@ -2273,4 +2273,122 @@ ENGLISCH = {
         "Der Raum ist nur {hoehe} m hoch. Für ein durchsichtiges Dach eine kleinere "
         "Höhe einstellen."
     ): "The room is only {hoehe} m high. Set a lower height for a transparent roof.",
+    "An &gemessene Nachhallzeit anpassen …": "&Fit to measured reverberation time …",
+    "An gemessene Nachhallzeit anpassen": "Fit to measured reverberation time",
+    "Anpassung an die Messung": "Fit to the measurement",
+    (
+        "Für die Anpassung braucht es einen Lautsprecher dort, wo bei der Messung die "
+        "Schallquelle stand."
+    ): "The fit needs a loudspeaker where the sound source stood during the measurement.",
+    "{name}, angepasst": "{name}, fitted",
+    "Gemessen": "Measured",
+    "Geschätzt": "Estimated",
+    (
+        "T20 oder T30 in Sekunden. Was nicht gemessen ist, bleibt leer. Geschätzt ist mit den"
+        " jetzigen Materialien nach Eyring."
+    ): (
+        "T20 or T30 in seconds. Leave empty what was not measured. The estimate uses the "
+        "current materials and Eyring's formula."
+    ),
+    "Aus Aufnahme (WAV) …": "From recording (WAV) …",
+    (
+        "Impulsantworten aus einem Messprogramm oder je Datei ein platzender Luftballon, bis "
+        "zum Ende des Nachhalls aufgenommen. Mehrere Dateien werden gemittelt."
+    ): (
+        "Impulse responses from measurement software, or one bursting balloon per file, "
+        "recorded until the reverberation has died away. Several files are averaged."
+    ),
+    "Messwerte leeren": "Clear measured values",
+    "Der Lautsprecher, der dem Ort des Knalls oder der Messquelle am nächsten liegt": (
+        "The loudspeaker closest to where the balloon burst or the measurement source stood"
+    ),
+    "genau, mit Wellenrechnung": "accurate, wave-based",
+    "schnell, mit Strahlen": "fast, with rays",
+    (
+        "Betrifft die Terzen bis 200 Hz. Die Wellenrechnung dauert länger, stimmt aber auch "
+        "bei Raummoden."
+    ): (
+        "Applies to the third-octave bands up to 200 Hz. The wave-based calculation takes "
+        "longer but also handles room modes."
+    ),
+    "Darf sich ändern": "May change",
+    "Messwerte je": "Measured values per",
+    "Messquelle stand bei": "Source stood at",
+    "Bass bis 200 Hz": "Bass up to 200 Hz",
+    (
+        "Bei Materialien, deren Werte sicher stimmen, den Haken entfernen. Die Messung legt "
+        "nur die Summe fest: Je weniger angehakt sind, desto klarer das Ergebnis."
+    ): (
+        "Untick materials whose values are known to be right. The measurement only determines"
+        " the total: the fewer are ticked, the clearer the result."
+    ),
+    (
+        "Akufora ändert die Absorptionsgrade so lange, bis die gerechnete Nachhallzeit zur "
+        "gemessenen passt. Gerechnet wird an den Hörplätzen des Projekts. Der jetzige Stand "
+        "bleibt, das Ergebnis wird eine neue Variante."
+    ): (
+        "Akufora changes the absorption coefficients until the calculated reverberation time "
+        "matches the measured one. It calculates at the listening positions of the project. "
+        "The current state stays as it is; the result becomes a new variant."
+    ),
+    "Bitte eine Nachhallzeit zwischen 0,05 und 30 Sekunden eingeben.": (
+        "Please enter a reverberation time between 0.05 and 30 seconds."
+    ),
+    "Links mindestens eine gemessene Nachhallzeit eintragen.": (
+        "Enter at least one measured reverberation time on the left."
+    ),
+    "Mindestens ein Material anhaken, das sich ändern darf.": (
+        "Tick at least one material that may change."
+    ),
+    "Aufnahmen öffnen": "Open recordings",
+    "Aufnahmen (*.wav)": "Recordings (*.wav)",
+    "Aufnahmen werden ausgewertet": "Evaluating recordings",
+    (
+        "In den Aufnahmen ist keine Nachhallzeit auswertbar. Der Knall muss sich deutlich vom"
+        " Grundgeräusch abheben und die Aufnahme bis zum Ende des Nachhalls laufen."
+    ): (
+        "No reverberation time can be evaluated from the recordings. The bang must stand out "
+        "clearly from the background noise, and the recording must run until the "
+        "reverberation has died away."
+    ),
+    "{zahl} von {alle} Terzen ausgewertet.": "{zahl} of {alle} third-octave bands evaluated.",
+    "Zu leise oder zu verrauscht: {fehlende}.": "Too quiet or too noisy: {fehlende}.",
+    "Angepasste Materialien": "Fitted materials",
+    "Bisher gerechnet": "Calculated before",
+    "Angepasst gerechnet": "Calculated after fitting",
+    "Als Variante übernehmen": "Keep as variant",
+    "Verwerfen": "Discard",
+    "Name der Variante": "Name of the variant",
+    (
+        "Nicht erreicht (mehr als 5 % Abweichung): {baender}. Mehr Materialien anhaken oder "
+        "prüfen, ob im Modell große Flächen fehlen."
+    ): (
+        "Not reached (more than 5 % off): {baender}. Tick more materials or check whether "
+        "large surfaces are missing from the model."
+    ),
+    "Alle gemessenen Bänder sind auf 5 % genau erreicht.": (
+        "All measured bands are matched to within 5 %."
+    ),
+    (
+        "Bis an die Grenze des Möglichen geändert: {namen}. Bitte Messwerte, Modell und "
+        "Material prüfen."
+    ): (
+        "Changed to the limit of what is possible: {namen}. Please check the measured values,"
+        " the model and the material."
+    ),
+    (
+        "Auf mehr als das Doppelte oder weniger als die Hälfte geändert: {namen}. Stimmt das "
+        "zugewiesene Material?"
+    ): ("Changed to more than double or less than half: {namen}. Is the assigned material right?"),
+    (
+        "Dass die Nachhallzeit jetzt passt, ist Absicht und kein Beweis für die Simulation. "
+        "Die Variante gilt für den Saal, wie er bei der Messung war."
+    ): (
+        "The reverberation time now matches by design; this does not prove the simulation "
+        "right. The variant applies to the hall as it was during the measurement."
+    ),
+    "Absorptionsgrad": "Absorption coefficient",
+    "Oktaven": "Octaves",
+    "Terzen": "Third octaves",
+    "Nachhallzeit": "Reverberation time",
 }

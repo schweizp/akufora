@@ -48,6 +48,21 @@ Die Genauigkeiten in der dritten Spalte sind daraus abgeschätzt.
 - Impulsantworten als WAV speichern, unbearbeitet und nicht normiert.
 - Temperatur und Luftfeuchte zu Beginn und am Ende.
 
+## Nachhall ohne Messausrüstung
+
+Für die [Anpassung der Materialien](kalibrierung.md) reicht oft ein platzender Luftballon und ein Aufnahmegerät:
+
+- **Laut und einzeln:** großen Ballon prall aufblasen, je Aufnahme einmal platzen lassen. Gehörschutz tragen.
+- **Ruhe:** Lüftung aus, Türen zu. Nach dem Knall still bleiben, bis nichts mehr zu hören ist, und noch 2 Sekunden warten.
+- **Aufnahme:** als WAV, ohne automatische Pegelregelung, ohne Rauschunterdrückung und ohne Übersteuern. Das Gerät mindestens
+  einige Meter vom Ballon entfernt.
+- **Mehrere Orte:** mindestens 3 bis 5 Aufnahmen mit anderem Platz für Ballon oder Gerät. Akufora mittelt sie.
+
+Was eine Aufnahme nicht hergibt, lässt Akufora leer. Klatschen reicht erst ab etwa 400 Hz. An echten Impulsantworten von drei
+Räumen nachgebildet, traf der Ballon die Nachhallzeit ab 125 Hz auf 4 % genau, wenn er 60 dB über dem Grundgeräusch lag; bei 45 dB
+blieben die meisten Terzen leer ([Einzelheiten](validierung.md#nachhallzeit-aus-einem-knall)). Mit echten Ballons ist das noch
+nicht geprüft.
+
 ## Zwei Zustände messen
 
 Wenn es geht, den Saal zweimal messen und nur eine Sache ändern, etwa alle Vorhänge auf und dann zu. Mit
