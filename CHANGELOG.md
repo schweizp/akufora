@@ -60,6 +60,9 @@ gewählt ist.
 
 - Die Tabelle *Hörplätze* liegt jetzt als Reiter neben der Detailauswertung. Die Aufteilung des Fensters beginnt deshalb einmal
   von vorn.
+- **Impulsantworten sind schneller fertig:** Im Stadtsaal mit 2.576 Plätzen dauert die Rechnung 87 statt 136 Sekunden, vor allem
+  weil Akufora die Kenngrößen schneller auswertet. Rechnet ihr ein altes Projekt neu, weichen einzelne Plätze etwas ab, weil der
+  Nachhall neu gewürfelt wird. Im Mittel bleiben die Werte gleich.
 
 ## 0.1.2, 30.12.2026
 

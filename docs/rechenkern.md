@@ -13,7 +13,7 @@ bleibt gleich: Ist der Kern gebaut, nutzt ihn das Paket `akufora` von selbst, so
 | FDTD-Gitter: Zellen mit dem Raum schneiden, Wandflächen zuordnen | ja | `gitter.hpp`; dünne Hindernisse, Stabilitätsgrenze und Koeffizienten rechnet Python |
 | Spiegelquellen suchen, alle Anteile phasenrichtig summieren | ja | `spiegelquellen.hpp`; Pegel und Phase jedes Anteils rechnet Python |
 | Beugung: Kanten und freie Wege suchen, Beugungsformel (UTD) | ja | `beugung.hpp`, `beugungsformel.hpp` |
-| Auswertung: Impulsantworten in Terzen filtern, Kennwerte aus Abklingkurven | ja | `auswertung.hpp`; STI, Echo-Kriterium und Pegel rechnet Python |
+| Auswertung: Impulsantworten in Terzen filtern, Kennwerte aus Abklingkurven | ja | `auswertung.hpp`; dazu das Echo-Kriterium für Impulsantworten. STI und Pegel rechnet Python |
 | Pendelwege | nein | rechnen in Python, fragen den Kern nur nach Strahlen; ihr Anteil an der Rechenzeit ist sehr klein |
 
 ## Bauen
@@ -150,7 +150,36 @@ Platz. Im Kern (`spektrum_kohaerent`) sind es 0,006 s, die Spektren weichen um h
 | FDTD bis 250 Hz | 21 s |
 
 Mit dem Ray Tracing auf der Grafikkarte (GTX 1060, am selben Tag) dauert dieselbe Rechnung 136 s. Das Ray Tracing selbst
-braucht je nach Lauf 21 bis 27 s statt 166 s. Den größten Teil haben jetzt die Kenngrößen (56 s).
+braucht je nach Lauf 21 bis 27 s statt 166 s. Den größten Teil hatten danach die Kenngrößen (56 s).
+
+Seit dem 30.12.2026 dauert dieselbe Rechnung 87 s:
+
+| Schritt | vorher | jetzt |
+| --- | --- | --- |
+| Kenngrößen | 56 s | 17,5 s |
+| Nachhall und Zusammensetzen | 42 s | 27 s |
+| Ray Tracing auf der Grafikkarte | 21 bis 27 s | 21 s |
+| FDTD bis 250 Hz, mit Gitter | 21 s | 11 s (Code unverändert, Grund nicht untersucht) |
+
+- **Terzfilter:** Sie rechnen jetzt mit Vektorbefehlen und stückweise aus dem Cache. Der Rückweg des Filters rechnet dafür
+  jedes Stück des Hinwegs noch einmal, statt alles aufzuheben. Das Ergebnis ist Bit für Bit dasselbe, je Platz dauert es 2,4 statt
+  6,1 ms.
+- **Echo-Kriterium:** Es läuft für Impulsantworten im Kern und weicht um höchstens 2 · 10⁻¹⁴ von Python ab.
+- **Nachhall:** Jede Terz rechnet nur mit der Abtastrate, die sie braucht, statt immer mit 48 kHz (4 statt 12 ms je Platz).
+  Die Zufallsfolgen sind dadurch andere, einzelne Plätze ändern sich also im Rahmen ihrer Streuung. Mit bekannter Abklingkurve und
+  800 Plätzen ergaben volle und verkürzte Rate dasselbe C80 (3,58 und 3,56 bis 3,57 dB). Am Stadtsaal mit 500 Plätzen
+  unterschieden sich alter und neuer Stand nur zufällig.
+
+**FDTD auf der Grafikkarte: geprüft, nicht eingebaut.** Ein Versuch über wgpu rechnete den fächerförmigen Saal richtig (größte
+Abweichung vom Kern 7 · 10⁻⁷ des höchsten Drucks), war auf der GTX 1060 aber nicht schneller:
+
+| Saal | Kern, i5-13500 | GTX 1060 |
+| --- | --- | --- |
+| 3.000 m³ | 0,45 ms je Schritt | 0,61 ms |
+| 12.000 m³ | 1,5 bis 2,2 ms | 1,8 ms |
+
+Die Karte wartet dabei auf ihren Speicher, und der Kern nutzt den Cache des Prozessors bereits gut aus. Karten mit schnellerem
+Speicher könnten im Vorteil sein, das ist nicht gemessen. Am Stadtsaal hat die FDTD zudem nur noch 8 von 87 s Anteil.
 
 Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadtsaal mit 168 Plätzen: Vorher kostete jede
 Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je

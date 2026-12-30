@@ -60,6 +60,9 @@ chosen.
 ### Improved
 
 - The table *Listening positions* is now a tab next to the detailed analysis. The window layout therefore starts afresh once.
+- **Impulse responses finish sooner:** In the Stadtsaal with 2,576 positions the calculation takes 87 instead of 136 seconds,
+  mainly because Akufora evaluates the parameters faster. If you recalculate an old project, individual positions differ slightly,
+  because the random part of the reverberation is drawn anew. On average the values stay the same.
 
 ## 0.1.2, 30 December 2026
 

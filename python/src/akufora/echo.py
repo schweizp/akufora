@@ -13,8 +13,9 @@ from functools import lru_cache
 import numpy as np
 from scipy.signal import butter
 
+from akufora import kern
 from akufora.impulsantwort import Impulsantwort
-from akufora.messung import ankunft_s, filtere
+from akufora.messung import _filterbank, ankunft_s, filtere
 from akufora.raytracing import EnergieZeitKurve
 
 TREFFER_JE_MS = 3.0  # darunter taeuschen Luecken im Nachhall des Ray Tracings Echos vor
@@ -57,8 +58,13 @@ def echo_kriterium(
         fs = daten.abtastrate_hz
         if fs < 2.2 * a.band_hz[1]:
             raise ValueError("Abtastrate ist zu niedrig für das Echo-Kriterium")
-        gewicht = np.abs(_bandpass(daten.druck_pa.astype(float), a, fs)) ** a.exponent
         schritt, beginn = 1 / fs, ankunft_s(daten.druck_pa, fs)
+        if kern.modul:
+            return kern.modul.echo_kriterium(
+                daten.druck_pa.astype(float), beginn, *_filterbank([_filter(a, fs)]), fs,
+                a.exponent, a.dauer_s, VORLAUF_S,
+            )  # fmt: skip
+        gewicht = np.abs(_bandpass(daten.druck_pa.astype(float), a, fs)) ** a.exponent
     else:
         # |p|^n ist im Mittel proportional zu Energie^(n/2). Eine Reflexion steht in der Kurve in
         # einem einzigen Zeitschritt; im Band waere sie so lang wie die Antwort des Filters.
@@ -66,8 +72,8 @@ def echo_kriterium(
         if schritt > 2e-3:
             raise ValueError("Das Echo-Kriterium braucht Zeitschritte von höchstens 2 ms")
         energie = daten.energie_pa2[:, :, a.terzen].sum(axis=2)
-        kern = _filterenergie(art, schritt)
-        verlauf = np.array([np.convolve(e, kern)[len(kern) // 2 :][: len(e)] for e in energie])
+        stoss = _filterenergie(art, schritt)
+        verlauf = np.array([np.convolve(e, stoss)[len(stoss) // 2 :][: len(e)] for e in energie])
         gewicht = np.maximum(verlauf, 0) ** (a.exponent / 2)
     wert, zeit = np.full((2, len(gewicht)), np.nan)
     for p, g in enumerate(gewicht):
@@ -103,9 +109,12 @@ def _verlauf(gewicht: np.ndarray, schritt_s: float, dauer_s: float) -> np.ndarra
     return (aufbau - vorher) / dauer_s
 
 
+def _filter(a: Echoart, abtastrate_hz: float) -> np.ndarray:
+    return butter(2, a.band_hz, btype="bandpass", fs=abtastrate_hz, output="sos")
+
+
 def _bandpass(druck: np.ndarray, a: Echoart, abtastrate_hz: float) -> np.ndarray:
-    filter_ = butter(2, a.band_hz, btype="bandpass", fs=abtastrate_hz, output="sos")
-    return filtere(np.atleast_2d(druck), filter_).reshape(druck.shape)
+    return filtere(np.atleast_2d(druck), _filter(a, abtastrate_hz)).reshape(druck.shape)
 
 
 @lru_cache
@@ -117,5 +126,5 @@ def _filterenergie(art: str, schritt_s: float) -> np.ndarray:
     stoss[halb] = 1
     energie = _bandpass(stoss, echoart(art), fs) ** 2
     nummer = np.round(np.arange(-halb, halb + 1) / fs / schritt_s).astype(int)
-    kern = np.bincount(nummer - nummer.min(), energie)
-    return kern / kern.sum()
+    verlauf = np.bincount(nummer - nummer.min(), energie)
+    return verlauf / verlauf.sum()

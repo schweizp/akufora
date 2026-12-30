@@ -68,6 +68,37 @@ def test_nachhall_trifft_nachhallzeit_und_energie():
     np.testing.assert_allclose(t30[BAENDER], t60[BAENDER], rtol=0.05)
 
 
+def test_nachhall_rechnet_tiefe_terzen_mit_weniger_abtastwerten():
+    """Eine Kurve mit nur einem Zeitschritt ergibt in jeder Terz Rauschen genau in dieser Zeit."""
+    fs, laenge, dt = 48_000, 48_000, 0.02
+    energie = np.zeros((150, 40, 28))
+    energie[:, 10] = 1
+    kurve = EnergieZeitKurve(energie, dt, np.zeros(150), 0.0)
+    nachhall = _Nachhall(kurve, list(range(10, 28)), laenge, fs)
+    werte = [len(schritt) for _, _, schritt, _ in nachhall.gewichte]
+    assert werte[0] < laenge / 40 and werte[-1] == laenge
+    f = np.fft.rfftfreq(laenge, 1 / fs)
+    h = np.array([nachhall.spektrum(p, 0) for p in range(150)])
+    zeit = (np.arange(laenge) + 0.5) / fs
+    for b in (12, 17, 22, 27):
+        unten, oben = bandgrenzen(exakte_mittenfrequenzen()[b])
+        im_band = np.where((f > unten) & (f < oben), h, 0)
+        assert np.mean(np.abs(im_band[:, (f > unten) & (f < oben)]) ** 2) == pytest.approx(1, 0.15)
+        verlauf = np.mean(np.fft.irfft(im_band, laenge, axis=1) ** 2, axis=0)
+        mitte = zeit[np.searchsorted(np.cumsum(verlauf), verlauf.sum() / 2)]
+        assert mitte == pytest.approx(10.5 * dt, abs=2e-3)
+
+
+def test_nachhall_beginnt_ohne_knack():
+    """Die Terzen duerfen ihre ersten Werte nicht gemeinsam haben, sonst steigt C80."""
+    fs, laenge = 48_000, 24_000
+    kurve = EnergieZeitKurve(np.ones((60, 50, 28)), 0.01, np.zeros(60), 0.0)
+    nachhall = _Nachhall(kurve, list(range(10, 28)), laenge, fs)
+    h = np.fft.irfft([nachhall.spektrum(p, 0) for p in range(60)], laenge, axis=1)
+    leistung = np.mean(h**2, axis=0)
+    assert leistung[:10].mean() < 1.5 * leistung.mean()
+
+
 def test_spiegelschall_wie_schalldruck_mit_reflexionen(raum):
     """Zwei Quellen mit Filter und Verzoegerung, an den Terzmitten gegen die direkte Summe."""
     quellen = [QUELLE, Quelle((3.0, 1.0, 2.0), 85, verzoegerung_s=0.01, filter=[Hochpass(300)])]

@@ -118,6 +118,27 @@ void binde_auswertung(py::module_& m) {
         },
         py::arg("druck"), py::arg("koeffizienten"), py::arg("anfang"), py::arg("rand"));
     m.def(
+        "echo_kriterium",
+        [](const Felder& druck, const Felder& beginn, const Felder& koeffizienten,
+           const Felder& anfang, std::size_t rand, double abtastrate, double exponent,
+           double dauer, double vorlauf) {
+            const auto bank = filterbank(koeffizienten, anfang, rand);
+            if (druck.ndim() != 2 || beginn.size() != druck.shape(0)) {
+                throw py::value_error("druck braucht die Form (P, T), beginn (P,)");
+            }
+            Ziel wert(beginn.size()), zeit(beginn.size());
+            const auto aus_wert = ziel(wert), aus_zeit = ziel(zeit);
+            {
+                py::gil_scoped_release frei;
+                akufora::echo_kriterium(feld(druck), feld(beginn), bank, abtastrate, exponent,
+                                        dauer, vorlauf, aus_wert, aus_zeit);
+            }
+            return py::make_tuple(wert, zeit);
+        },
+        py::arg("druck"), py::arg("beginn_s"), py::arg("koeffizienten"), py::arg("anfang"),
+        py::arg("rand"), py::arg("abtastrate_hz"), py::arg("exponent"), py::arg("dauer_s"),
+        py::arg("vorlauf_s"));
+    m.def(
         "kennwerte",
         [](const Felder& energie, const Felder& beginn, double aufloesung) {
             if (energie.ndim() != 3 || beginn.size() != energie.shape(0)) {

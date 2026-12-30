@@ -9,6 +9,7 @@ from akufora import (
     Publikumsflaeche,
     Quelle,
     echo_kriterium,
+    kern,
     quader,
 )
 from akufora.echo import noetige_strahlen
@@ -65,6 +66,21 @@ def test_gleichmaessiger_nachhall_ist_kein_echo():
     verdeckt = h.copy()
     verdeckt[:, round(0.08 * FS)] += 60 * 10 ** (-15 / 20)
     assert np.all(echo_kriterium(Impulsantwort(verdeckt, FS, 250.0))[0] < 1)
+
+
+@pytest.mark.skipif(kern.modul is None, reason="Rechenkern ist nicht gebaut")
+@pytest.mark.parametrize("art", ["sprache", "musik"])
+def test_kern_wie_python(art, monkeypatch):
+    rng = np.random.default_rng(1)
+    h = rng.normal(size=(4, FS // 2)) * 10 ** (-3 * np.arange(FS // 2) / FS / 0.8)
+    h[:, :600] = 0
+    h[1, 7000] = h[2, 15000] = 8
+    h[3] = 0
+    antworten = Impulsantwort(h.astype(np.float32), FS, 250.0)
+    ergebnis = echo_kriterium(antworten, art)
+    monkeypatch.setattr(kern, "modul", None)
+    np.testing.assert_allclose(ergebnis, echo_kriterium(antworten, art), rtol=1e-9)
+    assert np.isnan(ergebnis[0][3])
 
 
 def test_ohne_schall_und_fehler():

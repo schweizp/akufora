@@ -40,6 +40,8 @@ HOCHPASS_HZ = 10.0  # Butterworth 2. Ordnung: -0,3 dB bei 20 Hz, unter -0,1 dB a
 UEBERGANG = 10.0 ** (0.1)  # Breite des Uebergangs zur Geometrie: eine Terz
 DYNAMIK_DB = 90.0  # leisere Zeitschritte der Energie-Zeit-Kurve gelten als leer
 PLAETZE_JE_BLOCK = 64  # so viele Spektren liegen beim Zusammensetzen zugleich im Speicher
+RATE_JE_HZ = 2.5  # Abtastrate des Nachhalls je Hz der hoechsten Frequenz einer Terz, ueber 2
+WERTE_JE_SCHRITT = 4  # Abtastwerte des Nachhalls je Zeitschritt der Kurve, mindestens
 AUSLAUF_S = 0.2  # Reserve hinter dem Ende gegen Ueberlappung in der FFT
 
 
@@ -134,20 +136,25 @@ def hochpass(frequenz_hz) -> np.ndarray:
 
 
 class _Nachhall:
-    """Rauschen, dessen Energie je Terz und Zeitschritt der Kurve folgt."""
+    """Rauschen, dessen Energie je Terz und Zeitschritt der Kurve folgt.
+
+    Jede Terz rechnet nur mit der Abtastrate, die ihre hoechste Frequenz braucht. Bei gleicher Dauer
+    liegen die Frequenzen der FFT gleich, ihre Werte lassen sich also unmittelbar addieren.
+    """
 
     def __init__(self, kurve: EnergieZeitKurve, baender: Sequence[int], laenge: int, rate_hz: int):
         self.kurve, self.baender, self.laenge = kurve, baender, laenge
         f = np.fft.rfftfreq(laenge, 1 / rate_hz)
         schritte = kurve.energie_pa2.shape[1]
-        schritt = (np.arange(laenge) / rate_hz / kurve.aufloesung_s).astype(int)
-        self.schritt = np.minimum(schritt, schritte)  # hinter dem Ende: Energie 0
-        self.je_schritt = np.maximum(np.bincount(self.schritt, minlength=schritte + 1), 1)
+        dauer = laenge / rate_hz
+        mindestens = int(np.ceil(WERTE_JE_SCHRITT * dauer / kurve.aufloesung_s))
         # Bandflanken eine halbe Terz breit (steilere schwingen laenger); die Summe der Quadrate
         # benachbarter Baender ist 1
         breite = 10 ** (1 / 40)
         unten, oben = bandgrenzen(exakte_mittenfrequenzen()[list(baender)])
-        self.gewichte = []  # je Band der belegte Bereich der Frequenzen und die Gewichte dort
+        # Je Band der belegte Bereich der Frequenzen, die Gewichte dort, der Zeitschritt jedes
+        # Abtastwerts und wie viele Abtastwerte jeder Zeitschritt hat
+        self.gewichte = []
         for i in range(len(baender)):
             gewicht = np.ones(len(f))
             if i > 0:
@@ -156,19 +163,28 @@ class _Nachhall:
                 gewicht *= np.sqrt(1 - _blende(f, oben[i] / breite, oben[i] * breite))
             belegt = np.flatnonzero(gewicht > 0)
             bereich = slice(belegt[0], belegt[-1] + 1)
-            self.gewichte.append((bereich, gewicht[bereich]))
+            werte = min(
+                next_fast_len(max(int(RATE_JE_HZ * belegt[-1]), mindestens), real=True), laenge
+            )
+            schritt = (np.arange(werte) * (dauer / werte) / kurve.aufloesung_s).astype(int)
+            schritt = np.minimum(schritt, schritte)  # hinter dem Ende: Energie 0
+            je_schritt = np.maximum(np.bincount(schritt, minlength=schritte + 1), 1)
+            self.gewichte.append((bereich, gewicht[bereich], schritt, je_schritt))
+        self.ende = np.cumsum([len(schritt) for _, _, schritt, _ in self.gewichte])
 
     def spektrum(self, platz: int, seed: int) -> np.ndarray:
         """(F,); jeder Platz hat seine eigene Zufallsfolge, unabhaengig von allen anderen."""
         rng = np.random.default_rng([seed, 1, platz])
-        # Zwei unabhaengige Folgen, damit sich Nachbarbaender in den Flanken energetisch addieren
-        folgen = rng.integers(0, 2, size=(2, self.laenge), dtype=np.int8).astype(np.float32)
-        folgen = 2 * folgen - 1
+        # Jedes Band braucht eine eigene Folge: Nur so addieren sich Nachbarn in den Flanken
+        # energetisch. Mit gemeinsamen Anfangswerten entstuende ausserdem ein Knack bei t = 0
+        folgen = rng.integers(0, 2, size=self.ende[-1], dtype=np.int8).astype(np.float32)
+        folgen = np.split(2 * folgen - 1, self.ende[:-1])
         ergebnis = np.zeros(self.laenge // 2 + 1, dtype=complex)
-        for i, (b, (bereich, gewicht)) in enumerate(zip(self.baender, self.gewichte, strict=True)):
+        for b, folge, teile in zip(self.baender, folgen, self.gewichte, strict=True):
+            bereich, gewicht, schritt, je_schritt = teile
             energie = np.append(self.kurve.energie_pa2[platz, :, b], 0.0)
-            huelle = np.sqrt(energie / self.je_schritt).astype(np.float32).take(self.schritt)
-            huelle *= folgen[i % 2]
+            huelle = np.sqrt(energie / je_schritt).astype(np.float32).take(schritt)
+            huelle *= folge
             ergebnis[bereich] += rfft(huelle, overwrite_x=True)[bereich] * gewicht
         return ergebnis
 

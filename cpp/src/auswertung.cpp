@@ -10,6 +10,10 @@
 #include <stdexcept>
 #include <vector>
 
+#if defined(_MSC_VER) && defined(_M_X64)
+#include <emmintrin.h>
+#endif
+
 namespace akufora {
 
 namespace {
@@ -17,6 +21,7 @@ namespace {
 constexpr double kNan = std::numeric_limits<double>::quiet_NaN();
 constexpr double kInf = std::numeric_limits<double>::infinity();
 constexpr std::size_t kGruppe = 8;  // so viele Baender laufen zusammen durch die Vektoreinheit
+constexpr std::size_t kStueck = 1024;  // so viele gefilterte Werte passen je Thread in den Cache
 
 void verlange(bool ok, const char* was) {
     if (!ok) {
@@ -25,6 +30,38 @@ void verlange(bool ok, const char* was) {
 }
 
 using Reihe = std::array<double, kGruppe>;
+
+// Zwei Zahlen auf einmal: Von selbst vektorisiert der Compiler die Filter nicht, das kostet rund das
+// Doppelte. Mehr als zwei beherrscht nicht jeder Prozessor.
+#if defined(_MSC_VER) && defined(_M_X64)
+struct Paar {
+    __m128d v;
+    friend Paar operator+(Paar a, Paar b) { return {_mm_add_pd(a.v, b.v)}; }
+    friend Paar operator-(Paar a, Paar b) { return {_mm_sub_pd(a.v, b.v)}; }
+    friend Paar operator*(Paar a, Paar b) { return {_mm_mul_pd(a.v, b.v)}; }
+};
+Paar lade(const double* von) { return {_mm_loadu_pd(von)}; }
+void lege(double* nach, Paar wert) { _mm_storeu_pd(nach, wert.v); }
+#elif defined(__GNUC__)
+using Paar = double __attribute__((vector_size(16)));
+Paar lade(const double* von) { return Paar{von[0], von[1]}; }
+void lege(double* nach, Paar wert) {
+    nach[0] = wert[0];
+    nach[1] = wert[1];
+}
+#else
+struct Paar {
+    double a, b;
+    friend Paar operator+(Paar x, Paar y) { return {x.a + y.a, x.b + y.b}; }
+    friend Paar operator-(Paar x, Paar y) { return {x.a - y.a, x.b - y.b}; }
+    friend Paar operator*(Paar x, Paar y) { return {x.a * y.a, x.b * y.b}; }
+};
+Paar lade(const double* von) { return {von[0], von[1]}; }
+void lege(double* nach, Paar wert) {
+    nach[0] = wert.a;
+    nach[1] = wert.b;
+}
+#endif
 
 /// Bis zu kGruppe Baender einer Filterbank; ueberzaehlige haben nur Nullen.
 class Bandgruppe {
@@ -53,13 +90,30 @@ public:
         }
     }
 
+    using Zustand = std::vector<std::array<Reihe, 2>>;
+
+    void merke(Zustand& z) const {
+        z.resize(stufen_.size());
+        for (std::size_t s = 0; s < z.size(); ++s) {
+            z[s] = {stufen_[s].z0, stufen_[s].z1};
+        }
+    }
+
+    void stelle_her(const Zustand& z) {
+        for (std::size_t s = 0; s < z.size(); ++s) {
+            stufen_[s].z0 = z[s][0];
+            stufen_[s].z1 = z[s][1];
+        }
+    }
+
     void schritt(Reihe& x) {
         for (Stufe& s : stufen_) {
-            for (std::size_t i = 0; i < kGruppe; ++i) {
-                const double y = s.k[0][i] * x[i] + s.z0[i];
-                s.z0[i] = s.k[1][i] * x[i] - s.k[3][i] * y + s.z1[i];
-                s.z1[i] = s.k[2][i] * x[i] - s.k[4][i] * y;
-                x[i] = y;
+            for (std::size_t i = 0; i < kGruppe; i += 2) {
+                const Paar ein = lade(&x[i]);
+                const Paar y = lade(&s.k[0][i]) * ein + lade(&s.z0[i]);
+                lege(&s.z0[i], lade(&s.k[1][i]) * ein - lade(&s.k[3][i]) * y + lade(&s.z1[i]));
+                lege(&s.z1[i], lade(&s.k[2][i]) * ein - lade(&s.k[4][i]) * y);
+                lege(&x[i], y);
             }
         }
     }
@@ -74,11 +128,14 @@ private:
 };
 
 /// Filtert eine Folge vor und zurueck; nimm(t, Werte der Gruppe) laeuft von hinten nach vorn.
+///
+/// Der Hinweg merkt sich nur den Zustand am Anfang jedes Stuecks. Der Rueckweg rechnet das Stueck
+/// damit noch einmal: Alle Werte aufzuheben braucht je Thread ueber 10 MB, und dann bremst der
+/// Arbeitsspeicher mehr als das doppelte Rechnen.
 template <class Abnehmer>
 void vor_und_zurueck(std::span<const double> x, std::size_t rand, Bandgruppe& filter,
-                     std::vector<Reihe>& zwischen, const Abnehmer& nimm) {
-    const std::size_t n = x.size();
-    zwischen.resize(n + 2 * rand);
+                     const Abnehmer& nimm) {
+    const std::size_t n = x.size(), alle = n + 2 * rand;
     // Beide Enden punktgespiegelt verlaengert
     const auto wert = [&](std::size_t i) {
         if (i < rand) {
@@ -87,19 +144,38 @@ void vor_und_zurueck(std::span<const double> x, std::size_t rand, Bandgruppe& fi
         i -= rand;
         return i < n ? x[i] : 2 * x[n - 1] - x[2 * n - 2 - i];
     };
+    thread_local std::vector<Bandgruppe::Zustand> anfaenge;
+    thread_local std::vector<Reihe> stueck;
+    anfaenge.resize((alle + kStueck - 1) / kStueck);
+    stueck.resize(kStueck);
     Reihe w;
     w.fill(wert(0));
     filter.beginne(w);
-    for (std::size_t i = 0; i < zwischen.size(); ++i) {
-        zwischen[i].fill(wert(i));
-        filter.schritt(zwischen[i]);
-    }
-    filter.beginne(zwischen.back());
-    for (std::size_t i = zwischen.size(); i-- > rand;) {
-        w = zwischen[i];
+    for (std::size_t i = 0; i < alle; ++i) {
+        if (i % kStueck == 0) {
+            filter.merke(anfaenge[i / kStueck]);
+        }
+        w.fill(wert(i));
         filter.schritt(w);
-        if (i < n + rand) {
-            nimm(i - rand, w);
+    }
+    Bandgruppe zurueck = filter;
+    zurueck.beginne(w);
+    for (std::size_t s = anfaenge.size(); s-- > 0;) {
+        const std::size_t von = s * kStueck, bis = std::min(von + kStueck, alle);
+        filter.stelle_her(anfaenge[s]);
+        for (std::size_t i = von; i < bis; ++i) {
+            stueck[i - von].fill(wert(i));
+            filter.schritt(stueck[i - von]);
+        }
+        for (std::size_t i = bis; i-- > std::max(von, rand);) {
+            w = stueck[i - von];
+            zurueck.schritt(w);
+            if (i < n + rand) {
+                nimm(i - rand, w);
+            }
+        }
+        if (von <= rand) {
+            return;
         }
     }
 }
@@ -183,7 +259,6 @@ void bandenergie_je_schritt(std::span<const double> druck, std::size_t plaetze,
     verlange(energie.size() == plaetze * schritte * baender, "energie hat eine falsche Groesse");
     const std::size_t gruppen = (baender + kGruppe - 1) / kGruppe;
     oneapi::tbb::parallel_for(std::size_t{0}, plaetze * gruppen, [&](std::size_t auftrag) {
-        thread_local std::vector<Reihe> zwischen;
         const std::size_t p = auftrag / gruppen, erstes = auftrag % gruppen * kGruppe;
         const std::size_t anzahl = std::min(kGruppe, baender - erstes);
         Bandgruppe filter(bank, erstes);
@@ -199,7 +274,7 @@ void bandenergie_je_schritt(std::span<const double> druck, std::size_t plaetze,
             }
             summe.fill(0);
         };
-        vor_und_zurueck(druck.subspan(p * n, n), bank.rand, filter, zwischen,
+        vor_und_zurueck(druck.subspan(p * n, n), bank.rand, filter,
                         [&](std::size_t t, const Reihe& w) {
                             const auto lage = static_cast<std::int64_t>(t);
                             if (lage >= grenzen.back()) {
@@ -222,11 +297,69 @@ void filtere(std::span<const double> druck, std::size_t plaetze, const Filterban
     const std::size_t n = pruefe(druck, plaetze, bank);
     verlange(ergebnis.size() == druck.size(), "ergebnis hat eine falsche Groesse");
     oneapi::tbb::parallel_for(std::size_t{0}, plaetze, [&](std::size_t p) {
-        thread_local std::vector<Reihe> zwischen;
         Bandgruppe filter(bank, 0);
         double* ziel = ergebnis.data() + p * n;
-        vor_und_zurueck(druck.subspan(p * n, n), bank.rand, filter, zwischen,
+        vor_und_zurueck(druck.subspan(p * n, n), bank.rand, filter,
                         [&](std::size_t t, const Reihe& w) { ziel[t] = w[0]; });
+    });
+}
+
+void echo_kriterium(std::span<const double> druck, std::span<const double> beginn_s,
+                    const Filterbank& bank, double abtastrate_hz, double exponent, double dauer_s,
+                    double vorlauf_s, std::span<double> wert, std::span<double> zeit_s) {
+    const std::size_t plaetze = beginn_s.size();
+    const std::size_t n = pruefe(druck, plaetze, bank);
+    verlange(abtastrate_hz > 0 && dauer_s > 0, "Abtastrate und Dauer muessen groesser 0 sein");
+    verlange(wert.size() == plaetze && zeit_s.size() == plaetze, "Ziele haben falsche Groessen");
+    const double dt = 1 / abtastrate_hz, abstand = dauer_s / dt;
+    const auto fenster = static_cast<std::size_t>(std::nearbyint(abstand));
+    oneapi::tbb::parallel_for(std::size_t{0}, plaetze, [&](std::size_t p) {
+        wert[p] = zeit_s[p] = kNan;
+        const double beginn = beginn_s[p];
+        if (!std::isfinite(beginn)) {
+            return;
+        }
+        thread_local std::vector<double> gewicht, aufbau;
+        gewicht.resize(n);
+        aufbau.resize(n);
+        Bandgruppe filter(bank, 0);
+        vor_und_zurueck(druck.subspan(p * n, n), bank.rand, filter,
+                        [&](std::size_t t, const Reihe& w) {
+                            const double betrag = std::abs(w[0]);
+                            gewicht[t] = exponent == 1 ? betrag : std::pow(betrag, exponent);
+                        });
+        const double ab = std::clamp((beginn - vorlauf_s) / dt, 0.0, static_cast<double>(n));
+        std::fill_n(gewicht.begin(), static_cast<std::size_t>(ab), 0.0);
+        const auto erster = static_cast<std::size_t>(
+            std::find_if(gewicht.begin(), gewicht.end(), [](double g) { return g > 0; }) -
+            gewicht.begin());
+        if (erster == n) {
+            return;
+        }
+        double summe = 0, moment = 0, bestes = -kInf;
+        std::size_t stelle = 0;
+        for (std::size_t t = 0; t < n; ++t) {
+            const double zeit = (static_cast<double>(t) + 0.5) * dt;
+            summe += gewicht[t];
+            moment += gewicht[t] * zeit;
+            aufbau[t] = t < erster ? (static_cast<double>(erster) + 0.5) * dt : moment / summe;
+            const double lage = std::max(static_cast<double>(t) - abstand, 0.0);
+            const auto i = static_cast<std::size_t>(lage);
+            const double teil = lage - static_cast<double>(i);
+            const double vorher = aufbau[i] + teil * (aufbau[std::min(i + 1, t)] - aufbau[i]);
+            const double ek = (aufbau[t] - vorher) / dauer_s;
+            if (ek > bestes) {
+                bestes = ek;
+                stelle = t;
+            }
+        }
+        wert[p] = bestes;
+        // Angekommen ist es dort, wo der Schall in diesem Zeitraum am staerksten war
+        const std::size_t ende = stelle + 1, von = ende > fenster ? ende - fenster : 0;
+        const auto spitze = std::max_element(gewicht.begin() + static_cast<std::ptrdiff_t>(von),
+                                             gewicht.begin() + static_cast<std::ptrdiff_t>(ende));
+        const auto staerkster = static_cast<double>(spitze - gewicht.begin());
+        zeit_s[p] = std::max((staerkster + 0.5) * dt - beginn, 0.0);
     });
 }
 

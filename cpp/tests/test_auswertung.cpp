@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "akufora/auswertung.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
@@ -53,6 +54,35 @@ int main() {
     pruefung::nahe(je_schritt[9 + 8], 0, 1e-12, "leerer Schritt");
     pruefung::nahe(je_schritt[18 + 8], 4, 1e-12, "Energie in der Mitte");
     pruefung::nahe(je_schritt[27], 1, 1e-12, "Energie danach");
+
+    // Lange Folge: Der Filter rechnet in Stuecken, an ihren Grenzen darf nichts fehlen
+    std::vector<double> lang(3000), glatt(3000);
+    for (std::size_t i = 0; i < lang.size(); ++i) {
+        lang[i] = std::sin(0.01 * static_cast<double>(i * i % 997));
+    }
+    akufora::filtere(lang, 1, bank, glatt);
+    double abweichung = 0;
+    for (std::size_t i = 1; i + 1 < lang.size(); ++i) {
+        const double soll = (lang[i - 1] + 2 * lang[i] + lang[i + 1]) / 4;
+        abweichung = std::max(abweichung, std::abs(glatt[i] - soll));
+    }
+    pruefung::nahe(abweichung, 0, 1e-14, "Filter ueber mehrere Stuecke");
+
+    // Zwei gleiche Stoesse im Abstand von 60 ms: ts springt um die Haelfte davon, EK = 30 / 9
+    std::vector<double> stoesse(2 * 500);  // zweiter Platz ohne Schall
+    stoesse[20] = stoesse[80] = 1;
+    const std::vector<double> ankunft{0.02, 0.02};
+    std::vector<double> kriterium(2), zeit_s(2);
+    akufora::Filterbank durchlass;
+    const std::vector<double> eins{1, 0, 0, 0, 0}, ruhe{0, 0};
+    durchlass.teilfilter = durchlass.baender = 1;
+    durchlass.koeffizienten = eins;
+    durchlass.anfang = ruhe;
+    akufora::echo_kriterium(stoesse, ankunft, durchlass, 1000, 1, 9e-3, 2e-3, kriterium, zeit_s);
+    pruefung::nahe(kriterium[0], 30.0 / 9, 1e-12, "Echo-Kriterium");
+    pruefung::nahe(zeit_s[0], 0.0605, 1e-12, "Zeit des Echos");
+    pruefung::wahr(std::isnan(kriterium[1]) && std::isnan(zeit_s[1]), "kein Schall, kein Echo");
+
     pruefung::wirft<std::invalid_argument>(
         [&] { akufora::filtere(std::span(druck).first(2), 1, bank, gefiltert); }, "zu kurz");
     return pruefung::fehler == 0 ? 0 : 1;
