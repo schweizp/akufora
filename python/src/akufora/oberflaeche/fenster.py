@@ -59,7 +59,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from akufora import kern, webansicht
+from akufora import webansicht
 from akufora.benutzerdatenbank import Benutzerdatenbank, Vorhanden
 from akufora.darstellung import Darstellung
 from akufora.direktschall import Quelle
@@ -169,8 +169,8 @@ from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.startseite import Startseite
 from akufora.oberflaeche.symbole import ZWEIGE, symbol
 from akufora.oberflaeche.wachhalten import Wachhalter
-from akufora.oberflaeche.warten import warte_auf, wartezeiger
-from akufora.projekt import Ergebnis, Projekt, lade_projekt
+from akufora.oberflaeche.warten import warte_auf, warte_mit_verlauf, wartezeiger
+from akufora.projekt import RASTER_M, Ergebnis, Projekt, lade_projekt
 from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from akufora.saalplan import Saalplan
 from akufora.sprache import Sprachsituation
@@ -186,13 +186,10 @@ ALLE_DATEIEN = _t("Projekt (*.akufora *.raumakustik)")  # auch aus der Zeit vor 
 OHNE_NAMEN = _t("Neues Projekt")
 VERFAHREN = erklaerungen.VERFAHRENSNAMEN
 # Mit 20.000 Strahlen streut T30 merklich, siehe docs/oberflaeche.md; Python braucht zu lange
-_STRAHLEN = (20_000, 100_000, 500_000) if kern.modul else (2_000, 20_000, 100_000)
-STRAHLEN = dict(zip((_t("Vorschau"), _t("Standard"), _t("Genau")), _STRAHLEN, strict=True))
 # "Alle Verfahren": das Schnelle zuerst, damit frueh etwas zu sehen ist
 ALLE_VERFAHREN = ("direktschall", "reflexionen", "energie_zeit_kurve", "wellen", "impulsantwort")
 MIT_STRAHLEN = {"energie_zeit_kurve", "impulsantwort"}
 NACHHALLZEITEN = {"t30", "t20", "edt"}  # Groessen mit dem Hinweis auf ungleichmaessigen Nachhall
-RASTER_M = (2.0, 1.0, 0.5, 0.25, 0.1)  # Stufen aus dem Pflichtenheft
 GROSS_BYTES = 2e9  # ab so grossen Ergebnissen fragt das Programm nach
 GESCHLOSSEN = {*MIT_STRAHLEN, "wellen"}  # Verfahren, die eine geschlossene Huelle brauchen
 ANSICHTEN = {
@@ -624,11 +621,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for name, text in VERFAHREN.items():
             self.verfahren.addItem(text, name)
         self.verfahren.addItem(_t("Alle Verfahren"), "alle")
-        for name, strahlen in STRAHLEN.items():
-            self.genauigkeit.addItem(
-                _t("{name} ({strahlen}.000 Strahlen)", name=name, strahlen=strahlen // 1000),
-                strahlen,
-            )
+        for strahlen in erklaerungen.STRAHLEN.values():
+            self.genauigkeit.addItem(erklaerungen.genauigkeitstext(strahlen), strahlen)
         self.genauigkeit.setCurrentIndex(1)
         self.verfahren.currentIndexChanged.connect(self._zeige_erklaerung)
         self._erklaerung = Textfeld()
@@ -781,9 +775,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def lade(self, pfad: str | Path) -> bool:
         stand = sicherung.dateistand(pfad)  # vor dem Lesen, sonst entginge eine Aenderung dabei
         try:
-            projekt = warte_auf(
-                self, _t("Projekt wird geöffnet: {name}", name=Path(pfad).name), lade_projekt, pfad
-            )
+            text = _t("Projekt wird geöffnet: {name}", name=Path(pfad).name)
+            text += f"\n{groessentext(Path(pfad).stat().st_size)}"
+            projekt = warte_mit_verlauf(self, text, lade_projekt, pfad)
         except Exception as fehler:  # eine beschaedigte Datei darf das Programm nicht beenden
             self._melde_datei(_t("Die Datei lässt sich nicht öffnen"), pfad, fehler)
             return False
@@ -816,10 +810,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         try:
             text = _t("Projekt wird gespeichert: {name}", name=Path(pfad).name)
             if any(p.ergebnisse for p in self.staende()):
-                text += _t("\nMit vielen Ergebnissen kann das einige Minuten dauern.")
+                text += "\n" + self._speichertext()
             # Die Kopie haelt still, auch wenn inzwischen eine Rechnung fertig wird
             stand, self._speichert, kopie = self._stand, True, sicherung.kopie(self.grund)
-            warte_auf(self, text, kopie.speichere, pfad)
+            warte_mit_verlauf(self, text, kopie.speichere, pfad)
             self.grund.herkunft = kopie.herkunft
         except (OSError, ValueError) as fehler:
             self._melde_datei(_t("Die Datei lässt sich nicht speichern"), pfad, fehler)
@@ -842,6 +836,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         )
         return True
 
+    def _speichertext(self) -> str:
+        """Wie gross die Ergebnisse in der Datei werden; neue sind erst nach dem Packen genau."""
+        alle = [p.groesse_in_datei(n) for p in self.staende() for n in p.ergebnisse]
+        groesse = ergebnisgroessentext(sum(g for g, _ in alle), all(genau for _, genau in alle))
+        return _t("Ergebnisse: {groesse}", groesse=groesse)
+
     def _gib_weiter(self):
         """Schreibt eine Kopie; vorher steht da, wie gross sie wird und was sie enthaelt."""
         self.eigenschaften.uebernimm_eingabe()
@@ -858,7 +858,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             DATEIEN,
         )
         if not self._ist_offene_datei(pfad):
-            self._schreibe(pfad, schreibe, pfad)
+            self._schreibe(pfad, schreibe, pfad, warte=warte_mit_verlauf)
         elif ansicht:
             self._melde(
                 _t(
@@ -952,11 +952,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             gewaehlt = dialog.gewaehlte_karten()
             bestaetigt()
 
-        def schreibe(pfad: Path):
+        def schreibe(pfad: Path, verlauf: Callable[[float], None] | None = None):
             beilagen = {}
             if gewaehlt is not None:
                 beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
-            fertig.speichere(pfad, beilagen)
+            fertig.speichere(pfad, beilagen, verlauf)
 
         schreibe.herkunft = lambda: fertig.herkunft
         return schreibe, umfang, gewaehlt is not None
@@ -1148,7 +1148,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def stelle_her(self, fund: sicherung.Fund) -> bool:
         try:
-            projekt = lade_projekt(fund.datei)
+            text = _t("Sicherung wird geöffnet: {name}", name=fund.name)
+            text += f"\n{groessentext(fund.datei.stat().st_size)}"
+            projekt = warte_mit_verlauf(self, text, lade_projekt, fund.datei)
         except Exception as fehler:
             self._melde_datei(_t("Die Sicherung lässt sich nicht lesen"), fund.datei, fehler)
             return False
@@ -2861,7 +2863,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             vorlage = self._direktschall(name)
             if vorlage is None:
                 continue
-            if name in p.ergebnisse and p.ist_aktuell(name):
+            # Hier folgt auch das Raster sofort, Direktschall kostet kaum Zeit
+            if name in p.ergebnisse and p.ist_aktuell(name) and p.im_jetzigen_raster(name):
                 karten |= {} if vorlage.punkte else {name: vorlage}
                 continue
             try:
@@ -3370,7 +3373,19 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             _t("Report speichern"), _t("{titel} - Report", titel=titel), ".pdf", _t("PDF (*.pdf)")
         )
         if pfad:
-            self.rechnung = Reportlauf(p, pfad, dialog.ergebnisse(), **dialog.angaben())
+            namen = dialog.ergebnisse()
+            try:
+                # Dateien von 0.1.1 und frueher haben noch keine fertigen Kennwerte
+                offene = [n for n in namen if p.ergebnisse[n].mit_nachhall]
+                text = _t("Report wird vorbereitet")
+                warte_auf(self, text, lambda: [p.werte_aus(n) for n in offene])
+                self.rechnung = Reportlauf(p, pfad, namen, **dialog.angaben())
+            except (OSError, MemoryError) as fehler:
+                knapp = _t("Der Arbeitsspeicher reicht für diese Rechnung nicht aus.")
+                grund = knapp if isinstance(fehler, MemoryError) else fehlertext(fehler)
+                was = _t("Report")
+                self._melde(_t("{was}: fehlgeschlagen\n\n{fehler}", was=was, fehler=grund))
+                return
             self._beginne_lauf()
 
     def _exportiere_csv(self):
@@ -3465,13 +3480,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return None
         return Path(pfad if Path(pfad).suffix.lower() == endung else pfad + endung)
 
-    def _schreibe(self, ziel: Path | None, aufgabe, *werte, **angaben):
+    def _schreibe(self, ziel: Path | None, aufgabe, *werte, warte=warte_auf, **angaben):
         if ziel is None:
             return
         try:
-            warte_auf(
-                self, _t("Wird gespeichert: {name}", name=ziel.name), aufgabe, *werte, **angaben
-            )
+            warte(self, _t("Wird gespeichert: {name}", name=ziel.name), aufgabe, *werte, **angaben)
         except (OSError, ValueError, ImportError) as fehler:
             self._melde_datei(_t("Das Speichern ist fehlgeschlagen"), ziel, fehler)
         else:
@@ -3612,7 +3625,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 unmoeglich.setdefault(fehlertext(fehler), []).append(wer)
                 continue
             e = p.ergebnisse.get(name) if len(wuensche) > 1 else None
-            if e is None or not p.ist_aktuell(name) or not _passt(e, genau):
+            fertig = e is not None and p.ist_aktuell(name) and p.im_jetzigen_raster(name)
+            if not fertig or not _passt(e, genau):
                 schlange.append((p, name, angaben))
         if unmoeglich and not self._auch_ohne(unmoeglich, len(wuensche), bool(schlange)):
             return

@@ -43,7 +43,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F09 | Impulse responses and energy-time curves | Must | done | done | *Method: Broadband impulse response* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Must | done | done | *Method: Reverberation and parameters* |
 | F11 | Sabine and Eyring reverberation time | Must | done | done | On the left below the room. 0.1.0 shows only the Sabine value |
-| F12 | Save and load project file | Must | done | done | *File*. From 0.2.0 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again. From 0.2.1 about half the size with results, copy also without the raw data of the areas, size and computing time shown |
+| F12 | Save and load project file | Must | done | done | *File*. From 0.2.0 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again. From 0.2.1 about half the size with results, copy also without the raw data of the areas, size and computing time shown, progress when opening and saving |
 | F13 | Line arrays and groups | Should | done | done | *Insert → Line array* or *Sub array* |
 | F14 | Bass range up to 250 Hz as wave calculation | Must | done | done | *Method: Bass range up to 250 Hz*. For accuracy see below |
 | F15 | Report as PDF | Should | done | done | *Output → Create report*, German or English |
@@ -71,7 +71,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Maps for level, STI, C50, C80, D50, T20, T30, EDT | Must | done | done | Choose the quantity under *Map* |
 | Arrival time map, for aligning delays | Must | partly | done | *Output → Diagrams and images*. In 0.1.0 only in Python |
 | Single third-octave band or all together | Must | partly | done | Under *Map*. Ranges with *to band* from 0.1.1, which also lets you set octaves. Level with or without A-weighting from 0.2.1 |
-| Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid* |
+| Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid*. From 0.2.1 results stay valid when the grid changes |
 | Colour scales, contour lines, target range, tolerance band | Must | done | done | *Colours, lines and target* below the map |
 | Show the contribution of single loudspeakers (mute, solo) | Must | partly | done | Mute with the tick on the left. Solo under *Edit* from 0.1.1 |
 | 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. The mouse wheel only zooms from 0.2.1; before that, drag with the right button. From 0.2.0 also the room dimensions: click *Room* on the left, and the roof transparent from a given height: *Roof* in the toolbar. From 0.2.0 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |

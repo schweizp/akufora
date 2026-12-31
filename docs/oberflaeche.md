@@ -210,8 +210,8 @@ Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `s
 
 ### Größe und Rechenzeit
 
-Klicke im Projektbaum auf ein Ergebnis. Unter *Eigenschaften* steht dann, womit es gerechnet ist, wie lange das gedauert hat und wie viel
-Platz es in der Datei braucht. Kurz steht beides auch im Hinweis, wenn der Mauszeiger auf dem Ergebnis ruht.
+Klicke im Projektbaum auf ein Ergebnis. Unter *Eigenschaften* steht dann, womit es gerechnet ist, auch in welchem Raster und mit welcher
+Genauigkeit, wie lange das gedauert hat und wie viel Platz es in der Datei braucht. Rechenzeit und Größe stehen auch im Hinweis, wenn der Mauszeiger auf dem Ergebnis ruht.
 
 Ein Klick auf die Überschrift *Ergebnisse* zeigt die Summen über alle Varianten, die Größe der Projektdatei und die drei größten
 Ergebnisse. Was du nicht mehr brauchst, löschst du mit *Entf*, die Datei wird beim nächsten Speichern kleiner.
@@ -219,6 +219,8 @@ Ergebnisse. Was du nicht mehr brauchst, löschst du mit *Entf*, die Datei wird b
 - **Rechenzeit:** Sie gilt für den Rechner, auf dem gerechnet wurde. Bei Ergebnissen aus Version 0.2.0 und früher steht *nicht
   aufgezeichnet*. Die Summe zählt nur vorhandene Ergebnisse, keine gelöschten oder wiederholten Läufe.
 - **Größe:** Bis zur ersten Sicherung nach dem Rechnen ist sie geschätzt, dann steht *höchstens* davor.
+- **Öffnen und Speichern:** Dauert es länger, zeigt ein Fenster die Größe und wie weit es ist. Einige GB brauchen je nach Rechner und
+  Laufwerk rund eine halbe Minute oder mehr.
 
 ### Projekt weitergeben
 
@@ -474,8 +476,9 @@ oder 0,1 m. Dahinter steht, wie viele Plätze das ergibt. Zwischenwerte: Fläche
 
 - **Halbes Raster, vierfacher Aufwand:** Es ergibt viermal so viele Plätze und eine entsprechend längere Rechnung. Für den Überblick genügt 1 m, für
   Einzelheiten und den Report 0,5 m.
-- Das Raster gehört zur Fläche. Nach einer Änderung sind ihre bisherigen Ergebnisse veraltet; *Rückgängig* stellt Raster und
-  Ergebnisse wieder her. Andere Varianten behalten ihr Raster, eine Differenzkarte braucht in beiden dasselbe.
+- Das Raster gehört zur Fläche und zählt ab der nächsten Rechnung. Bisherige Ergebnisse bleiben in ihrem Raster gültig; welches das ist, steht
+  unter *Eigenschaften*. Nur ein angezeigter Direktschall rechnet gleich im neuen Raster.
+- *Neu berechnen* nimmt das Raster, das jetzt bei der Fläche steht. Andere Varianten behalten ihres, eine Differenzkarte braucht in beiden dasselbe.
 - **Sehr feine Raster:** Mit Nachhall braucht jeder Platz rund 0,1 MB je Sekunde Rechendauer. Ab etwa 2 GB fragt Akufora vor dem
   Rechnen nach. Direktschall braucht fast nichts und eignet sich auch für 0,1 m.
 
@@ -812,7 +815,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | Hörplätze (unten, eigener Reiter) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz. Ein Klick auf eine Zeile wählt den Hörplatz auch im 3D-Bild und im Projekt; umgekehrt ist seine Zeile markiert |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
-  Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle.
+  Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle. Raster und Genauigkeit zählen nicht dazu.
 - **Neu berechnen:** Rechtsklick auf ein Ergebnis rechnet es mit seinen bisherigen Einstellungen neu, Rechtsklick auf
   *Ergebnisse* alle oder nur die veralteten. Dasselbe steht unter *Bearbeiten*; F5 rechnet alle veralteten.
 - **Karte wechseln:** Alle Größen entstehen gleich bei der Rechnung, im Schritt *Kenngrößen*. Die Karte wechselt danach

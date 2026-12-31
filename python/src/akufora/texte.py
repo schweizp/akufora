@@ -168,9 +168,10 @@ ENGLISCH = {
         "{temperatur} °C, {feuchte}% relative humidity, {druck} kPa"
     ),
     "Publikumsfläche {name}": "Audience area {name}",
-    "{flaeche} m², Ohrhöhe {hoehe} m über dem Boden, Raster {raster} m": (
-        "{flaeche} m², ear height {hoehe} m above floor, grid {raster} m"
+    "{flaeche} m², Ohrhöhe {hoehe} m über dem Boden": (
+        "{flaeche} m², ear height {hoehe} m above floor"
     ),
+    "Raster {raster} m": "grid {raster} m",
     "Berechnungen": "Calculations",
     "Ergebnis": "Result",
     "Plätze": "Positions",

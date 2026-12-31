@@ -38,9 +38,9 @@ class Wartefenster(QDialog):
         self.setWindowTitle(_t("Bitte warten"))
         self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
         self.setModal(True)
-        self._text, self._start = text, time.monotonic()
+        self._text, self._start, self._anteil = text, time.monotonic(), None
         self.text = Beschriftung(wordWrap=True)
-        balken = QProgressBar(minimum=0, maximum=0)
+        self.balken = balken = QProgressBar(minimum=0, maximum=0)
         balken.setAccessibleName(_t("Aufgabe läuft"))
         spalte = QVBoxLayout(self)
         spalte.addWidget(self.text)
@@ -54,6 +54,12 @@ class Wartefenster(QDialog):
             self._text + (_t("\nläuft seit {dauer:.0f} s", dauer=dauer) if dauer >= 2 else "\n")
         )
 
+    def zeige_anteil(self, anteil: float | None):
+        """0 bis 1; None laesst den Balken nur laufen."""
+        if anteil is not None:
+            self.balken.setMaximum(100)
+            self.balken.setValue(min(int(100 * anteil), 99))  # fertig ist erst, wenn es zugeht
+
     def reject(self):
         """Escape schliesst nicht, denn die Aufgabe liefe weiter."""
 
@@ -63,6 +69,17 @@ class Wartefenster(QDialog):
 
 def warte_auf(eltern: QWidget | None, text: str, aufgabe: Callable, *werte, **angaben):
     """Rueckgabe oder Ausnahme von aufgabe; sie laeuft nebenher und darf Qt nicht anfassen."""
+    return _warte(eltern, text, aufgabe, werte, angaben, {})
+
+
+def warte_mit_verlauf(eltern: QWidget | None, text: str, aufgabe: Callable, *werte, **angaben):
+    """Wie `warte_auf`; aufgabe bekommt dazu `verlauf` und ruft es mit dem Anteil 0 bis 1."""
+    stand = {}
+    angaben["verlauf"] = lambda anteil: stand.update(anteil=anteil)
+    return _warte(eltern, text, aufgabe, werte, angaben, stand)
+
+
+def _warte(eltern, text: str, aufgabe: Callable, werte, angaben: dict, stand: dict):
     ausgang = {}
 
     def fuehre_aus():
@@ -76,17 +93,18 @@ def warte_auf(eltern: QWidget | None, text: str, aufgabe: Callable, *werte, **an
         faden.start()
         faden.join(SOFORT_S)
         if faden.is_alive():
-            _zeige_bis_fertig(faden, text, QApplication.activeModalWidget() or eltern)
+            _zeige_bis_fertig(faden, text, QApplication.activeModalWidget() or eltern, stand)
     if "fehler" in ausgang:
         raise ausgang["fehler"]
     return ausgang["wert"]
 
 
-def _zeige_bis_fertig(faden: threading.Thread, text: str, eltern: QWidget | None):
+def _zeige_bis_fertig(faden: threading.Thread, text: str, eltern: QWidget | None, stand: dict):
     fenster, schleife = Wartefenster(text, eltern), QEventLoop()
 
     def sieh_nach():
         fenster.zeige_dauer()
+        fenster.zeige_anteil(stand.get("anteil"))
         if not faden.is_alive():
             schleife.quit()
 

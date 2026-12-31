@@ -2,6 +2,7 @@
 """Rechnet im eigenen Prozess: Das Fenster bleibt bedienbar, Abbrechen wirkt sofort."""
 
 import multiprocessing
+import pickle
 import shutil
 import tempfile
 from dataclasses import replace
@@ -18,6 +19,7 @@ from akufora.projekt import Ergebnis, Projekt
 from akufora.sammelimport import Sammelergebnis, importiere_sammlung
 from akufora.texte import zahlentext
 
+STUECK_BYTES = 64 * 2**20  # auf einmal durchs Rohr: Windows nimmt hoechstens 4 GB an
 ENDE_S = 5.0  # so lange darf der Prozess nach seinem Ergebnis noch aufraeumen
 
 
@@ -103,8 +105,7 @@ def _rechne(projekt: Projekt, name: str, angaben: dict) -> Ergebnis:
 def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
     # Die Kopie hat bei Boxdaten eine andere Pruefsumme; alle Ergebnisse hier sind aktuell
     for name, e in projekt.ergebnisse.items():
-        eingabe = projekt.pruefsumme(e.flaeche or None, e.schnitt or None)
-        projekt.ergebnisse[name] = replace(e, eingabe=eingabe)
+        projekt.ergebnisse[name] = replace(e, eingabe=projekt.eingabe_zu(e))
     projekt.erstelle_report(pfad, list(projekt.ergebnisse), **angaben)
     return pfad
 
@@ -113,10 +114,31 @@ def _importiere(quellen: list[Path], ersetzen: bool, ablage: Path) -> Sammelerge
     return importiere_sammlung(quellen, ersetzen=ersetzen, ablage=ablage)
 
 
+def _sende(rohr, wert):
+    """Felder gehen einzeln und in Stuecken: weniger Speicher, und die Groesse ist egal."""
+    felder = []
+    kopf = pickle.dumps(wert, protocol=5, buffer_callback=felder.append)
+    felder = [feld.raw() for feld in felder]
+    rohr.send(("fertig", (kopf, [feld.nbytes for feld in felder])))
+    for feld in felder:
+        for ab in range(0, feld.nbytes, STUECK_BYTES):
+            rohr.send_bytes(feld[ab : ab + STUECK_BYTES])
+
+
+def _empfange(rohr, kopf: bytes, groessen: list[int]):
+    felder = []
+    for groesse in groessen:
+        feld, ab = bytearray(groesse), 0
+        while ab < groesse:
+            ab += rohr.recv_bytes_into(feld, ab)
+        felder.append(feld)
+    return pickle.loads(kopf, buffers=felder)
+
+
 def _fuehre_aus(rohr, aufgabe, werte):
     fortschritt.empfange(lambda schritt, anteil: rohr.send(("stand", (schritt, anteil))))
     try:
-        rohr.send(("fertig", aufgabe(*werte)))
+        _sende(rohr, aufgabe(*werte))
     except MemoryError:
         rohr.send(("fehler", _t("Der Arbeitsspeicher reicht für diese Rechnung nicht aus.")))
     except Exception as fehler:
@@ -155,6 +177,8 @@ class _Auftrag:
                     return None
                 else:
                     raise EOFError
+            if art == "fertig":
+                inhalt = _empfange(self._rohr, *inhalt)
         except (EOFError, OSError):
             self._prozess.join(ENDE_S)
             code = self._prozess.exitcode
@@ -197,11 +221,15 @@ class Rechnung(_Auftrag):
 
 
 class Reportlauf(_Auftrag):
-    """Schreibt den Report mit den genannten, noch aktuellen Ergebnissen; Rueckgabe: sein Pfad."""
+    """Schreibt den Report mit den genannten, noch aktuellen Ergebnissen; Rueckgabe: sein Pfad.
+
+    Die Rohdaten der Flaechen, oft mehrere GB, braucht er nicht: Sie bleiben hier.
+    """
 
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
-        super().__init__(_t("Report"), _berichte, _kopie(projekt, wahl), pfad, angaben)
+        kopie = _kopie(projekt, wahl).ohne_rohdaten()
+        super().__init__(_t("Report"), _berichte, kopie, pfad, angaben)
 
 
 def _passe_an(projekt: Projekt, gemessen_s: dict[float, float], angaben: dict) -> Kalibrierung:

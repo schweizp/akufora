@@ -1199,7 +1199,7 @@ ENGLISCH = {
     "{groesse} beim letzten Speichern": "{groesse} when last saved",
     "noch nicht gespeichert": "not saved yet",
     "{ort}, {anzahl} Plätze": "{ort}, {anzahl} positions",
-    "Strahlen": "Rays",
+    "{raster}, jetzt eingestellt: {jetzt} m": "{raster}, now set to {jetzt} m",
     "Projektdatei": "Project file",
     "Rechenzeit": "Computing time",
     "Größe in der Datei": "Size in the file",
@@ -1326,9 +1326,9 @@ ENGLISCH = {
     "Projekt wird geöffnet: {name}": "Opening project: {name}",
     "Die Datei lässt sich nicht öffnen": "The file cannot be opened",
     "Projekt wird gespeichert: {name}": "Saving project: {name}",
-    "\nMit vielen Ergebnissen kann das einige Minuten dauern.": (
-        "\nWith many results this can take several minutes."
-    ),
+    "Ergebnisse: {groesse}": "Results: {groesse}",
+    "Sicherung wird geöffnet: {name}": "Opening backup: {name}",
+    "Report wird vorbereitet": "Preparing report",
     "Die Datei lässt sich nicht speichern": "The file cannot be saved",
     ". Enthält importierte Daten": ". Contains imported data",
     "Gespeichert: {pfad}{hinweis}": "Saved: {pfad}{hinweis}",

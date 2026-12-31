@@ -156,7 +156,7 @@ def _waehle(projekt: Projekt, ergebnis: str, plaetze):
     nummern = projekt._platznummern(e, plaetze)
     if e.punkte:
         return e, nummern, np.array([projekt.punkte_m[n] for n in nummern], dtype=float)
-    return e, nummern, projekt._ort(e.flaeche, e.schnitt).punkte_m[list(nummern.values())]
+    return e, nummern, projekt.ergebnisort(e).punkte_m[list(nummern.values())]
 
 
 class _Zahl(str):

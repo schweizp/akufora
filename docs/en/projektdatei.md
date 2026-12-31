@@ -27,7 +27,7 @@ projekt.ist_aktuell("Nachhall")                # False as soon as an input has c
 - Methods: `berechne(name, "direktschall")`, `"reflexionen"` (third-octave levels), `"wellen"` (bass range), `"energie_zeit_kurve"` (default) and `"impulsantwort"`. With `flaeche="Parkett"` the calculation applies to the positions
   of an [audience area](publikum.md), with `schnitt="Mitte"` to a [section plane](schnittebene.md).
 - For each result, all parameters including seed, date and program version are stored. To recalculate: `projekt.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)`.
-- Renaming sources, listening positions or areas also makes a result out of date; the name and description of the project do not.
+- Renaming sources, listening positions or areas also makes a result out of date; the name and description of the project do not. Neither does a different grid: the result stays valid at its positions, found in `projekt.ergebnisort(ergebnis).punkte_m`.
 - Sources need measured data (`Lautsprecher.quelle`), `kugel` (omnidirectional) or `niere` (cardioid). Directivities you write yourself cannot be saved.
 
 ## Variants

@@ -143,7 +143,7 @@ def ohne_auswertung(
 def _punkte_m(projekt: Projekt, e) -> np.ndarray:
     if e.punkte:
         return np.array([projekt.punkte_m[name] for name in e.punkte], dtype=float)
-    return projekt._ort(e.flaeche or None, e.schnitt or None).punkte_m
+    return projekt.ergebnisort(e).punkte_m
 
 
 def _mit_vorzeichen(wert: float, stellen: int) -> str:
@@ -273,7 +273,7 @@ def karte(
         strahlen = {p.ergebnisse[ergebnis].angaben.get("strahlen") for p in (projekt, gegen)}
         if len(strahlen) > 1:
             statistik += _t("\nAchtung: mit verschiedener Genauigkeit gerechnet")
-    orte = [projekt._ort(teil.flaeche or None, teil.schnitt or None) for teil, _ in teile]
+    orte = [projekt.ergebnisort(teil) for teil, _ in teile]
     linien = auflagen.get("isolinien") or ()
     if linien is True:
         linien = runde_grenzen(grenzen, MAX_ISOLINIEN)

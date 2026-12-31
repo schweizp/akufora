@@ -41,7 +41,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F09 | Impulsantworten und Energie-Zeit-Kurven | Muss | fertig | fertig | *Verfahren: Breitband-Impulsantwort* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Muss | fertig | fertig | *Verfahren: Nachhall und Kennwerte* |
 | F11 | Nachhallzeit nach Sabine und Eyring | Muss | fertig | fertig | Links unter dem Raum. 0.1.0 zeigt nur den Wert nach Sabine |
-| F12 | Projektdatei speichern und laden | Muss | fertig | fertig | *Datei*. Ab 0.2.0 Kopie zum Weitergeben auch ohne Rechenergebnisse, mit Liste der Rechnungen zum Nachholen. Ab 0.2.1 mit Ergebnissen etwa halb so groß, Kopie auch ohne die Rohdaten der Flächen, Anzeige von Größe und Rechenzeit |
+| F12 | Projektdatei speichern und laden | Muss | fertig | fertig | *Datei*. Ab 0.2.0 Kopie zum Weitergeben auch ohne Rechenergebnisse, mit Liste der Rechnungen zum Nachholen. Ab 0.2.1 mit Ergebnissen etwa halb so groß, Kopie auch ohne die Rohdaten der Flächen, Anzeige von Größe und Rechenzeit, Verlauf beim Öffnen und Speichern |
 | F13 | Line-Arrays und Gruppen | Soll | fertig | fertig | *Einfügen → Line-Array* oder *Sub-Array* |
 | F14 | Bassbereich bis 250 Hz als Wellenrechnung | Muss | fertig | fertig | *Verfahren: Bassbereich bis 250 Hz*. Zur Genauigkeit siehe unten |
 | F15 | Report als PDF | Soll | fertig | fertig | *Ausgabe → Report erstellen*, deutsch oder englisch |
@@ -69,7 +69,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Karten für Pegel, STI, C50, C80, D50, T20, T30, EDT | Muss | fertig | fertig | Größe unter *Karte* wählen |
 | Karte der Ankunftszeit, für den Delay-Abgleich | Muss | teilweise | fertig | *Ausgabe → Diagramme und Bilder*. In 0.1.0 nur in Python |
 | Einzelne Terz oder alle zusammen | Muss | teilweise | fertig | Unter *Karte*. Bereiche mit *bis Terz* ab 0.1.1, darüber lassen sich auch Oktaven einstellen. Pegel wahlweise mit oder ohne A-Bewertung ab 0.2.1 |
-| Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
+| Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster*. Ab 0.2.1 bleiben Ergebnisse beim Wechsel des Rasters gültig |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Das Mausrad zoomt erst ab 0.2.1, davor mit der rechten Taste ziehen. Ab 0.2.0 auch die Maße des Raums: links *Raum* anklicken, und das Dach ab einer Höhe durchsichtig: *Dach* in der Werkzeugleiste. Ab 0.2.0 Lautsprecher in echter Größe oder als 3D-Modell: *Eigenschaften → Gehäuse und 3D-Modell* |

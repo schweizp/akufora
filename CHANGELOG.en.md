@@ -23,14 +23,17 @@ What already works overall and what is missing is listed in the
 - **Start screen:** When starting, a picture with name and version appears at once until the window is ready.
 - **Mouse settings:** Under *File → Settings* you can choose whether the middle button moves or rotates in the 3D view, and in which
   direction the mouse wheel zooms in.
-- **Size and computing time:** Clicking a result shows under *Properties* how long the calculation took and how much space it needs. The
-  heading *Results* shows the totals, the size of the project file and the largest results.
+- **Size and computing time:** Clicking a result shows under *Properties* how long the calculation took and how much space it needs, together with
+  grid and accuracy. The heading *Results* shows the totals, the size of the project file and the largest results.
 - **Much smaller copies with maps:** When passing on and uploading, the raw data of the areas can be left out. Maps, parameters, comparison and
   report remain, and gigabytes usually become some tens of MB. This is now preselected when uploading; before it was the copy without results.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
 
+- **Results stay valid when the grid changes:** If you only change the grid of an area or section plane, the existing map is kept in its own grid and
+  no longer counts as out of date. The new grid applies from the next calculation. The direct sound still recalculates by itself.
+- **Progress when opening and saving:** For large projects, the size and the progress are now shown, not just a moving bar.
 - **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
   in the project. If you click it there, its row is marked.
 - **Moving without a middle button:** In the 3D view, dragging with the right mouse button, which used to zoom, now also moves the view, as
@@ -44,6 +47,9 @@ What already works overall and what is missing is listed in the
 
 ### Fixed
 
+- **Report for large projects:** With results of several GB it could stop with an error report right at the start. It now also starts
+  much faster and needs less memory.
+- **Very large results:** A single calculation with a result of more than 4 GB was lost at the end on Windows.
 - **Wrong level for single positions:** Below the frequency response of a single position, results with reverberation showed the overall level
   of the first position, and so did tables created in Python for single positions only. The curves themselves and the maps were correct.
 - **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.

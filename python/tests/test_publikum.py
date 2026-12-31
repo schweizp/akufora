@@ -188,7 +188,9 @@ def test_projekt(tmp_path):
 
     # Nur Ergebnisse zu den geaenderten Plaetzen veralten
     feiner = replace(zurueck, publikum={"Parkett": Publikumsflaeche(PARKETT, raster_m=0.5)})
-    assert not feiner.ist_aktuell("Direkt") and feiner.ist_aktuell("Pult")
+    assert feiner.ist_aktuell("Direkt") and feiner.ist_aktuell("Pult")  # im alten Raster
+    stehend = replace(zurueck, publikum={"Parkett": replace(parkett, hoehe_m=1.7)})
+    assert not stehend.ist_aktuell("Direkt") and stehend.ist_aktuell("Pult")
     ohne = replace(zurueck, publikum={})
     assert not ohne.ist_aktuell("Direkt") and ohne.ist_aktuell("Pult")
     verschoben = replace(zurueck, punkte_m={"Pult": (8, 4, 1.2)})
@@ -202,7 +204,8 @@ def test_projekt(tmp_path):
     with pytest.raises(ValueError, match="nicht für eine Publikumsfläche"):
         zurueck.zeichne_karte("Pult", tmp_path / "x.png")
     with pytest.raises(ValueError, match="veraltet"):
-        feiner.zeichne_karte("Direkt", tmp_path / "x.png")
+        stehend.zeichne_karte("Direkt", tmp_path / "x.png")
+    feiner.zeichne_karte("Direkt", tmp_path / "x.png")
     with pytest.raises(ValueError, match="gibt es nicht"):
         projekt.berechne("A", "direktschall", "Rang")
 

@@ -8,7 +8,9 @@ uebliche Planungswerte fuer mittelgrosse Saele.
 
 from dataclasses import dataclass
 
+from akufora import kern
 from akufora.oberflaeche.sprache import uebersetze as _t
+from akufora.texte import zahlentext
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,18 @@ VERFAHRENSNAMEN = {
     "wellen": _t("Bassbereich bis 250 Hz"),
     "impulsantwort": _t("Breitband-Impulsantwort"),
 }
+_STRAHLEN = (20_000, 100_000, 500_000) if kern.modul else (2_000, 20_000, 100_000)
+STRAHLEN = dict(zip((_t("Vorschau"), _t("Standard"), _t("Genau")), _STRAHLEN, strict=True))
+
+
+def genauigkeitstext(strahlen: int) -> str:
+    """Wie in der Auswahl beim Rechnen; andere Zahlen ohne Namen."""
+    for name, zahl in STRAHLEN.items():
+        if zahl == strahlen:
+            return _t("{name} ({strahlen}.000 Strahlen)", name=name, strahlen=strahlen // 1000)
+    return _t("{strahlen} Strahlen", strahlen=zahlentext(f"{strahlen:,}"))
+
+
 #: Verfahren -> was es rechnet, was das Ergebnis aussagt
 VERFAHREN = {
     "energie_zeit_kurve": (

@@ -80,14 +80,15 @@ def test_wahl_gilt_fuer_alle_gewaehlten_orte_und_laesst_sich_zuruecknehmen(f):
     waehle(f, None)
     assert weiten(f) == [1, 2, 0.5] and not f.verlauf.kann_zurueck and not f.geaendert
     waehle(f, 0.5)
-    assert weiten(f) == [0.5, 0.5, 0.5] and f.geaendert and not p.ist_aktuell("Karte")
+    assert weiten(f) == [0.5, 0.5, 0.5] and f.geaendert
+    assert p.ist_aktuell("Karte") and not p.im_jetzigen_raster("Karte")
     assert f.ort.currentText() == "Alle Publikumsflächen"
     assert (
         f.raster.currentText() == "0,5 m (384 Plätze)" and len(p.publikum["Vorne"].punkte_m) == 192
     )
     waehle(f, 0.25)  # weiteres Durchblaettern gehoert zum selben Schritt
     f._zurueck()
-    assert weiten(f) == [1, 2, 0.5] and p.ist_aktuell("Karte")
+    assert weiten(f) == [1, 2, 0.5] and p.im_jetzigen_raster("Karte")
     f.ort.setCurrentText("Schnitt")
     waehle(f, 1.0)
     assert weiten(f) == [1, 2, 1.0]

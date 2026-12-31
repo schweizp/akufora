@@ -286,7 +286,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
 - **Gehäuse:** Lautsprecher stehen mit ihren Außenmaßen oder als importiertes 3D-Modell (GLB, glTF, OBJ, DXF, SKP) maßstäblich im Bild; ohne Angaben steht ein Symbol. Das Gehäuse dient nur der Darstellung und ändert keine Ergebnisse.
 - **Abfrage:** Klick auf eine Fläche zeigt Material und Kennwerte; Abstände im Modell messen.
-- **Aktualität:** Direktschall wird sofort neu gerechnet; Reflexionen, Nachhall und Bassbereich nur auf Anforderung. Ergebnisse, die nach einer Änderung nicht mehr zum Modell passen, werden sichtbar als veraltet gekennzeichnet.
+- **Aktualität:** Direktschall wird sofort neu gerechnet; Reflexionen, Nachhall und Bassbereich nur auf Anforderung. Ergebnisse, die nach einer Änderung nicht mehr zum Modell passen, werden sichtbar als veraltet gekennzeichnet. Raster und Genauigkeit zählen nicht dazu, sie stehen beim Ergebnis.
 
 ### Report, Bild- und 3D-Export
 
@@ -347,7 +347,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Nach einem Absturz bietet der nächste Start die Sicherung an. Die Projektdatei bleibt unverändert, bis der Nutzer selbst speichert | Muss |
 | Ist keine Sicherung möglich, bleibt eine Warnung sichtbar | Muss |
 | Wurde die Projektdatei inzwischen anderswo geändert, fragt das Speichern nach, statt sie zu überschreiben | Muss |
-| Das Speichern wird mit dem Speicherort bestätigt. Dauert es länger, steht da, dass gespeichert wird | Soll |
+| Das Speichern wird mit dem Speicherort bestätigt. Dauert Öffnen oder Speichern länger, stehen Größe und Verlauf da | Soll |
 | Zum Weitergeben lässt sich ein Projekt auch ohne Rechenergebnisse speichern, damit die Datei klein bleibt. Sie enthält eine Liste der Rechnungen mit ihren Einstellungen, der Empfänger startet sie mit einem Klick. Das geöffnete Projekt behält seine Ergebnisse | Soll |
 | Kopie zum Weitergeben und Hochladen wahlweise mit Karten und Kennwerten, aber ohne die Rohdaten (Impulsantworten, Kurven) der Publikumsflächen und Schnittebenen. Beim Hochladen ist das die Vorgabe. Hörplätze bleiben vollständig | Soll |
 | Rechenzeit und Speicherbedarf sind je Ergebnis und für das ganze Projekt samt Varianten zu sehen | Soll |

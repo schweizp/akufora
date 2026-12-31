@@ -33,7 +33,8 @@ projekt.ist_aktuell("Nachhall")                # False, sobald sich eine Eingabe
 - Zu jedem Ergebnis sind alle Parameter einschließlich Startwert, Datum und Programmversion
   gespeichert. Nachrechnen: `projekt.berechne("neu", ergebnis.verfahren, **ergebnis.angaben)`.
 - Auch das Umbenennen von Quellen, Hörplätzen oder Flächen macht ein Ergebnis veraltet, Name und
-  Beschreibung des Projekts dagegen nicht.
+  Beschreibung des Projekts dagegen nicht. Auch ein anderes Raster nicht: Das Ergebnis gilt an seinen Plätzen weiter,
+  sie stehen in `projekt.ergebnisort(ergebnis).punkte_m`.
 - Quellen brauchen Messdaten (`Lautsprecher.quelle`), `kugel` oder `niere`. Selbst geschriebene
   Richtcharakteristiken lassen sich nicht speichern.
 

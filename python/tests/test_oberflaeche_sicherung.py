@@ -199,9 +199,9 @@ def test_speichern_zeigt_dass_es_laeuft(f, tmp_path, monkeypatch):
     f.setze_projekt(beispielprojekt())
     texte, echt = [], Projekt.speichere
 
-    def langsam(projekt, pfad):
+    def langsam(projekt, pfad, **angaben):
         time.sleep(warten.SOFORT_S + 0.4)
-        echt(projekt, pfad)
+        echt(projekt, pfad, **angaben)
 
     zeige = warten.Wartefenster.show
     monkeypatch.setattr(Projekt, "speichere", langsam)
@@ -216,7 +216,7 @@ def test_speichern_zeigt_dass_es_laeuft(f, tmp_path, monkeypatch):
         f._neuer_platz()  # wie eine Rechnung, die gerade fertig wird
         f.sichere()
         assert f.sicherung._arbeit is None or not f.sicherung._arbeit.is_alive()
-        return warten.warte_auf(*werte, **angaben)
+        return warten.warte_mit_verlauf(*werte, **angaben)
 
-    monkeypatch.setattr(fenster, "warte_auf", nebenher)
+    monkeypatch.setattr(fenster, "warte_mit_verlauf", nebenher)
     assert f.speichere(tmp_path / "Saal.akufora") and f.geaendert

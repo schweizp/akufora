@@ -46,7 +46,7 @@ from akufora.oberflaeche.dialoge import (
     rechenzeittext,
     zahlenfeld,
 )
-from akufora.oberflaeche.erklaerungen import VERFAHRENSNAMEN, hinweis
+from akufora.oberflaeche.erklaerungen import VERFAHRENSNAMEN, genauigkeitstext, hinweis
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.gehaeusedialog import masstext
@@ -176,8 +176,17 @@ class Eigenschaften(QScrollArea):
         ort = e.flaeche or e.schnitt or _t("Hörplätze")
         plaetze = _t("{ort}, {anzahl} Plätze", ort=ort, anzahl=zahlentext(f"{e.platzzahl:,}"))
         self._textzeile("ort", _t("Ort"), plaetze)
+        if e.raster_m is not None:
+            raster = zahlentext(f"{e.raster_m:g}") + " m"
+            jetzt = None
+            if e.flaeche in projekt.publikum or e.schnitt in projekt.schnitte:
+                jetzt = projekt.raster_m(e.flaeche, e.schnitt)
+            if jetzt not in (None, e.raster_m):
+                jetzt = zahlentext(f"{jetzt:g}")
+                raster = _t("{raster}, jetzt eingestellt: {jetzt} m", raster=raster, jetzt=jetzt)
+            self._textzeile("raster", _t("Raster"), raster)
         if strahlen := e.angaben.get("strahlen"):
-            self._textzeile("strahlen", _t("Strahlen"), zahlentext(f"{strahlen:,}"))
+            self._textzeile("genauigkeit", _t("Genauigkeit"), genauigkeitstext(strahlen))
         self._textzeile("rechenzeit", _t("Rechenzeit"), rechenzeittext(e.rechenzeit_s))
         groesse = ergebnisgroessentext(*projekt.groesse_in_datei(name))
         self._textzeile("groesse", _t("Größe in der Datei"), groesse)

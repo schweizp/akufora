@@ -25,13 +25,16 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Maus einstellen:** Unter *Datei → Einstellungen* lässt sich wählen, ob die mittlere Taste im 3D-Bild verschiebt oder dreht und in welche
   Richtung das Mausrad heranholt.
 - **Größe und Rechenzeit:** Ein Klick auf ein Ergebnis zeigt unter *Eigenschaften*, wie lange die Rechnung gedauert hat und wie viel Platz sie
-  braucht. Die Überschrift *Ergebnisse* zeigt die Summen, die Größe der Projektdatei und die größten Ergebnisse.
+  braucht, dazu Raster und Genauigkeit. Die Überschrift *Ergebnisse* zeigt die Summen, die Größe der Projektdatei und die größten Ergebnisse.
 - **Viel kleinere Kopien mit Karten:** Beim Weitergeben und Hochladen lassen sich die Rohdaten der Flächen weglassen. Karten, Kennwerte,
   Vergleich und Report bleiben, aus Gigabytes werden meist einige zehn MB. Beim Hochladen ist das jetzt vorgewählt, bisher war es die Kopie ohne Ergebnisse.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
 
+- **Ergebnisse bleiben beim Wechsel des Rasters gültig:** Wer nur das Raster einer Fläche oder Schnittebene umstellt, behält die
+  bisherige Karte in ihrem Raster, sie gilt nicht mehr als veraltet. Das neue Raster zählt ab der nächsten Rechnung. Der Direktschall rechnet weiter von selbst nach.
+- **Fortschritt beim Öffnen und Speichern:** Bei großen Projekten stehen jetzt die Größe und der Verlauf da, nicht nur ein laufender Balken.
 - **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
   dort anklickt, sieht seine Zeile markiert.
 - **Verschieben ohne mittlere Taste:** Im 3D-Bild verschiebt jetzt auch Ziehen mit der rechten Maustaste, die bisher heranholte, oder mit
@@ -45,6 +48,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ### Behoben
 
+- **Report bei großen Projekten:** Mit Ergebnissen von mehreren GB konnte er gleich am Anfang mit einem Fehlerbericht abbrechen. Er
+  startet jetzt auch deutlich schneller und braucht weniger Arbeitsspeicher.
+- **Sehr große Ergebnisse:** Eine einzelne Rechnung mit mehr als 4 GB Ergebnis ging unter Windows am Ende verloren.
 - **Falscher Pegel bei einzelnen Plätzen:** Unter dem Frequenzgang eines einzelnen Platzes stand bei Ergebnissen mit Nachhall der
   Summenpegel des ersten Platzes, ebenso in Tabellen, die über Python nur für einzelne Plätze entstehen. Die Kurven selbst und die Karten waren richtig.
 - **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.

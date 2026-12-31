@@ -38,6 +38,7 @@ class Direktschalllauf:
             raise ValueError(_t("Es gibt keine aktiven Lautsprecher oder keine Plätze."))
         self._punkte, self._luft = np.asarray(punkte, dtype=float), projekt.luft
         self._eingabe = projekt.pruefsumme(vorlage.flaeche or None, vorlage.schnitt or None)
+        self._raster_m = projekt.raster_m(vorlage.flaeche, vorlage.schnitt)
         self._teile, self._fertig, self._dauer_s = [], 0, 0.0
 
     @property
@@ -75,6 +76,7 @@ class Direktschalllauf:
             datum=date.today().isoformat(),
             programmversion=_programmversion(),
             rechenzeit_s=self._dauer_s,
+            raster_m=self._raster_m,
         )
 
 

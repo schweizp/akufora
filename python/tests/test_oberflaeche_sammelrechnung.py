@@ -4,6 +4,7 @@
 import os
 import sys
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -155,6 +156,11 @@ def test_aktuelles_bleibt_und_nur_der_rest_wird_gerechnet(f, monkeypatch):
     waehle(f, "direktschall", "Alle Orte")
     f.rechne()
     assert schlange == ["Direktschall: Hörplätze", "Direktschall: Hinten", "Direktschall: Schnitt"]
+    schlange.clear()
+    alt = f.projekt.publikum["Vorne"]  # gilt weiter, hat aber nicht die gewuenschten Plaetze
+    f.projekt.publikum["Vorne"] = replace(alt, raster_m=1.0)
+    f.rechne()
+    assert "Direktschall: Vorne" in schlange
     schlange.clear()
     waehle(f, "direktschall", "Vorne")  # einzeln gewaehlt heisst: noch einmal
     f.rechne()

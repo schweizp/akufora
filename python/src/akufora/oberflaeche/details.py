@@ -74,17 +74,19 @@ class Auswertungen:
         self.projekt, self.was = projekt, was
         art, name = was
         if art in {"platz", "plaetze"}:
-            hier, ort = [n for n, e in projekt.ergebnisse.items() if e.punkte], ()
+            hier = [n for n, e in projekt.ergebnisse.items() if e.punkte]
         elif art in {"flaeche", "schnitt"}:
             hier = [n for n, e in projekt.ergebnisse.items() if getattr(e, art) == name]
-            ort = (name, None) if art == "flaeche" else (None, name)
         else:
-            hier, ort = [], ()
+            hier = []
         vorn = [n for n in dict.fromkeys(gezeigt) if n in hier]
         self._hier = [*vorn, *(n for n in reversed(hier) if n not in vorn)]
-        # Alle gelten am selben Ort, also genuegt eine Pruefsumme
-        eingabe = projekt.pruefsumme(*ort) if hier else ""
-        self._aktuell = {n for n in hier if projekt.ergebnisse[n].eingabe == eingabe}
+        # Alle gelten am selben Ort, also genuegt eine Pruefsumme je Raster
+        je_raster = {projekt.ergebnisse[n].raster_m: projekt.ergebnisse[n] for n in hier}
+        eingaben = {raster: projekt.eingabe_zu(e) for raster, e in je_raster.items()}
+        self._aktuell = {
+            n for n in hier if (e := projekt.ergebnisse[n]).eingabe == eingaben[e.raster_m]
+        }
 
     def ergebnisse(self, bild: str) -> list[str]:
         """Woraus sich das Bild zeichnen laesst."""

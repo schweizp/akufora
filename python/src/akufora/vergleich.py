@@ -178,7 +178,7 @@ def zeichne_vergleich(
         ziel = auflagen.get("ziel")
     if ziel is None and groesse and finde_groesse(groesse).hoechstens is not None:
         ziel = (-np.inf, finde_groesse(groesse).hoechstens)
-    flaechen = [p._ort(e.flaeche, e.schnitt) for p, e in zip(projekte, alle, strict=True)]
+    flaechen = [p.ergebnisort(e) for p, e in zip(projekte, alle, strict=True)]
     schnitt = isinstance(flaechen[0], Schnittraster)
     skala = Einfaerbung(
         np.concatenate(werte),

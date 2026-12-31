@@ -306,10 +306,9 @@ def _deckblatt(seiten, projekt, titel, bearbeiter, wahl, ansicht):
             (
                 _t("Publikumsfläche {name}", name=name),
                 _t(
-                    "{flaeche} m², Ohrhöhe {hoehe} m über dem Boden, Raster {raster} m",
+                    "{flaeche} m², Ohrhöhe {hoehe} m über dem Boden",
                     flaeche=_dezimal(p.flaeche_m2, 0),
                     hoehe=_kurz(p.hoehe_m),
-                    raster=_kurz(p.raster_m),
                 ),
             )
         )
@@ -323,6 +322,8 @@ def _deckblatt(seiten, projekt, titel, bearbeiter, wahl, ansicht):
                 if (wert := e.angaben.get(angabe)) is not None:
                     zahl = zahlentext(f"{wert:,}") if isinstance(wert, int) else _kurz(wert)
                     was.append(f"{_t(text)} {zahl}{einheit}")
+            if e.raster_m is not None:
+                was.append(_t("Raster {raster} m", raster=_kurz(e.raster_m)))
             ort = e.flaeche or e.schnitt or _t("{anzahl} Hörplätze", anzahl=len(e.punkte))
             stand = _t(
                 "{tag:%d.%m.%Y}, {version}",

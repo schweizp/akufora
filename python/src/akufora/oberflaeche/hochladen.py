@@ -30,7 +30,7 @@ from akufora.oberflaeche.felder import Auswahl, Formular, px
 from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.plattform import Abgebrochen, Plattform, Plattformfehler
 from akufora.oberflaeche.sprache import uebersetze as _t
-from akufora.oberflaeche.warten import warte_auf, wartezeiger
+from akufora.oberflaeche.warten import warte_mit_verlauf, wartezeiger
 
 
 class Anmeldung(_Dialog):
@@ -439,10 +439,10 @@ def uebertrage(
     plattform: Plattform,
     ziel: Zielwahl,
     dateiname: str,
-    schreibe: Callable[[Path], None],
+    schreibe: Callable[..., None],
     herkunft: list[str],
 ) -> str | None:
-    """Schreibt die Kopie in einen voruebergehenden Ordner und laedt sie hoch.
+    """Schreibt die Kopie mit schreibe(pfad, verlauf=...) voruebergehend und laedt sie hoch.
 
     Rueckgabe: Kennung des Projekts auf der Plattform, None wenn es nicht gelungen ist.
     """
@@ -453,7 +453,7 @@ def uebertrage(
                 plattform.pruefe_herkunft(plattform.projekt(ziel.projekt["id"]), herkunft)
         with tempfile.TemporaryDirectory(prefix="akufora-", ignore_cleanup_errors=True) as ordner:
             pfad = Path(ordner) / dateiname
-            warte_auf(fenster, _t("Kopie wird vorbereitet"), schreibe, pfad)
+            warte_mit_verlauf(fenster, _t("Kopie wird vorbereitet"), schreibe, pfad)
             with wartezeiger():
                 plattform.pruefe_platz(pfad.stat().st_size)
                 if ziel.projekt is None:

@@ -198,8 +198,8 @@ necessary.
 
 ### Size and computing time
 
-Click a result in the project tree. *Properties* then shows how it was calculated, how long that took and how much space it needs in the
-file. Both also appear briefly in the tooltip when the mouse pointer rests on the result.
+Click a result in the project tree. *Properties* then shows how it was calculated, including grid and accuracy, how long that took and how much space it needs in the
+file. Computing time and size also appear briefly in the tooltip when the mouse pointer rests on the result.
 
 Clicking the heading *Results* shows the totals over all variants, the size of the project file and the three largest results. Delete what
 you no longer need with *Del*; the file gets smaller the next time you save.
@@ -207,6 +207,8 @@ you no longer need with *Del*; the file gets smaller the next time you save.
 - **Computing time:** It applies to the computer that did the calculation. Results from version 0.2.0 and earlier show *not recorded*. The
   total counts only existing results, not deleted or repeated runs.
 - **Size:** Until the first backup after calculating it is an estimate, shown as *at most*.
+- **Opening and saving:** If it takes longer, a window shows the size and how far it has got. Several GB take about half a minute or more, depending on computer
+  and drive.
 
 ### Passing on a project
 
@@ -451,8 +453,9 @@ positions this gives is shown next to it. For values in between, click the area 
 
 - **Half the grid, four times the effort:** It gives four times as many positions and a correspondingly longer calculation. 1 m is enough for an overview,
   0.5 m for details and the report.
-- The grid belongs to the area. After a change its previous results are out of date; *Undo* restores grid and results. Other variants keep their grid; a
-  difference map needs the same one in both.
+- The grid belongs to the area and applies from the next calculation. Previous results stay valid in their own grid, which is shown under *Properties*. Only a
+  direct sound on display is recalculated in the new grid at once.
+- *Recalculate* uses the grid now set for the area. Other variants keep theirs; a difference map needs the same one in both.
 - **Very fine grids:** With reverberation, each position needs about 0.1 MB per second of calculated duration. From about 2 GB, Akufora asks before calculating.
   Direct sound needs almost nothing and is also suitable for 0.1 m.
 
@@ -751,7 +754,7 @@ for feedback.
 | Listening positions (bottom, separate tab) | Level, T30, EDT, C50, C80, D50 and STI per listening position. Clicking a row also selects the listening position in the 3D view and in the project; the other way round, its row is marked |
 
 - **Out of date:** If something that enters the calculation changes, the direct sound on display is recalculated automatically. Every other result is then marked “out of date” and
-  disappears from map and table.
+  disappears from map and table. Grid and accuracy do not count.
 - **Recalculate:** Right-clicking a result recalculates it with its previous settings, right-clicking *Results* all or only the out-of-date ones. The same is under *Edit*; F5
   recalculates all that are out of date.
 - **Switching the map:** All quantities are created during the calculation, in the step *Quantities*. After that the map switches at once. If it does take longer, *is being

@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
 from datetime import date
+from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
 from weakref import WeakKeyDictionary
@@ -149,6 +150,9 @@ _DIAGRAMME = {
     "energie_zeit_kurve": "Energie-Zeit-Kurve",
     "impulsantwort": "Impulsantwort",
 }
+LESESTUECK_BYTES = 16 * 2**20  # so oft meldet sich der Verlauf
+SCHREIBANTEIL = 0.3  # Dauer des Schreibens im Vergleich zum Packen, ungefaehr
+RASTER_M = (2.0, 1.0, 0.5, 0.25, 0.1)  # Stufen aus dem Pflichtenheft
 _QUELLENWERTE = (
     "azimut_grad", "elevation_grad", "rollen_grad", "verstaerkung_db", "verzoegerung_s",
 )  # fmt: skip
@@ -182,6 +186,8 @@ class Ergebnis:
         niemand braucht, siehe `Projekt.werte_aus`.
     rechenzeit_s: Dauer der Rechnung auf dem Rechner, der sie gemacht hat; None, wenn sie niemand
         aufgezeichnet hat (Dateien bis 0.2.0).
+    raster_m: Raster der Flaeche oder Schnittebene bei der Rechnung. Es gilt fuer dieses Ergebnis
+        weiter, auch wenn sie inzwischen auf ein anderes eingestellt ist.
     """
 
     daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
@@ -195,6 +201,7 @@ class Ergebnis:
     schnitt: str = ""
     auswertung: Auswertung | None = None
     rechenzeit_s: float | None = None
+    raster_m: float | None = None
 
     @property
     def platzzahl(self) -> int:
@@ -348,7 +355,7 @@ class Projekt:
     def _platzzahl(self, e: Ergebnis) -> int:
         if not (e.flaeche or e.schnitt):
             return len(self.punkte_m)
-        return len(self._ort(e.flaeche or None, e.schnitt or None).punkte_m)
+        return len(self.ergebnisort(e).punkte_m)
 
     def _behalte_ergebnisse(self, aktuelle: Mapping[str, int], ort_m: Sequence[float]):
         """Nach einem Wechsel des Nullpunkts um ort_m: Was vorher aktuell war, ist es weiter."""
@@ -358,7 +365,7 @@ class Projekt:
                 x, y, z = angaben["blick_m"]
                 angaben["blick_m"] = [x - ort_m[0], y - ort_m[1], z]
             if name in aktuelle and self._platzzahl(e) == aktuelle[name]:
-                eingabe = self.pruefsumme(e.flaeche or None, e.schnitt or None)
+                eingabe = self.eingabe_zu(e)
             self.ergebnisse[name] = replace(e, angaben=angaben, eingabe=eingabe)
 
     def alle_quellen(self) -> dict[str, Quelle]:
@@ -567,6 +574,7 @@ class Projekt:
             programmversion=_programmversion(),
             flaeche=flaeche or "",
             schnitt=schnitt or "",
+            raster_m=self.raster_m(flaeche, schnitt),
         )
         dauer_s = time.perf_counter() - beginn  # samt Auswertung
         self.ergebnisse[name] = replace(self.ergebnisse[name], rechenzeit_s=dauer_s)
@@ -650,20 +658,69 @@ class Projekt:
             raise ValueError(f"Publikumsfläche '{flaeche}' gibt es nicht")
         return self.publikum[flaeche]
 
+    def raster_m(self, flaeche: str | None, schnitt: str | None) -> float | None:
+        """Jetzt eingestelltes Raster; None bei Hoerplaetzen."""
+        if not (flaeche or schnitt):
+            return None
+        return float((self.schnitte[schnitt] if schnitt else self.publikum[flaeche]).raster_m)
+
+    def ergebnisort(self, e: Ergebnis) -> Publikumsflaeche | Schnittraster:
+        """Die Flaeche oder Schnittebene in dem Raster, in dem das Ergebnis gerechnet ist."""
+        if e.schnitt and e.raster_m and e.schnitt in self.schnitte and self.raum is not None:
+            return _im_raster(self.schnitte[e.schnitt], e.raster_m).raster(self.raum)
+        ort = self._ort(e.flaeche or None, e.schnitt or None)
+        return _im_raster(ort, e.raster_m) if e.flaeche and e.raster_m else ort
+
+    def eingabe_zu(self, e: Ergebnis) -> str:
+        """`pruefsumme` fuer den Ort und das Raster dieses Ergebnisses."""
+        return self.pruefsumme(e.flaeche or None, e.schnitt or None, e.raster_m)
+
+    def im_jetzigen_raster(self, ergebnis: str) -> bool:
+        """Ob eine neue Rechnung dieselben Plaetze haette; fuer aktuelle Ergebnisse gedacht."""
+        e = self.ergebnisse[ergebnis]
+        return e.raster_m is None or e.raster_m == self.raster_m(e.flaeche, e.schnitt)
+
+    def _ergaenze_raster(self):
+        """Dateien bis 0.2.0 nennen das Raster der Ergebnisse nicht: Es steckt in der Pruefsumme."""
+        for name, e in self.ergebnisse.items():
+            orte = self.publikum if e.flaeche else self.schnitte
+            ort = orte.get(e.flaeche or e.schnitt)
+            if ort is None or e.raster_m is not None or (e.schnitt and self.raum is None):
+                continue
+            try:
+                jetzt = len(self._ort(e.flaeche or None, e.schnitt or None).punkte_m)
+            except ValueError:
+                continue
+            for raster_m in dict.fromkeys((float(ort.raster_m), *RASTER_M)):
+                erwartet = jetzt * (ort.raster_m / raster_m) ** 2
+                if not 0.6 < e.platzzahl / max(erwartet, 1) < 1.6:
+                    continue  # spart die Pruefsumme
+                if e.eingabe == self.eingabe_zu(replace(e, raster_m=raster_m)):
+                    self.ergebnisse[name] = replace(e, raster_m=raster_m)
+                    break
+
     def ist_aktuell(self, ergebnis: str) -> bool:
-        """Ob Raum, aktive Quellen, Luft und Plaetze noch dieselben sind wie bei der Rechnung."""
+        """Ob Raum, aktive Quellen, Luft und Plaetze noch dieselben sind wie bei der Rechnung.
+
+        Ein inzwischen anderes Raster zaehlt nicht: Das Ergebnis gilt an seinen Plaetzen weiter.
+        """
         e = self.ergebnisse[ergebnis]
         if (e.flaeche and e.flaeche not in self.publikum) or (
             e.schnitt and e.schnitt not in self.schnitte
         ):
             return False
-        return e.eingabe == self.pruefsumme(e.flaeche or None, e.schnitt or None)
+        return e.eingabe == self.eingabe_zu(e)
 
-    def pruefsumme(self, flaeche: str | None = None, schnitt: str | None = None) -> str:
+    def pruefsumme(
+        self,
+        flaeche: str | None = None,
+        schnitt: str | None = None,
+        raster_m: float | None = None,
+    ) -> str:
         """SHA-256 der Eingaben einer Rechnung, einschliesslich ihrer Namen.
 
         Von den Plaetzen zaehlt nur die Publikumsflaeche oder Schnittebene; ohne Angabe die
-        Hoerplaetze.
+        Hoerplaetze. raster_m: statt des jetzt eingestellten Rasters.
         """
         struktur, boxen = self._eingaben(self.aktive_quellen(), self.rechenraum)
         if verbuende := self._verbuende():
@@ -676,6 +733,8 @@ class Projekt:
             struktur["punkte_m"] = publikum[flaeche]
         elif schnitt is not None:
             struktur["punkte_m"] = schnitte[schnitt]
+        if raster_m is not None and (flaeche or schnitt):
+            struktur["punkte_m"]["raster_m"] = float(raster_m)
         summe = hashlib.sha256(json.dumps(struktur, allow_nan=False).encode())
         for inhalt in boxen:
             summe.update(hashlib.sha256(inhalt).digest())
@@ -714,7 +773,7 @@ class Projekt:
         elif not (groesse is None and band_hz is None and bewertung is None):
             raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
         zeichne_karte(
-            self._ort(e.flaeche, e.schnitt),
+            self.ergebnisort(e),
             werte,
             pfad,
             titel or f"{name}: {ergebnis}",
@@ -749,7 +808,7 @@ class Projekt:
             vergleich, ergebnis, groesse, band_hz, bewertung
         )
         e = self.ergebnisse[ergebnis]
-        flaeche = self._ort(e.flaeche, e.schnitt)
+        flaeche = self.ergebnisort(e)
         if titel is None:
             was = f"{ergebnis}, {was}" if was else ergebnis
             titel = uebersetze(
@@ -774,8 +833,7 @@ class Projekt:
     def _gegenueber(self, vergleich: "Projekt", ergebnis: str, groesse, band_hz, bewertung=None):
         """Werte je Platz hier und in der Variante, Beschriftung und Vorgaben wie bei `_werte`."""
         e, anderes = self._kartenergebnis(ergebnis), vergleich._kartenergebnis(ergebnis)
-        flaeche = self._ort(e.flaeche, e.schnitt)
-        andere = vergleich._ort(anderes.flaeche, anderes.schnitt)
+        flaeche, andere = self.ergebnisort(e), vergleich.ergebnisort(anderes)
         if not np.array_equal(flaeche.punkte_m, andere.punkte_m):
             raise ValueError("Die Varianten haben verschiedene Plätze")
         werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
@@ -933,7 +991,7 @@ class Projekt:
         nummern = self._platznummern(e, None)
         orte = list(self.punkte_m.values())
         if e.flaeche or e.schnitt:
-            orte = self._ort(e.flaeche, e.schnitt).punkte_m
+            orte = self.ergebnisort(e).punkte_m
         funde = {
             platz: Echo(float(werte[i]), float(zeiten[i] * 1e3), tuple(map(float, orte[i])))
             for platz, i in nummern.items()
@@ -1281,7 +1339,7 @@ class Projekt:
                 raise ValueError(f"Mehrere Ergebnisse für '{e.flaeche or e.schnitt}'")
             werte, text, vorgaben = self._werte(e, groesse, band_hz, bewertung)
             was |= {text} if text else set()
-            orte[ort] = (self._ort(*ort), werte)
+            orte[ort] = (self.ergebnisort(e), werte)
         if len(was) > 1:
             raise ValueError(f"Ergebnisse passen nicht zusammen: {'; '.join(sorted(was))}")
         for name, flaeche in self.publikum.items():
@@ -1614,10 +1672,16 @@ class Projekt:
                 stacklevel=2,
             )
 
-    def speichere(self, pfad: str | Path, beilagen: Mapping[str, bytes] | None = None):
+    def speichere(
+        self,
+        pfad: str | Path,
+        beilagen: Mapping[str, bytes] | None = None,
+        verlauf: Callable[[float], None] | None = None,
+    ):
         """Schreibt die Projektdatei samt `varianten`; eine vorhandene bleibt bei Fehlern heil.
 
         beilagen: weitere Dateien im Archiv, siehe `webansicht.erstelle`.
+        verlauf: bekommt laufend den erledigten Anteil, 0 bis 1.
         """
         namen = [self.name, *(v.name for v in self.varianten)]
         if len(set(namen)) < len(namen):
@@ -1626,7 +1690,9 @@ class Projekt:
             raise ValueError("Varianten dürfen keine eigenen Varianten haben")
         # Jede Datei bekommt eine eigene Kennung, auch wenn sie dieselbe Datei ueberschreibt
         herkunft = [*self.herkunft[1 - HERKUNFT_MAX :], uuid.uuid4().hex]
-        _ersetze(Path(pfad), lambda ziel: self._schreibe(ziel, True, beilagen, herkunft))
+        menge = sum(_rohgroesse(e) for p in (self, *self.varianten) for e in p.ergebnisse.values())
+        stand = _Verlauf(verlauf, menge * (1 + SCHREIBANTEIL))
+        _ersetze(Path(pfad), lambda ziel: self._schreibe(ziel, True, beilagen, herkunft, stand))
         self.herkunft = herkunft
 
     def _schreibe(
@@ -1635,11 +1701,13 @@ class Projekt:
         mit_gehaeusen: bool = True,
         beilagen: Mapping[str, bytes] | None = None,
         herkunft: Sequence[str] = (),
+        stand: "_Verlauf | None" = None,
     ):
         """Schreibt das Archiv in eine Datei oder einen Puffer.
 
         mit_gehaeusen: False fuer Varianten, deren Gehaeuse schon beim Projekt stehen.
         """
+        stand = stand or _Verlauf()
         struktur, boxen = self._eingaben(self.quellen, self.raum)
         if self.gruppen:
             self.alle_quellen()  # prueft die Namen
@@ -1650,17 +1718,17 @@ class Projekt:
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
             for nr, (name, e) in enumerate(self.ergebnisse.items()):
-                eigene = {"daten", "auswertung", "rechenzeit_s"}  # stehen anderswo
+                eigene = {"daten", "auswertung", "rechenzeit_s", "raster_m"}  # stehen anderswo
                 ziele = angaben if e.mit_rohdaten else knappe
                 ziele[name] = {k: w for k, w in vars(e).items() if k not in eigene}
                 ziele[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
                 gruppen = []
                 if e.mit_rohdaten:
                     gruppen.append(datei.create_group(str(nr)))
-                    _schreibe_felder(gruppen[-1], e.daten)
+                    _schreibe_felder(gruppen[-1], e.daten, stand)
                 if e.auswertung is not None:  # eigene Gruppe: Versionen bis 0.1.1 uebergehen sie
                     gruppen.append(datei.create_group(f"{AUSWERTUNG}{nr}"))
-                    _schreibe_felder(gruppen[-1], e.auswertung)
+                    _schreibe_felder(gruppen[-1], e.auswertung, stand)
                 datei.flush()  # erst danach stimmt die gepackte Groesse
                 _packgroessen[e.daten] = _packgroesse(gruppen)
         version = 3 if self.varianten else 2 if self.gruppen else 1
@@ -1703,6 +1771,9 @@ class Projekt:
         zeiten = {n: e.rechenzeit_s for n, e in self.ergebnisse.items()}
         if zeiten := {n: round(t, 2) for n, t in zeiten.items() if t is not None}:
             kopf["rechenzeiten_s"] = zeiten  # Versionen bis 0.2.0 uebergehen sie
+        raster = {n: e.raster_m for n, e in self.ergebnisse.items() if e.raster_m is not None}
+        if raster:  # Versionen bis 0.2.0 uebergehen es
+            kopf["raster_m"] = raster
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
         if herkunft:  # Versionen bis 0.1.2 uebergehen sie
@@ -1724,10 +1795,11 @@ class Projekt:
             for nr, g in enumerate(gehaeuse.values()):
                 archiv.writestr(f"gehaeuse/{nr}.h5", _gehaeusedatei(g))
             if angaben or knappe:
-                archiv.writestr("ergebnisse.h5", puffer.getvalue())
+                roh = sum(map(_rohgroesse, self.ergebnisse.values()))
+                _schreibe_stueckweise(archiv, "ergebnisse.h5", puffer, stand, SCHREIBANTEIL * roh)
             for nr, variante in enumerate(self.varianten):
                 inhalt = io.BytesIO()
-                variante._schreibe(inhalt, mit_gehaeusen=False)
+                variante._schreibe(inhalt, mit_gehaeusen=False, stand=stand)
                 archiv.writestr(f"varianten/{nr}.akufora", inhalt.getvalue())
             for name, inhalt in (beilagen or {}).items():
                 archiv.writestr(name, inhalt, zipfile.ZIP_DEFLATED)
@@ -1860,16 +1932,57 @@ def _gruppe_aus_json(daten: dict, boxen: dict[int, Lautsprecher]) -> LineArray |
     return Gruppe(**daten)
 
 
-def lade_projekt(pfad: str | Path) -> Projekt:
-    """Liest eine Projektdatei, siehe `Projekt.speichere`."""
+class _Verlauf:
+    """Zaehlt erledigte Bytes und meldet den Anteil (0 bis 1) an `melde`."""
+
+    def __init__(self, melde: Callable[[float], None] | None = None, gesamt: float = 0):
+        self._melde, self._gesamt, self._fertig = melde, max(gesamt, 1), 0.0
+
+    def weiter(self, menge: float):
+        self._fertig += menge
+        if self._melde is not None:
+            self._melde(min(self._fertig / self._gesamt, 1.0))
+
+
+def lade_projekt(pfad: str | Path, verlauf: Callable[[float], None] | None = None) -> Projekt:
+    """Liest eine Projektdatei, siehe `Projekt.speichere`.
+
+    verlauf: bekommt laufend den erledigten Anteil, 0 bis 1.
+    """
     try:
+        # Lesen und Auspacken dauern je Byte der Datei aehnlich lang
+        stand = _Verlauf(verlauf, 2 * Path(pfad).stat().st_size)
         with zipfile.ZipFile(pfad) as archiv:
-            return _lies_projekt(archiv)
+            return _lies_projekt(archiv, stand)
     except (zipfile.BadZipFile, KeyError, IndexError) as fehler:
         raise ValueError(f"{pfad} ist keine oder eine beschädigte Projektdatei") from fehler
 
 
-def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projekt:
+def _schreibe_stueckweise(
+    archiv: zipfile.ZipFile, name: str, puffer: io.BytesIO, stand: _Verlauf, menge: float
+):
+    """menge: was das Schreiben im Verlauf insgesamt zaehlt."""
+    angaben = zipfile.ZipInfo(name, time.localtime()[:6])
+    angaben.external_attr = 0o600 << 16  # wie `ZipFile.writestr`
+    inhalt = puffer.getbuffer()
+    with archiv.open(angaben, "w", force_zip64=True) as datei:
+        for ab in range(0, len(inhalt), LESESTUECK_BYTES):
+            teil = inhalt[ab : ab + LESESTUECK_BYTES]
+            datei.write(teil)
+            stand.weiter(menge * len(teil) / len(inhalt))
+
+
+def _lies_stueckweise(archiv: zipfile.ZipFile, name: str, stand: _Verlauf) -> io.BytesIO:
+    puffer = io.BytesIO()
+    with archiv.open(name) as datei:
+        while teil := datei.read(LESESTUECK_BYTES):
+            puffer.write(teil)
+            stand.weiter(len(teil))
+    puffer.seek(0)
+    return puffer
+
+
+def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool = True) -> Projekt:
     daten = json.loads(archiv.read("projekt.json"))
     if not isinstance(daten, dict) or daten.get("format") not in _FORMATE:
         raise ValueError(f"{archiv.filename} ist keine Projektdatei von Akufora")
@@ -1889,17 +2002,23 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
     ergebnisse = {}
     knappe, zeiten_s = daten.get("ergebnisse_ohne_rohdaten", {}), daten.get("rechenzeiten_s", {})
     if alle := {**daten["ergebnisse"], **knappe}:
-        with h5py.File(io.BytesIO(archiv.read("ergebnisse.h5")), "r") as datei:
+        # Varianten sind schon im Speicher, dort zaehlt nur noch das Auspacken
+        lesen = stand if mit_varianten else _Verlauf()
+        with h5py.File(_lies_stueckweise(archiv, "ergebnisse.h5", lesen), "r") as datei:
             for name, angaben in sorted(alle.items(), key=lambda a: int(a[1]["gruppe"])):
-                e = _lies_ergebnis(angaben, datei, name not in knappe)
-                zeit = zeiten_s.get(name)
-                ergebnisse[name] = replace(e, rechenzeit_s=None if zeit is None else float(zeit))
+                e = _lies_ergebnis(angaben, datei, name not in knappe, stand)
+                zeit, weite = zeiten_s.get(name), daten.get("raster_m", {}).get(name)
+                ergebnisse[name] = replace(
+                    e,
+                    rechenzeit_s=None if zeit is None else float(zeit),
+                    raster_m=None if weite is None else float(weite),
+                )
     varianten, nr = [], 0
     endung = daten["format"].removesuffix("-projekt")
     while mit_varianten and f"varianten/{nr}.{endung}" in archiv.namelist():
-        inhalt = io.BytesIO(archiv.read(f"varianten/{nr}.{endung}"))
+        inhalt = _lies_stueckweise(archiv, f"varianten/{nr}.{endung}", stand)
         with zipfile.ZipFile(inhalt) as inneres:
-            varianten.append(_lies_projekt(inneres, mit_varianten=False))
+            varianten.append(_lies_projekt(inneres, stand, mit_varianten=False))
         nr += 1
     gehaeuse = {
         kennung: _lies_gehaeuse(archiv.read(f"gehaeuse/{nr}.h5"))
@@ -1911,7 +2030,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
     nullpunkt = (0.0, 0.0)
     if saalplan and not saalplan.ecken_m:  # frueher lag er am linken Ende der Stirnwand
         nullpunkt = (0.0, -saalplan.breite_m / 2)
-    return Projekt(
+    projekt = Projekt(
         name=daten["name"],
         raum=Raum(flaechen) if flaechen else None,
         quellen=quellen,
@@ -1941,6 +2060,13 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         },
         herkunft=[str(k) for k in daten.get("herkunft", ())],
     )
+    projekt._ergaenze_raster()
+    return projekt
+
+
+@lru_cache(maxsize=32)
+def _im_raster(ort: Publikumsflaeche | Schnittebene, raster_m: float):
+    return ort if ort.raster_m == raster_m else replace(ort, raster_m=raster_m)
 
 
 def _mit_stellen(vorgaben: dict) -> dict:
@@ -2071,14 +2197,14 @@ def _lies_gehaeuse(inhalt: bytes) -> Gehaeuse:
     return gehaeuse
 
 
-def _schreibe_felder(gruppe: h5py.Group, daten):
+def _schreibe_felder(gruppe: h5py.Group, daten, stand: _Verlauf):
     for feld, wert in vars(daten).items():
         if wert is None:
             continue
         if np.ndim(wert) > 1:
             art = np.complex64 if np.iscomplexobj(wert) else np.float32
             bit = GENAUIGKEIT_BIT if feld in ROHDATEN else None
-            _schreibe_gepackt(gruppe, feld, np.asarray(wert).astype(art, copy=False), bit)
+            _schreibe_gepackt(gruppe, feld, np.asarray(wert).astype(art, copy=False), bit, stand)
         else:
             gruppe[feld] = wert
 
@@ -2108,14 +2234,29 @@ def _gerundet(wert: np.ndarray, bit: int) -> np.ndarray:
     return (muster & np.uint32(0xFFFFFFFF ^ ((1 << weg) - 1))).view(np.float32)
 
 
-def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray, bit: int | None = None):
+def _rohgroesse(e: Ergebnis) -> int:
+    """Bytes, die beim Speichern zu packen sind."""
+    felder = [*(vars(e.daten).values() if e.mit_rohdaten else ())]
+    felder += vars(e.auswertung).values() if e.auswertung else ()
+    return sum(np.size(w) * (8 if np.iscomplexobj(w) else 4) for w in felder if np.ndim(w) > 1)
+
+
+def _schreibe_gepackt(
+    gruppe: h5py.Group,
+    feld: str,
+    wert: np.ndarray,
+    bit: int | None = None,
+    stand: _Verlauf | None = None,
+):
     """Wie `create_dataset` mit gzip und shuffle, aber auf allen Prozessorkernen gepackt.
 
     bit: Genauigkeit fuer `_gerundet`, ohne Angabe bleibt jeder Wert genau.
     """
+    stand = stand or _Verlauf()
     if wert.nbytes < PACKEN_AB_BYTES:
         wert = wert if bit is None else _gerundet(wert, bit)
         gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
+        stand.weiter(wert.nbytes)
         return
     plaetze = max(1, PACKSTUECK_BYTES // wert[:1].nbytes)
     stueck = (min(plaetze, len(wert)), *wert.shape[1:])
@@ -2140,22 +2281,40 @@ def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray, bit: int 
             orte = range(ab, min(ab + anzahl * stueck[0], len(wert)), stueck[0])
             for ort, inhalt in zip(orte, faeden.map(packe, orte), strict=True):
                 ziel.id.write_direct_chunk((ort, *[0] * (wert.ndim - 1)), inhalt)
+                stand.weiter(wert[ort : ort + stueck[0]].nbytes)
 
 
-def _lies_felder(gruppe: h5py.Group) -> dict:
+def _lies_felder(gruppe: h5py.Group, stand: _Verlauf) -> dict:
     felder = {k: hole(gruppe, k) for k in gruppe}
-    return {k: d[()] if d.ndim else d[()].item() for k, d in felder.items()}
+    return {k: _lies_feld(d, stand) if d.ndim else d[()].item() for k, d in felder.items()}
 
 
-def _lies_ergebnis(angaben: dict, datei: h5py.File, mit_rohdaten: bool = True) -> Ergebnis:
+def _lies_feld(feld: h5py.Dataset, stand: _Verlauf) -> np.ndarray:
+    gepackt = feld.id.get_storage_size()
+    if feld.nbytes < PACKEN_AB_BYTES or feld.chunks is None:
+        wert = feld[()]
+        stand.weiter(gepackt)
+        return wert
+    wert = np.empty(feld.shape, feld.dtype)
+    schritt = feld.chunks[0] * max(1, LESESTUECK_BYTES // (feld[:1].nbytes * feld.chunks[0]))
+    for ab in range(0, len(wert), schritt):
+        teil = np.s_[ab : min(ab + schritt, len(wert))]
+        feld.read_direct(wert, teil, teil)
+        stand.weiter(gepackt * (teil.stop - teil.start) / len(wert))
+    return wert
+
+
+def _lies_ergebnis(
+    angaben: dict, datei: h5py.File, mit_rohdaten: bool, stand: _Verlauf
+) -> Ergebnis:
     angaben = dict(angaben)
     nr = angaben.pop("gruppe")
     gruppen = [hole(datei, nr)] if mit_rohdaten else []
     if f"{AUSWERTUNG}{nr}" in datei or not mit_rohdaten:
         gruppen.append(hole(datei, f"{AUSWERTUNG}{nr}"))
-        angaben["auswertung"] = Auswertung(**_lies_felder(gruppen[-1]))
+        angaben["auswertung"] = Auswertung(**_lies_felder(gruppen[-1], stand))
     if mit_rohdaten:
-        daten = _VERFAHREN[angaben["verfahren"]][1](**_lies_felder(gruppen[0]))
+        daten = _VERFAHREN[angaben["verfahren"]][1](**_lies_felder(gruppen[0], stand))
     else:
         daten = OhneRohdaten(angaben["auswertung"].terzpegel_db)
     angaben["punkte"] = tuple(angaben["punkte"])

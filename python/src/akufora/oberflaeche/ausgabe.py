@@ -122,7 +122,7 @@ def orte(
     if e.punkte:
         plaetze = {name: name for name in e.punkte}
     else:
-        punkte = projekt._ort(e.flaeche or None, e.schnitt or None).punkte_m
+        punkte = projekt.ergebnisort(e).punkte_m
         plaetze = {
             zahlentext(_t("Platz {i} ({x:.1f}; {y:.1f}; {z:.1f} m)", i=i, x=x, y=y, z=z)): i
             for i, (x, y, z) in enumerate(punkte)
