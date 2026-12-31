@@ -1767,6 +1767,54 @@ ENGLISCH = {
     "{name} in {einheit}": "{name} in {einheit}",
     "{minimum} bis {maximum}": "{minimum} to {maximum}",
     "Kenngrößen und Verfahren": "Quantities and methods",
+    '<p>Weiter unten: <a href="#verfahren">Verfahren in Bildern</a></p>': (
+        '<p>Further down: <a href="#verfahren">methods in pictures</a></p>'
+    ),
+    "Dazu kommt der Nachhall. Ergebnis: Pegel, T30, C80, STI und mehr.": (
+        "Plus the reverberation. Result: level, T30, C80, STI and more."
+    ),
+    "Nur der gerade Weg. Ergebnis: Pegel.": "Only the straight path. Result: level.",
+    "Höchstens zwei Reflexionen. Ergebnis: Pegel.": "At most two reflections. Result: level.",
+    "Alles als Welle, nur bis 250 Hz. Ergebnis: Pegel.": (
+        "Everything as a wave, only up to 250 Hz. Result: level."
+    ),
+    (
+        "Unter 200 Hz als Welle, über 250 Hz als Strahlen, dazwischen überblendet. Ergebnis: alle "
+        "Kenngrößen."
+    ): "Below 200 Hz as a wave, above 250 Hz as rays, blended in between. Result: all quantities.",
+    (
+        "<p>Akufora verfolgt den Schall auf zwei Arten: Mittlere und hohe Töne laufen wie "
+        "Strahlen durch den Saal, der Bass breitet sich als Welle aus, läuft um Kanten und "
+        "überlagert sich. So entstehen dröhnende und leise Stellen.</p>"
+    ): (
+        "<p>Akufora follows the sound in two ways: mid and high frequencies travel through the "
+        "hall like rays, the bass spreads as a wave, bends around edges and overlaps with itself. "
+        "This creates booming and quiet spots.</p>"
+    ),
+    (
+        "<p>Schwarz ist der direkte Weg, orange sind die ersten Reflexionen, grün die "
+        "vielen gestreuten Strahlen für den Nachhall, hier drei davon. Gezählt wird, was "
+        "durch die Kugel um den Hörplatz geht.</p>"
+        "<p>Die Bilder bei den Verfahren zeigen, welche Töne und welcher Teil des Schalls "
+        "darin stecken: nach rechts die Zeit nach dem Signal, nach oben die Tonhöhe. Alle "
+        "Verfahren gelten an jedem Platz im Saal. Die Zeiten sind Beispiele aus dem "
+        "Beispielsaal.</p>"
+    ): (
+        "<p>Black is the direct path, orange are the first reflections, green the many scattered "
+        "rays for the reverberation, three of them here. What passes through the sphere around "
+        "the listening position is counted.</p>"
+        "<p>The pictures for the methods show which frequencies and which part of the sound they "
+        "contain: time after the signal to the right, pitch upwards. All methods apply at every "
+        "position in the hall. The times are examples from the example hall.</p>"
+    ),
+    "Mittlere und hohe Töne: Schall als Strahlen": "Mid and high frequencies: sound as rays",
+    "Bass: Schall als Wellen": "Bass: sound as waves",
+    "Box": "Loudspeaker",
+    "Erste Reflexionen": "First reflections",
+    "Nachhall aus Strahlen": "Reverberation from rays",
+    "Wellen": "Waves",
+    "Übergang": "Transition",
+    "hier ungenau": "inaccurate here",
     "Erklärungen": "Explanations",
     (
         "Kein Zugriff. Vielleicht ist die Datei schreibgeschützt oder in einem anderen "

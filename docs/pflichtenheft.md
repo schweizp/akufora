@@ -308,7 +308,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Neue Lautsprecher und Hörplätze liegen nebeneinander, nicht übereinander | Soll |
 | Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
 | Beim gewählten Verfahren steht, was sein Ergebnis aussagt und wann es sich eignet; bei der gewählten Kenngröße, was sie bedeutet und welche Werte üblich sind. Zielgruppe sind Techniker, die nicht täglich mit Raumakustik zu tun haben | Soll |
-| Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind | Soll |
+| Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind. Dort zeigen Bilder, welche Töne und welcher Teil des Schalls in jedem Verfahren stecken | Soll |
 | Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich. Beim Rechnen sind die Maße des Raums einsehbar, mit Verweis auf den Baumodus | Soll |
 | Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
 

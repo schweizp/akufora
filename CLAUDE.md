@@ -41,9 +41,9 @@ eine Web-Plattform zum Austausch und Betrachten von Projekten.
 ## Geplanter Technologie-Stack
 
 - Prototyp und Tests: Python ≥ 3.11 mit NumPy/SciPy, pytest, ruff
-- Kern: C++20, CMake ≥ 3.25 mit Presets, Ninja; Intel Embree (Strahl-Geometrie-Schnitte), Eigen,
+- Kern: C++20, CMake ≥ 3.25 mit Presets, Ninja; Intel Embree (Strahl-Geometrie-Schnitte),
   oneTBB, pybind11
-- Geometrie-Import: IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF), optional openskp (SKP)
+- Geometrie-Import: IfcOpenShell (IFC), ezdxf (DXF), eigene Leser für OBJ und glTF, optional openskp (SKP)
 - SOFA: netCDF/HDF5 (C++), sofar (Python); CLF: eigener Parser, falls das Format verfügbar wird
 - Desktop-Oberfläche: Qt 6 mit VTK, über PySide6 (Python)
 - Grafikkarte: wgpu (BSD-2-Clause, darin wgpu-native unter MIT oder Apache-2.0), optional

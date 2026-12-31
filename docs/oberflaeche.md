@@ -745,7 +745,7 @@ Einstellungen, die zu einer Ansicht gehören, bleiben dort, etwa das Bearbeitung
 
 **Was bedeutet der Wert?** Unter *Verfahren* steht, was das Ergebnis aussagt, unter *Größe*, was die Kenngröße bedeutet und
 welche Werte üblich sind. Die Spaltenköpfe der Tabelle, die Einträge der Auswahl und die Kennwerte einer Fläche zeigen
-dasselbe, wenn die Maus darauf steht. Alles zusammen: *Hilfe → Kenngrößen und Verfahren erklärt* (Umschalt+F1), das Fenster kann offen
+dasselbe, wenn die Maus darauf steht. Alles zusammen: *Hilfe → Kenngrößen und Verfahren erklärt* (Umschalt+F1), dort auch mit Bildern zu den Verfahren; das Fenster kann offen
 bleiben. Richtwerte sind Anhaltspunkte, keine Grenzwerte.
 
 *Hilfe* öffnet diese Anleitung (F1) und den Praxistest im Browser. *Fehlerbericht zeigen* öffnet die Datei mit
@@ -811,7 +811,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `ballonansicht.py` | Abstrahlballon zum Drehen |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
-| `erklaerungen.py`, `kenngroessenfenster.py` | Texte zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |
+| `erklaerungen.py`, `verfahrensbild.py`, `kenngroessenfenster.py` | Texte und Bilder zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |
 | `warten.py` | zeigt bei Importen und beim Öffnen, dass gearbeitet wird |
 | `wachhalten.py` | hält den Rechner während einer Rechnung wach |
 | `aufraeumen.py` | Pythons Speicherbereinigung nur im Hauptfaden, sonst stürzt Qt ab |

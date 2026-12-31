@@ -14,6 +14,8 @@ What already works overall and what is missing is listed in the
   judge the bass. Until now it was fixed.
 - **Filtering reflection paths:** The *Filters* button with the reflectogram shows only 1st-order reflections, only early ones or only
   loud ones, in the diagram and in the hall.
+- **Methods in pictures:** *Help → Quantities and methods explained* shows how Akufora follows the sound in the hall, and which
+  frequencies and which part of the sound each method contains.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
@@ -26,6 +28,7 @@ What already works overall and what is missing is listed in the
 
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.
+  Transfers over a real internet connection now work too, both when uploading and when opening from the platform.
 
 ## 0.2.0, 31 December 2026
 

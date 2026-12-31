@@ -2,6 +2,7 @@
 """Karte umschalten, Erklaerungen, Rechtsklick im Projektbaum: neu berechnen und einfuegen."""
 
 import os
+import re
 import time
 from dataclasses import replace
 
@@ -11,12 +12,13 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtCore import Qt, QTimer  # noqa: E402
+from PySide6.QtCore import Qt, QTimer, QUrl  # noqa: E402
+from PySide6.QtGui import QTextDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import Publikumsflaeche, Quelle  # noqa: E402
 from akufora.groessen import GROESSEN  # noqa: E402
-from akufora.oberflaeche import bearbeiten, erklaerungen  # noqa: E402
+from akufora.oberflaeche import bearbeiten, erklaerungen, verfahrensbild  # noqa: E402
 from akufora.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
 from akufora.oberflaeche.warten import Wartefenster, warte_auf  # noqa: E402
 
@@ -122,6 +124,14 @@ def test_zu_allem_gibt_es_eine_erklaerung(app, f):
     nachlesen = f._kenngroessen.text.toPlainText()
     assert all(e.titel in nachlesen for e in erklaerungen.KENNGROESSEN.values())
     assert all(name in nachlesen for name in VERFAHREN.values())
+    # Jedes Verfahren hat sein Bild, und jedes Bild im Text gibt es auch
+    assert set(erklaerungen.ZUM_BILD) == set(verfahrensbild.INHALT) == set(VERFAHREN)
+    dokument = f._kenngroessen.text.document()
+    bilder = re.findall(r'<img src="(\w+)" width="(\d+)"', dokument.toHtml())
+    assert {name for name, _ in bilder} == {"saal", "legende", *VERFAHREN}
+    for name, breite in bilder:
+        bild = dokument.resource(QTextDocument.ResourceType.ImageResource, QUrl(name))
+        assert bild.width() == pytest.approx(int(breite) * f.devicePixelRatioF(), abs=1)
     f._kenngroessen.close()
 
 

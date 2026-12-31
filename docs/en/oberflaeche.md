@@ -685,7 +685,7 @@ Settings that belong to a view stay there, for example the editing grid under *B
 
 **What does the value mean?** Under *Method* you see what the result tells you, under *Quantity* what the quantity means and which values are usual. The column headings of the table,
 the entries of the selection and the parameters of an area show the same when the mouse rests on them. All together:
-*Help → Quantities and methods explained* (Shift+F1); the window can stay open. Guide values are indications, not limits.
+*Help → Quantities and methods explained* (Shift+F1), there also with pictures of the methods; the window can stay open. Guide values are indications, not limits.
 
 *Help* opens this manual (F1) and the field test in the browser. *Show error report* opens the file with unexpected errors, *About Akufora* gives version, calculation core and system
 for feedback.
@@ -748,7 +748,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `ballonansicht.py` | directivity balloon that can be rotated |
 | `ausgabe.py`, `bilder.py` | possible images for a project and the window for them |
 | `startseite.py`, `hilfe.py` | first steps for an empty project, menu *Help* |
-| `erklaerungen.py`, `kenngroessenfenster.py` | texts on quantities and methods, window for looking them up |
+| `erklaerungen.py`, `verfahrensbild.py`, `kenngroessenfenster.py` | texts and pictures on quantities and methods, window for looking them up |
 | `warten.py` | shows during imports and opening that work is in progress |
 | `wachhalten.py` | keeps the computer awake during a calculation |
 | `aufraeumen.py` | Python's garbage collection only in the main thread, otherwise Qt crashes |

@@ -23,6 +23,7 @@ from akufora import __version__
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 STILLE_MS = 30_000  # so lange darf gar nichts ankommen oder abgehen
+ANZEIGE_MS = 50  # so oft erfaehrt der Aufrufer vom Fortschritt
 FRIST_MS = 60_000  # alles ausser dem Hochladen, denn so lange ist das Fenster gesperrt
 ANTWORT_MAX_BYTE = 16 * 1024**2
 DIESER_RECHNER = {"localhost", "127.0.0.1", "::1"}
@@ -249,13 +250,34 @@ class Plattform:
         else:
             antwort = self._netz.sendCustomRequest(anfrage, art.encode(), inhalt)
         abgebrochen = []
+        stand = gezeigt = (0, 0)
+        zeigt = False
+
+        def melde(fertig: int, gesamt: int):
+            nonlocal stand
+            if gesamt > 0:
+                stand = fertig, gesamt
+
+        def zeige():
+            """Nie aus einem Signal der Uebertragung: Ein Fortschrittsfenster arbeitet beim Zeichnen
+            Ereignisse ab, mitten in der Uebertragung bliebe sie dadurch stehen."""
+            nonlocal gezeigt, zeigt
+            fertig, gesamt = stand
+            if zeigt or abgebrochen or not gesamt or (stand == gezeigt and fertig >= gesamt):
+                return
+            zeigt, gezeigt = True, stand
+            try:
+                weiter = fortschritt(fertig, gesamt)
+            finally:
+                zeigt = False
+            if not weiter and not antwort.isFinished():
+                abgebrochen.append(True)
+                antwort.abort()
+
+        anzeige = QTimer(interval=ANZEIGE_MS)
         if fortschritt is not None:
-
-            def melde(fertig: int, gesamt: int):
-                if gesamt > 0 and not abgebrochen and not fortschritt(fertig, gesamt):
-                    abgebrochen.append(True)
-                    antwort.abort()
-
+            anzeige.timeout.connect(zeige)
+            anzeige.start()
             if datei is None:
                 antwort.uploadProgress.connect(melde)
         gelesen, stoerung = 0, []
@@ -293,6 +315,9 @@ class Plattform:
         if not antwort.isFinished():
             arten = QEventLoop.ProcessEventsFlag
             schleife.exec(arten.AllEvents if fortschritt else arten.ExcludeUserInputEvents)
+        anzeige.stop()
+        if fortschritt is not None:
+            zeige()  # der letzte Stand, wenn es schneller ging
         try:
             if abgebrochen:
                 raise Abgebrochen(_t("Die Übertragung wurde abgebrochen."))

@@ -14,6 +14,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   Bass zu beurteilen. Bisher war sie fest vorgegeben.
 - **Reflexionswege filtern:** Der Knopf *Filter* beim Reflektogramm zeigt nur Reflexionen 1. Ordnung, nur frühe oder nur laute, im
   Diagramm und im Saal.
+- **Verfahren in Bildern:** *Hilfe → Kenngrößen und Verfahren erklärt* zeigt, wie Akufora den Schall im Saal verfolgt und welche Töne
+  und welcher Teil des Schalls in jedem Verfahren stecken.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
@@ -26,6 +28,7 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.
+  Auch die Übertragung über eine echte Internetleitung geht jetzt, beim Hochladen und beim Öffnen von der Plattform.
 
 ## 0.2.0, 31.12.2026
 

@@ -188,15 +188,59 @@ def hinweis(name: str) -> str:
     return "" if e is None else f"{e.titel}\n\n{e.was}\n\n{e.richtwerte}"
 
 
-def als_html(namen: dict[str, str]) -> str:
-    """Alles zum Nachschlagen. namen: Verfahren -> Name in der Auswahl."""
+#: Verfahren -> Bildunterschrift
+ZUM_BILD = {
+    "energie_zeit_kurve": _t("Dazu kommt der Nachhall. Ergebnis: Pegel, T30, C80, STI und mehr."),
+    "direktschall": _t("Nur der gerade Weg. Ergebnis: Pegel."),
+    "reflexionen": _t("Höchstens zwei Reflexionen. Ergebnis: Pegel."),
+    "wellen": _t("Alles als Welle, nur bis 250 Hz. Ergebnis: Pegel."),
+    "impulsantwort": _t(
+        "Unter 200 Hz als Welle, über 250 Hz als Strahlen, dazwischen überblendet. Ergebnis: alle "
+        "Kenngrößen."
+    ),
+}
+
+
+def als_html(namen: dict[str, str], bildbreite: int = 0) -> str:
+    """Alles zum Nachschlagen. namen: Verfahren -> Name in der Auswahl.
+
+    bildbreite: in Pixeln; dann stehen Bilder mit den Namen "saal", "legende" und denen der
+        Verfahren darin, siehe `verfahrensbild`.
+    """
+
+    def bild(name: str) -> str:
+        return f'<p><img src="{name}" width="{bildbreite}"></p>' if bildbreite else ""
 
     def absatz(e: Erklaerung, marke: str) -> str:
         return f'<h3><a name="{marke}"></a>{e.titel}</h3><p>{e.was}</p><p>{e.richtwerte}</p>'
 
-    teile = [_t("<h2>Kenngrößen</h2><p>Richtwerte sind Anhaltspunkte, keine Grenzwerte.</p>")]
+    teile = []
+    if bildbreite:
+        teile.append(_t('<p>Weiter unten: <a href="#verfahren">Verfahren in Bildern</a></p>'))
+    teile += [_t("<h2>Kenngrößen</h2><p>Richtwerte sind Anhaltspunkte, keine Grenzwerte.</p>")]
     teile += [absatz(e, marke) for marke, e in {**KENNGROESSEN, **WEITERE}.items()]
-    teile.append(_t("<h2>Verfahren</h2>"))
+    teile.append('<a name="verfahren"></a>' + _t("<h2>Verfahren</h2>"))
+    if bildbreite:
+        teile += [
+            _t(
+                "<p>Akufora verfolgt den Schall auf zwei Arten: Mittlere und hohe Töne laufen wie "
+                "Strahlen durch den Saal, der Bass breitet sich als Welle aus, läuft um Kanten und "
+                "überlagert sich. So entstehen dröhnende und leise Stellen.</p>"
+            ),
+            bild("saal"),
+            _t(
+                "<p>Schwarz ist der direkte Weg, orange sind die ersten Reflexionen, grün die "
+                "vielen gestreuten Strahlen für den Nachhall, hier drei davon. Gezählt wird, was "
+                "durch die Kugel um den Hörplatz geht.</p>"
+                "<p>Die Bilder bei den Verfahren zeigen, welche Töne und welcher Teil des Schalls "
+                "darin stecken: nach rechts die Zeit nach dem Signal, nach oben die Tonhöhe. Alle "
+                "Verfahren gelten an jedem Platz im Saal. Die Zeiten sind Beispiele aus dem "
+                "Beispielsaal.</p>"
+            ),
+            bild("legende"),
+        ]
     for name, (was, aussage) in VERFAHREN.items():
-        teile.append(f"<h3>{namen[name]}</h3><p>{was}</p><p>{aussage}</p>")
+        teile.append(f"<h3>{namen[name]}</h3>{bild(name)}")
+        teile.append(f"<p><i>{ZUM_BILD[name]}</i></p>" if bildbreite else "")
+        teile.append(f"<p>{was}</p><p>{aussage}</p>")
     return "".join(teile)

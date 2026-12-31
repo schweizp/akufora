@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 import zipfile
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QFileDialog,
     QInputDialog,
     QMessageBox,
+    QWidget,
 )
 
 from akufora import Projekt, Quelle, lade_projekt  # noqa: E402
@@ -52,6 +54,7 @@ class Server(ThreadingHTTPServer):
             {"id": "a", "name": "Saal", "rolle": "besitzen", "besitzer": ["Anna"], "fassungen": 1},
             {"id": "b", "name": "Fremder Saal", "rolle": "lesen"},
         ]
+        self.leitung_s = 0  # je 200 kB beim Empfangen
         self.pause_s, self.fordert, self.code, self.anlegen = 0, None, None, True
         self.fassungen, self.datei = [], b""
         self.stoerung, self.anfragen, self.dateien, self.koepfe = {}, [], [], []
@@ -80,7 +83,12 @@ class Antwort(BaseHTTPRequestHandler):
 
     def _antworte(self):
         s, teile = self.server, urlsplit(self.path)
-        inhalt = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        rest, stuecke = int(self.headers.get("Content-Length") or 0), []
+        while rest:
+            stuecke.append(self.rfile.read(min(rest, 200_000)))
+            rest -= len(stuecke[-1])
+            time.sleep(s.leitung_s if len(stuecke[-1]) == 200_000 else 0)
+        inhalt = b"".join(stuecke)
         weg = f"{self.command} {teile.path.removeprefix('/api')}"
         s.anfragen.append(weg)
         s.koepfe.append(dict(self.headers))
@@ -234,6 +242,43 @@ def test_uebertragung_ist_unveraendert(server, anna, tmp_path):
     assert "Origin" not in server.koepfe[-1]
 
 
+def test_langsame_leitung_mit_fortschrittsfenster(server, anna, tmp_path, monkeypatch):
+    """Das Fenster arbeitet beim Zeichnen Ereignisse ab; ueber HTTP/2 stockte dadurch alles."""
+    monkeypatch.setattr(plattform, "STILLE_MS", 1500)
+    datei, server.leitung_s = tmp_path / "x.akufora", 0.02
+    datei.write_bytes(os.urandom(20_000_000))
+    eltern = QWidget()
+    eltern.show()
+    with hochladen._Fortschritt(eltern, "Hochladen", "Server prüft") as f:
+        anna.lade_hoch("a", datei, "", f.zeige)
+        assert f.fenster.value() == 1000 and f.fenster.labelText() == "Server prüft"
+    ((_, _, inhalt),) = server.dateien
+    assert inhalt == datei.read_bytes()
+    eltern.close()
+
+
+def test_fortschritt_kommt_nie_aus_der_uebertragung(server, anna, tmp_path, monkeypatch):
+    """Weder beim Senden noch beim Empfangen: Der Aufrufer darf Ereignisse abarbeiten."""
+    server.leitung_s = 0.01
+    server.datei = os.urandom(8_000_000)
+    datei = tmp_path / "x.akufora"
+    datei.write_bytes(server.datei)
+    rufer = []
+
+    def fortschritt(*_):
+        rahmen, namen = sys._getframe(1), []
+        while rahmen is not None:
+            namen.append(rahmen.f_code.co_name)
+            rahmen = rahmen.f_back
+        rufer.append(namen[:3])
+        return True
+
+    anna.lade_hoch("a", datei, fortschritt=fortschritt)
+    f = fassung("k", datei=server.datei)
+    anna.lade_herunter("a", f, tmp_path / "zurueck", fortschritt)
+    assert rufer and all(n[0] == "zeige" and not {"melde", "lies"} & set(n) for n in rufer)
+
+
 def test_nur_projekte_mit_recht(anna):
     assert [p["id"] for p in anna.projekte()] == ["a"]
 
@@ -241,6 +286,7 @@ def test_nur_projekte_mit_recht(anna):
 def test_abbrechen(server, anna, tmp_path):
     datei = tmp_path / "x.akufora"
     datei.write_bytes(bytes(20_000_000))
+    server.pause_s = 0.5
     with pytest.raises(Abgebrochen):
         anna.lade_hoch("a", datei, fortschritt=lambda *_: False)
     datei.unlink()  # nichts haelt sie mehr offen
