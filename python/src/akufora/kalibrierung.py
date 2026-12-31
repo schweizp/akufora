@@ -108,37 +108,61 @@ def nachhallzeit_gerechnet_s(
 
     strahlen: Flattert der Schall zwischen zwei harten Waenden, waehrend alles andere schluckt,
         bestimmen wenige Strahlen das Ergebnis; dann schwankt T20 auch mit 50.000 noch.
+    kerne: ohne Angabe alle, und je zwei Quellen rechnen gleichzeitig.
     """
+    angaben = {"uebergang_hz": uebergang_hz, "strahlen": strahlen, "radius_m": radius_m}
+    angaben |= {"luft": luft, "kerne": kerne}
+    return _nachhallzeiten_s([raum], quellen, punkte_m, dauer_s, baender, **angaben)[0]
+
+
+def _nachhallzeiten_s(raeume, quellen, punkte_m, dauer_s, baender, kerne=None, **angaben):
+    """`nachhallzeit_gerechnet_s` je Raum, Form (Raeume, 28).
+
+    Eine Wellenrechnung lastet den Prozessor nicht aus, sie wartet auf den Speicher. Zwei
+    gleichzeitig brauchen rund ein Drittel weniger Zeit als nacheinander, weitere kaum noch.
+    """
+    aufgaben = [
+        partial(_je_platz, raum, quelle, punkte_m, dauer_s, baender, kerne=kerne, **angaben)
+        for raum in raeume
+        for quelle in quellen
+    ]
+    for raum in raeume:
+        _ = raum._kern  # legt den Kern an, bevor ihn zwei Aufgaben brauchen
+    if kerne is None:
+        werte = fortschritt.zu_zweit("Strahlen und Wellen", aufgaben)
+    else:
+        werte = [aufgabe() for aufgabe in aufgaben]
+    ergebnis = np.full((len(raeume), ANZAHL_BAENDER), np.nan)
+    for i in range(len(raeume)):
+        t = np.concatenate(werte[i * len(quellen) : (i + 1) * len(quellen)])
+        da = np.isfinite(t).any(axis=0)
+        ergebnis[i, da] = np.nanmean(t[:, da], axis=0)
+    return ergebnis
+
+
+def _je_platz(
+    raum, quelle, punkte_m, dauer_s, baender, luft=None, uebergang_hz=250.0, strahlen=20_000,
+    radius_m=0.5, kerne=None,
+) -> np.ndarray:  # fmt: skip
+    """T20 in s einer Quelle je Punkt und Terz, Form (P, 28); nan, wo nicht gerechnet."""
     mitten = exakte_mittenfrequenzen()
     oben = bandgrenzen(mitten)[1]
     tief = [b for b in baender if oben[b] <= uebergang_hz]
     hoch = [b for b in baender if oben[b] > uebergang_hz]
-    summe = [[] for _ in range(ANZAHL_BAENDER)]
-    for quelle in quellen:
-        if tief:
-            f_max = float(oben[max(tief)]) * 1.02
-            antwort = wellenantwort(
-                quelle.position_m, punkte_m, raum, dauer_s, f_max, luft=luft, kerne=kerne
-            )
-            kurve = kurve_aus_impulsantworten(
-                antwort.druck, 1 / antwort.zeitschritt_s, rauschen=False
-            )
-            t = kennwerte(kurve).t20_s
-            for b in tief:
-                summe[b].append(t[:, b])
-        if hoch:
-            kurve = energie_zeit_kurve(
-                [quelle], punkte_m, raum, strahlen, radius_m=radius_m, dauer_s=dauer_s,
-                luft=luft, baender=hoch, kerne=kerne,
-            )  # fmt: skip
-            t = kennwerte(kurve).t20_s
-            for b in hoch:
-                summe[b].append(t[:, b])
-    ergebnis = np.full(ANZAHL_BAENDER, np.nan)
-    for b, werte in enumerate(summe):
-        werte = np.concatenate(werte) if werte else np.array([])
-        if np.isfinite(werte).any():
-            ergebnis[b] = np.nanmean(werte)
+    ergebnis = np.full((len(punkte_m), ANZAHL_BAENDER), np.nan)
+    if tief:
+        f_max = float(oben[max(tief)]) * 1.02
+        antwort = wellenantwort(
+            quelle.position_m, punkte_m, raum, dauer_s, f_max, luft=luft, kerne=kerne
+        )
+        kurve = kurve_aus_impulsantworten(antwort.druck, 1 / antwort.zeitschritt_s, rauschen=False)
+        ergebnis[:, tief] = kennwerte(kurve).t20_s[:, tief]
+    if hoch:
+        kurve = energie_zeit_kurve(
+            [quelle], punkte_m, raum, strahlen, radius_m=radius_m, dauer_s=dauer_s,
+            luft=luft, baender=hoch, kerne=kerne,
+        )  # fmt: skip
+        ergebnis[:, hoch] = kennwerte(kurve).t20_s[:, hoch]
     return ergebnis
 
 
@@ -182,6 +206,7 @@ def kalibriere(
     if fremd := [n for n in namen if n not in stoffe]:
         raise ValueError(f"Kein Material im Raum heißt: {', '.join(fremd)}")
     luft = luft or Luft()
+    selbst = rechne is None and pool is None
     if rechne is None:
         rechne = partial(_rechne, quellen, punkte_m, {"luft": luft, **angaben})
     elif angaben:
@@ -200,9 +225,15 @@ def kalibriere(
         for x_versuch in x_versuche:
             neue = _angepasst(stoffe, namen, start, beginn, x_versuch, baender if angepasst else [])
             raeume_neu += [mit_materialien(raum, neue) for raum in raeume]
-        zahl = len(raeume_neu)
-        auftraege = raeume_neu, [dauer_s] * zahl, [list(map(int, terzen))] * zahl
-        t = np.array(list((pool.map if pool else map)(rechne, *auftraege)))
+        terzen = list(map(int, terzen))
+        if selbst:
+            t = _nachhallzeiten_s(
+                raeume_neu, quellen, punkte_m, dauer_s, terzen, **{"luft": luft, **angaben}
+            )
+        else:
+            zahl = len(raeume_neu)
+            auftraege = raeume_neu, [dauer_s] * zahl, [terzen] * zahl
+            t = np.array(list((pool.map if pool else map)(rechne, *auftraege)))
         t = t.reshape(len(x_versuche), len(raeume), ANZAHL_BAENDER)
         fehlt = np.isfinite(gemessen) & ~np.isfinite(t)
         # Nicht auswertbar heisst: Der Schall klingt in der gerechneten Dauer nicht weit genug ab

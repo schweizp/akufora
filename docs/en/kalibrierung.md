@@ -62,7 +62,7 @@ stand = kalibriere([(raum_offen, t_offen), (raum_zu, t_zu)], quellen, punkte)   
 umbau = stand.auf(raum_mit_halbem_vorhang)
 ```
 
-Materials with the same name count as the same in all states. With `pool=ProcessPoolExecutor()` the states are calculated at the same time.
+Materials with the same name count as the same in all states. Two calculations at a time run together automatically, with `pool=ProcessPoolExecutor()` as many states as the pool has processes.
 
 ## Limits
 

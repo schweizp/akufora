@@ -207,6 +207,11 @@ Platz) am Ende der Rechnung, das Umschalten dauert unter 0,1 s.
 
 Am 31.12.2026 kamen zwei Änderungen dazu, gemessen auf dem i5-13500 mit GTX 1060:
 
+- **Anpassung der Materialien:** Die Karte hilft hier nicht. Je Quelle brauchen die Strahlen 0,1 bis 0,2 s, die FDTD 2 bis 9 s, weil
+  nur wenige Plätze gerechnet werden; auf der Karte (GTX 1060) dauern die Strahlen doppelt so lange. Zwei FDTD-Rechnungen
+  gleichzeitig auf dem Prozessor sparen dagegen rund ein Drittel (12.000 m³, zwei Quellen: 11,9 statt 17,8 s), drei oder vier in
+  großen Sälen nicht mehr. Deshalb rechnet `kalibriere` je zwei Quellen oder Materialproben zugleich (`fortschritt.zu_zweit`),
+  bitgenau mit demselben Ergebnis. Mit einer Quelle ohne Materialproben ändert sich nichts.
 - **Strahlen und FDTD gleichzeitig:** Beides zusammen dauert im Stadtsaal mit 2.576 Plätzen 20,6 statt 29,3 s.
 - **Zahl der Threads bei der FDTD:** Der Arbeitsspeicher bremst oft schon bei wenigen Threads. `_Threadwahl` probiert deshalb in den
   ersten Abschnitten der Rechnung mehrere Zahlen und bleibt bei der schnellsten. Auch diese Abschnitte gehören zum Ergebnis, das nicht von

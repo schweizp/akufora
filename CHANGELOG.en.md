@@ -55,6 +55,8 @@ What already works overall and what is missing is listed in the
   calculation results in the file.
 - **Up to 16 curves per diagram:** Until now it was eight. From the ninth on, the lines are dashed. If a project has more listening positions, the
   button above the diagram chooses which ones it shows, also under *Output → Diagrams and images*. In the report they are spread over several diagrams.
+- **Materials fitted to a measurement sooner:** With several loudspeakers it takes about a third less time, because two at a time are
+  calculated together. The results are the same.
 - **Impulse responses finish sooner:** When the graphics card calculates the reverberation, the bass range now runs at the same time on the processor
   instead of afterwards. In the town hall with 2,576 positions this saves about 9 seconds.
 - **Bass range faster:** While calculating, Akufora finds out by itself how many processor cores are fastest, because more are often

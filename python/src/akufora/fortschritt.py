@@ -7,7 +7,7 @@ deshalb setzt ihn nur, wer in einem eigenen Prozess rechnet.
 
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import TypeVar
@@ -72,6 +72,16 @@ def gleichzeitig(schritt: str, eine: Callable[[], A], andere: Callable[[], B]) -
             zweite.result()  # wirft den eigentlichen Fehler
             raise
         return erste, zweite.result()
+
+
+def zu_zweit(schritt: str, aufgaben: Sequence[Callable[[], A]]) -> list[A]:
+    """Ergebnisse aller Aufgaben in ihrer Reihenfolge, je zwei rechnen gleichzeitig."""
+    ergebnisse = []
+    for i in range(0, len(aufgaben) - 1, 2):
+        ergebnisse += gleichzeitig(schritt, *aufgaben[i : i + 2])
+    if len(aufgaben) % 2:
+        ergebnisse.append(aufgaben[-1]())
+    return ergebnisse
 
 
 def melder() -> Callable[[str, float | None], None]:

@@ -115,6 +115,19 @@ def test_stark_gedaempfter_raum_ist_im_bass_auswertbar():
     np.testing.assert_allclose(lang[6:10], kurz[6:10], rtol=0.02)
 
 
+def test_quellen_gleichzeitig_und_nacheinander_gleich():
+    raum, punkte = quader(6, 5, 3, Material("Putz", 0.25, 0.3)), [(4.5, 3.6, 1.2)]
+    quellen = [*QUELLE_KLEIN, Quelle((1.5, 4.0, 1.4)), Quelle((3.0, 1.0, 1.4))]
+    angaben = {"dauer_s": 0.8, "baender": [8, 9, 14], "strahlen": 2000}
+    zu_zweit = nachhallzeit_gerechnet_s(raum, quellen, punkte, **angaben)
+    np.testing.assert_array_equal(
+        zu_zweit, nachhallzeit_gerechnet_s(raum, quellen, punkte, kerne=2, **angaben)
+    )
+    einzeln = [nachhallzeit_gerechnet_s(raum, [q], punkte, **angaben) for q in quellen]
+    np.testing.assert_allclose(zu_zweit[[8, 9, 14]], np.mean(einzeln, axis=0)[[8, 9, 14]])
+    assert np.isnan(np.delete(zu_zweit, [8, 9, 14])).all()
+
+
 def test_falsche_angaben():
     raum, soll = saal(0.1), np.ones(28)
     with pytest.raises(ValueError, match="heißt: Teppich"):

@@ -57,6 +57,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   Rechenergebnisse in der Datei.
 - **Bis zu 16 Kurven je Diagramm:** Bisher waren es acht. Ab der neunten sind die Linien gestrichelt. Hat ein Projekt mehr Hörplätze, wählst
   du am Knopf über dem Diagramm, welche es zeigt, auch unter *Ausgabe → Diagramme und Bilder*. Im Report verteilen sie sich auf mehrere Diagramme.
+- **Materialien schneller an eine Messung angepasst:** Mit mehreren Lautsprechern dauert es rund ein Drittel weniger, weil je zwei
+  gleichzeitig gerechnet werden. Die Ergebnisse sind dieselben.
 - **Impulsantworten schneller fertig:** Rechnet die Grafikkarte den Nachhall, läuft der Bassbereich jetzt gleichzeitig auf dem Prozessor
   statt danach. Im Stadtsaal mit 2.576 Plätzen spart das rund 9 Sekunden.
 - **Bassbereich schneller:** Akufora sucht beim Rechnen selbst, mit wie vielen Prozessorkernen es am schnellsten geht, denn mehr sind oft

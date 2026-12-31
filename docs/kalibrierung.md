@@ -68,8 +68,8 @@ stand = kalibriere([(raum_offen, t_offen), (raum_zu, t_zu)], quellen, punkte)   
 umbau = stand.auf(raum_mit_halbem_vorhang)
 ```
 
-Gleich benannte Materialien gelten in allen Zuständen als dasselbe. Mit `pool=ProcessPoolExecutor()`
-rechnen die Zustände gleichzeitig.
+Gleich benannte Materialien gelten in allen Zuständen als dasselbe. Je zwei Rechnungen
+laufen von selbst gleichzeitig, mit `pool=ProcessPoolExecutor()` so viele Zustände, wie der Pool Prozesse hat.
 
 ## Grenzen
 

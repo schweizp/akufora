@@ -100,3 +100,14 @@ def test_takt(monkeypatch):
     fortschritt.empfange(None)
     fortschritt.melde("a", 1.0)
     assert liste == [("a", 0.1), ("b", None), ("a", 0.3)]
+
+
+def test_zu_zweit_behaelt_die_reihenfolge():
+    treffen = threading.Barrier(2, timeout=20)  # bricht, wenn die beiden nacheinander rechnen
+
+    def aufgabe(nr, allein=False):
+        return lambda: (nr, allein or treffen.wait() >= 0)
+
+    aufgaben = [aufgabe(i) for i in range(4)] + [aufgabe(4, allein=True)]
+    assert fortschritt.zu_zweit("beide", aufgaben) == [(i, True) for i in range(5)]
+    assert fortschritt.zu_zweit("beide", []) == []
