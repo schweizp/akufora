@@ -738,7 +738,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._mit_wegen = bool(wege)
 
     _mit_wegen = False
-    #: Gewaehlte Ueberschrift im Baum: "quellen", "plaetze" oder leer; `auswahl` ist dann None
+    #: Gewaehlte Ueberschrift im Baum: "quellen", "plaetze", "flaechen" oder leer
+    #: `auswahl` ist dann None
     _alle = ""
 
     def _zeige_details(self):
@@ -763,6 +764,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.geaendert, self._ergebnis, self._tafelergebnis = False, None, None
         self.auswahl, self._alle, self.verlauf = None, "", bearbeiten.Verlauf()
         self.sichtbarkeit.clear()
+        self.details.flaechenauswahl.setze(())
         self.messen.setChecked(False)
         if self.baut:
             self._wechsle("rechnen")
@@ -1733,7 +1735,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         zweig.setIcon(0, symbol(ZWEIGE[titel]))
         alle = {
             _t("Raum"): bearbeiten.RAUM[0], _t("Lautsprecher"): "quellen",
-            _t("Hörplätze"): "plaetze", _t("Ergebnisse"): ERGEBNISSE[0],
+            _t("Hörplätze"): "plaetze", _t("Publikumsflächen"): "flaechen",
+            _t("Ergebnisse"): ERGEBNISSE[0],
         }.get(titel)  # fmt: skip
         if alle and not self.baut:
             zweig.setFlags(zweig.flags() | Qt.ItemFlag.ItemIsSelectable)
@@ -3268,7 +3271,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _zeige_bilder(self):
         if self.bilder is None:
-            self.bilder = Bilder(self)
+            self.bilder = Bilder(self, self.details.flaechenauswahl)
         self.bilder.show()
         self.bilder.raise_()
         self.bilder.zeige_projekt(self.projekt, self._ergebnis, self.staende())

@@ -65,6 +65,7 @@ def zeichne_frequenzgang(
     titel: str,
     unterzeile: str = "",
     grenzen_db: tuple[float, float] | None = None,
+    streuung: Mapping[str, np.ndarray] | None = None,
 ):
     """Pegel ueber der Frequenz, bis zu acht Kurven (Plaetze, Varianten, ...).
 
@@ -72,29 +73,35 @@ def zeichne_frequenzgang(
         `Impulsantwort.pegel_db`.
     grenzen_db: Bereich der Pegelachse; ohne Angabe hoechstens 60 dB, damit tiefe Ausloeschungen
         den Rest nicht stauchen.
+    streuung: je Name untere und obere Werte (2, F), als blasses Band hinter der Kurve.
     """
     kurven = _frequenzkurven(kurven)
-    werte = np.concatenate([w for _, w in kurven.values()])
+    werte = _alle_werte(kurven, streuung)
     if grenzen_db is None:
         unten, oben = pegelbereich(werte[np.isfinite(werte)], 60)
         grenzen_db = min(unten, oben - 30), oben
     _zeichne_ueber_frequenz(
-        kurven, pfad, titel, unterzeile, uebersetze("Pegel in dB re 20 µPa"), grenzen_db
-    )
+        kurven, pfad, titel, unterzeile, uebersetze("Pegel in dB re 20 µPa"), grenzen_db,
+        streuung,
+    )  # fmt: skip
 
 
 def zeichne_nachhallzeit(
-    kurven: Mapping[str, object], pfad: str | Path, titel: str, unterzeile: str = ""
+    kurven: Mapping[str, object],
+    pfad: str | Path,
+    titel: str,
+    unterzeile: str = "",
+    streuung: Mapping[str, np.ndarray] | None = None,
 ):
     """Nachhallzeit in s ueber der Frequenz, bis zu acht Kurven wie bei `zeichne_frequenzgang`.
 
     Baender ohne auswertbare Nachhallzeit (nan) bleiben leer.
     """
     kurven = _frequenzkurven(kurven)
-    werte = np.concatenate([w for _, w in kurven.values()])
+    werte = _alle_werte(kurven, streuung)
     oben = werte[np.isfinite(werte)].max() * 1.1
     _zeichne_ueber_frequenz(
-        kurven, pfad, titel, unterzeile, uebersetze("Nachhallzeit in s"), (0, oben)
+        kurven, pfad, titel, unterzeile, uebersetze("Nachhallzeit in s"), (0, oben), streuung
     )
 
 
@@ -322,12 +329,19 @@ def _frequenzkurven(kurven) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     return ergebnis
 
 
-def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen):
+def _alle_werte(kurven, streuung) -> np.ndarray:
+    baender = [np.ravel(b) for b in (streuung or {}).values()]
+    return np.concatenate([*(w for _, w in kurven.values()), *baender])
+
+
+def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen, streuung=None):
     bild, achse = _bild(titel, unterzeile)
     achse.set_xscale("log")
     for nr, (name, (f, werte)) in enumerate(kurven.items()):
         # Einzelne Baender als Punkte; feine Kurven unterscheidet zusaetzlich die Strichart
         baender = len(f) <= len(TERZ_MITTENFREQUENZEN)
+        if streuung and name in streuung:
+            achse.fill_between(f, *streuung[name], color=FARBEN[nr], alpha=0.14, linewidth=0)
         achse.plot(
             f, werte, color=FARBEN[nr], label=name, linewidth=2 if baender else 1.5,
             linestyle="-" if baender else _STRICHE[nr], marker=_ZEICHEN[nr] if baender else None,

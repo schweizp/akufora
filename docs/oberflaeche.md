@@ -437,6 +437,12 @@ Liegt unter der Fläche kein Boden, etwa weil sie schwebt, meldet Akufora das un
 *Orte → Alle Publikumsflächen* rechnet Parkett, Rang und weitere Flächen nacheinander. Die Karte zeigt alle Flächen
 gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und je Fläche.
 
+- **Zusammen zählt nach Quadratmetern:** Mittel, Standardabweichung und Anteile hängen dadurch nicht davon ab, wie fein das Raster der
+  einzelnen Flächen ist.
+- **Flächen vergleichen:** Ein Klick auf die Überschrift *Publikumsflächen* im Projektbaum zeigt alle Flächen gemeinsam, siehe
+  [Detailauswertung](#detailauswertung). Unter *Ausgabe → Diagramme und Bilder* gibt es dieselben Bilder, und der Report enthält den
+  Vergleich, sobald mindestens zwei gleich gerechnete Flächen angehakt sind.
+
 - Gemeinsam erscheinen nur Ergebnisse mit gleichem Verfahren und gleicher Genauigkeit, die nicht veraltet sind.
 - *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* nur die gewählte.
 - Bei Verfahren mit Ray Tracing oder Wellenrechnung dauert es je Fläche entsprechend länger.
@@ -709,6 +715,7 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 | Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon, Reflektogramm nur dieses Lautsprechers |
 | Überschrift *Lautsprecher* | Reflektogramm aller eingeschalteten Lautsprecher |
 | Publikumsfläche, Schnittebene | Karte von oben in Größe und Terz aus dem Bereich *Karte*, Ankunftszeit |
+| Überschrift *Publikumsflächen* | Frequenzgang, Nachhallzeit je Terz und Verteilung aller Flächen, auch für alle zusammen |
 | Ergebnis | Bei Hörplätzen alle Plätze in einem Diagramm (bis zu acht), sonst die Karte |
 
 - **Läuft mit:** Direktschall und Reflektogramm folgen jeder Änderung, auch beim Ziehen mit der Maus. Nachhall, Impulsantwort und
@@ -730,6 +737,11 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
   Ein Diagramm gibt es dazu nicht, es gilt immer für einen Platz.
 - **Reflexionen eines Lautsprechers:** Lautsprecher anklicken, *Reflektogramm* wählen und daneben den Hörplatz einstellen. Mit
   der Überschrift *Lautsprecher* sind es alle eingeschalteten.
+- **Publikumsflächen vergleichen:** Frequenzgang und Nachhallzeit zeigen je Fläche eine Linie, den Median der Plätze, und ein blasses
+  Band, in dem 80 % der Plätze liegen (bis zu acht Flächen). Die *Verteilung* zeigt die Größe aus dem Bereich *Karte* mit Mittel, Standardabweichung und
+  dem Bereich ohne die äußersten 5 %, je Fläche und für alle zusammen nach Quadratmetern. Beim STI steht dort auch das Mittel minus
+  Standardabweichung, ein vorsichtigerer Wert als das Mittel. Der Knopf *Alle Flächen* grenzt ein, welche Flächen dabei sind;
+  dieselbe Wahl gilt unter *Diagramme und Bilder*. Verglichen wird nur, was mit gleichem Verfahren und gleicher Genauigkeit gerechnet ist.
 - **Abstrahlballon:** Ziehen dreht ihn, das Mausrad zoomt, ein Doppelklick stellt den Blick zurück. Rechts oben steht die Terz;
   beim Wechsel bleibt der Blick, so lassen sich Frequenzen gut vergleichen. Mit der Tastatur: Pfeiltasten, Plus, Minus und Pos1.
   Vorne, links und oben gelten für den Lautsprecher selbst, nicht für seine Ausrichtung im Saal.
@@ -747,8 +759,8 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 | Eintrag | Inhalt |
 | --- | --- |
-| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
-| Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, Vergleich der Publikumsflächen, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
 | 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
@@ -766,6 +778,7 @@ Bericht, 600 dpi für große Ausdrucke. SVG und PDF bleiben bei Linien und Text 
 | Rechts ziehen, Umschalt und links ziehen | verschiebt |
 | Mitte ziehen | verschiebt, mit Umschalt dreht es. Unter [Einstellungen](#einstellungen) umkehrbar |
 | Mausrad | holt heran, was unter dem Zeiger liegt, oder schiebt es weg |
+| Umschalt und Mausrad | dasselbe in kleinen Schritten, einem Viertel der üblichen |
 | Klick | wählt ein Objekt. Lautsprecher, Hörplätze und Griffe des gewählten Objekts lassen sich dann mit links ziehen |
 
 Beim *Blick von hier* an einem Hörplatz bleibt der Ort fest: Ziehen dreht den Kopf, das Mausrad holt das Bild heran.
@@ -784,7 +797,7 @@ nächsten Start:
 - **Publikumsflächen, Deckkraft der Karte:** dieselbe Wahl wie *Ohrhöhe* in der Werkzeugleiste. Gerechnet wird immer in Ohrhöhe.
 - **Dach im 3D-Bild, Durchsichtig ab, Deckkraft des Dachs:** dieselbe Wahl wie *Dach* in der Werkzeugleiste.
 - **Maus:** ob die mittlere Taste im 3D-Bild verschiebt oder dreht und ob das Mausrad nach vorn heranholt oder wegschiebt, siehe
-  [Maus im 3D-Bild](#maus-im-3d-bild). Die Richtung des Mausrads gilt auch für den Plan und den Abstrahlballon.
+  [Maus im 3D-Bild](#maus-im-3d-bild). Die Richtung des Mausrads und die kleinen Schritte mit Umschalt gelten auch für den Plan und den Abstrahlballon.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
   ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.
@@ -859,6 +872,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `details.py`, `detailfeld.py` | Detailauswertung: welche Diagramme es zum gewählten Objekt gibt, warum gerade keine, und ihr Bereich |
+| `flaechenknopf.py` | Auswahl der Publikumsflächen, die Detailauswertung und Bilder gemeinsam zeigen |
 | `ballonansicht.py` | Abstrahlballon zum Drehen |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |

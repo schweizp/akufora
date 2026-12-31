@@ -49,6 +49,7 @@ _SCHEMA = {
     "dunkel": Qt.ColorScheme.Dark,
 }
 UMGEBUNG = "AKUFORA_GPU"
+FEINSCHRITT = 0.25  # einer Raste des Mausrads bei gedrueckter Umschalttaste
 _VON_AUSSEN = bool(os.environ.get(UMGEBUNG))  # beim Start gesetzt, geht vor
 
 
@@ -59,8 +60,15 @@ def lies(name: str) -> str:
 
 
 def radschritte(ereignis) -> float:
-    """Rasten des Mausrads, positiv holt heran; Trackpads melden auch Bruchteile."""
-    schritte = ereignis.angleDelta().y() / 120
+    """Rasten des Mausrads, positiv holt heran; Trackpads melden auch Bruchteile.
+
+    Mit der Umschalttaste geht es feiner, siehe `FEINSCHRITT`.
+    """
+    weg = ereignis.angleDelta()
+    schritte = weg.y() / 120
+    if ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+        # macOS macht daraus eine Bewegung zur Seite
+        schritte = FEINSCHRITT * (weg.y() or weg.x()) / 120
     return -schritte if lies("mausrad") == "zurueck" else schritte
 
 
@@ -168,6 +176,9 @@ class Einstellungen(_Dialog):
         form = gruppe(_t("Maus"))
         form.addRow(_t("Mittlere Taste im 3D-Bild"), self.felder["maustaste"])
         form.addRow(_t("Mausrad"), self.felder["mausrad"])
+        self.felder["mausrad"].setToolTip(
+            _t("Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran.")
+        )
         self.felder["maustaste"].setToolTip(
             _t(
                 "Mit gedrückter Umschalttaste gilt das andere. Die linke Taste dreht immer, die "

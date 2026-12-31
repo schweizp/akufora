@@ -39,6 +39,9 @@ BILDARTEN = {
     "impulsantwort": Bildart(_t("Impulsantwort"), "platz", einzeln=True),
     "karte": Bildart(_t("Karte"), band=True),
     "ansicht": Bildart(_t("3D-Ansicht mit Karte"), band=True),
+    "flaechengang": Bildart(_t("Frequenzgang je Fläche")),
+    "flaechennachhall": Bildart(_t("Nachhallzeit je Fläche")),
+    "verteilung": Bildart(_t("Verteilung je Fläche"), band=True),
     "vergleich": Bildart(_t("Varianten nebeneinander"), band=True),
     "differenz": Bildart(_t("Differenz zu einer Variante"), "variante", band=True),
     "reflektogramm": Bildart(_t("Reflektogramm"), "hoerplatz", True, band=True, ohne="A-bewertet"),
@@ -47,7 +50,13 @@ BILDARTEN = {
     "polar": Bildart(_t("Polardiagramm"), "quelle"),
     "ballon": Bildart(_t("Abstrahlballon"), "quelle"),
 }
-KARTEN = {"karte", "ansicht", "vergleich", "differenz"}  # mit waehlbarer Groesse
+KARTEN = {"karte", "ansicht", "vergleich", "differenz", "verteilung"}  # mit waehlbarer Groesse
+#: Mehrere Publikumsflaechen gemeinsam -> `art` von `Projekt.zeichne_flaechen`
+FLAECHENBILDER = {
+    "flaechengang": "frequenzgang",
+    "flaechennachhall": "nachhallzeit",
+    "verteilung": "verteilung",
+}
 OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "ballon"}
 
 
@@ -83,6 +92,10 @@ def bildarten(projekt: Projekt, ergebnis: str | None, staende: Sequence[Projekt]
             arten.append("impulsantwort")
         if e.flaeche or e.schnitt:
             arten += ["karte", "ansicht"] if projekt.raum else ["karte"]
+            if len(zugehoerige(projekt, ergebnis)) > 1:
+                arten.append("flaechengang")
+                arten += ["flaechennachhall"] if hat_kurve(projekt, ergebnis) else []
+                arten.append("verteilung")
             if vergleichbare(projekt, ergebnis, staende):
                 arten.append("vergleich")
             if vergleichbare(projekt, ergebnis, staende, gleiche_plaetze=True):
@@ -132,6 +145,15 @@ def orte(
     return plaetze
 
 
+def flaechennamen(projekt: Projekt, ergebnis: str, ohne: Collection[str] = ()) -> list[str]:
+    """Dieses Ergebnis und die gleich gerechneten der uebrigen Flaechen, wie im Projekt geordnet.
+
+    ohne: abgewaehlte Publikumsflaechen.
+    """
+    je_flaeche = {projekt.ergebnisse[n].flaeche: n for n in zugehoerige(projekt, ergebnis)}
+    return [je_flaeche[f] for f in projekt.publikum if f in je_flaeche and f not in ohne]
+
+
 def boxen(projekt: Projekt) -> list[str]:
     """Eingeschaltete Lautsprecher und Gruppen, deren Elemente alle eingeschaltet sind."""
     an = set(projekt.aktive_quellen())
@@ -144,7 +166,7 @@ def zeichne(
     groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
-    wegefilter: Mapping[str, float] | None = None,
+    wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] = (),
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -155,6 +177,7 @@ def zeichne(
     dpi: Aufloesung von Pixelbildern, sonst die fuer den Bildschirm.
     wegefilter: ordnung, bis_ms und leiser_db fuer Reflektogramm und Wege, wie bei
         `Projekt.reflexionswege`.
+    ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER`.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -172,6 +195,16 @@ def zeichne(
         elif art == "ansicht":
             namen = zugehoerige(projekt, ergebnis)
             projekt.zeichne_ansicht(ziel, namen, **wahl)
+        elif art in FLAECHENBILDER:
+            namen = flaechennamen(projekt, ergebnis, ohne_flaechen)
+            if not namen:
+                raise ValueError(
+                    _t("Keine Publikumsfläche ausgewählt. Hake unter „Flächen“ mindestens eine an.")
+                )
+            if art == "verteilung":
+                projekt.zeichne_flaechen(namen, ziel, FLAECHENBILDER[art], **wahl)
+            else:  # mehr Kurven waeren nicht zu unterscheiden, unter dem Titel steht, wer fehlt
+                projekt.zeichne_flaechen(namen[:KURVEN_MAX], ziel, FLAECHENBILDER[art])
         elif art == "vergleich":
             andere = vergleichbare(projekt, ergebnis, staende)
             erster, *weitere = [p for p in staende if p is projekt or p in andere]

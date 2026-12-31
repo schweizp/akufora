@@ -48,6 +48,22 @@ arrives first counts as 0 dB, and the other values are the difference to it.
 
 `ab_ms`, `bis_ms`, `anzahl` and `quellen` narrow down the numbered paths. The same paths in the room: [reflection paths in the 3D view](ansicht.md#reflection-paths).
 
+## Comparing audience areas
+
+```python
+flaechen = ["Parkett", "Rang"]        # names of the results, one per area, all calculated the same way
+projekt.zeichne_flaechen(flaechen, "gang.png")                                  # frequency response
+projekt.zeichne_flaechen(flaechen, "t30.png", "nachhallzeit")
+projekt.zeichne_flaechen(flaechen, "sti.png", "verteilung", groesse="sti")
+*je_flaeche, alle = projekt.flaechenverteilungen(flaechen, "sti")
+print(alle.statistik.mittel, alle.statistik.standardabweichung)
+```
+
+- **Lines and band:** Median of the positions per third-octave band, behind it the range from 10 to 90 % of the positions. At most eight areas per image.
+- **Distribution:** Dot for the median, box from 25 to 75 %, line from 5 to 95 % of the area, with the numbers next to it.
+- **All together** is weighted by square metres. An area with a finer grid therefore does not count more just because it has more
+  positions.
+
 ## Comparing variants
 
 The drawing functions accept any curves, also from several projects:

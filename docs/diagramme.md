@@ -56,6 +56,22 @@ Unterschied dazu.
 `ab_ms`, `bis_ms`, `anzahl` und `quellen` grenzen die nummerierten Wege ein. Dieselben Wege im Raum:
 [Reflexionswege in der 3D-Ansicht](ansicht.md#reflexionswege).
 
+## Publikumsflächen vergleichen
+
+```python
+flaechen = ["Parkett", "Rang"]        # Namen der Ergebnisse, je Fläche eines, alle gleich gerechnet
+projekt.zeichne_flaechen(flaechen, "gang.png")                                  # Frequenzgang
+projekt.zeichne_flaechen(flaechen, "t30.png", "nachhallzeit")
+projekt.zeichne_flaechen(flaechen, "sti.png", "verteilung", groesse="sti")
+*je_flaeche, alle = projekt.flaechenverteilungen(flaechen, "sti")
+print(alle.statistik.mittel, alle.statistik.standardabweichung)
+```
+
+- **Linien und Band:** Median der Plätze je Terz, dahinter der Bereich von 10 bis 90 % der Plätze. Höchstens acht Flächen je Bild.
+- **Verteilung:** Punkt für den Median, Kasten von 25 bis 75 %, Linie von 5 bis 95 % der Fläche, daneben die Zahlen.
+- **Alle zusammen** ist nach Quadratmetern gewichtet. Eine Fläche mit feinerem Raster zählt also nicht mehr, nur weil sie mehr
+  Plätze hat.
+
 ## Varianten vergleichen
 
 Die Zeichenfunktionen nehmen beliebige Kurven, auch aus mehreren Projekten:

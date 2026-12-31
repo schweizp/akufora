@@ -28,6 +28,10 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   braucht, dazu Raster und Genauigkeit. Die Überschrift *Ergebnisse* zeigt die Summen, die Größe der Projektdatei und die größten Ergebnisse.
 - **Viel kleinere Kopien mit Karten:** Beim Weitergeben und Hochladen lassen sich die Rohdaten der Flächen weglassen. Karten, Kennwerte,
   Vergleich und Report bleiben, aus Gigabytes werden meist einige zehn MB. Beim Hochladen ist das jetzt vorgewählt, bisher war es die Kopie ohne Ergebnisse.
+- **Publikumsflächen vergleichen:** Ein Klick auf die Überschrift *Publikumsflächen* im Projekt zeigt Frequenzgang, Nachhallzeit und Verteilung
+  aller Flächen in einem Bild, dazu die Werte für alle zusammen. Einzelne Flächen lassen sich abwählen. Dieselben Bilder gibt es unter
+  *Ausgabe*, und der Report enthält den Vergleich von selbst.
+- **Feiner zoomen:** Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran, im 3D-Bild, im Plan und beim Abstrahlballon.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
@@ -48,6 +52,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ### Behoben
 
+- **Mittelwert über mehrere Flächen:** Hatten die Flächen verschiedene Raster, zählte die feiner gerechnete zu viel. Jetzt zählen
+  Quadratmeter. Die Werte je Fläche waren richtig.
 - **Report bei großen Projekten:** Mit Ergebnissen von mehreren GB konnte er gleich am Anfang mit einem Fehlerbericht abbrechen. Er
   startet jetzt auch deutlich schneller und braucht weniger Arbeitsspeicher.
 - **Sehr große Ergebnisse:** Eine einzelne Rechnung mit mehr als 4 GB Ergebnis ging unter Windows am Ende verloren.

@@ -9,6 +9,7 @@ import numpy as np
 
 from akufora.darstellung import MAX_FESTE_STUFEN
 from akufora.farbskala import differenzskala
+from akufora.flaechenvergleich import gewichte_m2
 from akufora.groessen import GROESSEN, Frequenzwahl, beschrifte_sti
 from akufora.karte import (
     MAX_ISOLINIEN,
@@ -42,7 +43,7 @@ class Karte:
     """zellen_m (P, 4, 3) und farben (P, 3); stufen: (Farbe, Text) von oben nach unten.
 
     einfarbig: so viele der letzten stufen gehoeren zum Toleranzband.
-    anteile: zu jeder Stufe der Anteil der Plaetze (0..1), der ihre Farbe hat.
+    anteile: zu jeder Stufe der Anteil der Flaeche (0..1), der ihre Farbe hat.
     verfehlt (P,): Plaetze ausserhalb des Zielbereichs, None ohne einen.
     linien: Isolinien als (Text, Strecken (K, 2, 3)).
     hoehen_m (P,) und linienhoehen_m je Isolinie: so weit ueber zellen_m und linien gelten sie.
@@ -184,6 +185,9 @@ def karte(
         except ValueError:
             continue
     werte = np.concatenate([w for _, w in teile])
+    orte = [projekt.ergebnisort(teil) for teil, _ in teile]
+    # Verschiedene Raster: Jeder Platz zaehlt mit den Quadratmetern, fuer die er steht
+    gewichte = np.concatenate([gewichte_m2(o) for o in orte]) if len(teile) > 1 else None
     if gegen is None:
         vorgaben = {**vorgaben, **projekt._darstellung(groesse)}
         skala_, auflagen = projekt._farbskala(None, groesse), projekt._auflagen(groesse)
@@ -207,7 +211,7 @@ def karte(
     ohne_band = werte.copy()
     for wahl, _, _ in skala.einfarbig:
         ohne_band[wahl] = np.nan
-    unter, *je_stufe, ueber = haeufigkeit(ohne_band, grenzen)
+    unter, *je_stufe, ueber = haeufigkeit(ohne_band, grenzen, gewichte)
     # Stufen, die ganz unter einer eigenen Farbe des Toleranzbands liegen, kommen nicht vor
     frei = [not _verdeckt(skala, a, b) for a, b in zip(grenzen[:-1], grenzen[1:], strict=True)]
     stufen = [
@@ -232,13 +236,15 @@ def karte(
     ][::-1]
     anteile = [float(a) for _, _, a in stufen][::-1]
     legende += [(farbe, text_) for _, farbe, text_ in skala.einfarbig]
-    anteile += [float(np.mean(wahl)) for wahl, _, _ in skala.einfarbig]
+    anteile += [float(np.average(wahl, weights=gewichte)) for wahl, _, _ in skala.einfarbig]
     ziel = auflagen.get("ziel")
-    s, n = flaechenstatistik(werte, ziel), max(1, _stellen(grenzen))
+    s, n = flaechenstatistik(werte, ziel, gewichte), max(1, _stellen(grenzen))
     statistik = _t(
-        "{werte} Plätze: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}, "
+        "{plaetze}: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}, "
         "Standardabweichung {standardabweichung}{einheit}",
-        werte=len(werte),
+        plaetze=_t("{anzahl} Plätze", anzahl=len(werte))
+        if gewichte is None
+        else _t("{anzahl} Plätze, nach m² gewichtet", anzahl=len(werte)),
         mittel=zahl(s.mittel, n),
         einheit=einheit,
         minimum=zahl(s.minimum, n),
@@ -254,7 +260,8 @@ def karte(
             einheit=einheit,
         )
     if skala.toleranzband is not None:
-        anteil = np.sum(skala.im_band) / np.isfinite(werte).sum()
+        da = np.isfinite(werte)
+        anteil = np.average(skala.im_band[da], weights=None if gewichte is None else gewichte[da])
         statistik += _t(", {wert} % im Toleranzband", wert=zahlentext(f"{100 * anteil:.0f}"))
     if s.ohne_wert:
         statistik += _t(", {ohne_wert} ohne Wert", ohne_wert=s.ohne_wert)
@@ -273,7 +280,6 @@ def karte(
         strahlen = {p.ergebnisse[ergebnis].angaben.get("strahlen") for p in (projekt, gegen)}
         if len(strahlen) > 1:
             statistik += _t("\nAchtung: mit verschiedener Genauigkeit gerechnet")
-    orte = [projekt.ergebnisort(teil) for teil, _ in teile]
     linien = auflagen.get("isolinien") or ()
     if linien is True:
         linien = runde_grenzen(grenzen, MAX_ISOLINIEN)

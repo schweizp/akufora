@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from akufora.export_gltf import karte_als_glb
+from akufora.flaechenvergleich import rechenart
 from akufora.groessen import groesse as finde_groesse
 from akufora.texte import uebersetze
 
@@ -36,14 +37,14 @@ class Webkarte:
 
 def zugehoerige(projekt: "Projekt", ergebnis: str, auch_veraltete: bool = False) -> list[str]:
     """Dieses Ergebnis und die gleich gerechneten auf den uebrigen Publikumsflaechen."""
-
-    def art(e):  # der Empfangsradius richtet sich nach dem Abstand der Plaetze zur Wand
-        return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
-
     e = projekt.ergebnisse[ergebnis]
     namen, flaechen = [ergebnis], {e.flaeche}
     for name, anderes in projekt.ergebnisse.items() if e.flaeche else ():
-        if anderes.flaeche and anderes.flaeche not in flaechen and art(anderes) == art(e):
+        if (
+            anderes.flaeche
+            and anderes.flaeche not in flaechen
+            and rechenart(anderes) == rechenart(e)
+        ):
             if auch_veraltete or projekt.ist_aktuell(name):
                 namen.append(name)
                 flaechen.add(anderes.flaeche)

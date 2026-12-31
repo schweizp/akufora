@@ -208,6 +208,7 @@ def test_direktschall_und_gesamtpegel_haben_eigene_skalen(projekt, tmp_path, mon
     monkeypatch.setattr(
         Projekt, "zeichne_ansicht", lambda self, pfad, **a: aufrufe.update(Titelseite=a)
     )
+    monkeypatch.setattr(Projekt, "zeichne_flaechen", lambda self, *a, **k: None)
     monkeypatch.setattr(modul._Seiten, "zeichne", lambda self, f, *a, **k: f(*a, None, **k))
     projekt.erstelle_report(tmp_path / "r.pdf")
     grenzen = {n: a["grenzen"] for n, a in aufrufe.items()}

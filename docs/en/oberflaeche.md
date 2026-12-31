@@ -415,6 +415,12 @@ If there is no floor below the area, for example because it floats, Akufora says
 *Places → All audience areas* calculates stalls, balcony and further areas one after the other. The map shows all areas together with one colour scale;
 below it are the values overall and per area.
 
+- **Overall values count by square metres:** Mean, standard deviation and shares therefore do not depend on how fine the grid of the
+  individual areas is.
+- **Comparing areas:** A click on the heading *Audience areas* in the project tree shows all areas together, see
+  [Detailed analysis](#detailed-analysis). *Output → Diagrams and images* has the same images, and the report contains the
+  comparison as soon as at least two areas calculated in the same way are ticked.
+
 - Only results with the same method and the same accuracy that are not out of date appear together.
 - *3D view with map* and the 3D model also show all areas, the image *Map* only the selected one.
 - Methods with ray tracing or wave calculation take correspondingly longer per area.
@@ -658,6 +664,7 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
 | Loudspeaker, line array, sub array | Polar diagram, directivity balloon, reflectogram of this loudspeaker only |
 | Heading *Loudspeakers* | Reflectogram of all loudspeakers that are switched on |
 | Audience area, section plane | Map from above in the quantity and band from the *Map* panel, arrival time |
+| Heading *Audience areas* | Frequency response, reverberation time per band and distribution of all areas, also for all together |
 | Result | For listening positions all positions in one diagram (up to eight), otherwise the map |
 
 - **Follows along:** Direct sound and reflectogram follow every change, also while dragging with the mouse. Reverberation, impulse response and bass range are out of date
@@ -675,6 +682,11 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   sound and the four strongest reflections per position; all paths would be too confusing. There is no diagram for this, as it always applies to one position.
 - **Reflections of one loudspeaker:** Click the loudspeaker, choose *Reflectogram* and set the listening position next to it. With the heading *Loudspeakers* it is all that are
   switched on.
+- **Comparing audience areas:** Frequency response and reverberation time show one line per area, the median of the positions, and a pale
+  band that contains 80 % of the positions (up to eight areas). The *Distribution* shows the quantity from the *Map* panel with mean, standard deviation and
+  the range without the outermost 5 %, per area and for all together by square metres. For the STI it also gives the mean minus the
+  standard deviation, a more cautious value than the mean. The *All areas* button narrows down which areas are included;
+  the same choice applies to *Diagrams and images*. Only results with the same method and the same accuracy are compared.
 - **Directivity balloon:** Dragging rotates it, the mouse wheel zooms, a double-click resets the view. The third-octave band is at the top right; the view stays when you change
   it, so frequencies are easy to compare. With the keyboard: arrow keys, plus, minus and Home. Front, left and up refer to the loudspeaker itself, not to its aiming in the hall.
 - **Grey tabs** are not available right now. Clicking one shows the reason and what helps, for example which method is missing.
@@ -690,8 +702,8 @@ Everything is in the *Output* menu. Out-of-date results cannot be output, they h
 
 | Entry | Content |
 | --- | --- |
-| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
-| Create report (PDF) | Room, loudspeakers, materials, maps and parameters, in German or English. Created in the background and can be cancelled |
+| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
+| Create report (PDF) | Room, loudspeakers, materials, maps and parameters, comparison of the audience areas, in German or English. Created in the background and can be cancelled |
 | Table (CSV) | Overview, all values per third-octave band or the frequency response of an impulse response |
 | Impulse responses as WAV, SOFA | Needs a result with the method *Broadband impulse response* |
 | 3D model (glTF) | The hall with the map currently on display |
@@ -709,6 +721,7 @@ PDF, lines and text stay sharp at any size.
 | Drag right, Shift and drag left | moves |
 | Drag middle | moves, with Shift it rotates. Can be swapped under [Settings](#settings) |
 | Mouse wheel | zooms towards or away from what is under the pointer |
+| Shift and mouse wheel | the same in small steps, a quarter of the usual ones |
 | Click | selects an object. Loudspeakers, listening positions and handles of the selected object can then be dragged with the left button |
 
 With *View from here* at a listening position, the place stays fixed: dragging turns the head, the mouse wheel zooms.
@@ -725,7 +738,7 @@ With *View from here* at a listening position, the place stays fixed: dragging t
 - **Audience areas, Opacity of the map:** the same choice as *Ear height* in the toolbar. Calculations always use ear height.
 - **Roof in the 3D view, Transparent from, Opacity of the roof:** the same choice as *Roof* in the toolbar.
 - **Mouse:** whether the middle button moves or rotates in the 3D view and whether turning the mouse wheel forward zooms in or out, see
-  [Mouse in the 3D view](#mouse-in-the-3d-view). The direction of the wheel also applies to the plan and the directivity balloon.
+  [Mouse in the 3D view](#mouse-in-the-3d-view). The direction of the wheel and the small steps with Shift also apply to the plan and the directivity balloon.
 - **Graphics card:** *automatic* calculates reverberation and parameters on it from 300 positions on, if the computer has a dedicated card. *always* also uses it for few positions
   and with integrated graphics. *Test graphics card* shows which one was found and whether it calculates correctly. If the variable `AKUFORA_GPU` is set, it takes precedence.
 
@@ -796,6 +809,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `ausrichtung.py` | axes, aiming at a point, coverage cones |
 | `nachfuehrung.py` | direct sound in short sections and as a preview, in the window's process |
 | `details.py`, `detailfeld.py` | detailed analysis: which diagrams exist for the selected object, why there are none right now, and the panel |
+| `flaechenknopf.py` | choice of the audience areas that the detailed analysis and the images show together |
 | `ballonansicht.py` | directivity balloon that can be rotated |
 | `ausgabe.py`, `bilder.py` | possible images for a project and the window for them |
 | `startseite.py`, `hilfe.py` | first steps for an empty project, menu *Help* |

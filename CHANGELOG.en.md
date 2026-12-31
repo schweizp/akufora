@@ -27,6 +27,10 @@ What already works overall and what is missing is listed in the
   grid and accuracy. The heading *Results* shows the totals, the size of the project file and the largest results.
 - **Much smaller copies with maps:** When passing on and uploading, the raw data of the areas can be left out. Maps, parameters, comparison and
   report remain, and gigabytes usually become some tens of MB. This is now preselected when uploading; before it was the copy without results.
+- **Comparing audience areas:** A click on the heading *Audience areas* in the project shows frequency response, reverberation time and
+  distribution of all areas in one image, together with the values for all of them. Individual areas can be deselected. The same images
+  are available under *Output*, and the report contains the comparison automatically.
+- **Finer zoom:** With the Shift key held, the mouse wheel zooms in small steps, in the 3D view, in the plan and for the directivity balloon.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
@@ -47,6 +51,8 @@ What already works overall and what is missing is listed in the
 
 ### Fixed
 
+- **Mean over several areas:** If the areas had different grids, the more finely calculated one counted too much. Now square
+  metres count. The values per area were correct.
 - **Report for large projects:** With results of several GB it could stop with an error report right at the start. It now also starts
   much faster and needs less memory.
 - **Very large results:** A single calculation with a result of more than 4 GB was lost at the end on Windows.

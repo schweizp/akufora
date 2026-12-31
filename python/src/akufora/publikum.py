@@ -78,7 +78,7 @@ class Publikumsflaeche:
 
 @dataclass(frozen=True)
 class Flaechenstatistik:
-    """Verteilung eines Kennwerts ueber eine Flaeche, jede Rasterzelle zaehlt gleich.
+    """Verteilung eines Kennwerts ueber eine Flaeche oder mehrere, siehe `flaechenstatistik`.
 
     mittel und standardabweichung: arithmetisch, bei Pegeln also ueber die dB-Werte.
     anteil_im_ziel: Anteil aller Plaetze im Zielbereich (0..1), None ohne Zielbereich.
@@ -94,40 +94,62 @@ class Flaechenstatistik:
     ohne_wert: int
 
 
-def haeufigkeit(werte, grenzen: Sequence[float]) -> np.ndarray:
+def haeufigkeit(werte, grenzen: Sequence[float], gewichte=None) -> np.ndarray:
     """Histogramm: Anteil aller Plaetze (0..1) je Stufe, Form (len(grenzen) + 1,).
 
     Erster und letzter Eintrag sind die Anteile unter der untersten und ueber der obersten Grenze.
     Werte auf einer Grenze zaehlen zur Stufe darueber, auf der obersten zur letzten Stufe. Plaetze
     ohne Wert oder ohne Schall fehlen, die Summe liegt dann unter 1.
+    gewichte: wie bei `flaechenstatistik`.
     """
     werte, grenzen = np.asarray(werte, dtype=float), np.asarray(grenzen, dtype=float)
     if werte.ndim != 1 or len(werte) == 0:
         raise ValueError("Histogramm braucht genau einen Wert je Platz")
     if len(grenzen) < 2 or np.any(np.diff(grenzen) <= 0):
         raise ValueError("Grenzen brauchen mindestens zwei aufsteigende Werte")
-    gueltig = werte[np.isfinite(werte)]
+    gewichte = _gewichte(werte, gewichte)
+    da = np.isfinite(werte)
+    gueltig = werte[da]
     stufe = np.searchsorted(grenzen, gueltig, side="right")
     stufe[gueltig == grenzen[-1]] = len(grenzen) - 1
-    return np.bincount(stufe, minlength=len(grenzen) + 1) / len(werte)
+    return np.bincount(stufe, gewichte[da], len(grenzen) + 1) / gewichte.sum()
 
 
-def flaechenstatistik(werte, ziel: Sequence[float] | None = None) -> Flaechenstatistik:
-    """Statistik der Werte (P,); ziel: untere und obere Grenze, beide eingeschlossen."""
+def _gewichte(werte: np.ndarray, gewichte) -> np.ndarray:
+    if gewichte is None:
+        return np.ones(len(werte))
+    gewichte = np.asarray(gewichte, dtype=float)
+    if gewichte.shape != werte.shape or not np.all(gewichte > 0):
+        raise ValueError("Statistik braucht genau ein Gewicht größer 0 je Platz")
+    return gewichte
+
+
+def flaechenstatistik(
+    werte, ziel: Sequence[float] | None = None, gewichte=None
+) -> Flaechenstatistik:
+    """Statistik der Werte (P,); ziel: untere und obere Grenze, beide eingeschlossen.
+
+    gewichte (P,): etwa die Quadratmeter je Platz, wenn die Werte von Flaechen mit verschiedenem
+        Raster stammen. Ohne Angabe zaehlt jeder Platz gleich.
+    """
     werte = np.asarray(werte, dtype=float)
     if werte.ndim != 1:
         raise ValueError("Statistik braucht genau einen Wert je Platz")
-    gueltig = werte[np.isfinite(werte)]
+    gewichte = _gewichte(werte, gewichte)
+    da = np.isfinite(werte)
+    gueltig, zaehlt = werte[da], gewichte[da]
     if len(gueltig) == 0:
         raise ValueError("Kein Platz hat einen Wert")
     anteil = None
     if ziel is not None:
-        anteil = float(np.count_nonzero((gueltig >= ziel[0]) & (gueltig <= ziel[1])) / len(werte))
+        drin = (gueltig >= ziel[0]) & (gueltig <= ziel[1])
+        anteil = float(zaehlt[drin].sum() / gewichte.sum())
+    mittel = float(np.average(gueltig, weights=zaehlt))
     return Flaechenstatistik(
         float(gueltig.min()),
         float(gueltig.max()),
-        float(gueltig.mean()),
-        float(gueltig.std()),
+        mittel,
+        float(np.sqrt(np.average((gueltig - mittel) ** 2, weights=zaehlt))),
         anteil,
         len(werte) - len(gueltig),
     )

@@ -63,6 +63,13 @@ from akufora.farbskala import VORDEFINIERT, Farbskala
 from akufora.farbskala import als_json as farbskala_als_json
 from akufora.fdtd import Wellenfeld, wellenfeld
 from akufora.filter import filter_als_json, filter_aus_json
+from akufora.flaechenvergleich import (
+    Verteilung,
+    rechenart,
+    terzkurve,
+    verteilungen,
+    zeichne_verteilungen,
+)
 from akufora.flatterecho import Flatterecho, flatterechos
 from akufora.gehaeuse import (
     Gehaeuse,
@@ -149,6 +156,18 @@ _DIAGRAMME = {
     "nachhallzeit": "Nachhallzeit",
     "energie_zeit_kurve": "Energie-Zeit-Kurve",
     "impulsantwort": "Impulsantwort",
+}
+_FLAECHENBILDER = {
+    "frequenzgang": "Frequenzgang je Publikumsfläche",
+    "nachhallzeit": "Nachhallzeit je Publikumsfläche",
+    "verteilung": "Verteilung je Publikumsfläche",
+}
+_KURZNAMEN = {
+    "direktschall": "Direktschall",
+    "reflexionen": "Direktschall und Reflexionen",
+    "wellen": "Wellenrechnung",
+    "energie_zeit_kurve": "Nachhall und Kennwerte",
+    "impulsantwort": "Breitband-Impulsantwort",
 }
 LESESTUECK_BYTES = 16 * 2**20  # so oft meldet sich der Verlauf
 SCHREIBANTEIL = 0.3  # Dauer des Schreibens im Vergleich zum Packen, ungefaehr
@@ -829,6 +848,105 @@ class Projekt:
                 **angaben,
             },
         )
+
+    def flaechenverteilungen(
+        self,
+        ergebnisse: Sequence[str],
+        groesse: str = "pegel",
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+    ) -> list[Verteilung]:
+        """Verteilung einer Groesse je Publikumsflaeche, ab zweien am Ende fuer alle zusammen.
+
+        Zusammen zaehlt jeder Platz mit seinen Quadratmetern, das Raster spielt also keine Rolle.
+        ergebnisse: je Flaeche eines, alle gleich gerechnet. Flaechen, auf denen die Groesse an
+            keinem Platz auswertbar ist, fehlen.
+        groesse, band_hz, bewertung: wie bei `kartenwerte`.
+        """
+        return self._verteilungen(ergebnisse, groesse, band_hz, bewertung)[0]
+
+    def _verteilungen(self, ergebnisse, groesse, band_hz, bewertung):
+        """Verteilungen, Beschriftung, Vorgaben und Zielbereich."""
+        teile, gefunden, fehler = [], ("", {}), None
+        for e in self._flaechenergebnisse(ergebnisse):
+            try:
+                werte, *gefunden = self._werte(e, groesse, band_hz, bewertung)
+            except ValueError as grund:
+                fehler = grund
+                continue
+            if np.isfinite(werte).any():
+                teile.append((e.flaeche, self.ergebnisort(e), werte))
+        was, vorgaben = gefunden
+        if not teile:
+            raise fehler or ValueError(f"{was}: an keinem Platz auswertbar")
+        ziel, hoechstens = self._auflagen(groesse).get("ziel"), finde_groesse(groesse).hoechstens
+        if ziel is None and hoechstens is not None:
+            ziel = (-np.inf, hoechstens)
+        return verteilungen(teile, ziel), was, vorgaben, ziel
+
+    def _flaechenergebnisse(self, namen: Sequence[str]) -> list[Ergebnis]:
+        """Je Publikumsflaeche ein aktuelles, gleich gerechnetes Ergebnis."""
+        alle = [self._kartenergebnis(name) for name in namen]
+        if not alle:
+            raise ValueError("Es braucht mindestens ein Ergebnis auf einer Publikumsfläche")
+        if not all(e.flaeche for e in alle):
+            raise ValueError("Schnittebenen lassen sich nicht mit Publikumsflächen vergleichen")
+        if len({e.flaeche for e in alle}) < len(alle):
+            raise ValueError("Der Vergleich braucht genau ein Ergebnis je Publikumsfläche")
+        if any(rechenart(e) != rechenart(alle[0]) for e in alle):
+            raise ValueError("Die Ergebnisse sind mit verschiedenen Verfahren gerechnet")
+        return alle
+
+    def zeichne_flaechen(
+        self,
+        ergebnisse: Sequence[str],
+        pfad: str | Path,
+        art: str = "frequenzgang",
+        groesse: str = "pegel",
+        band_hz: Frequenzwahl | None = None,
+        bewertung: str | None = None,
+        titel: str | None = None,
+    ):
+        """Mehrere Publikumsflaechen in einem Diagramm.
+
+        ergebnisse: wie bei `flaechenverteilungen`.
+        art: "frequenzgang" oder "nachhallzeit" (T30), je Flaeche der Median der Plaetze je Terz
+            und ein Band von 10 bis 90 % der Plaetze, hoechstens acht Flaechen; "verteilung" zeigt
+            groesse je Flaeche und fuer alle zusammen, mit Zahlen daneben.
+        """
+        if art not in _FLAECHENBILDER:
+            raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_FLAECHENBILDER)}")
+        alle = self._flaechenergebnisse(ergebnisse)
+        verfahren = uebersetze(_KURZNAMEN[alle[0].verfahren])
+        name = f": {alle[0].flaeche}" if len(alle) == 1 else ""  # dann ohne Legende
+        titel = titel or f"{uebersetze(_FLAECHENBILDER[art])}{name}, {verfahren}"
+        if art == "verteilung":
+            werte, was, vorgaben, ziel = self._verteilungen(ergebnisse, groesse, band_hz, bewertung)
+            zeichne_verteilungen(
+                werte, pfad, titel, was, vorgaben.get("einheit", "dB"),
+                _mit_stellen(vorgaben).get("stellen", 1), ziel, groesse == "sti",
+                self._ohne_flaechen([v.name for v in werte]),
+            )  # fmt: skip
+            return
+        if art == "nachhallzeit":
+            if not all(e.mit_nachhall for e in alle):
+                raise ValueError("Diesem Ergebnis fehlt der Nachhall")
+            felder = {e.flaeche: _auswertung(e).je_terz("t30_s") for e in alle}
+        else:
+            felder = {e.flaeche: _terzpegel(e) for e in alle}
+        kurven = {name: terzkurve(werte) for name, werte in felder.items()}
+        zeile = uebersetze("Linie: Median der Plätze je Terz, Band: 10 bis 90 % der Plätze")
+        zeichne = zeichne_nachhallzeit if art == "nachhallzeit" else zeichne_frequenzgang
+        zeichne(
+            {name: median for name, (median, _) in kurven.items()}, pfad, titel,
+            ("T30; " if art == "nachhallzeit" else "") + zeile + self._ohne_flaechen(kurven),
+            streuung={name: band for name, (_, band) in kurven.items()},
+        )  # fmt: skip
+
+    def _ohne_flaechen(self, gezeigt) -> str:
+        """Zusatz, der die fehlenden Publikumsflaechen nennt."""
+        fehlen = ", ".join(name for name in self.publikum if name not in gezeigt)
+        return uebersetze("; ohne {flaechen}", flaechen=fehlen) if fehlen else ""
 
     def _gegenueber(self, vergleich: "Projekt", ergebnis: str, groesse, band_hz, bewertung=None):
         """Werte je Platz hier und in der Variante, Beschriftung und Vorgaben wie bei `_werte`."""

@@ -112,6 +112,31 @@ ENGLISCH = {
     "–: an keinem Platz auswertbar.": "–: no result at any position.",
     "Variante": "Variant",
     "Mittel": "Mean",
+    "Std.-Abw.": "Std. dev.",
+    "Mittel − Std.-Abw.": "Mean − std. dev.",
+    "im Ziel": "in target",
+    "Alle zusammen": "All together",
+    "Fläche": "Area",
+    "Publikumsflächen im Vergleich": "Audience areas compared",
+    "Frequenzgang je Publikumsfläche": "Frequency response per audience area",
+    "Nachhallzeit je Publikumsfläche": "Reverberation time per audience area",
+    "Verteilung je Publikumsfläche": "Distribution per audience area",
+    "Direktschall und Reflexionen": "Direct sound and reflections",
+    "Wellenrechnung": "Wave simulation",
+    "Nachhall und Kennwerte": "Reverberation and parameters",
+    "Breitband-Impulsantwort": "Broadband impulse response",
+    "; ohne {flaechen}": "; without {flaechen}",
+    "Punkt: Median, Kasten: 25 bis 75 %, Linie: 5 bis 95 % der Fläche": (
+        "Dot: median, box: 25 to 75 %, line: 5 to 95 % of the area"
+    ),
+    "Linie: Median der Plätze je Terz, Band: 10 bis 90 % der Plätze": (
+        "Line: median of the positions per third-octave band, shading: 10 to 90 % of the positions"
+    ),
+    "Mittel ± Standardabweichung. „Alle zusammen“ ist nach Quadratmetern gewichtet, das "
+    "Raster der Flächen spielt dafür keine Rolle.": (
+        "Mean ± standard deviation. “All together” is weighted by square metres, so the grid of "
+        "the areas does not matter."
+    ),
     "Minimum": "Minimum",
     "Maximum": "Maximum",
     "Standardabweichung": "Standard deviation",

@@ -4,24 +4,33 @@
 from collections.abc import Sequence
 from typing import NamedTuple
 
-from akufora.oberflaeche.ausgabe import boxen
+from akufora.flaechenvergleich import rechenart
+from akufora.oberflaeche.ausgabe import FLAECHENBILDER, boxen, flaechennamen
+from akufora.oberflaeche.erklaerungen import VERFAHRENSNAMEN, genauigkeitstext
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 
 JE_PLATZ = ("frequenzgang", "nachhallzeit", "energie_zeit_kurve", "impulsantwort", "reflektogramm")
-#: Art des Objekts -> Bilder aus `ausgabe.BILDARTEN`; "plaetze" und "quellen" sind alle zusammen
+#: Art des Objekts -> Bilder aus `ausgabe.BILDARTEN`; "plaetze", "quellen", "flaechen": alle
 BILDER = {
     "platz": JE_PLATZ,
     "plaetze": JE_PLATZ,
     "flaeche": ("karte", "ankunftszeit"),
+    "flaechen": tuple(FLAECHENBILDER),
     "schnitt": ("karte", "ankunftszeit"),
     "quelle": ("polar", "ballon", "reflektogramm"),
     "gruppe": ("polar", "ballon", "reflektogramm"),
     "quellen": ("reflektogramm",),
 }
-MIT_KURVE = {"nachhallzeit", "energie_zeit_kurve"}  # brauchen den Nachhall
-AUS_ERGEBNIS = {"frequenzgang", "impulsantwort", "karte", *MIT_KURVE}
+#: Kuerzer als in `ausgabe.BILDARTEN`, die Flaechen stehen schon davor
+REITER = {
+    "flaechengang": _t("Frequenzgang"),
+    "flaechennachhall": _t("Nachhallzeit je Terz"),
+    "verteilung": _t("Verteilung"),
+}
+MIT_KURVE = {"nachhallzeit", "energie_zeit_kurve", "flaechennachhall"}  # brauchen den Nachhall
+AUS_ERGEBNIS = {"frequenzgang", "impulsantwort", "karte", *FLAECHENBILDER, *MIT_KURVE}
 BOXEN = {"quelle", "gruppe", "quellen"}
 NUR_EIN_PLATZ = {"energie_zeit_kurve", "impulsantwort", "reflektogramm"}
 
@@ -62,7 +71,8 @@ def ohne_bilder(was: Gegenstand | None) -> str:
         )
     return _t(
         "Wähle im Projekt oder im 3D-Bild einen Hörplatz, einen Lautsprecher, eine Publikumsfläche "
-        "oder eine Schnittebene. Dann erscheint hier die Auswertung dazu."
+        "oder eine Schnittebene. Dann erscheint hier die Auswertung dazu. Ein Klick auf die "
+        "Überschrift „Publikumsflächen“ zeigt alle Flächen gemeinsam."
     )
 
 
@@ -77,20 +87,48 @@ class Auswertungen:
             hier = [n for n, e in projekt.ergebnisse.items() if e.punkte]
         elif art in {"flaeche", "schnitt"}:
             hier = [n for n, e in projekt.ergebnisse.items() if getattr(e, art) == name]
+        elif art == "flaechen":
+            hier = [n for n, e in projekt.ergebnisse.items() if e.flaeche]
         else:
             hier = []
         vorn = [n for n in dict.fromkeys(gezeigt) if n in hier]
         self._hier = [*vorn, *(n for n in reversed(hier) if n not in vorn)]
-        # Alle gelten am selben Ort, also genuegt eine Pruefsumme je Raster
-        je_raster = {projekt.ergebnisse[n].raster_m: projekt.ergebnisse[n] for n in hier}
-        eingaben = {raster: projekt.eingabe_zu(e) for raster, e in je_raster.items()}
-        self._aktuell = {
-            n for n in hier if (e := projekt.ergebnisse[n]).eingabe == eingaben[e.raster_m]
-        }
+        # Am selben Ort genuegt eine Pruefsumme je Raster
+        orte = {n: (e.flaeche, e.schnitt, e.raster_m) for n, e in projekt.ergebnisse.items()}
+        eingaben = {orte[n]: projekt.eingabe_zu(projekt.ergebnisse[n]) for n in hier}
+        self._aktuell = {n for n in hier if projekt.ergebnisse[n].eingabe == eingaben[orte[n]]}
 
     def ergebnisse(self, bild: str) -> list[str]:
-        """Woraus sich das Bild zeichnen laesst."""
-        return [n for n in self._geeignete(bild) if n in self._aktuell]
+        """Woraus sich das Bild zeichnen laesst; bei allen Flaechen eines je Rechenart."""
+        namen = [n for n in self._geeignete(bild) if n in self._aktuell]
+        if self.was.art != "flaechen":
+            return namen
+        je_art, arten = [], []
+        for name in namen:
+            if (art := rechenart(self.projekt.ergebnisse[name])) not in arten:
+                arten.append(art)
+                je_art.append(name)
+        return je_art
+
+    def auswahl(self, bild: str) -> dict[str, str]:
+        """Beschriftung -> Ergebnis; bei allen Flaechen das Verfahren statt einer Flaeche."""
+        namen = self.ergebnisse(bild)
+        if self.was.art != "flaechen":
+            return {n: n for n in namen}
+        eintraege = {}
+        for name in namen:
+            e = self.projekt.ergebnisse[name]
+            text = VERFAHRENSNAMEN[e.verfahren]
+            if (strahlen := e.angaben.get("strahlen")) is not None:
+                text += ", " + genauigkeitstext(strahlen)
+            eintraege[name if text in eintraege else text] = name  # sonst in anderem unterschieden
+        return eintraege
+
+    def gerechnete_flaechen(self, ergebnis: str | None) -> set[str]:
+        """Publikumsflaechen, die zu diesem Ergebnis in dasselbe Bild passen."""
+        if self.was.art != "flaechen" or ergebnis is None:
+            return set()
+        return {self.projekt.ergebnisse[n].flaeche for n in flaechennamen(self.projekt, ergebnis)}
 
     def _geeignete(self, bild: str) -> list[str]:
         if bild in MIT_KURVE:
@@ -114,6 +152,10 @@ class Auswertungen:
         if bild == "reflektogramm" and art in {"quelle", "gruppe"}:
             if self.was.name not in boxen(p):
                 return _t("„{name}“ ist stumm. Schalte ihn links ein.", name=self.was.name)
+        if art == "flaechen" and not p.publikum:
+            return _t(
+                "Es gibt noch keine Publikumsfläche: „Einfügen → Publikumsfläche als Rechteck“."
+            )
         if bild in AUS_ERGEBNIS and not self.ergebnisse(bild):
             return self._ohne_ergebnis(bild)
         if art == "plaetze" and bild == "reflektogramm" and len(p.punkte_m) > 1:
@@ -146,6 +188,9 @@ class Auswertungen:
             ),
         }.get(bild, _t("ein beliebiges, am schnellsten „Direktschall“"))
         ort = _t("Hörplätze") if self.was.art in {"platz", "plaetze"} else self.was.name
+        if self.was.art == "flaechen":
+            flaechen = list(self.projekt.publikum)
+            ort = _t("Alle Publikumsflächen") if len(flaechen) > 1 else flaechen[0]
         anfang = (
             _t("Die vorhandenen Ergebnisse enthalten das nicht.")
             if self._hier

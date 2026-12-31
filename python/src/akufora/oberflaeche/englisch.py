@@ -1804,10 +1804,10 @@ ENGLISCH = {
     "unter {zahlen}{einheit}": "below {zahlen}{einheit}",
     "über {zahlen}{einheit}": "above {zahlen}{einheit}",
     (
-        "{werte} Plätze: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}, "
+        "{plaetze}: Mittel {mittel}{einheit}, {minimum} bis {maximum}{einheit}, "
         "Standardabweichung {standardabweichung}{einheit}"
     ): (
-        "{werte} positions: mean {mittel}{einheit}, {minimum} to {maximum}{einheit}, "
+        "{plaetze}: mean {mittel}{einheit}, {minimum} to {maximum}{einheit}, "
         "standard deviation {standardabweichung}{einheit}"
     ),
     "\n{anteil} % im Ziel ({ziel}{einheit}), übrige schraffiert": (
@@ -2231,10 +2231,12 @@ ENGLISCH = {
     ),
     (
         "Wähle im Projekt oder im 3D-Bild einen Hörplatz, einen Lautsprecher, eine "
-        "Publikumsfläche oder eine Schnittebene. Dann erscheint hier die Auswertung dazu."
+        "Publikumsfläche oder eine Schnittebene. Dann erscheint hier die Auswertung dazu. "
+        "Ein Klick auf die Überschrift „Publikumsflächen“ zeigt alle Flächen gemeinsam."
     ): (
         "Select a listening position, a loudspeaker, an audience area or a section plane in"
-        " the project or in the 3D view. Its analysis then appears here."
+        " the project or in the 3D view. Its analysis then appears here. A click on the "
+        "heading “Audience areas” shows all areas together."
     ),
     "Es gibt noch keinen Lautsprecher: „Einfügen → Lautsprecher“.": (
         "There is no loudspeaker yet: “Insert → Loudspeaker”."
@@ -2699,6 +2701,32 @@ ENGLISCH = {
         "shared with can see it."
     ),
     "Wird übertragen": "Transferring",
+    "{anzahl} Plätze": "{anzahl} positions",
+    "{anzahl} Plätze, nach m² gewichtet": "{anzahl} positions, weighted by m²",
+    "Frequenzgang je Fläche": "Frequency response per area",
+    "Nachhallzeit je Fläche": "Reverberation time per area",
+    "Verteilung": "Distribution",
+    "Verteilung je Fläche": "Distribution per area",
+    "Keine Publikumsfläche ausgewählt. Hake unter „Flächen“ mindestens eine an.": (
+        "No audience area selected. Tick at least one under “Areas”."
+    ),
+    "Es gibt noch keine Publikumsfläche: „Einfügen → Publikumsfläche als Rechteck“.": (
+        "There is no audience area yet: “Insert → Audience area as rectangle”."
+    ),
+    (
+        "Welche Publikumsflächen das Bild gemeinsam zeigt. Die Wahl gilt in der "
+        "Detailauswertung und unter „Diagramme und Bilder“."
+    ): (
+        "Which audience areas the picture shows together. The choice applies to the detailed "
+        "analysis and to “Diagrams and images”."
+    ),
+    "Alle zeigen": "Show all",
+    "{name} (noch nicht gerechnet)": "{name} (not calculated yet)",
+    "Alle Flächen": "All areas",
+    "Flächen ({an} von {alle})": "Areas ({an} of {alle})",
+    "Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran.": (
+        "With the Shift key held, the mouse wheel zooms in small steps."
+    ),
     "{fertig} von {gesamt} übertragen": "{fertig} of {gesamt} transferred",
     "Alles übertragen, der Server prüft die Datei": (
         "Transfer complete, the server is checking the file"

@@ -23,6 +23,7 @@ from akufora.direktschall import Quelle, kugel, niere, summenpegel
 from akufora.farbskala import STANDARD, Farbskala
 from akufora.fdtd import Wellenfeld
 from akufora.filter import Glocke, Hochpass, TerzEQ, bandenergie
+from akufora.flaechenvergleich import rechenart
 from akufora.geometrie import Material, Raum
 from akufora.groessen import beschrifte_sti
 from akufora.gruppe import LineArray
@@ -38,7 +39,14 @@ from akufora.karte import (
 )
 from akufora.kennwerte import kennwerte
 from akufora.materialien import aus_oktaven
-from akufora.projekt import Ergebnis, Projekt, _auswertung, _programmversion, _summenpegel
+from akufora.projekt import (
+    Ergebnis,
+    Projekt,
+    _auswertung,
+    _programmversion,
+    _summenpegel,
+    _terzpegel,
+)
 from akufora.raytracing import EnergieZeitKurve
 from akufora.texte import textsprache, zahlentext
 from akufora.texte import uebersetze as _t
@@ -164,6 +172,7 @@ def erstelle_report(
         if flatterechos:
             _flatterechos(seiten, projekt)
         _flaechen(seiten, projekt, wahl, karten)
+        _flaechenvergleich(seiten, projekt, wahl)
         _hoerplaetze(seiten, projekt, wahl)
         if weitere_bilder:
             seiten.ueberschrift(_t("Weitere Bilder"))
@@ -201,10 +210,7 @@ def _auf_flaeche(e: Ergebnis) -> bool:
 
 
 def _vergleichbar(a: Ergebnis, b: Ergebnis) -> bool:
-    def art(e):  # der Empfangsradius richtet sich nach dem Abstand der Plaetze zur Wand
-        return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
-
-    return art(a) == art(b)
+    return rechenart(a) == rechenart(b)
 
 
 def _pegelart(e: Ergebnis) -> str:
@@ -600,6 +606,72 @@ def _flaechen(seiten, projekt, wahl, karten):
     else:
         text += _t(" Pegel in dB(A).")
     seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
+
+
+def _flaechenvergleich(seiten, projekt, wahl):
+    """Je Verfahren die Publikumsflaechen nebeneinander, sobald es davon mindestens zwei gibt."""
+    gruppen: list[dict[str, str]] = []  # Flaeche -> Ergebnis
+    for name, e in wahl.items():
+        if not e.flaeche:
+            continue
+        passend = [g for g in gruppen if _vergleichbar(e, wahl[next(iter(g.values()))])]
+        if not passend:
+            gruppen.append({e.flaeche: name})
+        else:  # ein zweites Ergebnis derselben Flaeche bliebe ohne Gegenueber
+            passend[0].setdefault(e.flaeche, name)
+    gruppen = [g for g in gruppen if len(g) > 1]
+    if not gruppen:
+        return
+    seiten.ueberschrift(_t("Publikumsflächen im Vergleich"))
+    for gruppe in gruppen:
+        namen = list(gruppe.values())
+        mit_nachhall = _mit_nachhall(wahl[namen[0]])
+        for i in range(0, len(namen), len(FARBEN)):
+            teil = namen[i : i + len(FARBEN)]
+            if any(np.isfinite(_terzpegel(wahl[n])).any() for n in teil):
+                seiten.zeichne(projekt.zeichne_flaechen, teil)
+            zeiten = [_auswertung(wahl[n]).je_terz("t30_s") for n in teil if mit_nachhall]
+            if any(np.isfinite(z).any() for z in zeiten):
+                seiten.zeichne(projekt.zeichne_flaechen, teil, art="nachhallzeit")
+        spalten = {}
+        for groesse, stellen in (("pegel", 1), ("t30", 2), ("c80", 1), ("sti", 2)):
+            if groesse != "pegel" and not mit_nachhall:
+                continue
+            try:
+                werte = projekt.flaechenverteilungen(namen, groesse)
+            except ValueError:  # an keinem Platz auswertbar
+                continue
+            # Bei nur einer auswertbaren Flaeche gibt es kein "alle zusammen"
+            spalten[groesse] = {v.name: _streuung(v.statistik, stellen) for v in werte}
+            if groesse in {"pegel", "sti"}:
+                seiten.zeichne(projekt.zeichne_flaechen, namen, art="verteilung", groesse=groesse)
+        kopf = {"pegel": _t("Pegel in dB"), "t30": _t("T30 in s"), "c80": _t("C80 in dB")}
+        summe = sum(projekt.publikum[f].flaeche_m2 for f in gruppe)
+        zeilen = [
+            [
+                flaeche or _t("Alle zusammen"),
+                _dezimal(projekt.publikum[flaeche].flaeche_m2 if flaeche else summe, 0),
+                *(s.get(flaeche, "–") for s in spalten.values()),
+            ]
+            for flaeche in (*gruppe, "")
+        ]
+        breite = 340 / max(len(spalten), 1)
+        seiten.tabelle(
+            [_t("Fläche"), "m²", *(kopf.get(g, "STI") for g in spalten)],
+            zeilen, [125, 40, *[min(breite, 90)] * len(spalten)],
+            rechts=set(range(1, 2 + len(spalten))),
+        )  # fmt: skip
+    seiten.text(
+        _t(
+            "Mittel ± Standardabweichung. „Alle zusammen“ ist nach Quadratmetern gewichtet, das "
+            "Raster der Flächen spielt dafür keine Rolle."
+        ),
+        groesse=7.5, farbe=_NEBENTEXT,
+    )  # fmt: skip
+
+
+def _streuung(s, stellen: int) -> str:
+    return f"{_dezimal(s.mittel, stellen)} ± {_dezimal(s.standardabweichung, stellen)}"
 
 
 def _spanne(werte: np.ndarray, stellen: int) -> str:

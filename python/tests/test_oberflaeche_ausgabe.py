@@ -160,7 +160,7 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     assert b.angaben() == {
         "art": "energie_zeit_kurve", "ergebnis": "Kurve", "ort": "B", "groesse": "pegel",
         "band_hz": 500, "box": None, "bezug": None, "relativ": False,
-        "bewertung": None, "wegefilter": None,
+        "bewertung": None, "wegefilter": None, "ohne_flaechen": (),
     }  # fmt: skip
     for endung, anfang in {"png": b"\x89PNG", "svg": b"<?xml", "pdf": b"%PDF"}.items():
         assert b.speichere(tmp_path / f"bild.{endung}")

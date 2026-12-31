@@ -25,7 +25,7 @@ from akufora import (
     textsprache,
 )
 from akufora.groessen import GROESSEN
-from akufora.projekt import _DIAGRAMME
+from akufora.projekt import _DIAGRAMME, _FLAECHENBILDER, _KURZNAMEN
 from akufora.texte import ENGLISCH, uebersetze, zahlentext
 
 UMSCHLIESSEND = ("uebersetze", "_t")
@@ -48,6 +48,8 @@ def test_jeder_text_ist_uebersetzt():
     fest = set(texte_im_code())
     veraenderlich = [
         *_DIAGRAMME.values(),
+        *_FLAECHENBILDER.values(),
+        *_KURZNAMEN.values(),
         *(g.name for g in GROESSEN.values()),
         *report._VERFAHREN.values(),
         *(text for text, _ in report._ANGABEN.values()),

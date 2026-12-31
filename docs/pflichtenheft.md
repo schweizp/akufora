@@ -259,6 +259,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 | 3D-Raummodell mit überlagertem Mapping | Kennwert als Farbe direkt auf den Publikumsflächen im Raummodell, dazu Lautsprecher mit Ausrichtung. Die Karte liegt wahlweise auf dem Boden (Vorgabe) oder in Ohrhöhe mit einstellbarer Deckkraft | Überblick, Abstimmung mit Technikern und Betreibern | Muss |
 | 2D-Mapping je Publikumsfläche | Draufsicht bzw. abgewickelte Ansicht von Parkett, Rängen und Balkonen, maßstäblich mit Raster und Bemaßung | Genaues Ablesen, Report | Muss |
 | Diagramme je Hörplatz | Frequenzgang, Impulsantwort, Energie-Zeit-Kurve, Reflektogramm, Nachhallzeit über Terzband. Sie erscheinen beim Anklicken unter dem 3D-Bild und laufen bei Änderungen mit. Das Reflektogramm zeigt Pegel wahlweise relativ zum Direktschall | Detailanalyse einzelner Plätze | Muss |
+| Publikumsflächen im Vergleich | Frequenzgang und Nachhallzeit je Fläche (Median und Streubereich der Plätze), Verteilung einer Größe je Fläche und für alle zusammen, nach Quadratmetern gewichtet. Einzelne Flächen abwählbar, ohne gespeicherte Gruppen | Gleichmäßige Versorgung von Parkett, Rang und Balkonen beurteilen | Soll |
 | Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz). Schon beim Anlegen ist im 3D-Bild zu sehen, wo sie den Raum schneidet. Sie hält einen einstellbaren Abstand zu allen Flächen, voreingestellt so viel, wie Nachhall und Kennwerte brauchen | Bassplanung, Moden sichtbar machen | Muss |
 | Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel. Für einen oder alle Hörplätze zugleich; ein Klick im Reflektogramm hebt den Weg im Saal hervor | Ursachen von Echos und Klangverfärbung finden | Soll |
 | Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband, der Ballon mit der Maus drehbar | Auswahl und Ausrichtung prüfen | Soll |
@@ -274,14 +275,14 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Farbschemata:** vordefinierte Skalen zur Auswahl, darunter kontrastreiche Regenbogenskalen (z. B. Jet, Turbo), die feine Pegelunterschiede gut trennen, und Skalen, die auch bei Farbsehschwäche lesbar sind (z. B. Viridis, Cividis). Eigene Skalen lassen sich definieren, als Farben an frei wählbaren Werten oder Stufen; sie werden je Benutzer gespeichert und im Projekt mitgespeichert, damit Reports gleich aussehen. Standard ist Turbo; in den Einstellungen lässt sich eine andere Standardskala wählen.
 - **Isolinien und Zielbereiche:** Isolinien zuschaltbar; Zielwerte markieren, z. B. Abdeckung innerhalb ±3 dB vom Ziel-SPL oder STI unter 0,5 schraffiert.
 - **Toleranzband:** ein Bereich um einen Zielwert wird einheitlich in einer wählbaren Farbe dargestellt, z. B. Ziel-SPL ±2 dB. Obere und untere Grenze sind getrennt einstellbar (z. B. −3/+1 dB). Werte außerhalb behalten die Farbskala oder werden wahlweise je in einer eigenen Farbe für „zu leise“ und „zu laut“ gezeigt. Das funktioniert für jeden Kennwert, die Legende zeigt das Band mit seinen Grenzen, und der Anteil der Fläche im Band erscheint in der Statistik. Bei automatischer Skalierung werden die Grenzen des Bands zu Stufengrenzen.
-- **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm.
+- **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm. Über mehrere Flächen zählt jeder Platz mit seinen Quadratmetern, damit verschiedene Raster das Ergebnis nicht verschieben.
 - **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten.
 - **Varianten:** Differenz-Mapping zwischen zwei Varianten (z. B. mit und ohne Vorhang) mit eigener, symmetrischer Farbskala.
 - **Anteile:** einzelne Lautsprecher oder Gruppen ein- und ausschalten (Solo/Stumm), um ihren Beitrag zu sehen.
 
 ### Bedienung der 3D-Ansicht
 
-- **Navigation:** Drehen, Verschieben und Zoomen zum Mauszeiger, auch ohne mittlere Maustaste; Belegung der mittleren Taste und Richtung des Mausrads einstellbar; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
+- **Navigation:** Drehen, Verschieben und Zoomen zum Mauszeiger, auch ohne mittlere Maustaste; Belegung der mittleren Taste und Richtung des Mausrads einstellbar, mit der Umschalttaste zoomt es in kleinen Schritten; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
 - **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen. Zusätzlich lässt sich der ganze Raum ab einer einstellbaren Höhe durchsichtig schalten, damit Dachkonstruktionen die Sicht nicht verdecken.
 - **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
 - **Gehäuse:** Lautsprecher stehen mit ihren Außenmaßen oder als importiertes 3D-Modell (GLB, glTF, OBJ, DXF, SKP) maßstäblich im Bild; ohne Angaben steht ein Symbol. Das Gehäuse dient nur der Darstellung und ändert keine Ergebnisse.
@@ -290,7 +291,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 
 ### Report, Bild- und 3D-Export
 
-- **Report:** Vorlage mit Projekt- und Raumdaten, Lautsprecherliste (Typ, Position, Ausrichtung, Pegel, Delay, EQ), Materialliste mit Quellen, Mappings mit Legende, Kennwerte-Tabelle je Hörplatz sowie den Annahmen und Grenzen der Simulation; Deutsch oder Englisch.
+- **Report:** Vorlage mit Projekt- und Raumdaten, Lautsprecherliste (Typ, Position, Ausrichtung, Pegel, Delay, EQ), Materialliste mit Quellen, Mappings mit Legende, Kennwerte-Tabelle je Hörplatz, Vergleich der Publikumsflächen, sobald mindestens zwei gleich gerechnet sind, sowie den Annahmen und Grenzen der Simulation; Deutsch oder Englisch.
 - **Bilder:** Mappings, Diagramme und 3D-Ansichten als PNG in wählbarer Auflösung (150, 300 oder 600 dpi), als SVG oder PDF.
 - **3D-Modell:** Export als glTF mit dem Mapping als Farbtextur; dieses Format nutzt auch die Web-Plattform.
 - **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen. Für 2D-Mappings, Diagramme und Detailauswertungen reicht vorerst der Report als PDF (entschieden am 31.12.2026).

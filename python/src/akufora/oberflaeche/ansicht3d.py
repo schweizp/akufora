@@ -24,7 +24,8 @@ from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 class Ansicht3D(QVTKRenderWindowInteractor):
     """Drehen mit der linken Maustaste, verschieben mit der rechten oder mittleren, Zoom zum
-    Zeiger mit dem Mausrad. Die Umschalttaste laesst links neben allem Gewaehlten verschieben und
+    Zeiger mit dem Mausrad, bei gedrueckter Umschalttaste feiner.
+    Die Umschalttaste laesst ausserdem links neben allem Gewaehlten verschieben und
     vertauscht, was die mittlere Taste tut (`einstellungen`, "maustaste").
 
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf

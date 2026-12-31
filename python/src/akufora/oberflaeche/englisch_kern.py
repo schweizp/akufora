@@ -103,6 +103,19 @@ MELDUNGEN = {
     "Impulsantwort ist leer": "The impulse response is empty",
     "Die Energie-Zeit-Kurve ist in diesem Band leer": "The energy-time curve is empty in this band",
     "Ein Diagramm fasst 1 bis {} Kurven, nicht {}": "A diagram holds 1 to {0} curves, not {1}",
+    "Es braucht mindestens ein Ergebnis auf einer Publikumsfläche": (
+        "At least one result on an audience area is needed"
+    ),
+    "Schnittebenen lassen sich nicht mit Publikumsflächen vergleichen": (
+        "Section planes cannot be compared with audience areas"
+    ),
+    "Der Vergleich braucht genau ein Ergebnis je Publikumsfläche": (
+        "The comparison needs exactly one result per audience area"
+    ),
+    "Die Ergebnisse sind mit verschiedenen Verfahren gerechnet": (
+        "The results were calculated with different methods"
+    ),
+    "Diesem Ergebnis fehlt der Nachhall": "This result has no reverberation",
     "Keine Kurve hat einen auswertbaren Wert": "No curve has an evaluable value",
     "Am Platz kommt kein Schall an": "No sound arrives at the position",
     'Diagramme brauchen matplotlib: pip install "akufora[karte]"': (
