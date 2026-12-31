@@ -41,6 +41,7 @@ BESCHREIBUNG = {
     "jet": _t("Jet (Regenbogen)"),
 }
 STREIFEN = QSize(96, 14)
+SCHRITT_DB = 0.5  # Pfeile an den Zahlenfeldern; eine ganze Farbstufe waere zu grob
 
 
 class Farbdialog(_Dialog):
@@ -67,7 +68,7 @@ class Farbdialog(_Dialog):
         stellen = 3 if art.stufe < 1 else 2
 
         def feld(wert, von=-1000.0, bis=10_000.0):
-            schritt = art.stufe
+            schritt = min(art.stufe, SCHRITT_DB) if art.einheit == "dB" else art.stufe
             return zahlenfeld(wert, von, bis, stellen, schritt, art.einheit)
 
         kleinste = 10.0**-stellen

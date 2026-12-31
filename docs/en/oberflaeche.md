@@ -206,7 +206,8 @@ If the project has results, you also choose what goes into the copy. The approxi
 
 - **Without calculation results** (default): hall, loudspeakers, positions and all variants, plus a list of the calculations with their
   settings. The file is usually only a few MB.
-- **With calculation results:** maps and parameters are there as soon as the file is opened. For large halls this can be several GB.
+- **With calculation results:** maps and parameters are there as soon as the file is opened. For large halls this can exceed 1 GB even when
+  compressed. A good three digits are enough for the raw data per position; maps and parameters stay unchanged, see [project file](projektdatei.md).
 
 With *With 3D view for the browser*, Akufora adds the hall, loudspeakers, listener positions and the ticked maps (level, T30, C80, STI) as
 finished 3D models. The web platform shows them in the browser, even without calculation results. The view contains no measured data of

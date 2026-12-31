@@ -65,7 +65,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `projekt.json` | gesamte Struktur, siehe unten |
 | `lautsprecher/<n>.h5` | je Lautsprecher, Format wie in der [Benutzerdatenbank](benutzerdatenbank.md) |
 | `gehaeuse/<n>.h5` | je Lautsprechertyp Maße und 3D-Modell, Format wie in der Benutzerdatenbank; fehlt ohne Angaben |
-| `ergebnisse.h5` | je Ergebnis eine Gruppe mit seiner Nummer, dazu `auswertung <Nummer>` mit den fertigen Kenngrößen je Platz (ab 0.1.2 bei Nachhall und Impulsantwort; ältere Versionen übergehen sie); fehlt ohne Ergebnisse |
+| `ergebnisse.h5` | je Ergebnis eine Gruppe mit seiner Nummer, dazu `auswertung <Nummer>` mit den fertigen Kenngrößen je Platz (ab 0.1.2 bei Nachhall und Impulsantwort; ältere Versionen übergehen sie); fehlt ohne Ergebnisse. Ab 0.2.1 sind Impulsantworten und Energie-Zeit-Kurven auf 10 Bit Nachkommastellen gerundet (relativer Fehler bis 0,05 %), die Zahlenart bleibt float32 |
 | `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 | `web/ansicht.json` | 3D-Ansicht für die Web-Plattform: `format` (`akufora-ansicht`), `version` (1) und `staende` mit `name`, `saal` und `karten` (`titel`, `text`, `modell`, `legende`); fehlt meist, Akufora übergeht sie beim Laden |
 | `web/*.glb`, `web/*.png` | Modelle von Saal und Karten in m, y nach oben, und die Legenden dazu |

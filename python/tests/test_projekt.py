@@ -29,6 +29,7 @@ from akufora import (
 from akufora.geometrie import Schwinger
 from akufora.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
 from akufora.projekt import VERSION
+from akufora.raytracing import EnergieZeitKurve
 
 SCHNELL = dict(strahlen=500, dauer_s=0.3, radius_m=0.5)
 
@@ -102,9 +103,10 @@ def test_ergebnisse(tmp_path):
     assert ergebnis.datum == date.today().isoformat()
     # Auch nicht gesetzte Parameter sind festgehalten
     assert ergebnis.angaben["spiegelordnung"] == 2 and ergebnis.angaben["seed"] == 3
-    np.testing.assert_allclose(ergebnis.daten.energie_pa2, original.daten.energie_pa2, rtol=1e-6)
+    # Beim Speichern gerundet, siehe `projekt.GENAUIGKEIT_BIT`
+    np.testing.assert_allclose(ergebnis.daten.energie_pa2, original.daten.energie_pa2, 2.0**-11)
     np.testing.assert_allclose(
-        kennwerte(ergebnis.daten).c80_db, kennwerte(original.daten).c80_db, atol=1e-4
+        kennwerte(ergebnis.daten).c80_db, kennwerte(original.daten).c80_db, atol=0.01
     )
 
     # Nachrechnen aus der Datei mit den gespeicherten Angaben
@@ -137,7 +139,7 @@ def test_impulsantwort(tmp_path):
     neu = lade_projekt(tmp_path / "k.akufora").ergebnisse["IR"]
     assert (neu.daten.abtastrate_hz, neu.daten.f_max_wellen_hz) == (8000, 100)
     assert neu.daten.druck_pa.shape == alt.daten.druck_pa.shape
-    np.testing.assert_allclose(neu.daten.druck_pa, alt.daten.druck_pa, rtol=1e-6)
+    np.testing.assert_allclose(neu.daten.druck_pa, alt.daten.druck_pa, rtol=2.0**-11)
 
 
 def test_veraltete_ergebnisse(tmp_path):
@@ -350,3 +352,40 @@ def test_herkunft_waechst_mit_jeder_datei(tmp_path):
     kopie.herkunft = [f"{i:032x}" for i in range(500)]
     kopie.speichere(tmp_path / "c.akufora")
     assert len(kopie.herkunft) == 200 and kopie.herkunft[-2] == f"{499:032x}"
+
+
+def test_rohdaten_werden_gerundet_und_kleiner(monkeypatch):
+    """Rauschen laesst sich sonst kaum packen; der Fehler bleibt unter 2^-11 jedes Werts."""
+    import h5py
+
+    from akufora import projekt
+
+    zufall = np.random.default_rng(1)
+    abklingen = 10 ** (-np.linspace(0, 6, 5000))
+    wert = (zufall.normal(size=(40, 5000)) * abklingen).astype(np.float32)
+    wert[0, :5] = 0, np.inf, -np.inf, 1e-42, np.finfo(np.float32).tiny
+    wert[1, 0] = np.nan
+    for klein in (True, False):  # HDF5 packt oder wir auf allen Kernen
+        monkeypatch.setattr(projekt, "PACKEN_AB_BYTES", 1e9 if klein else 1)
+        monkeypatch.setattr(projekt, "PACKSTUECK_BYTES", 300_000)
+        with h5py.File(io.BytesIO(), "w") as datei:
+            projekt._schreibe_gepackt(datei, "genau", wert)
+            projekt._schreibe_gepackt(datei, "rund", wert, projekt.GENAUIGKEIT_BIT)
+            assert datei["rund"].id.get_storage_size() < 0.6 * datei["genau"].id.get_storage_size()
+            rund = datei["rund"][()]
+        assert rund.dtype == np.float32
+        np.testing.assert_allclose(rund, wert, rtol=2.0**-11, atol=1e-41)
+        np.testing.assert_array_equal(projekt._gerundet(rund, projekt.GENAUIGKEIT_BIT), rund)
+
+
+def test_kennwerte_bleiben_nach_dem_runden():
+    """Exponentieller Abfall mit 2 s, der je 60 dB um den Faktor 10^6 sinkt."""
+    from akufora import projekt
+
+    zeit = np.arange(3000) * 1e-3
+    energie = np.repeat(10 ** (-6 * zeit / 2.0)[None, :, None], 28, axis=2).astype(np.float32)
+    kurve = EnergieZeitKurve(energie, 1e-3, np.zeros(1), 0.0)
+    rund = replace(kurve, energie_pa2=projekt._gerundet(energie, projekt.GENAUIGKEIT_BIT))
+    vorher, nachher = kennwerte(kurve), kennwerte(rund)
+    assert nachher.t30_s == pytest.approx(2.0, rel=2e-3)
+    assert nachher.c80_db == pytest.approx(vorher.c80_db, abs=0.01)

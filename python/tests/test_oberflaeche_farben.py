@@ -264,3 +264,18 @@ def test_dialog_zeigt_das_gespeicherte(f):
     dialog = Farbdialog(f.projekt, "pegel", lambda _: None)
     assert dialog.darstellung() == gespeichert
     assert dialog.knoepfe.button(QDialogButtonBox.StandardButton.Ok).isEnabled()
+
+
+def test_pfeile_gehen_bei_pegeln_in_halben_db():
+    """Eine ganze Farbstufe, beim Pegel 3 dB, waere zu grob."""
+    app = QApplication.instance() or QApplication([])
+    for groesse, schritt in (("pegel", 0.5), ("c80", 0.5), ("g", 0.5), ("t30", 0.1), ("sti", 0.05)):
+        dialog = Farbdialog(saal(), groesse, lambda _: (60.0, 90.0))
+        for feld in (
+            dialog.stufe, dialog.von, dialog.bis, dialog.differenz, dialog.ziel_von,
+            dialog.ziel_bis, dialog.ziel, dialog.unter, dialog.ueber,
+        ):  # fmt: skip
+            vorher = feld.value()
+            feld.stepUp()
+            assert feld.value() - vorher == pytest.approx(schritt), groesse
+    app.processEvents()

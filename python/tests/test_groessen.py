@@ -263,7 +263,8 @@ def test_auswertung_in_der_projektdatei(saal, tmp_path):
             ziel.writestr(teil, inhalt)
     p = lade_projekt(aelter)
     assert p.ergebnisse["Hall"].auswertung is None
-    np.testing.assert_allclose(p.kartenwerte("Hall", "c80"), saal.kartenwerte("Hall", "c80"), 1e-4)
+    soll = saal.kartenwerte("Hall", "c80")  # aus den beim Speichern gerundeten Kurven
+    np.testing.assert_allclose(p.kartenwerte("Hall", "c80"), soll, rtol=0, atol=0.01)
     assert p.ergebnisse["Hall"].auswertung is not None
 
 

@@ -43,7 +43,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F09 | Impulse responses and energy-time curves | Must | done | done | *Method: Broadband impulse response* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Must | done | done | *Method: Reverberation and parameters* |
 | F11 | Sabine and Eyring reverberation time | Must | done | done | On the left below the room. 0.1.0 shows only the Sabine value |
-| F12 | Save and load project file | Must | done | done | *File*. From 0.2.0 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again |
+| F12 | Save and load project file | Must | done | done | *File*. From 0.2.0 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again. From 0.2.1 about half the size with results |
 | F13 | Line arrays and groups | Should | done | done | *Insert → Line array* or *Sub array* |
 | F14 | Bass range up to 250 Hz as wave calculation | Must | done | done | *Method: Bass range up to 250 Hz*. For accuracy see below |
 | F15 | Report as PDF | Should | done | done | *Output → Create report*, German or English |

@@ -218,7 +218,8 @@ Hat das Projekt Ergebnisse, wählst du außerdem, was in die Kopie kommt. Danebe
 
 - **Ohne Rechenergebnisse** (Vorgabe): Saal, Lautsprecher, Plätze und alle Varianten, dazu eine Liste der Rechnungen mit ihren
   Einstellungen. Die Datei hat meist nur wenige MB.
-- **Mit Rechenergebnissen:** Karten und Kennwerte sind nach dem Öffnen sofort da. Bei großen Sälen können das mehrere GB sein.
+- **Mit Rechenergebnissen:** Karten und Kennwerte sind nach dem Öffnen sofort da. Bei großen Sälen können das auch gepackt über 1 GB sein. Für
+  die Rohdaten je Platz genügen dabei gut drei Stellen, Karten und Kennwerte bleiben unverändert, siehe [Projektdatei](projektdatei.md).
 
 Mit *Mit 3D-Ansicht für den Browser* legt Akufora Saal, Lautsprecher, Hörplätze und die angehakten Karten (Pegel, T30, C80, STI) als
 fertige 3D-Modelle dazu. Die Web-Plattform zeigt sie im Browser, auch ohne Rechenergebnisse. Messdaten der Lautsprecher stecken nicht

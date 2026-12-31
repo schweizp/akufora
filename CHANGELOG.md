@@ -32,6 +32,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   dort anklickt, sieht seine Zeile markiert.
 - **Verschieben ohne mittlere Taste:** Im 3D-Bild verschiebt jetzt auch Ziehen mit der rechten Maustaste, die bisher heranholte, oder mit
   der linken bei gedrückter Umschalttaste.
+- **Projektdateien etwa halb so groß:** Bei großen Sälen mit Nachhall oder Impulsantworten halbiert sich die Datei ungefähr, beim Speichern,
+  Weitergeben und Hochladen. Karten und Kennwerte bleiben gleich. Vorhandene Projekte werden kleiner, sobald man sie einmal speichert.
+- **Farben, Linien und Ziel:** Die Pfeile an den dB-Feldern gehen jetzt in Schritten von 0,5 dB statt bis zu 3 dB.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
   Lautsprechers, sind jetzt gleich groß: 15 cm, und nur so viel mehr, dass sie von weitem sichtbar bleiben.
   Anklicken lassen sie sich so leicht wie bisher.

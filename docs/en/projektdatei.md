@@ -50,7 +50,7 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | `projekt.json` | the entire structure, see below |
 | `lautsprecher/<n>.h5` | one per loudspeaker, format as in the [user database](benutzerdatenbank.md) |
 | `gehaeuse/<n>.h5` | dimensions and 3D model per loudspeaker type, format as in the user database; missing without details |
-| `ergebnisse.h5` | one group per result with its number, plus `auswertung <number>` with the finished quantities per position (from 0.1.2 for reverberation and impulse response; older versions skip them); missing without results |
+| `ergebnisse.h5` | one group per result with its number, plus `auswertung <number>` with the finished quantities per position (from 0.1.2 for reverberation and impulse response; older versions skip them); missing without results. From 0.2.1 impulse responses and energy-time curves are rounded to 10 mantissa bits (relative error up to 0.05 %), the number type stays float32 |
 | `varianten/<n>.akufora` | a complete project file per variant, counted from 0; missing without variants |
 | `web/ansicht.json` | 3D view for the web platform: `format` (`akufora-ansicht`), `version` (1) and `staende` with `name`, `saal` and `karten` (`titel`, `text`, `modell`, `legende`); usually missing, Akufora ignores it when loading |
 | `web/*.glb`, `web/*.png` | models of the hall and maps in m, y pointing up, and their legends |

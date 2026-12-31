@@ -31,6 +31,9 @@ What already works overall and what is missing is listed in the
   in the project. If you click it there, its row is marked.
 - **Moving without a middle button:** In the 3D view, dragging with the right mouse button, which used to zoom, now also moves the view, as
   does the left button while holding Shift.
+- **Project files about half the size:** For large halls with reverberation or impulse responses, the file is roughly halved when saving,
+  passing on and uploading. Maps and parameters stay the same. Existing projects shrink as soon as you save them once.
+- **Colours, lines and target:** The arrows on the dB fields now move in steps of 0.5 dB instead of up to 3 dB.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
   the target of a loudspeaker, now have the same size: 15 cm, and only as much more as it takes to stay visible
   from a distance. They are as easy to click as before.

@@ -108,6 +108,10 @@ _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 VERSION = 7
 PACKEN_AB_BYTES = 4_000_000  # kleinere Felder packt HDF5 selbst
 PACKSTUECK_BYTES = 2_000_000
+#: Diese Felder machen fast die ganze Datei aus. Beim Speichern behalten sie so viele
+#: Nachkommastellen im Zweiersystem. Der Fehler liegt 66 dB unter dem Schall im selben Moment.
+ROHDATEN = frozenset({"druck_pa", "energie_pa2", "seitlich_pa2"})
+GENAUIGKEIT_BIT = 10
 PACKSTUFE = 1  # Rauschen wird auch mit hoeheren Stufen kaum kleiner
 HERKUNFT_MAX = 200  # so viele Kennungen frueherer Dateien behaelt ein Projekt
 AUSWERTUNG = "auswertung "  # dahinter die Nummer des Ergebnisses in ergebnisse.h5
@@ -1649,11 +1653,11 @@ class Projekt:
                 archiv.writestr(name, inhalt, zipfile.ZIP_DEFLATED)
 
     def ergebnisgroesse(self) -> int:
-        """Bytes der Ergebnisse samt Varianten vor dem Packen; die Projektdatei braucht weniger."""
+        """Bytes der Ergebnisse samt Varianten in der Projektdatei, geschaetzt und eher zu hoch."""
         eigene = sum(
-            np.size(wert) * (8 if np.iscomplexobj(wert) else 4)
+            np.size(wert) * (2 if feld in ROHDATEN else 8 if np.iscomplexobj(wert) else 4)
             for e in self.ergebnisse.values()
-            for wert in vars(e.daten).values()
+            for feld, wert in vars(e.daten).items()
             if np.ndim(wert) > 1
         )
         return eigene + sum(v.ergebnisgroesse() for v in self.varianten)
@@ -1969,14 +1973,30 @@ def _schreibe_felder(gruppe: h5py.Group, daten):
             continue
         if np.ndim(wert) > 1:
             art = np.complex64 if np.iscomplexobj(wert) else np.float32
-            _schreibe_gepackt(gruppe, feld, np.asarray(wert).astype(art, copy=False))
+            bit = GENAUIGKEIT_BIT if feld in ROHDATEN else None
+            _schreibe_gepackt(gruppe, feld, np.asarray(wert).astype(art, copy=False), bit)
         else:
             gruppe[feld] = wert
 
 
-def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray):
-    """Wie `create_dataset` mit gzip und shuffle, aber auf allen Prozessorkernen gepackt."""
+def _gerundet(wert: np.ndarray, bit: int) -> np.ndarray:
+    """float32 mit nur `bit` Nachkommastellen im Zweiersystem, relativer Fehler bis 2^-(bit + 1).
+
+    Die Zahlenart bleibt, deshalb lesen es auch aeltere Versionen. Nochmals gerundet aendert sich
+    nichts mehr.
+    """
+    weg = 23 - bit
+    muster = wert.view(np.uint32) + np.uint32(1 << (weg - 1))
+    return (muster & np.uint32(0xFFFFFFFF ^ ((1 << weg) - 1))).view(np.float32)
+
+
+def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray, bit: int | None = None):
+    """Wie `create_dataset` mit gzip und shuffle, aber auf allen Prozessorkernen gepackt.
+
+    bit: Genauigkeit fuer `_gerundet`, ohne Angabe bleibt jeder Wert genau.
+    """
     if wert.nbytes < PACKEN_AB_BYTES:
+        wert = wert if bit is None else _gerundet(wert, bit)
         gruppe.create_dataset(feld, data=wert, compression="gzip", shuffle=True)
         return
     plaetze = max(1, PACKSTUECK_BYTES // wert[:1].nbytes)
@@ -1991,6 +2011,8 @@ def _schreibe_gepackt(gruppe: h5py.Group, feld: str, wert: np.ndarray):
             teil = np.concatenate(
                 [teil, np.zeros((stueck[0] - len(teil), *stueck[1:]), teil.dtype)]
             )
+        if bit is not None:
+            teil = _gerundet(teil, bit)
         folge = np.ascontiguousarray(teil).view(np.uint8).reshape(-1, wert.itemsize)
         return zlib.compress(folge.T.tobytes(), PACKSTUFE)
 

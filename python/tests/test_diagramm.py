@@ -214,14 +214,15 @@ def test_projekt(achse, tmp_path):
     ziel = tmp_path / "d.png"
 
     projekt.zeichne_diagramm("Nachhall", ziel)
-    np.testing.assert_allclose(linien(achse())["Seite"][1], kurve.terzpegel_db()[1], atol=1e-4)
+    # Die Datei enthaelt gerundete Kurven: hoechstens 2**-11 je Wert, also 0,0021 dB
+    np.testing.assert_allclose(linien(achse())["Seite"][1], kurve.terzpegel_db()[1], atol=0.0022)
     projekt.zeichne_diagramm("Nachhall", ziel, aufloesung="oktave", plaetze="Seite")
     assert len(achse().get_lines()[0].get_xdata()) == 9
     assert "Summenpegel dB(A)" in texte(achse())[1]
     projekt.zeichne_diagramm("Nachhall", ziel, "nachhallzeit", plaetze="Seite")
     werte = linien(achse())
     assert list(werte) == ["T30", "T20", "EDT"]
-    np.testing.assert_allclose(werte["T30"][1], kennwerte(kurve).t30_s[1], rtol=1e-4)
+    np.testing.assert_allclose(werte["T30"][1], kennwerte(kurve).t30_s[1], rtol=2e-3)
     projekt.zeichne_diagramm("Nachhall", ziel, "nachhallzeit", aufloesung="oktave")
     assert list(linien(achse())) == ["Mitte", "Seite"]
     projekt.zeichne_diagramm("Nachhall", ziel, "energie_zeit_kurve", plaetze="Mitte", band_hz=500)
