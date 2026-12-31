@@ -15,6 +15,7 @@ from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
 from akufora.abstrahlung import ballonkoerper
+from akufora.beschriftung import beschrifte
 from akufora.diagramm import FARBEN
 from akufora.direktschall import Quelle
 from akufora.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
@@ -251,19 +252,20 @@ def zeichne_ansicht(
         )
     if ziellinien:
         _zeichne_ziellinien(achse, kamera, quellen, raum)
-    _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz, symbole or {})
+    namen = _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz, symbole or {})
     _zeichne_wege(achse, kamera, wege, 8 if skala is None else 80)
     for name, ort in plaetze_m.items():
         lage = kamera.bild(np.asarray(ort, dtype=float))[0]
         if np.isfinite(lage).all():
             achse.plot(*lage, "o", color="white", markeredgecolor=_TEXT, markersize=6, zorder=5)
-            _beschrifte(achse, name, lage)
+            namen.append((name, tuple(lage)))
     if auge_m is None:
         _zeichne_achsenkreuz(achse, kamera)
 
     achse.set_xlim(unten[0], oben[0])
     achse.set_ylim(unten[1], oben[1])
     achse.set_axis_off()
+    beschrifte(achse, namen, abstand_pt=5)
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(
         titel, (0, 1), (0, 24 if unterzeile else 8),
@@ -439,8 +441,10 @@ def _zeichne_quellen(
     groesse_m: float,
     ballon_hz: float | None = None,
     symbole: Mapping[str, Symbol] = MappingProxyType({}),
-):
+) -> list[tuple[str, tuple]]:
     """Lautsprecher als Box, Symbol oder Ballon, mit Pfeil, nie verdeckt.
+
+    Rueckgabe: die Namen und wo sie im Bild stehen sollen.
 
     Auch Lautsprecher mit 3D-Modell stehen hier als Box mit den Massen des Modells.
     """
@@ -502,8 +506,9 @@ def _zeichne_quellen(
     namen: dict[tuple, list[str]] = {}
     for name, lage in gemeinsame_namen(orte, symbole):
         namen.setdefault(lage, []).append(name)
-    for lage, gleiche in namen.items():
-        _beschrifte(achse, ", ".join(gleiche), lage)
+    return [
+        (", ".join(gleiche), lage) for lage, gleiche in namen.items() if np.isfinite(lage).all()
+    ]
 
 
 def _zeichne_ziellinien(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], raum: Raum):
@@ -552,14 +557,6 @@ def _zeichne_wege(achse, kamera: _Kamera, wege: Sequence[Weg], abstand_pt: float
 def wegfarbe(ordnung: int) -> str:
     """Wie im Reflektogramm."""
     return _TEXT if ordnung == 0 else FARBEN[min(ordnung, 3) - 1]
-
-
-def _beschrifte(achse, text: str, lage):
-    achse.annotate(
-        text, lage, (0, 5), textcoords="offset points", ha="center", color=_TEXT, fontsize=9,
-        zorder=6, annotation_clip=True,
-        bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1),
-    )  # fmt: skip
 
 
 def _zeichne_achsenkreuz(achse, kamera: _Kamera):

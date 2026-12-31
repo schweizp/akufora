@@ -765,6 +765,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.auswahl, self._alle, self.verlauf = None, "", bearbeiten.Verlauf()
         self.sichtbarkeit.clear()
         self.details.flaechenauswahl.setze(())
+        self.details.kartenauswahl.setze(())
+        self.details.platzauswahl.setze(())
         self.messen.setChecked(False)
         if self.baut:
             self._wechsle("rechnen")
@@ -778,7 +780,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         stand = sicherung.dateistand(pfad)  # vor dem Lesen, sonst entginge eine Aenderung dabei
         try:
             text = _t("Projekt wird geöffnet: {name}", name=Path(pfad).name)
-            text += f"\n{groessentext(Path(pfad).stat().st_size)}"
+            text += "\n" + self._groessenzeile(pfad)
             projekt = warte_mit_verlauf(self, text, lade_projekt, pfad)
         except Exception as fehler:  # eine beschaedigte Datei darf das Programm nicht beenden
             self._melde_datei(_t("Die Datei lässt sich nicht öffnen"), pfad, fehler)
@@ -842,7 +844,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Wie gross die Ergebnisse in der Datei werden; neue sind erst nach dem Packen genau."""
         alle = [p.groesse_in_datei(n) for p in self.staende() for n in p.ergebnisse]
         groesse = ergebnisgroessentext(sum(g for g, _ in alle), all(genau for _, genau in alle))
-        return _t("Ergebnisse: {groesse}", groesse=groesse)
+        return _t("Größe der Rechenergebnisse in der Datei: {groesse}", groesse=groesse)
+
+    @staticmethod
+    def _groessenzeile(pfad: str | Path) -> str:
+        return _t(
+            "Größe der Projektdatei: {groesse}", groesse=groessentext(Path(pfad).stat().st_size)
+        )
 
     def _gib_weiter(self):
         """Schreibt eine Kopie; vorher steht da, wie gross sie wird und was sie enthaelt."""
@@ -1151,7 +1159,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def stelle_her(self, fund: sicherung.Fund) -> bool:
         try:
             text = _t("Sicherung wird geöffnet: {name}", name=fund.name)
-            text += f"\n{groessentext(fund.datei.stat().st_size)}"
+            text += "\n" + self._groessenzeile(fund.datei)
             projekt = warte_mit_verlauf(self, text, lade_projekt, fund.datei)
         except Exception as fehler:
             self._melde_datei(_t("Die Sicherung lässt sich nicht lesen"), fund.datei, fehler)
@@ -3271,7 +3279,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _zeige_bilder(self):
         if self.bilder is None:
-            self.bilder = Bilder(self, self.details.flaechenauswahl)
+            d = self.details
+            self.bilder = Bilder(self, d.flaechenauswahl, d.kartenauswahl, d.platzauswahl)
         self.bilder.show()
         self.bilder.raise_()
         self.bilder.zeige_projekt(self.projekt, self._ergebnis, self.staende())

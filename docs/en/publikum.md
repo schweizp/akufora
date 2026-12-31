@@ -235,6 +235,8 @@ Top view with room edges and loudspeakers, as PNG, SVG or PDF depending on the f
 - `ziel=(84, 90)` hatches all positions outside the target range and states the share within the target. One-sided: `ziel=(0.5, float("inf"))`, for example for STI from 0.5.
 - `toleranzband=Toleranzband(92, unter=3, ueber=1)` colours all positions from 89 to 93 dB uniformly, see below.
 - `histogramm=True` shows next to the legend how much of the area falls into each colour step, with the standard deviation below. What lies above or below the scale is shown at the arrow. As numbers: `haeufigkeit(pegel, [81, 84, 87, 90])`.
+- **Several areas in one map:** `projekt.zeichne_karte(["Parkett", "Rang"], "alle.png")` with the names of the results, all calculated the same way.
+  The colour scale applies to all, mean and shares count by square metres. Where areas lie above each other, the upper one is visible.
 - Grey positions with crosses have no value, for example because T30 cannot be evaluated.
 - The program does not draw a map for out-of-date results, recalculate first.
 - Without a project: `zeichne_karte(flaeche, werte, pfad, titel)`.

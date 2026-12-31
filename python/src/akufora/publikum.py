@@ -94,6 +94,12 @@ class Flaechenstatistik:
     ohne_wert: int
 
 
+def gewichte_m2(flaeche: Publikumsflaeche) -> np.ndarray:
+    """Quadratmeter je Platz, Form (P,)."""
+    anzahl = len(flaeche.punkte_m)
+    return np.full(anzahl, flaeche.flaeche_m2 / anzahl)
+
+
 def haeufigkeit(werte, grenzen: Sequence[float], gewichte=None) -> np.ndarray:
     """Histogramm: Anteil aller Plaetze (0..1) je Stufe, Form (len(grenzen) + 1,).
 

@@ -4,13 +4,15 @@
 Braucht matplotlib (freie, PSF-aehnliche Lizenz), Extra "karte".
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from copy import copy
+from functools import partial
 from itertools import count, pairwise
 from pathlib import Path
 
 import numpy as np
 
+from akufora.beschriftung import beschrifte
 from akufora.direktschall import Quelle
 from akufora.farbskala import (
     STANDARD,
@@ -20,7 +22,7 @@ from akufora.farbskala import (
     farbzuordnung,
 )
 from akufora.geometrie import Raum
-from akufora.publikum import Publikumsflaeche, flaechenstatistik, haeufigkeit
+from akufora.publikum import Publikumsflaeche, flaechenstatistik, gewichte_m2, haeufigkeit
 from akufora.schnitt import Schnittraster
 from akufora.symbol import Symbol, gemeinsame_namen
 from akufora.texte import uebersetze, zahlentext
@@ -250,12 +252,14 @@ class Einfaerbung:
         return legende.ax
 
 
-def _zeichne_histogramm(achse, werte, grenzen: np.ndarray, streuung: str, legende_inch: float):
+def _zeichne_histogramm(
+    achse, werte, grenzen: np.ndarray, streuung: str, legende_inch: float, gewichte=None
+):
     """Anteil der Plaetze je Farbstufe als Balken neben dem Farbbalken (Achse der Legende)."""
     from matplotlib.patches import Rectangle
 
     links, laenge = 1 + 0.55 / legende_inch, 0.8 / legende_inch  # Einheit: Breite der Legende
-    anteile = haeufigkeit(werte, grenzen)
+    anteile = haeufigkeit(werte, grenzen, gewichte)
     hoehen = [(von, bis, achse.get_yaxis_transform()) for von, bis in pairwise(grenzen)]
     # Werte ausserhalb der Skala stehen neben den Pfeilen des Farbbalkens
     hoehen = [(-0.05, 0.0, achse.transAxes), *hoehen, (1.0, 1.05, achse.transAxes)]
@@ -319,35 +323,28 @@ def _zieltext(ziel: Sequence[float]) -> str:
     return uebersetze("bis {oben}", oben=oben)
 
 
-def _male_karte(
-    achse, flaeche, werte, farben: Einfaerbung, mitte, spanne, stellen, quellen, raum, isolinien,
-    ziel, symbole,
-) -> str:  # fmt: skip
-    """Karte ohne Titel und Legende; Rueckgabe: Statistik als Unterzeile."""
+def _male_werte(achse, flaeche, werte, farben: Einfaerbung, isolinien, ziel, ebene):
+    """Zellen, Schraffuren, Isolinien und Umriss einer Flaeche.
+
+    ebene: bildet die zorder 2 bis 3 innerhalb der Flaeche auf die im ganzen Bild ab.
+    """
     from matplotlib.collections import LineCollection, PolyCollection
     from matplotlib.patches import Polygon as Umriss
-    from matplotlib.ticker import MaxNLocator, MultipleLocator
 
-    if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
-        raise ValueError("Zielbereich braucht eine untere und eine größere obere Grenze")
-    zahlen = flaechenstatistik(werte, ziel)
-    e = f" {farben.einheit}" if farben.einheit else ""
     grenzen, einfarbig = farben.grenzen, farben.einfarbig
     lage = flaeche.lage_m
     zellecken = lage(flaeche.zellen_m)
-    if raum:
-        kanten = [lage(np.vstack([f.ecken_m, f.ecken_m[:1]])) for f in raum.flaechen]
-        achse.add_collection(LineCollection(kanten, colors=_LINIE, linewidths=0.8, zorder=1))
     zellen = PolyCollection(
         zellecken,
         array=np.ma.masked_invalid(np.where(np.isneginf(werte), -1e300, werte)),
-        cmap=farben.tabelle, norm=farben.norm, edgecolors="face", linewidths=0.3, zorder=2,
+        cmap=farben.tabelle, norm=farben.norm, edgecolors="face", linewidths=0.3,
+        zorder=ebene(2),
     )  # fmt: skip
     achse.add_collection(zellen)
     flaechig = [
         PolyCollection(
             zellecken[auswahl],
-            facecolors=farbe, edgecolors="face", linewidths=0.3, zorder=2.2,
+            facecolors=farbe, edgecolors="face", linewidths=0.3, zorder=ebene(2.2),
         )
         for auswahl, farbe, _ in einfarbig
     ]  # fmt: skip
@@ -357,7 +354,8 @@ def _male_karte(
     schraffuren = [
         PolyCollection(
             zellecken[auswahl],
-            facecolors="none", edgecolors=farbe, linewidths=0, hatch=strich, zorder=2.5,
+            facecolors="none", edgecolors=farbe, linewidths=0, hatch=strich,
+            zorder=ebene(2.5),
         )
         for auswahl, farbe, strich in muster
     ]  # fmt: skip
@@ -369,18 +367,52 @@ def _male_karte(
             flaeche,
             werte,
             runde_grenzen(grenzen, MAX_ISOLINIEN) if isolinien is True else isolinien,
+            ebene(2.8),
         )
     if isinstance(flaeche, Schnittraster):
         schnitt = lage(flaeche.kanten_m)
-        achse.add_collection(LineCollection(schnitt, colors=_NEBENTEXT, linewidths=1.4, zorder=3))
+        achse.add_collection(
+            LineCollection(schnitt, colors=_NEBENTEXT, linewidths=1.4, zorder=ebene(3))
+        )
     else:
         umriss = Umriss(
-            lage(flaeche.ecken_m), fill=False, edgecolor=_NEBENTEXT, linewidth=1, zorder=3
+            lage(flaeche.ecken_m), fill=False, edgecolor=_NEBENTEXT, linewidth=1, zorder=ebene(3)
         )
         achse.add_patch(umriss)
         for sammlung in (zellen, *flaechig, *schraffuren):
             sammlung.set_clip_path(umriss)
-    orte = []
+
+
+def _male_karte(
+    achse, teile, farben: Einfaerbung, mitte, spanne, stellen, quellen, raum, isolinien,
+    ziel, symbole,
+) -> tuple[str, Callable[[], None]]:  # fmt: skip
+    """Karte ohne Titel und Legende.
+
+    teile: Flaechen und ihre Werte; hoeher gelegene verdecken tiefere. farben: fuer alle Werte.
+    Rueckgabe: Statistik als Unterzeile und eine Funktion, die die Lautsprecher beschriftet. Sie
+    gehoert ans Ende, wenn die Lage der Achse im Bild feststeht.
+    """
+    from matplotlib.collections import LineCollection
+    from matplotlib.ticker import MaxNLocator, MultipleLocator
+
+    if ziel is not None and not (len(ziel) == 2 and ziel[0] < ziel[1]):
+        raise ValueError("Zielbereich braucht eine untere und eine größere obere Grenze")
+    flaeche, werte = teile[0][0], farben.werte
+    gewichte = _gewichte(teile)
+    zahlen = flaechenstatistik(werte, ziel, gewichte)
+    e = f" {farben.einheit}" if farben.einheit else ""
+    lage = flaeche.lage_m
+    if raum:
+        kanten = [lage(np.vstack([f.ecken_m, f.ecken_m[:1]])) for f in raum.flaechen]
+        achse.add_collection(LineCollection(kanten, colors=_LINIE, linewidths=0.8, zorder=1))
+    enden = np.cumsum([len(w) for _, w in teile])
+    hoehen = [f.punkte_m[:, 2].mean() for f, _ in teile]
+    for rang, nr in enumerate(np.argsort(hoehen, kind="stable")):
+        teil = farben.teil(slice(enden[nr] - len(teile[nr][1]), enden[nr]))
+        ebene = partial(_ebene, rang=rang, anzahl=len(teile))
+        _male_werte(achse, *teile[nr], teil, isolinien, ziel, ebene)
+    orte, pfeile = [], []
     for name, quelle in (quellen or {}).items():
         ort_m = np.asarray(quelle.position_m, dtype=float)
         ort = lage(ort_m)
@@ -396,14 +428,12 @@ def _male_karte(
             achse.annotate(
                 "", spitze, ort, arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
             )
+            pfeile.append((ort, spitze))
     namen = {}  # Quellen am selben Ort im Bild teilen sich eine Beschriftung
     for name, ort in gemeinsame_namen(orte, symbole or {}):
         namen.setdefault(ort, []).append(name)
-    for ort, gleiche in namen.items():
-        achse.annotate(
-            ", ".join(gleiche), ort, (0, 8), textcoords="offset points", ha="center", color=_TEXT,
-            zorder=6, fontsize=9, bbox=dict(facecolor="white", edgecolor="none", alpha=0.8, pad=1),
-        )  # fmt: skip
+    umrisse = [lage(f.ecken_m) for f, _ in teile if not isinstance(f, Schnittraster)]
+    beschriftung = [(", ".join(gleiche), ort) for ort, gleiche in namen.items()]
 
     achse.set_aspect("equal")
     achse.set_xlim(mitte[0] - spanne[0] / 2, mitte[0] + spanne[0] / 2)
@@ -432,16 +462,30 @@ def _male_karte(
             anteil=anteil, bereich=bereich, e=e,
         )  # fmt: skip
     if farben.toleranzband is not None:
-        anteil = np.count_nonzero(farben.im_band) / len(werte)
+        anteil = np.average(farben.im_band, weights=gewichte)
         unterzeile += uebersetze("; {anteil} % im Toleranzband", anteil=_dezimal(100 * anteil, 0))
     if zahlen.ohne_wert:
         unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
-    return unterzeile
+    return unterzeile, partial(beschrifte, achse, beschriftung, pfeile=pfeile, karten=umrisse)
 
 
-def zeichne_karte(
-    flaeche: Publikumsflaeche | Schnittraster,
-    werte,
+def _ebene(zorder: float, rang: int, anzahl: int) -> float:
+    """Staffelt die zorder 2 bis 3 so, dass jede Flaeche ganz ueber der vorigen liegt."""
+    return 2 + (rang + 0.99 * (zorder - 2)) / anzahl
+
+
+def _gewichte(teile) -> np.ndarray | None:
+    """Quadratmeter je Platz; None bei einer einzigen Flaeche, dort zaehlen alle gleich."""
+    return None if len(teile) == 1 else np.concatenate([gewichte_m2(f) for f, _ in teile])
+
+
+def zeichne_karte(flaeche: Publikumsflaeche | Schnittraster, werte, pfad, titel: str, **angaben):
+    """Karte einer einzigen Flaeche, siehe `zeichne_karten`. werte: je Hoerplatz einer, (P,)."""
+    zeichne_karten([(flaeche, werte)], pfad, titel, **angaben)
+
+
+def zeichne_karten(
+    teile: Sequence[tuple[Publikumsflaeche | Schnittraster, np.ndarray]],
     pfad: str | Path,
     titel: str,
     einheit: str = "dB",
@@ -459,13 +503,17 @@ def zeichne_karte(
     symbole: Mapping[str, Symbol] | None = None,
     automatisch: bool = False,
     stufenzahl: int = MAX_STUFEN,
+    zusatz: str = "",
 ):
     """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
-    flaeche: Publikumsflaeche in der Draufsicht oder Schnittebene (`Schnittebene.raster`). In
+    teile: je Flaeche sie selbst und ihre Werte, einer je Hoerplatz, Form (P,). Mehrere
+        Publikumsflaechen teilen sich Bild und Farbskala; liegt eine ueber der anderen, ist die
+        obere zu sehen. Statistik und Histogramm zaehlen dann nach Quadratmetern.
+        Eine Schnittebene (`Schnittebene.raster`) steht immer allein. In
         Schnittebenen endet die Skala oben am 98-%-Wert, sonst bestimmten sie die hohen Pegel
         dicht vor den Lautsprechern. Quellen abseits der Ebene sind Kreise statt Punkte.
-    werte: einer je Hoerplatz, Form (P,). titel: Groesse und Frequenzbereich nennen.
+    titel: Groesse und Frequenzbereich nennen. zusatz: haengt an der Zeile darunter.
     stufe: Breite einer Farbstufe. Die Skala reicht vom groessten Wert hoechstens stufenzahl Stufen
         nach unten, kleinere Werte bekommen die unterste Farbe. grenzen: feste Skala als
         aufsteigende Stufengrenzen, zum Vergleich mehrerer Karten.
@@ -490,16 +538,20 @@ def zeichne_karte(
     except ImportError as fehler:
         raise ImportError('Karten brauchen matplotlib: pip install "akufora[karte]"') from fehler
 
-    werte = _pruefe_werte(flaeche, werte)
-    zahlen = flaechenstatistik(werte)
+    teile = [(flaeche, _pruefe_werte(flaeche, werte)) for flaeche, werte in teile]
+    schnitt = any(isinstance(flaeche, Schnittraster) for flaeche, _ in teile)
+    if not teile or (schnitt and len(teile) > 1):
+        raise ValueError("Eine Karte zeigt Publikumsflächen oder genau eine Schnittebene")
+    werte, gewichte = np.concatenate([w for _, w in teile]), _gewichte(teile)
+    zahlen = flaechenstatistik(werte, gewichte=gewichte)
     farben = Einfaerbung(
         werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
-        oben_prozent=98 if isinstance(flaeche, Schnittraster) else 100, automatisch=automatisch,
+        oben_prozent=98 if schnitt else 100, automatisch=automatisch,
         stufenzahl=stufenzahl,
     )  # fmt: skip
 
     # Rand fuer Achsen, Titel und Legende
-    mitte, spanne = _ausschnitt([(flaeche, quellen, raum)])
+    mitte, spanne = _ausschnitt([(flaeche, quellen, raum) for flaeche, _ in teile])
     breite, hoehe = spanne * min(8 / spanne[0], 7 / spanne[1])
     bild = Figure(figsize=(max(breite, 4) + 1.9, hoehe + 1.6), dpi=150, facecolor="white")
     achse = bild.add_subplot()
@@ -507,28 +559,18 @@ def zeichne_karte(
         [0.8 / bild.get_figwidth(), 0.65 / bild.get_figheight(),
          max(breite, 4) / bild.get_figwidth(), hoehe / bild.get_figheight()]
     )  # fmt: skip
-    unterzeile = _male_karte(
-        achse,
-        flaeche,
-        werte,
-        farben,
-        mitte,
-        spanne,
-        stellen,
-        quellen,
-        raum,
-        isolinien,
-        ziel,
-        symbole,
+    unterzeile, beschrifte_quellen = _male_karte(
+        achse, teile, farben, mitte, spanne, stellen, quellen, raum, isolinien, ziel, symbole
     )
+    beschrifte_quellen()
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
-    achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
+    achse.annotate(unterzeile + zusatz, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
     legende = farben.zeichne_legende(achse, LEGENDE_INCH / max(breite, 4), -0.55 / hoehe)
     if histogramm:
         streuung = _dezimal(zahlen.standardabweichung, stellen)
         streuung += f" {einheit}" if einheit else ""
-        _zeichne_histogramm(legende, werte, farben.grenzen, streuung, LEGENDE_INCH)
+        _zeichne_histogramm(legende, werte, farben.grenzen, streuung, LEGENDE_INCH, gewichte)
     bild.savefig(pfad, bbox_inches="tight")
 
 
@@ -608,7 +650,7 @@ def isolinien_m(
     return ergebnis
 
 
-def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
+def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien, zorder: float):
     from matplotlib.patheffects import withStroke
 
     linien = np.unique(np.asarray(linien, dtype=float))
@@ -617,7 +659,9 @@ def _zeichne_isolinien(achse, flaeche, werte: np.ndarray, linien):
     linien = linien[(linien > werte.min()) & (linien < werte.max())]
     if netz is None or len(linien) == 0:
         return
-    kurven = achse.tricontour(netz, werte, levels=linien, colors=_TEXT, linewidths=0.9, zorder=2.8)
+    kurven = achse.tricontour(
+        netz, werte, levels=linien, colors=_TEXT, linewidths=0.9, zorder=zorder
+    )
     rand = [withStroke(linewidth=2.2, foreground="white")]
     kurven.set_path_effects(rand)
     stellen = _stellen(linien)

@@ -14,7 +14,7 @@ import numpy as np
 
 from akufora.direktschall import PLAETZE_JE_BLOCK, terzpegel
 from akufora.oberflaeche.sprache import uebersetze as _t
-from akufora.projekt import Ergebnis, Projekt, Terzpegel, _programmversion
+from akufora.projekt import Ergebnis, Projekt, Terzpegel, _programmversion, jetzt_iso
 
 VERFAHREN = "direktschall"
 
@@ -77,6 +77,7 @@ class Direktschalllauf:
             programmversion=_programmversion(),
             rechenzeit_s=self._dauer_s,
             raster_m=self._raster_m,
+            fertig_um=jetzt_iso(),
         )
 
 

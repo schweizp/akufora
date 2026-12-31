@@ -205,7 +205,7 @@ def test_bilder_report_und_3d(tmp_path, monkeypatch):
     p.berechne("K", "direktschall", "Parkett")
     p.darstellung["pegel"] = VOLL
     gesehen, male = [], modul._male_karte
-    monkeypatch.setattr(modul, "_male_karte", lambda *a: gesehen.append(a[9:11]) or male(*a))
+    monkeypatch.setattr(modul, "_male_karte", lambda *a: gesehen.append(a[8:10]) or male(*a))
     p.zeichne_karte("K", tmp_path / "k.png")
     assert gesehen == [((85.0, 88.0), (84.0, 90.0))]
     p.zeichne_karte("K", tmp_path / "k.png", isolinien=False, ziel=None)

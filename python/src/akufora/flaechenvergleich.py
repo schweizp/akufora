@@ -14,7 +14,12 @@ import numpy as np
 
 from akufora.diagramm import FARBEN, _beschrifte, _bild
 from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal
-from akufora.publikum import Flaechenstatistik, Publikumsflaeche, flaechenstatistik
+from akufora.publikum import (
+    Flaechenstatistik,
+    Publikumsflaeche,
+    flaechenstatistik,
+    gewichte_m2,
+)
 from akufora.texte import uebersetze, zahlentext
 
 ANTEILE = (0.05, 0.25, 0.5, 0.75, 0.95)
@@ -40,12 +45,6 @@ def rechenart(e) -> tuple[str, dict]:
     Der Empfangsradius zaehlt nicht: Er richtet sich nach dem Abstand der Plaetze zur Wand.
     """
     return e.verfahren, {k: w for k, w in e.angaben.items() if k != "radius_m"}
-
-
-def gewichte_m2(flaeche: Publikumsflaeche) -> np.ndarray:
-    """Quadratmeter je Platz, Form (P,)."""
-    anzahl = len(flaeche.punkte_m)
-    return np.full(anzahl, flaeche.flaeche_m2 / anzahl)
 
 
 def quantile(werte, anteile: Sequence[float], gewichte=None) -> np.ndarray:

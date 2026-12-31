@@ -20,7 +20,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # English version
 | Materials | area, absorption coefficient per octave, source of the data |
 | Flutter echoes | parallel surfaces between which sound may audibly bounce back and forth (only with `flatterechos=True`, takes up to a minute) |
 | Maps | the level for each result; for results with reverberation also C80 and STI, plus an overview with T30 |
-| Audience areas compared | as soon as at least two areas are calculated in the same way: frequency response, reverberation time and distribution per area, table also for all together, weighted by square metres |
+| Audience areas compared | as soon as at least two areas are calculated in the same way: joint map of the level, frequency response, reverberation time and distribution per area, table also for all together, weighted by square metres |
 | Listening positions | table with level, T30, EDT, C80, D50 and STI; frequency response and reverberation time |
 | Assumptions and limitations | in general and for each method used, plus a note on [uneven reverberation](oberflaeche.md#uneven-reverberation) |
 

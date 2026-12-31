@@ -195,16 +195,17 @@ def zeichne_vergleich(
     breite, hoehe = spanne * min(breite / spanne[0], 6 / spanne[1])
     feld = max(breite, 3.0)
     bilder = Figure(figsize=(1, 1), dpi=150, facecolor="white")
-    achsen, unterzeilen, start = [], [], 0
+    achsen, unterzeilen, beschriftungen, start = [], [], [], 0
     for nr, (p, flaeche) in enumerate(zip(projekte, flaechen, strict=True)):
         achse = bilder.add_axes((0, 0, 1, 1), label=str(nr))
         teil = skala.teil(slice(start, start + len(werte[nr])))
         start += len(werte[nr])
-        text = _male_karte(
-            achse, flaeche, werte[nr], teil, mitte, spanne, stellen, quellen[nr], p.raum,
+        text, beschrifte = _male_karte(
+            achse, [(flaeche, werte[nr])], teil, mitte, spanne, stellen, quellen[nr], p.raum,
             isolinien, ziel, p._symbole(),
         )  # fmt: skip
         achsen.append(achse)
+        beschriftungen.append(beschrifte)
         unterzeilen.append(wrap(text, max(int(feld / 0.075), 20)))
     kopf = 0.45 + 0.16 * max(map(len, unterzeilen))
     abstand_x, abstand_y = 0.75, 0.6 + kopf
@@ -224,6 +225,7 @@ def zeichne_vergleich(
         reihe, spalte = divmod(nr, spalten)
         y = unten + (reihen - 1 - reihe) * (hoehe + abstand_y)
         lege(achse, links + spalte * (feld + abstand_x), y, feld, hoehe)
+        beschriftungen[nr]()
         achse.annotate(
             "\n".join(text), (0, 1), (0, 6), color=_NEBENTEXT, fontsize=8.5, va="bottom", **rand
         )

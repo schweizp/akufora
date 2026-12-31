@@ -4,7 +4,7 @@ import json
 import warnings
 import zipfile
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
 import pytest
@@ -477,6 +477,9 @@ def test_rechenzeit_und_groesse_je_ergebnis(tmp_path):
     p.speichere(tmp_path / "p.akufora")
     neu = lade_projekt(tmp_path / "p.akufora")
     for name, e in p.ergebnisse.items():
+        fertig = datetime.fromisoformat(e.fertig_um)
+        assert fertig.tzinfo and abs(datetime.now(UTC) - fertig) < timedelta(minutes=5)
+        assert neu.ergebnisse[name].fertig_um == e.fertig_um
         assert neu.ergebnisse[name].rechenzeit_s == pytest.approx(e.rechenzeit_s, abs=0.006)
         assert p.groesse_in_datei(name)[1] and p.groesse_in_datei(name) == neu.groesse_in_datei(
             name
@@ -489,10 +492,11 @@ def test_rechenzeit_und_groesse_je_ergebnis(tmp_path):
 
 def test_rechenzeit_fehlt_in_alten_dateien(tmp_path):
     p, pfad = _mit_flaeche(), tmp_path / "p.akufora"
-    p.ergebnisse = {n: replace(e, rechenzeit_s=None) for n, e in p.ergebnisse.items()}
+    p.ergebnisse = {n: replace(e, rechenzeit_s=None, fertig_um="") for n, e in p.ergebnisse.items()}
     p.speichere(pfad)
-    assert "rechenzeiten_s" not in _kopf(pfad)
-    assert lade_projekt(pfad).ergebnisse["Hall"].rechenzeit_s is None
+    assert "rechenzeiten_s" not in _kopf(pfad) and "fertig_um" not in _kopf(pfad)
+    hall = lade_projekt(pfad).ergebnisse["Hall"]
+    assert hall.rechenzeit_s is None and hall.fertig_um == ""
 
 
 def test_pegel_gehoert_zum_gewaehlten_platz(tmp_path, monkeypatch):

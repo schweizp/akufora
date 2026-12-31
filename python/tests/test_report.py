@@ -171,7 +171,7 @@ def test_gemeinsame_skala_der_flaechen(projekt, tmp_path, monkeypatch):
     zeichne = Projekt.zeichne_karte
 
     def merke(self, name, pfad, **angaben):
-        aufrufe[name] = angaben
+        aufrufe[name if isinstance(name, str) else tuple(name)] = angaben
         zeichne(self, name, pfad, **angaben)
 
     def merke_ansicht(self, pfad, **angaben):
@@ -184,6 +184,8 @@ def test_gemeinsame_skala_der_flaechen(projekt, tmp_path, monkeypatch):
     projekt.erstelle_report(tmp_path / "r.pdf")
     np.testing.assert_array_equal(aufrufe["Parkett"]["grenzen"], aufrufe["Rang"]["grenzen"])
     assert aufrufe["Parkett"]["titel"].startswith("Parkett, Direktschall dB(A)")
+    zusammen = aufrufe["Parkett", "Rang"]  # die gemeinsame Karte beim Vergleich der Flaechen
+    np.testing.assert_array_equal(zusammen["grenzen"], aufrufe["Rang"]["grenzen"])
     # Auch Schnittebene und Titelseite zeigen Direktschall
     for name in ("Schnitt", "Titelseite"):
         np.testing.assert_array_equal(aufrufe[name]["grenzen"], aufrufe["Rang"]["grenzen"])
@@ -203,7 +205,7 @@ def test_direktschall_und_gesamtpegel_haben_eigene_skalen(projekt, tmp_path, mon
         projekt.ergebnisse[f"{ort} gesamt"] = replace(direkt, verfahren="reflexionen", daten=daten)
     aufrufe = {}
     monkeypatch.setattr(
-        Projekt, "zeichne_karte", lambda self, name, pfad, **a: aufrufe.update({name: a})
+        Projekt, "zeichne_karte", lambda self, name, pfad, **a: aufrufe.update({"".join(name): a})
     )
     monkeypatch.setattr(
         Projekt, "zeichne_ansicht", lambda self, pfad, **a: aufrufe.update(Titelseite=a)

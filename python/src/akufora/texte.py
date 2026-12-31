@@ -117,6 +117,7 @@ ENGLISCH = {
     "im Ziel": "in target",
     "Alle zusammen": "All together",
     "Fläche": "Area",
+    "{anzahl} Publikumsflächen": "{anzahl} audience areas",
     "Publikumsflächen im Vergleich": "Audience areas compared",
     "Frequenzgang je Publikumsfläche": "Frequency response per audience area",
     "Nachhallzeit je Publikumsfläche": "Reverberation time per audience area",

@@ -21,7 +21,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Materialien | Fläche, Absorptionsgrad je Oktave, Quelle der Daten |
 | Flatterechos | Parallele Flächen, zwischen denen der Schall hörbar hin und her laufen kann (nur mit `flatterechos=True`, rechnet bis zu einer Minute) |
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
-| Publikumsflächen im Vergleich | sobald mindestens zwei Flächen gleich gerechnet sind: Frequenzgang, Nachhallzeit und Verteilung je Fläche, Tabelle auch für alle zusammen, nach Quadratmetern gewichtet |
+| Publikumsflächen im Vergleich | sobald mindestens zwei Flächen gleich gerechnet sind: gemeinsame Karte des Pegels, Frequenzgang, Nachhallzeit und Verteilung je Fläche, Tabelle auch für alle zusammen, nach Quadratmetern gewichtet |
 | Hörplätze | Tabelle mit Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren, dazu ein Hinweis bei [ungleichmäßigem Nachhall](oberflaeche.md#ungleichmäßiger-nachhall) |
 

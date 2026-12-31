@@ -124,8 +124,9 @@ def test_laden_und_speichern_nennen_die_groesse(f, monkeypatch, tmp_path):
 
     monkeypatch.setattr(fenster, "warte_mit_verlauf", merke)
     assert f.speichere(tmp_path / "S.akufora") and f.lade(tmp_path / "S.akufora")
-    assert "S.akufora\nErgebnisse: " in texte[0]
-    assert "S.akufora\n" in texte[1] and texte[1].split("\n")[1].endswith("B")
+    assert "S.akufora\nGröße der Rechenergebnisse in der Datei: " in texte[0]
+    assert "S.akufora\nGröße der Projektdatei: " in texte[1]
+    assert texte[1].split("\n")[1].endswith("B")
 
 
 def test_eigenschaften_nennen_raster_und_genauigkeit(f, monkeypatch):

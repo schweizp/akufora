@@ -2,7 +2,7 @@
 """Eigenschaften des gewaehlten Objekts zum Ansehen und Aendern."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -190,9 +190,16 @@ class Eigenschaften(QScrollArea):
         self._textzeile("rechenzeit", _t("Rechenzeit"), rechenzeittext(e.rechenzeit_s))
         groesse = ergebnisgroessentext(*projekt.groesse_in_datei(name))
         self._textzeile("groesse", _t("Größe in der Datei"), groesse)
-        tag = date.fromisoformat(e.datum)
-        stand = _t("{tag:%d.%m.%Y}, Version {version}", tag=tag, version=e.programmversion or "?")
-        self._textzeile("gerechnet", _t("Gerechnet"), stand)
+        version = e.programmversion or "?"
+        if e.fertig_um:
+            zeit = datetime.fromisoformat(e.fertig_um).astimezone()  # hiesige Uhrzeit
+            stand = _t(
+                "{zeit:%d.%m.%Y, %H:%M:%S} Uhr, Version {version}", zeit=zeit, version=version
+            )
+        else:  # Dateien bis 0.2.0
+            tag = date.fromisoformat(e.datum)
+            stand = _t("{tag:%d.%m.%Y}, Version {version}", tag=tag, version=version)
+        self._textzeile("gerechnet", _t("Fertig gerechnet"), stand)
         if not e.mit_rohdaten:
             self._form.addRow(Beschriftung(OHNE_ROHDATEN, wordWrap=True))
 

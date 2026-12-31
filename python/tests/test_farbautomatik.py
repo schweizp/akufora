@@ -94,15 +94,16 @@ def test_stufenzahl_und_beschriftung():
 def test_projekt_automatisch_und_abgeschaltet(tmp_path, monkeypatch):
     gerufen = []
 
-    def merke(_ort, werte, _pfad, _titel, einheit="dB", stufe=3.0, grenzen=None,
+    def merke(teile, _pfad, _titel, einheit="dB", stufe=3.0, grenzen=None,
               automatisch=False, stufenzahl=20, **_):  # fmt: skip
+        ((_, werte),) = teile
         gerufen.append(
             Einfaerbung(
                 werte, einheit, stufe, grenzen, automatisch=automatisch, stufenzahl=stufenzahl
             )
         )
 
-    monkeypatch.setattr("akufora.projekt.zeichne_karte", merke)
+    monkeypatch.setattr("akufora.projekt.zeichne_karten", merke)
     p = Projekt("P", quellen={"PA": Quelle((-20, 4, 4), 100)})
     p.publikum["Parkett"] = Publikumsflaeche([(4, 0, 0), (12, 0, 0), (12, 8, 0), (4, 8, 0)])
     p.berechne("K", "direktschall", "Parkett")

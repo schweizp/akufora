@@ -18,7 +18,7 @@ import numpy as np
 
 from akufora.benutzerdatenbank import _ersetze
 from akufora.darstellung import Darstellung
-from akufora.diagramm import FARBEN, _hertz
+from akufora.diagramm import KURVEN_MAX, _hertz
 from akufora.direktschall import Quelle, kugel, niere, summenpegel
 from akufora.farbskala import STANDARD, Farbskala
 from akufora.fdtd import Wellenfeld
@@ -626,8 +626,19 @@ def _flaechenvergleich(seiten, projekt, wahl):
     for gruppe in gruppen:
         namen = list(gruppe.values())
         mit_nachhall = _mit_nachhall(wahl[namen[0]])
-        for i in range(0, len(namen), len(FARBEN)):
-            teil = namen[i : i + len(FARBEN)]
+        if any(np.isfinite(_summenpegel(wahl[n])[0]).any() for n in namen):
+            art = _pegelart(wahl[namen[0]])  # dieselbe Skala wie bei den einzelnen Karten
+            pegel = {
+                n: _summenpegel(e)[0]
+                for n, e in wahl.items()
+                if _auf_flaeche(e) and _pegelart(e) == art
+            }
+            angaben = {"stufe": 3.0} | projekt._darstellung("pegel", {})
+            if "grenzen" not in angaben:
+                angaben["grenzen"] = _gemeinsame_grenzen(wahl, pegel, angaben)
+            seiten.zeichne(projekt.zeichne_karte, namen, **angaben)
+        for i in range(0, len(namen), KURVEN_MAX):
+            teil = namen[i : i + KURVEN_MAX]
             if any(np.isfinite(_terzpegel(wahl[n])).any() for n in teil):
                 seiten.zeichne(projekt.zeichne_flaechen, teil)
             zeiten = [_auswertung(wahl[n]).je_terz("t30_s") for n in teil if mit_nachhall]
@@ -714,7 +725,7 @@ def _hoerplaetze(seiten, projekt, wahl):
             text += f" {beschrifte_sti(projekt.sprache)}."
         seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
         nummern = range(len(e.punkte))
-        gruppen = [nummern[i : i + len(FARBEN)] for i in range(0, len(nummern), len(FARBEN))]
+        gruppen = [nummern[i : i + KURVEN_MAX] for i in range(0, len(nummern), KURVEN_MAX)]
         for gruppe in gruppen:
             plaetze = [e.punkte[i] for i in gruppe]
             if np.isfinite(e.daten.terzpegel_db()[list(gruppe)]).any():

@@ -17,7 +17,7 @@ BILDER = {
     "platz": JE_PLATZ,
     "plaetze": JE_PLATZ,
     "flaeche": ("karte", "ankunftszeit"),
-    "flaechen": tuple(FLAECHENBILDER),
+    "flaechen": ("karte", *FLAECHENBILDER),
     "schnitt": ("karte", "ankunftszeit"),
     "quelle": ("polar", "ballon", "reflektogramm"),
     "gruppe": ("polar", "ballon", "reflektogramm"),
@@ -126,7 +126,7 @@ class Auswertungen:
 
     def gerechnete_flaechen(self, ergebnis: str | None) -> set[str]:
         """Publikumsflaechen, die zu diesem Ergebnis in dasselbe Bild passen."""
-        if self.was.art != "flaechen" or ergebnis is None:
+        if self.was.art not in {"flaeche", "flaechen"} or ergebnis is None:
             return set()
         return {self.projekt.ergebnisse[n].flaeche for n in flaechennamen(self.projekt, ergebnis)}
 

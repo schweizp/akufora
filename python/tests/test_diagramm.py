@@ -231,7 +231,7 @@ def test_projekt(achse, tmp_path):
     assert list(linien(achse())) == ["Parkett, Platz 0", "Parkett, Platz 7"]
 
     for angaben, meldung in (
-        (dict(ergebnis="Direkt"), "1 bis 8 Kurven"),
+        (dict(ergebnis="Direkt"), "1 bis 16 Kurven"),
         (dict(ergebnis="Direkt", plaetze=-1), "gibt es in diesem Ergebnis nicht"),
         (dict(ergebnis="Direkt", art="nachhallzeit", plaetze=0), "energie_zeit_kurve"),
         (dict(ergebnis="Nachhall", plaetze="Balkon"), "Balkon"),

@@ -59,7 +59,7 @@ projekt.zeichne_flaechen(flaechen, "sti.png", "verteilung", groesse="sti")
 print(alle.statistik.mittel, alle.statistik.standardabweichung)
 ```
 
-- **Lines and band:** Median of the positions per third-octave band, behind it the range from 10 to 90 % of the positions. At most eight areas per image.
+- **Lines and band:** Median of the positions per third-octave band, behind it the range from 10 to 90 % of the positions. At most 16 areas per image.
 - **Distribution:** Dot for the median, box from 25 to 75 %, line from 5 to 95 % of the area, with the numbers next to it.
 - **All together** is weighted by square metres. An area with a finer grid therefore does not count more just because it has more
   positions.

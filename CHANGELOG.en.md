@@ -30,6 +30,8 @@ What already works overall and what is missing is listed in the
 - **Comparing audience areas:** A click on the heading *Audience areas* in the project shows frequency response, reverberation time and
   distribution of all areas in one image, together with the values for all of them. Individual areas can be deselected. The same images
   are available under *Output*, and the report contains the comparison automatically.
+- **One map for several audience areas:** The top view in the detailed analysis can show several areas together, with one colour scale. The button
+  above the map chooses them; it starts with *Only this area*. This also works under *Output → Diagrams and images*, and the report contains the joint map automatically.
 - **Finer zoom:** With the Shift key held, the mouse wheel zooms in small steps, in the 3D view, in the plan and for the directivity balloon.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
@@ -38,6 +40,13 @@ What already works overall and what is missing is listed in the
 - **Results stay valid when the grid changes:** If you only change the grid of an area or section plane, the existing map is kept in its own grid and
   no longer counts as out of date. The new grid applies from the next calculation. The direct sound still recalculates by itself.
 - **Progress when opening and saving:** For large projects, the size and the progress are now shown, not just a moving bar.
+- **Size explained when opening and saving:** Next to the number it now says what it means: the size of the project file or of the
+  calculation results in the file.
+- **Up to 16 curves per diagram:** Until now it was eight. From the ninth on, the lines are dashed. If a project has more listening positions, the
+  button above the diagram chooses which ones it shows, also under *Output → Diagrams and images*. In the report they are spread over several diagrams.
+- **Time of the calculation:** For new results, *Properties* shows to the second when they were finished.
+- **Labels no longer overlap:** Where loudspeakers or positions are close together, their names move aside in maps and images,
+  also in the report. If a name ends up further away, a thin line leads to the point.
 - **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
   in the project. If you click it there, its row is marked.
 - **Moving without a middle button:** In the 3D view, dragging with the right mouse button, which used to zoom, now also moves the view, as

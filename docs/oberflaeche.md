@@ -211,7 +211,8 @@ Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `s
 ### Größe und Rechenzeit
 
 Klicke im Projektbaum auf ein Ergebnis. Unter *Eigenschaften* steht dann, womit es gerechnet ist, auch in welchem Raster und mit welcher
-Genauigkeit, wie lange das gedauert hat und wie viel Platz es in der Datei braucht. Rechenzeit und Größe stehen auch im Hinweis, wenn der Mauszeiger auf dem Ergebnis ruht.
+Genauigkeit, wie lange das gedauert hat und wie viel Platz es in der Datei braucht. Dazu kommt, wann es fertig war, auf die Sekunde genau (bei Ergebnissen aus 0.2.0 und
+früher nur das Datum). Rechenzeit und Größe stehen auch im Hinweis, wenn der Mauszeiger auf dem Ergebnis ruht.
 
 Ein Klick auf die Überschrift *Ergebnisse* zeigt die Summen über alle Varianten, die Größe der Projektdatei und die drei größten
 Ergebnisse. Was du nicht mehr brauchst, löschst du mit *Entf*, die Datei wird beim nächsten Speichern kleiner.
@@ -444,7 +445,8 @@ gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und
   Vergleich, sobald mindestens zwei gleich gerechnete Flächen angehakt sind.
 
 - Gemeinsam erscheinen nur Ergebnisse mit gleichem Verfahren und gleicher Genauigkeit, die nicht veraltet sind.
-- *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* nur die gewählte.
+- *3D-Ansicht mit Karte* und das 3D-Modell zeigen ebenfalls alle Flächen, das Bild *Karte* zuerst nur die gewählte,
+  weitere kommen über den Knopf *Nur diese Fläche* dazu.
 - Bei Verfahren mit Ray Tracing oder Wellenrechnung dauert es je Fläche entsprechend länger.
 
 ## Alles auf einmal rechnen, etwa über Nacht
@@ -715,8 +717,8 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 | Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon, Reflektogramm nur dieses Lautsprechers |
 | Überschrift *Lautsprecher* | Reflektogramm aller eingeschalteten Lautsprecher |
 | Publikumsfläche, Schnittebene | Karte von oben in Größe und Terz aus dem Bereich *Karte*, Ankunftszeit |
-| Überschrift *Publikumsflächen* | Frequenzgang, Nachhallzeit je Terz und Verteilung aller Flächen, auch für alle zusammen |
-| Ergebnis | Bei Hörplätzen alle Plätze in einem Diagramm (bis zu acht), sonst die Karte |
+| Überschrift *Publikumsflächen* | Gemeinsame Karte, Frequenzgang, Nachhallzeit je Terz und Verteilung aller Flächen, auch für alle zusammen |
+| Ergebnis | Bei Hörplätzen alle Plätze in einem Diagramm (bis zu 16, wählbar), sonst die Karte |
 
 - **Läuft mit:** Direktschall und Reflektogramm folgen jeder Änderung, auch beim Ziehen mit der Maus. Nachhall, Impulsantwort und
   Bassbereich gelten nach einer Änderung als veraltet, F5 rechnet sie neu.
@@ -737,8 +739,13 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
   Ein Diagramm gibt es dazu nicht, es gilt immer für einen Platz.
 - **Reflexionen eines Lautsprechers:** Lautsprecher anklicken, *Reflektogramm* wählen und daneben den Hörplatz einstellen. Mit
   der Überschrift *Lautsprecher* sind es alle eingeschalteten.
+- **Mehrere Flächen in einer Karte:** Der Knopf *Nur diese Fläche* über der Karte nimmt weitere Flächen dazu, mit gemeinsamer Farbskala.
+  Zur Wahl stehen Flächen, die mit gleichem Verfahren und gleicher Genauigkeit gerechnet sind. Liegen Flächen übereinander, etwa der Rang
+  über dem Parkett, zeigt die Karte dort die obere. Mittel und Verteilung zählen trotzdem beide ganz.
+- **Hörplätze wählen:** Ein Diagramm zeigt höchstens 16 Plätze, mehr Kurven lassen sich nicht mehr unterscheiden. Der Knopf über dem
+  Diagramm wählt, welche es sind. Ab der neunten Kurve wiederholen sich die Farben, dann gestrichelt und mit hohlen Zeichen.
 - **Publikumsflächen vergleichen:** Frequenzgang und Nachhallzeit zeigen je Fläche eine Linie, den Median der Plätze, und ein blasses
-  Band, in dem 80 % der Plätze liegen (bis zu acht Flächen). Die *Verteilung* zeigt die Größe aus dem Bereich *Karte* mit Mittel, Standardabweichung und
+  Band, in dem 80 % der Plätze liegen (bis zu 16 Flächen). Die *Verteilung* zeigt die Größe aus dem Bereich *Karte* mit Mittel, Standardabweichung und
   dem Bereich ohne die äußersten 5 %, je Fläche und für alle zusammen nach Quadratmetern. Beim STI steht dort auch das Mittel minus
   Standardabweichung, ein vorsichtigerer Wert als das Mittel. Der Knopf *Alle Flächen* grenzt ein, welche Flächen dabei sind;
   dieselbe Wahl gilt unter *Diagramme und Bilder*. Verglichen wird nur, was mit gleichem Verfahren und gleicher Genauigkeit gerechnet ist.
@@ -872,7 +879,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |
 | `details.py`, `detailfeld.py` | Detailauswertung: welche Diagramme es zum gewählten Objekt gibt, warum gerade keine, und ihr Bereich |
-| `flaechenknopf.py` | Auswahl der Publikumsflächen, die Detailauswertung und Bilder gemeinsam zeigen |
+| `flaechenknopf.py` | Auswahl der Publikumsflächen und Hörplätze, die Detailauswertung und Bilder gemeinsam zeigen |
 | `ballonansicht.py` | Abstrahlballon zum Drehen |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |

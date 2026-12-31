@@ -137,3 +137,43 @@ def test_report(projekt, monkeypatch, tmp_path):
     soll = f"{alle.mittel:.1f} ± {alle.standardabweichung:.1f}".replace(".", ",")
     assert soll in beide
     assert "Publikumsflächen im Vergleich" not in texte(["P"])
+
+
+def test_karte_mehrerer_flaechen(monkeypatch, tmp_path):
+    from akufora import karte
+
+    p = Projekt("Probe")
+    p.quellen["Box"] = Quelle((0, 2, 2))
+    ecken = np.array([(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)], dtype=float)
+    p.publikum["Parkett"] = Publikumsflaeche(ecken + (2, 0, 0), raster_m=0.5)
+    p.publikum["Rang"] = Publikumsflaeche((ecken + (4, 0, 3)) * (1, 0.5, 1), raster_m=1.0)
+    p.publikum["Foyer"] = Publikumsflaeche(ecken + (20, 0, 0), raster_m=1.0)
+    for name in ("Parkett", "Rang"):
+        p.berechne(name, "direktschall", flaeche=name)
+    gemalt, echt = [], karte._male_karte
+
+    def male(achse, teile, *rest):
+        text, fertig = echt(achse, teile, *rest)
+        gemalt.append((achse, teile, text))
+        return text, fertig
+
+    monkeypatch.setattr(karte, "_male_karte", male)
+    p.zeichne_karte(["Rang", "Parkett"], tmp_path / "k.png")
+    achse, teile, text = gemalt[0]
+    werte = [p.kartenwerte(n) for n in ("Rang", "Parkett")]
+    assert [len(w) for _, w in teile] == [len(w) for w in werte]
+    soll = (8 * werte[0].mean() + 16 * werte[1].mean()) / 24
+    assert text.startswith(f"Mittel {soll:.1f}".replace(".", ","))
+    titel = {t.get_text() for t in achse.texts}
+    assert any(t.startswith("Rang, Parkett: Direktschall, Summenpegel") for t in titel)
+    assert any(t.endswith("; ohne Foyer") for t in titel)
+    # Der Rang liegt hoeher und verdeckt, was darunter ist
+    ebenen = {len(c.get_array()): c.zorder for c in achse.collections if c.get_array() is not None}
+    assert ebenen[len(werte[0])] > ebenen[len(werte[1])]
+    p.zeichne_karte(["Rang"], tmp_path / "k.png")
+    p.zeichne_karte("Rang", tmp_path / "k.png")
+    assert gemalt[1][2] == gemalt[2][2]
+    with pytest.raises(ValueError, match="einzelnen Ergebnis"):
+        p.zeichne_karte(["Rang", "Parkett"], tmp_path / "k.png", werte=werte[0])
+    with pytest.raises(ValueError, match="genau eine Schnittebene"):
+        karte.zeichne_karten([], tmp_path / "k.png", "leer")

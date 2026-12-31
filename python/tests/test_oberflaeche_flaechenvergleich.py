@@ -91,7 +91,7 @@ def test_detailauswertung_und_bilder_teilen_die_auswahl(f, monkeypatch):
     d = f.details
     assert d.was == ALLE and not d.flaechen.isHidden()
     assert "2 von 3" in d.flaechen.text()
-    for nr, art in enumerate(("flaechengang", "flaechennachhall", "verteilung")):
+    for nr, art in enumerate(("karte", "flaechengang", "flaechennachhall", "verteilung")):
         d.reiter.setCurrentIndex(nr)
         d.zeichne()
         assert d.bild() == art and d.feld.bild.isNull() == (art == "flaechennachhall")
@@ -121,6 +121,45 @@ def test_bildarten_nur_mit_mehreren_flaechen(projekt):
     assert not set(ausgabe.bildarten(projekt, "P")) & set(ausgabe.FLAECHENBILDER)
 
 
+def test_karte_mehrerer_flaechen_zu_einem_ergebnis(f, monkeypatch):
+    gezeichnet, echt = [], Projekt.zeichne_karte
+
+    def zeichne(p, namen, *a, **k):
+        gezeichnet.append(namen)
+        return echt(p, namen, *a, **k)
+
+    monkeypatch.setattr(Projekt, "zeichne_karte", zeichne)
+    d = f.details
+    f.baum.setCurrentItem(f._suche_eintrag("ergebnis", "P"))
+    f.waehle("flaeche", "Parkett")
+    d.zeichne()
+    knopf = d.kartenflaechen
+    assert d.bild() == "karte" and gezeichnet[-1] == ["P"]
+    assert not knopf.isHidden() and knopf.text() == "Nur diese Fläche"
+    aktionen = {a.data(): a for a in knopf._aktionen()}
+    assert set(aktionen) == {"Parkett", "Rang"}
+    assert aktionen["Parkett"].isChecked() and not aktionen["Parkett"].isEnabled()
+    aktionen["Rang"].trigger()
+    d.zeichne()
+    assert gezeichnet[-1] == ["P", "R"] and knopf.text() == "Flächen (2 von 3)"
+    f._zeige_bilder()
+    f.bilder.waehle_art("karte")
+    assert gezeichnet[-1] == ["P", "R"] and f.bilder.kartenflaechen.text() == knopf.text()
+    f.waehle("flaeche", "Rang")  # gehoert zur Auswahl, das Bild bleibt gemeinsam
+    d.zeichne()
+    assert gezeichnet[-1] == ["P", "R"]
+    {a.data(): a for a in knopf._aktionen()}["Parkett"].trigger()
+    d.zeichne()
+    assert gezeichnet[-1] == ["R"]
+    f.waehle("flaeche", "Parkett")
+    d.zeichne()
+    assert gezeichnet[-1] == ["P"]
+    waehle_ueberschrift(f)
+    d.reiter.setCurrentIndex(0)
+    d.zeichne()
+    assert gezeichnet[-1] == ["P", "R"] and knopf.isHidden()
+
+
 class Rad:
     def __init__(self, x, y, umschalt):
         self._weg = QPoint(x, y)
@@ -140,3 +179,47 @@ def test_feiner_zoom_mit_umschalt():
     assert schritte(Rad(0, 120, True)) == 0.25
     assert schritte(Rad(-120, 0, True)) == -0.25  # macOS dreht die Richtung zur Seite
     assert schritte(Rad(120, 0, False)) == 0
+
+
+def test_hoerplaetze_bis_zur_hoechstzahl_waehlbar(monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    p = Projekt("Probe", raum=bearbeiten.rechtecksaal(12, 6, 3))
+    p.quellen["Box"] = Quelle((1, 3, 2))
+    p.punkte_m = {f"Platz {i}": (2 + 0.4 * i, 3, 1.2) for i in range(18)}
+    p.berechne("D", "direktschall")
+    alle = list(p.punkte_m)
+    gezeichnet, echt = [], Projekt.zeichne_diagramm
+
+    def zeichne(projekt, ergebnis, ziel, art, ort, **k):
+        gezeichnet.append(ort)
+        return echt(projekt, ergebnis, ziel, art, ort, **k)
+
+    monkeypatch.setattr(Projekt, "zeichne_diagramm", zeichne)
+    f = fenster.Fenster(p)
+    f.show()
+    app.processEvents()
+    d = f.details
+    d.offen = True
+    d.zeige(p, ("plaetze", ""), ("D",))
+    d.zeichne()
+    assert gezeichnet[-1] == tuple(alle[:16]) and not d.feld.bild.isNull()
+    assert d.plaetze.text() == "Hörplätze (16 von 18)"
+    aktionen = {a.data(): a for a in d.plaetze._aktionen()}
+    assert not aktionen["Platz 17"].isEnabled()  # erst einen abwaehlen
+    aktionen["Platz 0"].trigger()
+    assert d.plaetze.plaetze() == tuple(alle[1:16]) and aktionen["Platz 17"].isEnabled()
+    aktionen["Platz 17"].trigger()
+    d.zeichne()
+    assert gezeichnet[-1] == (*alle[1:16], "Platz 17")
+    f._zeige_bilder()
+    f.bilder.waehle_art("frequenzgang")
+    assert gezeichnet[-1] == (*alle[1:16], "Platz 17")
+    assert f.bilder.plaetze.text() == d.plaetze.text()
+    f.bilder.ort.setCurrentIndex(3)
+    assert gezeichnet[-1] == "Platz 2" and not f.bilder._form.isRowVisible(f.bilder.plaetze)
+    d.plaetze._zeige_keine()
+    d.zeichne()
+    assert "Kein Hörplatz ausgewählt" in d.feld.text()
+    f.bilder.close()
+    f.geaendert = False
+    f.close()

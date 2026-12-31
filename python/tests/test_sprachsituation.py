@@ -182,7 +182,7 @@ def test_karte_nennt_zwei_stellen(saal, tmp_path, monkeypatch):
     from akufora import projekt
 
     gemerkt = []
-    for name in ("zeichne_karte", "zeichne_differenz"):
+    for name in ("zeichne_karten", "zeichne_differenz"):
         monkeypatch.setattr(projekt, name, lambda *a, **k: gemerkt.append((a[-1], k["stellen"])))
     andere = saal.variante("B", sprache=Sprachsituation(nr_kurve(50), 65))
     andere.ergebnisse.update(saal.ergebnisse)

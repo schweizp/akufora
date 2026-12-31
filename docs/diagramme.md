@@ -67,7 +67,7 @@ projekt.zeichne_flaechen(flaechen, "sti.png", "verteilung", groesse="sti")
 print(alle.statistik.mittel, alle.statistik.standardabweichung)
 ```
 
-- **Linien und Band:** Median der Plätze je Terz, dahinter der Bereich von 10 bis 90 % der Plätze. Höchstens acht Flächen je Bild.
+- **Linien und Band:** Median der Plätze je Terz, dahinter der Bereich von 10 bis 90 % der Plätze. Höchstens 16 Flächen je Bild.
 - **Verteilung:** Punkt für den Median, Kasten von 25 bis 75 %, Linie von 5 bis 95 % der Fläche, daneben die Zahlen.
 - **Alle zusammen** ist nach Quadratmetern gewichtet. Eine Fläche mit feinerem Raster zählt also nicht mehr, nur weil sie mehr
   Plätze hat.

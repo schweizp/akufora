@@ -31,6 +31,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Publikumsflächen vergleichen:** Ein Klick auf die Überschrift *Publikumsflächen* im Projekt zeigt Frequenzgang, Nachhallzeit und Verteilung
   aller Flächen in einem Bild, dazu die Werte für alle zusammen. Einzelne Flächen lassen sich abwählen. Dieselben Bilder gibt es unter
   *Ausgabe*, und der Report enthält den Vergleich von selbst.
+- **Eine Karte für mehrere Publikumsflächen:** Die Ansicht von oben in der Detailauswertung kann mehrere Flächen gemeinsam zeigen, mit einer
+  Farbskala. Der Knopf über der Karte wählt sie aus, zuerst steht dort *Nur diese Fläche*. Das geht auch unter *Ausgabe → Diagramme und
+  Bilder*, und der Report enthält die gemeinsame Karte von selbst.
 - **Feiner zoomen:** Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran, im 3D-Bild, im Plan und beim Abstrahlballon.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
@@ -39,6 +42,13 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Ergebnisse bleiben beim Wechsel des Rasters gültig:** Wer nur das Raster einer Fläche oder Schnittebene umstellt, behält die
   bisherige Karte in ihrem Raster, sie gilt nicht mehr als veraltet. Das neue Raster zählt ab der nächsten Rechnung. Der Direktschall rechnet weiter von selbst nach.
 - **Fortschritt beim Öffnen und Speichern:** Bei großen Projekten stehen jetzt die Größe und der Verlauf da, nicht nur ein laufender Balken.
+- **Größe beim Öffnen und Speichern erklärt:** Neben der Zahl steht jetzt, was sie bedeutet: die Größe der Projektdatei oder der
+  Rechenergebnisse in der Datei.
+- **Bis zu 16 Kurven je Diagramm:** Bisher waren es acht. Ab der neunten sind die Linien gestrichelt. Hat ein Projekt mehr Hörplätze, wählst
+  du am Knopf über dem Diagramm, welche es zeigt, auch unter *Ausgabe → Diagramme und Bilder*. Im Report verteilen sie sich auf mehrere Diagramme.
+- **Zeitpunkt der Rechnung:** Unter *Eigenschaften* steht bei neuen Ergebnissen auf die Sekunde genau, wann sie fertig waren.
+- **Beschriftungen überlagern sich nicht mehr:** Stehen Lautsprecher oder Plätze eng beieinander, weichen ihre Namen in Karten und Bildern
+  aus, auch im Report. Bei größerem Abstand führt eine dünne Linie zum Punkt.
 - **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
   dort anklickt, sieht seine Zeile markiert.
 - **Verschieben ohne mittlere Taste:** Im 3D-Bild verschiebt jetzt auch Ziehen mit der rechten Maustaste, die bisher heranholte, oder mit

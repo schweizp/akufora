@@ -77,6 +77,7 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | `offene_rechnungen` | per name `verfahren`, optionally `flaeche` or `schnitt`, and the parameters of a calculation whose result was left out when passing on; may be missing, versions up to 0.1.2 skip it |
 | `ergebnisse_ohne_rohdaten` | like `ergebnisse`, for results passed on without curves and impulse responses; `ergebnisse.h5` holds only their group `auswertung <number>`. The same names are also in `offene_rechnungen`, so that version 0.2.0 can recalculate them; may be missing, from 0.2.1 |
 | `rechenzeiten_s` | duration of the calculation in s per result; may be missing, from 0.2.1 |
+| `fertig_um` | time at which the calculation was finished, per result, ISO 8601 with time zone; may be missing, from 0.2.1 |
 | `nachhall_gemessen_s` | reverberation time measured in the hall in s per third-octave centre frequency, for example `{"125": 1.8}`, for [fitting the materials](kalibrierung.md); may be missing, versions up to 0.1.2 skip it |
 | `gehaeuse` | the number of the file per identifier from manufacturer and name; for display only, only in the main project; may be missing, versions up to 0.1.2 skip it |
 | `ergebnisse` | per name: `verfahren`, `angaben` (parameters), `punkte` (order), `flaeche` (audience area, otherwise empty), `schnitt` (section plane, otherwise empty), `eingabe` (SHA-256 of the input), `datum`, `programmversion`, `gruppe` |

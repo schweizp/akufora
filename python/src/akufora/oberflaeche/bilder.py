@@ -24,6 +24,7 @@ from akufora.oberflaeche.ausgabe import (
     BILDARTEN,
     FLAECHENBILDER,
     KARTEN,
+    MEHRERE_PLAETZE,
     OHNE_ERGEBNIS,
     Bildart,
     aktuelle,
@@ -41,7 +42,13 @@ from akufora.oberflaeche.felder import (
     px,
     setze_groesse,
 )
-from akufora.oberflaeche.flaechenknopf import Flaechenauswahl, Flaechenknopf
+from akufora.oberflaeche.flaechenknopf import (
+    Flaechenauswahl,
+    Flaechenknopf,
+    Kartenauswahl,
+    Kartenknopf,
+    Platzknopf,
+)
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.meldungen import fehlertext
@@ -99,8 +106,14 @@ class Bildfeld(Beschriftung):
 class Bilder(QDialog):
     """Bleibt neben dem Hauptfenster offen; `zeige_projekt` nach jeder Aenderung aufrufen."""
 
-    def __init__(self, eltern=None, flaechenauswahl: Flaechenauswahl | None = None):
-        """flaechenauswahl: gemeinsamer Stand mit der Detailauswertung."""
+    def __init__(
+        self,
+        eltern=None,
+        flaechenauswahl: Flaechenauswahl | None = None,
+        kartenauswahl: Kartenauswahl | None = None,
+        platzauswahl: Flaechenauswahl | None = None,
+    ):
+        """flaechenauswahl usw.: gemeinsamer Stand mit der Detailauswertung."""
         super().__init__(eltern)
         self.setWindowTitle(_t("Diagramme und Bilder"))
         self.projekt, self.staende = Projekt(""), []
@@ -121,6 +134,11 @@ class Bilder(QDialog):
         self.wegefilter.geaendert.connect(self._zeichne)
         self.flaechen = Flaechenknopf(flaechenauswahl or Flaechenauswahl())
         self.flaechen.auswahl.geaendert.connect(self._waehle_flaechen)
+        self.kartenflaechen = Kartenknopf(kartenauswahl or Kartenauswahl())
+        self.kartenflaechen.auswahl.geaendert.connect(self._waehle_kartenflaechen)
+        self.plaetze = Platzknopf(platzauswahl or Flaechenauswahl())
+        self.plaetze.auswahl.geaendert.connect(self._waehle_plaetze)
+        self.ort.currentIndexChanged.connect(self._zeige_platzknopf)
         self.aufloesung = Auswahl()
         for text, dpi in AUFLOESUNGEN.items():
             self.aufloesung.addItem(text, dpi)
@@ -149,7 +167,9 @@ class Bilder(QDialog):
             )
             auswahl.setMinimumContentsLength(10)
             self._form.addRow(text, auswahl)
+        self._form.addRow(self.plaetze)
         self._form.addRow(self.flaechen)
+        self._form.addRow(self.kartenflaechen)
         self._form.addRow(self.relativ)
         self._form.addRow(self.wegefilter)
         self._form.addRow(_t("Auflösung"), self.aufloesung)
@@ -183,15 +203,28 @@ class Bilder(QDialog):
         was = BILDARTEN.get(art, Bildart(""))
         return {
             "art": art, "ergebnis": self.ergebnis.currentData(),
-            "ort": self.ort.currentData(), "groesse": self.groesse.currentData() or "pegel",
+            "ort": self.plaetze.plaetze() if self._mehrere_plaetze() else self.ort.currentData(),
+            "groesse": self.groesse.currentData() or "pegel",
             "band_hz": self.band.band_hz() if art in KARTEN else self.band.currentData(),
             "box": self.box.currentData() if was.box else None,
             "relativ": art in {"reflektogramm", "wege"} and self.relativ.isChecked(),
-            "ohne_flaechen": self.flaechen.auswahl.ohne if art in FLAECHENBILDER else (),
+            "ohne_flaechen": self._ohne_flaechen(art),
             "bezug": self.bezug.currentData() if was.bezug else None,
             "bewertung": self.bewertung.currentData() if art in KARTEN else None,
             "wegefilter": self.wegefilter.angaben() if art in {"reflektogramm", "wege"} else None,
         }  # fmt: skip
+
+    def _ohne_flaechen(self, art: str | None):
+        if art in FLAECHENBILDER:
+            return self.flaechen.auswahl.ohne
+        if art == "karte" and (eigene := self._flaeche()):
+            return self.kartenflaechen.auswahl.ohne(eigene, self.projekt.publikum)
+        return None
+
+    def _flaeche(self) -> str:
+        """Publikumsflaeche des gewaehlten Ergebnisses, sonst leer."""
+        e = self.projekt.ergebnisse.get(self.ergebnis.currentData())
+        return e.flaeche if e else ""
 
     def speichere(self, pfad: str | Path) -> bool:
         try:
@@ -256,10 +289,17 @@ class Bilder(QDialog):
         self._form.setRowVisible(self.box, was.box)
         self._form.setRowVisible(self.bezug, was.bezug)
         self._form.setRowVisible(self.flaechen, art in FLAECHENBILDER)
-        if art in FLAECHENBILDER:
+        self._zeige_platzknopf()
+        flaechen = list(self.projekt.publikum)
+        mit_karten = art == "karte" and bool(self._flaeche()) and len(flaechen) > 1
+        self._form.setRowVisible(self.kartenflaechen, mit_karten)
+        if mit_karten or art in FLAECHENBILDER:
             namen = flaechennamen(self.projekt, ergebnis)
             gerechnet = {self.projekt.ergebnisse[n].flaeche for n in namen}
-            self.flaechen.zeige(list(self.projekt.publikum), gerechnet)
+            if mit_karten:
+                self.kartenflaechen.zeige_zu(self._flaeche(), flaechen, gerechnet)
+            else:
+                self.flaechen.zeige(flaechen, gerechnet)
         for teil in (self.relativ, self.wegefilter):
             self._form.setRowVisible(teil, art in {"reflektogramm", "wege"})
         self.band.setItemText(0, was.ohne)
@@ -268,6 +308,27 @@ class Bilder(QDialog):
     def _waehle_flaechen(self):
         """Auch die Detailauswertung aendert die Wahl; verdeckt oder ohne Flaechen ist nichts da."""
         if self.isVisible() and self.art.currentData() in FLAECHENBILDER:
+            self._zeichne()
+
+    def _mehrere_plaetze(self) -> bool:
+        """Ob das Diagramm die angehakten Hoerplaetze zeigt statt eines einzelnen."""
+        e = self.projekt.ergebnisse.get(self.ergebnis.currentData())
+        mehrere = self.art.currentData() in MEHRERE_PLAETZE and self.ort.currentData() is None
+        return e is not None and bool(e.punkte) and mehrere
+
+    def _zeige_platzknopf(self):
+        mehrere = self._mehrere_plaetze()
+        self._form.setRowVisible(self.plaetze, mehrere)
+        if mehrere:
+            punkte = self.projekt.ergebnisse[self.ergebnis.currentData()].punkte
+            self.plaetze.zeige(punkte, punkte)
+
+    def _waehle_plaetze(self):
+        if self.isVisible() and self._mehrere_plaetze():
+            self._zeichne()
+
+    def _waehle_kartenflaechen(self):
+        if self.isVisible() and self.art.currentData() == "karte":
             self._zeichne()
 
     def _zeichne(self):

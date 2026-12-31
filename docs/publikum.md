@@ -288,6 +288,8 @@ matplotlib: `pip install "akufora[karte]"`.
 - `histogramm=True` zeigt neben der Legende, wie viel der Fläche in jede Farbstufe fällt, darunter die
   Standardabweichung. Was über oder unter der Skala liegt, steht am Pfeil. Als Zahlen:
   `haeufigkeit(pegel, [81, 84, 87, 90])`.
+- **Mehrere Flächen in einer Karte:** `projekt.zeichne_karte(["Parkett", "Rang"], "alle.png")` mit den Namen der Ergebnisse, alle gleich
+  gerechnet. Die Farbskala gilt für alle, Mittel und Anteile zählen nach Quadratmetern. Liegen Flächen übereinander, ist die obere zu sehen.
 - Graue Plätze mit Kreuzen haben keinen Wert, etwa weil T30 nicht auswertbar ist.
 - Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
 - Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.

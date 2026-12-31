@@ -23,7 +23,13 @@ from akufora.diagramm import bildgroesse
 from akufora.oberflaeche import ausgabe, details
 from akufora.oberflaeche.bilder import RELATIV, Bildfeld, _fuelle
 from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px
-from akufora.oberflaeche.flaechenknopf import Flaechenauswahl, Flaechenknopf
+from akufora.oberflaeche.flaechenknopf import (
+    Flaechenauswahl,
+    Flaechenknopf,
+    Kartenauswahl,
+    Kartenknopf,
+    Platzknopf,
+)
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
@@ -198,6 +204,12 @@ class Detailauswertung(QWidget):
         self.flaechenauswahl = Flaechenauswahl()
         self.flaechen = Flaechenknopf(self.flaechenauswahl)
         self.flaechenauswahl.geaendert.connect(self._zeichne_gleich)
+        self.kartenauswahl = Kartenauswahl()
+        self.kartenflaechen = Kartenknopf(self.kartenauswahl)
+        self.kartenauswahl.geaendert.connect(self._zeichne_gleich)
+        self.platzauswahl = Flaechenauswahl()
+        self.plaetze = Platzknopf(self.platzauswahl)
+        self.platzauswahl.geaendert.connect(self._zeichne_gleich)
         self.titel = Beschriftung()
         self.wege = QCheckBox(_t("Wege im Saal"))
         self.wege.setToolTip(
@@ -227,7 +239,9 @@ class Detailauswertung(QWidget):
         kopf.addWidget(self.relativ)
         kopf.addWidget(self.wege)
         kopf.addWidget(self.platz)
+        kopf.addWidget(self.plaetze)
         kopf.addWidget(self.flaechen)
+        kopf.addWidget(self.kartenflaechen)
         kopf.addWidget(self.ergebnis)
         kopf.addWidget(self.band)
         kopf.addWidget(self.ballonband)
@@ -310,6 +324,11 @@ class Detailauswertung(QWidget):
         self.ergebnis.setVisible(bool(namen))
         self._vorn = namen[:1]
         self.flaechen.setVisible(bool(namen) and self.was.art == "flaechen")
+        self.plaetze.setVisible(bool(namen) and self._mehrere_plaetze(bild))
+        eine_karte = bild == "karte" and self.was.art == "flaeche"
+        self.kartenflaechen.setVisible(
+            bool(namen) and eine_karte and len(self.projekt.publikum) > 1
+        )
         self._fuelle_flaechen()
         mit_band = bild in {"energie_zeit_kurve", "reflektogramm"}
         wege = bild == "reflektogramm" and self._wege.mit_wegen()
@@ -326,10 +345,29 @@ class Detailauswertung(QWidget):
     _vorn: list[str] = []
 
     def _fuelle_flaechen(self):
-        """Welche Flaechen gerechnet sind, haengt vom gewaehlten Ergebnis ab."""
-        if self._wege is not None and self.was.art == "flaechen":
-            gerechnet = self._wege.gerechnete_flaechen(self.ergebnis.currentData())
+        """Welche Flaechen oder Plaetze gerechnet sind, haengt vom gewaehlten Ergebnis ab."""
+        if self._wege is not None and self.was.art == "plaetze":
+            e = self.projekt.ergebnisse.get(self.ergebnis.currentData())
+            if e is not None:
+                self.plaetze.zeige(e.punkte, e.punkte)
+        if self._wege is None or self.was.art not in {"flaeche", "flaechen"}:
+            return
+        gerechnet = self._wege.gerechnete_flaechen(self.ergebnis.currentData())
+        if self.was.art == "flaechen":
             self.flaechen.zeige(list(self.projekt.publikum), gerechnet)
+        else:
+            self.kartenflaechen.zeige_zu(self.was.name, list(self.projekt.publikum), gerechnet)
+
+    def _mehrere_plaetze(self, bild: str | None) -> bool:
+        return self.was.art == "plaetze" and bild in ausgabe.MEHRERE_PLAETZE
+
+    def _ohne_flaechen(self) -> frozenset[str] | None:
+        """Abgewaehlte Flaechen; None, wo es nichts zu waehlen gibt."""
+        if self.was.art == "flaechen":
+            return self.flaechenauswahl.ohne
+        if self.was.art == "flaeche":
+            return self.kartenauswahl.ohne(self.was.name, self.projekt.publikum)
+        return None
 
     def _bleibt(self, namen: list[str]) -> bool:
         """Ein anderes Ergebnis in Karte oder Tabelle hebt die eigene Wahl auf."""
@@ -387,6 +425,8 @@ class Detailauswertung(QWidget):
         """Ort fuer `ausgabe.zeichne`; zum Lautsprecher der daneben gewaehlte Hoerplatz."""
         if bild == "reflektogramm" and self.was.art in details.BOXEN:
             return self.platz.currentData()
+        if self._mehrere_plaetze(bild):
+            return self.plaetze.plaetze()
         return self.was.ort(bild)
 
     def _box(self) -> str | None:
@@ -420,7 +460,10 @@ class Detailauswertung(QWidget):
         wie_karte = bild in {"karte", "verteilung"}
         if wie_karte:
             band_hz = self._karte[1]
-            namen = [name] if bild == "karte" else ausgabe.flaechennamen(self.projekt, name)
+            namen = [name]
+            if self.was.art != "schnitt":
+                ohne = self._ohne_flaechen() if bild == "karte" else ()
+                namen = ausgabe.flaechennamen(self.projekt, name, ohne)
             fertig = all(self.projekt.ergebnisse[n].auswertung is not None for n in namen)
             if hat_kurve(self.projekt, name) and fertig:
                 groesse = self._karte[0]
@@ -433,7 +476,7 @@ class Detailauswertung(QWidget):
             "bewertung": self._karte[2] if groesse == "pegel" and wie_karte else None,
             "wegefilter": self.wegefilter.angaben() if bild == "reflektogramm" else None,
             "relativ": bild == "reflektogramm" and self.relativ.isChecked(),
-            "ohne_flaechen": self.flaechenauswahl.ohne if self.was.art == "flaechen" else (),
+            "ohne_flaechen": self._ohne_flaechen(),
             "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip
 

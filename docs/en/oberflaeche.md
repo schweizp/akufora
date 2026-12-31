@@ -199,7 +199,7 @@ necessary.
 ### Size and computing time
 
 Click a result in the project tree. *Properties* then shows how it was calculated, including grid and accuracy, how long that took and how much space it needs in the
-file. Computing time and size also appear briefly in the tooltip when the mouse pointer rests on the result.
+file. It also shows when it was finished, to the second (only the date for results from 0.2.0 and earlier). Computing time and size also appear briefly in the tooltip when the mouse pointer rests on the result.
 
 Clicking the heading *Results* shows the totals over all variants, the size of the project file and the three largest results. Delete what
 you no longer need with *Del*; the file gets smaller the next time you save.
@@ -422,7 +422,8 @@ below it are the values overall and per area.
   comparison as soon as at least two areas calculated in the same way are ticked.
 
 - Only results with the same method and the same accuracy that are not out of date appear together.
-- *3D view with map* and the 3D model also show all areas, the image *Map* only the selected one.
+- *3D view with map* and the 3D model also show all areas, the image *Map* at first only the selected one;
+  the *Only this area* button adds more.
 - Methods with ray tracing or wave calculation take correspondingly longer per area.
 
 ## Calculating everything at once, for example overnight
@@ -664,8 +665,8 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
 | Loudspeaker, line array, sub array | Polar diagram, directivity balloon, reflectogram of this loudspeaker only |
 | Heading *Loudspeakers* | Reflectogram of all loudspeakers that are switched on |
 | Audience area, section plane | Map from above in the quantity and band from the *Map* panel, arrival time |
-| Heading *Audience areas* | Frequency response, reverberation time per band and distribution of all areas, also for all together |
-| Result | For listening positions all positions in one diagram (up to eight), otherwise the map |
+| Heading *Audience areas* | Joint map, frequency response, reverberation time per band and distribution of all areas, also for all together |
+| Result | For listening positions all positions in one diagram (up to 16, selectable), otherwise the map |
 
 - **Follows along:** Direct sound and reflectogram follow every change, also while dragging with the mouse. Reverberation, impulse response and bass range are out of date
   after a change, F5 recalculates them.
@@ -682,8 +683,13 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   sound and the four strongest reflections per position; all paths would be too confusing. There is no diagram for this, as it always applies to one position.
 - **Reflections of one loudspeaker:** Click the loudspeaker, choose *Reflectogram* and set the listening position next to it. With the heading *Loudspeakers* it is all that are
   switched on.
+- **Several areas in one map:** The *Only this area* button above the map adds further areas, with one common colour scale.
+  Areas calculated with the same method and the same accuracy are available. Where areas lie above each other, such as the balcony
+  above the stalls, the map shows the upper one. Mean and distribution still count both completely.
+- **Choosing listening positions:** A diagram shows at most 16 positions; more curves can no longer be told apart. The button above the diagram
+  chooses which ones. From the ninth curve on, the colours repeat, then dashed and with hollow markers.
 - **Comparing audience areas:** Frequency response and reverberation time show one line per area, the median of the positions, and a pale
-  band that contains 80 % of the positions (up to eight areas). The *Distribution* shows the quantity from the *Map* panel with mean, standard deviation and
+  band that contains 80 % of the positions (up to 16 areas). The *Distribution* shows the quantity from the *Map* panel with mean, standard deviation and
   the range without the outermost 5 %, per area and for all together by square metres. For the STI it also gives the mean minus the
   standard deviation, a more cautious value than the mean. The *All areas* button narrows down which areas are included;
   the same choice applies to *Diagrams and images*. Only results with the same method and the same accuracy are compared.
@@ -809,7 +815,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `ausrichtung.py` | axes, aiming at a point, coverage cones |
 | `nachfuehrung.py` | direct sound in short sections and as a preview, in the window's process |
 | `details.py`, `detailfeld.py` | detailed analysis: which diagrams exist for the selected object, why there are none right now, and the panel |
-| `flaechenknopf.py` | choice of the audience areas that the detailed analysis and the images show together |
+| `flaechenknopf.py` | choice of the audience areas and listening positions that the detailed analysis and the images show together |
 | `ballonansicht.py` | directivity balloon that can be rotated |
 | `ausgabe.py`, `bilder.py` | possible images for a project and the window for them |
 | `startseite.py`, `hilfe.py` | first steps for an empty project, menu *Help* |

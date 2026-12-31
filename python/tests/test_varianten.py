@@ -286,9 +286,10 @@ def test_vergleich_mit_gemeinsamer_skala(tmp_path, monkeypatch):
     gemalt = []
     echt = vergleich._male_karte
 
-    def merke(achse, flaeche, werte, farben, mitte, spanne, *rest):
+    def merke(achse, teile, farben, mitte, spanne, *rest):
+        ((_, werte),) = teile
         gemalt.append((werte, farben, spanne, farben.farben()))
-        return echt(achse, flaeche, werte, farben, mitte, spanne, *rest)
+        return echt(achse, teile, farben, mitte, spanne, *rest)
 
     monkeypatch.setattr(vergleich, "_male_karte", merke)
     leer, leiser, feiner = drei_varianten()
@@ -407,7 +408,7 @@ def test_vergleich_uebernimmt_isolinien_und_ziel(monkeypatch, tmp_path):
     for p in (a, b):
         p.berechne("K", "direktschall", "Parkett")
     gesehen, male = [], vergleich._male_karte
-    monkeypatch.setattr(vergleich, "_male_karte", lambda *w: gesehen.append(w[9:11]) or male(*w))
+    monkeypatch.setattr(vergleich, "_male_karte", lambda *w: gesehen.append(w[8:10]) or male(*w))
     a.zeichne_vergleich("K", b, tmp_path / "v.png")
     assert gesehen == 2 * [((85.0,), (-np.inf, 90))]
     gesehen.clear()

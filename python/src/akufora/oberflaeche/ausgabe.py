@@ -5,14 +5,13 @@ import warnings
 from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
+from akufora.diagramm import KURVEN_MAX
 from akufora.groessen import Frequenzwahl
 from akufora.impulsantwort import Impulsantwort
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve, pruefe_vergleich, zugehoerige
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
-
-KURVEN_MAX = 8  # so viele Plaetze zeigt ein Diagramm gemeinsam
 
 
 class Bildart(NamedTuple):
@@ -57,6 +56,8 @@ FLAECHENBILDER = {
     "flaechennachhall": "nachhallzeit",
     "verteilung": "verteilung",
 }
+#: Diagramme mit einer Kurve je Hoerplatz, bis zu `KURVEN_MAX`
+MEHRERE_PLAETZE = {"frequenzgang", "nachhallzeit"}
 OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "ballon"}
 
 
@@ -115,7 +116,7 @@ def orte(
 ) -> dict[str, object]:
     """Beschriftung und Wert der waehlbaren Plaetze, Lautsprecher oder Varianten.
 
-    None sind alle Plaetze.
+    None sind alle Plaetze oder, bei mehr als `KURVEN_MAX`, die gewaehlten Hoerplaetze.
     """
     was = BILDARTEN[art]
     if was.ort == "variante":
@@ -140,8 +141,8 @@ def orte(
             zahlentext(_t("Platz {i} ({x:.1f}; {y:.1f}; {z:.1f} m)", i=i, x=x, y=y, z=z)): i
             for i, (x, y, z) in enumerate(punkte)
         }
-    if not was.einzeln and 1 < len(plaetze) <= KURVEN_MAX:
-        return {_t("Alle Hörplätze") if e.punkte else _t("Alle Plätze"): None, **plaetze}
+    if not was.einzeln and 1 < len(plaetze) and (e.punkte or len(plaetze) <= KURVEN_MAX):
+        return {_t("Mehrere Hörplätze") if e.punkte else _t("Alle Plätze"): None, **plaetze}
     return plaetze
 
 
@@ -152,6 +153,11 @@ def flaechennamen(projekt: Projekt, ergebnis: str, ohne: Collection[str] = ()) -
     """
     je_flaeche = {projekt.ergebnisse[n].flaeche: n for n in zugehoerige(projekt, ergebnis)}
     return [je_flaeche[f] for f in projekt.publikum if f in je_flaeche and f not in ohne]
+
+
+def gezeigte_plaetze(namen: Sequence[str], ohne: Collection[str]) -> tuple[str, ...]:
+    """Hoerplaetze, die sich ein Diagramm teilen: die nicht abgewaehlten, soweit sie passen."""
+    return tuple([name for name in namen if name not in ohne][:KURVEN_MAX])
 
 
 def boxen(projekt: Projekt) -> list[str]:
@@ -166,10 +172,11 @@ def zeichne(
     groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
-    wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] = (),
+    wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] | None = None,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
+    ort: wie in `orte`; fuer `MEHRERE_PLAETZE` auch ein Tupel mit Namen.
     box: nur dieser Lautsprecher, bezug: die Ankunftszeit gegenueber diesem.
     gewaehlt: hervorgehobene Wege im Reflektogramm. Dieses gibt zurueck, wo sie im Bild liegen.
     relativ: dessen Pegel gegenueber dem Direktschall.
@@ -177,7 +184,8 @@ def zeichne(
     dpi: Aufloesung von Pixelbildern, sonst die fuer den Bildschirm.
     wegefilter: ordnung, bis_ms und leiser_db fuer Reflektogramm und Wege, wie bei
         `Projekt.reflexionswege`.
-    ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER`.
+    ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER` und die Karte.
+        Ohne Angabe zeigt die Karte nur die Flaeche des Ergebnisses.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -190,18 +198,20 @@ def zeichne(
     # Namen mit $ sind keine Formeln, Schrift in SVG und PDF bleibt Text
     schrift = {"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}
     with rc_context(schrift | ({} if dpi is None else {"savefig.dpi": dpi})):
-        if art == "karte":
+        if art == "karte" and (ohne_flaechen is None or not projekt.ergebnisse[ergebnis].flaeche):
             projekt.zeichne_karte(ergebnis, ziel, **wahl)
         elif art == "ansicht":
             namen = zugehoerige(projekt, ergebnis)
             projekt.zeichne_ansicht(ziel, namen, **wahl)
-        elif art in FLAECHENBILDER:
-            namen = flaechennamen(projekt, ergebnis, ohne_flaechen)
+        elif art == "karte" or art in FLAECHENBILDER:
+            namen = flaechennamen(projekt, ergebnis, ohne_flaechen or ())
             if not namen:
                 raise ValueError(
                     _t("Keine Publikumsfläche ausgewählt. Hake unter „Flächen“ mindestens eine an.")
                 )
-            if art == "verteilung":
+            if art == "karte":
+                projekt.zeichne_karte(namen, ziel, **wahl)
+            elif art == "verteilung":
                 projekt.zeichne_flaechen(namen, ziel, FLAECHENBILDER[art], **wahl)
             else:  # mehr Kurven waeren nicht zu unterscheiden, unter dem Titel steht, wer fehlt
                 projekt.zeichne_flaechen(namen[:KURVEN_MAX], ziel, FLAECHENBILDER[art])
@@ -227,6 +237,10 @@ def zeichne(
         elif art == "ballon":
             projekt.zeichne_ballon(ort, ziel)
         else:
+            if ort == ():
+                raise ValueError(
+                    _t("Kein Hörplatz ausgewählt. Hake unter „Hörplätze“ mindestens einen an.")
+                )
             angaben = {"band_hz": band_hz} if art == "energie_zeit_kurve" else {}
             projekt.zeichne_diagramm(ergebnis, ziel, art, ort, **angaben)
     return None

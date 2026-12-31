@@ -304,7 +304,9 @@ def test_eigenschaften_nennen_groesse_und_rechenzeit(f, tmp_path):
     assert zeilen["verfahren"] == VERFAHREN["energie_zeit_kurve"]
     assert zeilen["ort"] == "Parkett, 42 Plätze" and zeilen["genauigkeit"] == "500 Strahlen"
     assert re.fullmatch(r"weniger als 1 s|\d+ s", zeilen["rechenzeit"])
-    assert "MB" in zeilen["groesse"] and "Version" in zeilen["gerechnet"]
+    assert "MB" in zeilen["groesse"]
+    muster = r"\d\d\.\d\d\.20\d\d, \d\d:\d\d:\d\d Uhr, Version .+"
+    assert re.fullmatch(muster, zeilen["gerechnet"])
 
     f.waehle("platz", "A")
     assert "rechenzeit" not in f.eigenschaften.felder

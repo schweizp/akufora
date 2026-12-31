@@ -1203,7 +1203,10 @@ ENGLISCH = {
     "Projektdatei": "Project file",
     "Rechenzeit": "Computing time",
     "Größe in der Datei": "Size in the file",
-    "Gerechnet": "Calculated",
+    "Fertig gerechnet": "Finished",
+    "{zeit:%d.%m.%Y, %H:%M:%S} Uhr, Version {version}": (
+        "{zeit:%Y-%m-%d, %H:%M:%S}, version {version}"
+    ),
     "{tag:%d.%m.%Y}, Version {version}": "{tag:%Y-%m-%d}, version {version}",
     "{dauer}, {fehlen} ohne Angabe": "{dauer}, {fehlen} not recorded",
     "Speicherbedarf": "Storage",
@@ -1326,7 +1329,10 @@ ENGLISCH = {
     "Projekt wird geöffnet: {name}": "Opening project: {name}",
     "Die Datei lässt sich nicht öffnen": "The file cannot be opened",
     "Projekt wird gespeichert: {name}": "Saving project: {name}",
-    "Ergebnisse: {groesse}": "Results: {groesse}",
+    "Größe der Rechenergebnisse in der Datei: {groesse}": (
+        "Size of the results in the file: {groesse}"
+    ),
+    "Größe der Projektdatei: {groesse}": "Size of the project file: {groesse}",
     "Sicherung wird geöffnet: {name}": "Opening backup: {name}",
     "Report wird vorbereitet": "Preparing report",
     "Die Datei lässt sich nicht speichern": "The file cannot be saved",
@@ -2723,6 +2729,24 @@ ENGLISCH = {
     "Alle zeigen": "Show all",
     "{name} (noch nicht gerechnet)": "{name} (not calculated yet)",
     "Alle Flächen": "All areas",
+    "Nur diese Fläche": "Only this area",
+    "Alle abwählen": "Deselect all",
+    "Die ersten {anzahl} zeigen": "Show the first {anzahl}",
+    "Mehrere Hörplätze": "Several listening positions",
+    "Hörplätze ({an} von {alle})": "Positions ({an} of {alle})",
+    "Welche Hörplätze das Diagramm zeigt, höchstens {anzahl}: Mehr Kurven wären nicht zu "
+    "unterscheiden. Die Wahl gilt in der Detailauswertung und unter „Diagramme und Bilder“.": (
+        "Which listening positions the diagram shows, at most {anzahl}: more curves could not be "
+        "told apart. The choice applies in the detailed analysis and under “Diagrams and images”."
+    ),
+    "Kein Hörplatz ausgewählt. Hake unter „Hörplätze“ mindestens einen an.": (
+        "No listening position selected. Tick at least one under “Positions”."
+    ),
+    "Zeigt die Karten weiterer Publikumsflächen im selben Bild, mit gemeinsamer Farbskala. "
+    "Zur Wahl stehen Flächen, die mit demselben Verfahren gerechnet sind.": (
+        "Shows the maps of further audience areas in the same picture, with a common colour scale. "
+        "You can choose areas calculated with the same method."
+    ),
     "Flächen ({an} von {alle})": "Areas ({an} of {alle})",
     "Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran.": (
         "With the Shift key held, the mouse wheel zooms in small steps."

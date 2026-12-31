@@ -36,11 +36,15 @@ from akufora.wege import (
 FARBEN = (
     "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647",
 )  # fmt: skip
+#: Mehr Kurven sind in einem Bild nicht auseinanderzuhalten: acht Farben, durchgezogen und
+#: gestrichelt
+KURVEN_MAX = 2 * len(FARBEN)
 GEWAEHLT = "#d1395a"  # wie im 3D-Bild
 _ZEICHEN = "osD^vPX*"
 _STRICHE = ("-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1)), (0, (8, 3)))
 _FREQUENZEN = (31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000)
 VORLAUF_MS = 5.0
+LEGENDENZEILE_PT = 14
 ZEILENPAAR_PT = 23  # Hoehe eines Eintrags neben dem Reflektogramm
 _GROESSE_ZOLL: ContextVar[tuple[float, float] | None] = ContextVar("groesse_zoll", default=None)
 _UEBLICH_ZOLL = (8.0, 4.2)
@@ -67,7 +71,7 @@ def zeichne_frequenzgang(
     grenzen_db: tuple[float, float] | None = None,
     streuung: Mapping[str, np.ndarray] | None = None,
 ):
-    """Pegel ueber der Frequenz, bis zu acht Kurven (Plaetze, Varianten, ...).
+    """Pegel ueber der Frequenz, bis zu `KURVEN_MAX` Kurven (Plaetze, Varianten, ...).
 
     kurven: je Name 28 Terzpegel in dB oder ein Paar (Frequenzen in Hz, Pegel in dB), etwa von
         `Impulsantwort.pegel_db`.
@@ -93,7 +97,7 @@ def zeichne_nachhallzeit(
     unterzeile: str = "",
     streuung: Mapping[str, np.ndarray] | None = None,
 ):
-    """Nachhallzeit in s ueber der Frequenz, bis zu acht Kurven wie bei `zeichne_frequenzgang`.
+    """Nachhallzeit in s ueber der Frequenz, Kurven wie bei `zeichne_frequenzgang`.
 
     Baender ohne auswertbare Nachhallzeit (nan) bleiben leer.
     """
@@ -313,8 +317,8 @@ def _benenne(achse, wege: Sequence[Weg]):
 
 
 def _frequenzkurven(kurven) -> dict[str, tuple[np.ndarray, np.ndarray]]:
-    if not 1 <= len(kurven) <= len(FARBEN):
-        raise ValueError(f"Ein Diagramm fasst 1 bis {len(FARBEN)} Kurven, nicht {len(kurven)}")
+    if not 1 <= len(kurven) <= KURVEN_MAX:
+        raise ValueError(f"Ein Diagramm fasst 1 bis {KURVEN_MAX} Kurven, nicht {len(kurven)}")
     ergebnis = {}
     for name, kurve in kurven.items():
         f, werte = kurve if isinstance(kurve, tuple) else (exakte_mittenfrequenzen(), kurve)
@@ -340,12 +344,18 @@ def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen
     for nr, (name, (f, werte)) in enumerate(kurven.items()):
         # Einzelne Baender als Punkte; feine Kurven unterscheidet zusaetzlich die Strichart
         baender = len(f) <= len(TERZ_MITTENFREQUENZEN)
+        # Ab der neunten Kurve dieselben Farben, aber gestrichelt und mit hohlen Zeichen
+        runde, nr = divmod(nr, len(FARBEN))
+        strich = ("-", "--")[runde] if baender else _STRICHE[(nr + 3 * runde) % len(_STRICHE)]
+        rand = dict(markerfacecolor="white", markeredgecolor=FARBEN[nr], markeredgewidth=1.4)
+        if not runde:
+            rand = dict(markeredgecolor="white", markeredgewidth=0.7)
         if streuung and name in streuung:
             achse.fill_between(f, *streuung[name], color=FARBEN[nr], alpha=0.14, linewidth=0)
         achse.plot(
             f, werte, color=FARBEN[nr], label=name, linewidth=2 if baender else 1.5,
-            linestyle="-" if baender else _STRICHE[nr], marker=_ZEICHEN[nr] if baender else None,
-            markersize=6, markeredgecolor="white", markeredgewidth=0.7,
+            linestyle=strich, marker=_ZEICHEN[nr] if baender else None, markersize=6 - runde,
+            **rand,
         )  # fmt: skip
     achse.set_xlim(18, 11500)
     achse.set_ylim(grenzen)
@@ -386,7 +396,9 @@ def _beschrifte(achse, x: str, y: str, zeitachse: bool = True):
 
 
 def _legende(achse):
+    zeilen = max(int(achse.bbox.height / achse.figure.dpi * 72 / LEGENDENZEILE_PT), 1)
     achse.legend(
+        ncols=-(-len(achse.get_legend_handles_labels()[1]) // zeilen), columnspacing=1.2,
         loc="upper left", bbox_to_anchor=(1.01, 1), frameon=False, borderaxespad=0, fontsize=9,
         labelcolor=_TEXT,
     )  # fmt: skip

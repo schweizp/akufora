@@ -24,7 +24,7 @@ import zlib
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field, replace
-from datetime import date
+from datetime import date, datetime
 from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
@@ -90,7 +90,7 @@ from akufora.hdf5 import hole
 from akufora.import_xld import lade_xld
 from akufora.impulsantwort import Impulsantwort, breitband_impulsantwort
 from akufora.kalibrierung import Kalibrierung, kalibriere
-from akufora.karte import _dezimal, zeichne_differenz, zeichne_karte
+from akufora.karte import _dezimal, zeichne_differenz, zeichne_karte, zeichne_karten
 from akufora.kennwerte import kennwerte
 from akufora.laufzeit import ankunftszeiten_s, erste_ankunft_s
 from akufora.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
@@ -157,6 +157,7 @@ _DIAGRAMME = {
     "energie_zeit_kurve": "Energie-Zeit-Kurve",
     "impulsantwort": "Impulsantwort",
 }
+ORTE_IM_TITEL = 45  # Zeichen; laengere Listen von Flaechen stehen dort nur als Anzahl
 _FLAECHENBILDER = {
     "frequenzgang": "Frequenzgang je Publikumsfläche",
     "nachhallzeit": "Nachhallzeit je Publikumsfläche",
@@ -207,6 +208,8 @@ class Ergebnis:
         aufgezeichnet hat (Dateien bis 0.2.0).
     raster_m: Raster der Flaeche oder Schnittebene bei der Rechnung. Es gilt fuer dieses Ergebnis
         weiter, auch wenn sie inzwischen auf ein anderes eingestellt ist.
+    fertig_um: wann die Rechnung fertig war, ISO 8601 auf die Sekunde mit Zeitzone; leer in Dateien
+        bis 0.2.0, dort gibt es nur datum.
     """
 
     daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
@@ -221,6 +224,7 @@ class Ergebnis:
     auswertung: Auswertung | None = None
     rechenzeit_s: float | None = None
     raster_m: float | None = None
+    fertig_um: str = ""
 
     @property
     def platzzahl(self) -> int:
@@ -596,7 +600,9 @@ class Projekt:
             raster_m=self.raster_m(flaeche, schnitt),
         )
         dauer_s = time.perf_counter() - beginn  # samt Auswertung
-        self.ergebnisse[name] = replace(self.ergebnisse[name], rechenzeit_s=dauer_s)
+        self.ergebnisse[name] = replace(
+            self.ergebnisse[name], rechenzeit_s=dauer_s, fertig_um=jetzt_iso()
+        )
         self.offen.pop(name, None)
         return self.ergebnisse[name]
 
@@ -761,7 +767,7 @@ class Projekt:
 
     def zeichne_karte(
         self,
-        ergebnis: str,
+        ergebnis: str | Sequence[str],
         pfad: str | Path,
         werte=None,
         titel: str | None = None,
@@ -773,6 +779,8 @@ class Projekt:
     ):
         """Karte zu einem Ergebnis auf Publikumsflaeche oder Schnittebene, mit Raum und Quellen.
 
+        ergebnis: auch mehrere, je Publikumsflaeche eines und alle gleich gerechnet. Sie teilen sich
+        Bild und Farbskala. Flaechen ohne auswertbaren Platz bleiben leer.
         groesse, band_hz, bewertung: wie bei `kartenwerte`; ohne Angabe der A-bewertete
         Summenpegel, beim Verfahren "wellen" der unbewertete.
         werte: stattdessen eigene Werte, einer je Platz.
@@ -780,22 +788,26 @@ class Projekt:
         ohne Angabe die des Projekts. Eigene uebernimmt das Projekt, damit die Karte auf jedem
         Rechner gleich aussieht. angaben: Stufen, Einheit usw. wie bei `karte.zeichne_karte`.
         """
-        e = self._kartenergebnis(ergebnis)
-        name = e.flaeche or e.schnitt
+        namen = [ergebnis] if isinstance(ergebnis, str) else list(ergebnis)
         if werte is None:
-            werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
-            titel = titel or f"{name}: {ergebnis}, {was}"
+            teile, text, zusatz, vorgaben = self._kartenteile(namen, groesse, band_hz, bewertung)
+            titel, angaben = titel or text, {"zusatz": zusatz, **angaben}
             if groesse and finde_groesse(groesse).hoechstens is not None:
                 vorgaben["ziel"] = (-np.inf, finde_groesse(groesse).hoechstens)
             vorgaben |= self._darstellung(groesse, angaben) | self._auflagen(groesse)
             angaben = {**_mit_stellen(vorgaben), **angaben}
         elif not (groesse is None and band_hz is None and bewertung is None):
             raise ValueError("Entweder werte oder groesse, band_hz und bewertung angeben")
-        zeichne_karte(
-            self.ergebnisort(e),
-            werte,
+        elif len(namen) != 1:
+            raise ValueError("Eigene Werte gibt es nur zu einem einzelnen Ergebnis")
+        else:
+            e = self._kartenergebnis(namen[0])
+            teile = [(self.ergebnisort(e), werte)]
+            titel = titel or f"{e.flaeche or e.schnitt}: {namen[0]}"
+        zeichne_karten(
+            teile,
             pfad,
-            titel or f"{name}: {ergebnis}",
+            titel,
             farbskala=self._farbskala(farbskala, groesse),
             **{
                 "quellen": self.aktive_quellen(),
@@ -804,6 +816,22 @@ class Projekt:
                 **angaben,
             },
         )
+
+    def _kartenteile(self, namen, groesse, band_hz, bewertung):
+        """Flaechen mit Werten, Titel, Zusatz zur Zeile darunter und Vorgaben einer Karte."""
+        if len(namen) == 1:
+            e = self._kartenergebnis(namen[0])
+            werte, was, vorgaben = self._werte(e, groesse, band_hz, bewertung)
+            titel = f"{e.flaeche or e.schnitt}: {namen[0]}, {was}"
+            return [(self.ergebnisort(e), werte)], titel, "", vorgaben
+        teile, was, vorgaben = self._flaechenwerte(namen, groesse, band_hz, bewertung)
+        orte = [name for name, _, _ in teile]
+        ort = ", ".join(orte)
+        if len(ort) > ORTE_IM_TITEL:
+            ort = uebersetze("{anzahl} Publikumsflächen", anzahl=len(orte))
+        verfahren = uebersetze(_KURZNAMEN[self.ergebnisse[namen[0]].verfahren])
+        titel = f"{ort}: {verfahren}, {was}"
+        return [t[1:] for t in teile], titel, self._ohne_flaechen(orte), vorgaben
 
     def zeichne_differenz(
         self,
@@ -867,6 +895,14 @@ class Projekt:
 
     def _verteilungen(self, ergebnisse, groesse, band_hz, bewertung):
         """Verteilungen, Beschriftung, Vorgaben und Zielbereich."""
+        teile, was, vorgaben = self._flaechenwerte(ergebnisse, groesse, band_hz, bewertung)
+        ziel, hoechstens = self._auflagen(groesse).get("ziel"), finde_groesse(groesse).hoechstens
+        if ziel is None and hoechstens is not None:
+            ziel = (-np.inf, hoechstens)
+        return verteilungen(teile, ziel), was, vorgaben, ziel
+
+    def _flaechenwerte(self, ergebnisse, groesse, band_hz, bewertung):
+        """Name, Flaeche und Werte je Flaeche, auf der es welche gibt, Beschriftung und Vorgaben."""
         teile, gefunden, fehler = [], ("", {}), None
         for e in self._flaechenergebnisse(ergebnisse):
             try:
@@ -879,10 +915,7 @@ class Projekt:
         was, vorgaben = gefunden
         if not teile:
             raise fehler or ValueError(f"{was}: an keinem Platz auswertbar")
-        ziel, hoechstens = self._auflagen(groesse).get("ziel"), finde_groesse(groesse).hoechstens
-        if ziel is None and hoechstens is not None:
-            ziel = (-np.inf, hoechstens)
-        return verteilungen(teile, ziel), was, vorgaben, ziel
+        return teile, was, vorgaben
 
     def _flaechenergebnisse(self, namen: Sequence[str]) -> list[Ergebnis]:
         """Je Publikumsflaeche ein aktuelles, gleich gerechnetes Ergebnis."""
@@ -911,8 +944,8 @@ class Projekt:
 
         ergebnisse: wie bei `flaechenverteilungen`.
         art: "frequenzgang" oder "nachhallzeit" (T30), je Flaeche der Median der Plaetze je Terz
-            und ein Band von 10 bis 90 % der Plaetze, hoechstens acht Flaechen; "verteilung" zeigt
-            groesse je Flaeche und fuer alle zusammen, mit Zahlen daneben.
+            und ein Band von 10 bis 90 % der Plaetze, hoechstens `diagramm.KURVEN_MAX`
+            Flaechen; "verteilung" zeigt groesse je Flaeche und fuer alle zusammen, mit Zahlen.
         """
         if art not in _FLAECHENBILDER:
             raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_FLAECHENBILDER)}")
@@ -1836,8 +1869,9 @@ class Projekt:
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
             for nr, (name, e) in enumerate(self.ergebnisse.items()):
-                eigene = {"daten", "auswertung", "rechenzeit_s", "raster_m"}  # stehen anderswo
+                eigene = {"daten", "auswertung", "rechenzeit_s", "raster_m", "fertig_um"}
                 ziele = angaben if e.mit_rohdaten else knappe
+                # eigene stehen anderswo
                 ziele[name] = {k: w for k, w in vars(e).items() if k not in eigene}
                 ziele[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
                 gruppen = []
@@ -1892,6 +1926,8 @@ class Projekt:
         raster = {n: e.raster_m for n, e in self.ergebnisse.items() if e.raster_m is not None}
         if raster:  # Versionen bis 0.2.0 uebergehen es
             kopf["raster_m"] = raster
+        if fertig := {n: e.fertig_um for n, e in self.ergebnisse.items() if e.fertig_um}:
+            kopf["fertig_um"] = fertig  # Versionen bis 0.2.0 uebergehen es
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
         if herkunft:  # Versionen bis 0.1.2 uebergehen sie
@@ -2130,6 +2166,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
                     e,
                     rechenzeit_s=None if zeit is None else float(zeit),
                     raster_m=None if weite is None else float(weite),
+                    fertig_um=_zeitpunkt(daten.get("fertig_um", {}).get(name)),
                 )
     varianten, nr = [], 0
     endung = daten["format"].removesuffix("-projekt")
@@ -2183,6 +2220,15 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
 
 
 @lru_cache(maxsize=32)
+def jetzt_iso() -> str:
+    """Jetzt, auf die Sekunde und mit Zeitzone."""
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _zeitpunkt(text: str | None) -> str:
+    return datetime.fromisoformat(text).isoformat(timespec="seconds") if text else ""
+
+
 def _im_raster(ort: Publikumsflaeche | Schnittebene, raster_m: float):
     return ort if ort.raster_m == raster_m else replace(ort, raster_m=raster_m)
 
