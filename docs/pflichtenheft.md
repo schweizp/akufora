@@ -263,7 +263,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 | Schnittebene durch das Raumvolumen | Frei verschiebbare horizontale oder vertikale Ebene mit Schalldruckpegel, besonders für den Bassbereich (Raummoden, Subwoofer-Interferenz). Schon beim Anlegen ist im 3D-Bild zu sehen, wo sie den Raum schneidet. Sie hält einen einstellbaren Abstand zu allen Flächen, voreingestellt so viel, wie Nachhall und Kennwerte brauchen | Bassplanung, Moden sichtbar machen | Muss |
 | Reflexionspfade in 3D | Spiegelquellen-Pfade von einem Lautsprecher zu einem Hörplatz, filterbar nach Ordnung, Laufzeit und Pegel. Für einen oder alle Hörplätze zugleich; ein Klick im Reflektogramm hebt den Weg im Saal hervor | Ursachen von Echos und Klangverfärbung finden | Soll |
 | Lautsprecher-Richtcharakteristik | 3D-Ballon am Lautsprecher und Polardiagramme je Terzband, der Ballon mit der Maus drehbar; Richtdiagramm (Pegel über Frequenz und Winkel) horizontal, vertikal oder beides | Auswahl und Ausrichtung prüfen | Soll |
-| Animation der Wellenausbreitung | Schalldruck des wellenbasierten Teils über die Zeit in einer Schnittebene, als Video exportierbar | Erklären und Präsentieren | Kann |
+| Animation der Wellenausbreitung | Schalldruck des wellenbasierten Teils über die Zeit in einer Schnittebene, als Video exportierbar (animiertes GIF) | Erklären und Präsentieren | Kann |
 
 ### Mappings im Detail
 

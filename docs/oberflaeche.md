@@ -800,6 +800,7 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 | Eintrag | Inhalt |
 | --- | --- |
 | Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Richtdiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Wellenausbreitung als Animation | Ein Impuls breitet sich in einer Ebene des Saals aus, siehe [unten](#wellenausbreitung-als-animation) |
 | Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, Vergleich der Publikumsflächen, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |
@@ -809,6 +810,23 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswe
 
 **Auflösung:** Für PNG-Bilder und die Zwischenablage stehen 150, 300 und 600 dpi zur Wahl. 300 dpi reichen für den Druck in einem
 Bericht, 600 dpi für große Ausdrucke. SVG und PDF bleiben bei Linien und Text in jeder Größe scharf.
+
+### Wellenausbreitung als Animation
+
+*Ausgabe → Wellenausbreitung als Animation* zeigt, was der Bass im Saal macht. Alle eingeschalteten Lautsprecher geben zugleich einen kurzen
+Impuls ab, mit ihrem Pegel, Delay, EQ und ihrer Polung. Rot ist Überdruck, blau Unterdruck.
+
+1. **Ebene:** *Waagrecht in Ohrhöhe*, längs oder quer durch die Raummitte, oder eine eigene [Schnittebene](#schnittebenen-legen).
+2. **Dauer:** vorgeschlagen ist die Zeit, in der der Schall anderthalbmal durch den Saal läuft.
+3. **Frequenzen:** Der Impuls reicht bis 63, 125 oder 250 Hz. Tiefe Töne haben lange Wellen und sind schneller gerechnet.
+4. *Berechnen*. Danach läuft der Film in Zeitlupe, 20- bis 160-mal langsamer. Mit dem Regler geht es zu jedem Zeitpunkt.
+5. *Als Video speichern (GIF)* schreibt ein animiertes GIF in der gewählten Zeitlupe. Es läuft im Browser und in Präsentationen und hat
+   meist einige MB.
+
+- Der Film zeigt, wohin der Schall läuft, aber keine Pegel. Dafür gibt es das Verfahren *Bassbereich* und die Karte.
+- Leise Wellen sind kräftiger gefärbt, als es ihrem Druck entspricht, sonst wären Reflexionen kaum zu sehen.
+- Pegel und Abstrahlung einer Box gelten für den ganzen Impuls wie bei seiner mittleren Frequenz.
+- Der Film bleibt nicht im Projekt. Die Raumhülle muss geschlossen sein, Hörplätze braucht es nicht.
 
 ## Maus im 3D-Bild
 
@@ -909,6 +927,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `rechnung.py` | Rechnung und Report in einem eigenen Prozess, damit das Fenster bedienbar bleibt |
 | `hoerdialog.py` | Anhören am Hörplatz und Wiedergabe |
 | `vorschlagdialog.py` | Vorschläge für Delays und Ausrichtung zeigen und übernehmen |
+| `filmfenster.py` | Wellenausbreitung als Animation: Angaben, Abspielen, Speichern |
 | `anpassdialog.py` | Messwerte für die Anpassung der Materialien eingeben, Ergebnis zeigen |
 | `ausrichtung.py` | Achsen, Ausrichten auf einen Punkt, Abstrahlkegel |
 | `nachfuehrung.py` | Direktschall in kurzen Abschnitten und als Vorschau, im Prozess des Fensters |

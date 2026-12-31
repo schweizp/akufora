@@ -281,6 +281,10 @@ ENGLISCH = {
     "Hörplätze": "Listening positions",
     "Nr.": "No.",
     "Platz": "Position",
+    "blau Unterdruck, weiß Ruhe, rot Überdruck; Puls bis {f} Hz": (
+        "blue negative pressure, white silence, red positive pressure; pulse up to {f} Hz"
+    ),
+    "{zeit} ms nach dem Puls, Schallweg {weg} m": "{zeit} ms after the pulse, sound path {weg} m",
     "IACC früh": "IACC early",
     "IACC spät": "IACC late",
     (

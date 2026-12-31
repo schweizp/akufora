@@ -39,6 +39,9 @@ What already works overall and what is missing is listed in the
 - **Report on the web platform:** When uploading and for the copy to pass on, Akufora can add the report of each variant as a PDF; this is
   preselected when uploading. In the browser it can be downloaded next to the 3D view, by everyone with the *read* permission.
   For large projects the preparation takes longer; the tick *Add the report as a PDF* switches it off.
+- **Wave propagation as an animation:** *Output → Wave propagation as an animation* shows in slow motion how a low-frequency pulse from all
+  loudspeakers that are switched on travels through the hall, hits walls and overlaps. You can choose the plane and save the film as an
+  animated GIF, for example for a presentation.
 - **How spacious does it sound?** For impulse responses, the table, report and CSV state the value IACC for each listening position. It tells how
   alike the sound is at both ears: the smaller, the more spacious. Calculate existing results again to get it.
 - **How certain is T30?** *Output → Influence of estimated material values on T30* calculates with deviating absorption and scattering

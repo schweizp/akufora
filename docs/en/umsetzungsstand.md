@@ -82,7 +82,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.2.0 also by clicking the loudspeaker, with a balloon you can rotate. From 0.2.1 also the directivity plot, horizontal, vertical or both |
 | Strength G, centre time Ts, echo criterion | Should | done | done | as a map quantity. G only if exactly one loudspeaker is active when calculating; from 0.1.2 this is shown at once, not only after a long calculation |
 | Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map. IACC from 0.2.1 at the listening positions of an impulse response, with a spherical head |
-| Animation of wave propagation | Could | open | open | |
+| Animation of wave propagation | Could | open | open | Done from 0.2.1: *Output → Wave propagation as an animation*, saved as an animated GIF |
 | Export as PDF, PNG, SVG, CSV, WAV, SOFA, glTF | not stated | done | done | Menu *Output* |
 
 ## Operation

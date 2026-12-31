@@ -18,8 +18,10 @@ from akufora.kalibrierung import Kalibrierung
 from akufora.oberflaeche import anpassdialog
 from akufora.oberflaeche.anpassdialog import Anpassung, Einfluss, Messung, befund, messorte
 from akufora.oberflaeche.fenster import Fenster
-from akufora.oberflaeche.rechnung import Einflusslauf
+from akufora.oberflaeche.filmfenster import Film, Filmwahl  # noqa: E402
+from akufora.oberflaeche.rechnung import Einflusslauf, Filmlauf
 from akufora.projekt import Projekt, lade_projekt
+from akufora.schnitt import Schnittebene  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -155,6 +157,50 @@ def test_einfluss_der_materialwerte(app, monkeypatch):
     f.projekt.stumm.update(f.projekt.alle_quellen())
     f._zeige_einfluss()
     assert "stumm" in meldungen.pop()
+    f.geaendert = False
+    f.close()
+
+
+def test_wellenausbreitung(app, monkeypatch, tmp_path):
+    f, meldungen, gezeigt = Fenster(projekt()), [], []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    f.projekt.schnitte["Eigene"] = Schnittebene(hoehe_m=1.0)
+
+    def bestaetige(dialog):
+        assert dialog.ebene.count() == 4 and dialog.ebene.currentText() == "Eigene"
+        dialog.dauer.setValue(50)
+        dialog.grenze.setCurrentIndex(0)
+        return True
+
+    monkeypatch.setattr(Filmwahl, "exec", bestaetige)
+    monkeypatch.setattr(Film, "exec", lambda dialog: gezeigt.append(dialog))
+    f._zeige_film()
+    assert isinstance(f.rechnung, Filmlauf)
+    ende = time.monotonic() + 90
+    while f.rechnung is not None and time.monotonic() < ende:
+        app.processEvents()
+        time.sleep(0.02)
+    assert f.rechnung is None and not meldungen and not f.geaendert
+    (dialog,) = gezeigt
+    assert dialog.film.titel == "Eigene" and dialog.film.f_max_hz == 63
+    assert dialog.laeuft() and not dialog.feld.bild.isNull()
+    dialog.regler.setValue(dialog.regler.maximum())
+    dialog.spiele()  # am Ende: wieder von vorn
+    dialog._weiter()
+    assert dialog.regler.value() < 5
+    dialog.knopf.click()
+    assert not dialog.laeuft()
+    assert dialog.speichere(tmp_path / "film.gif") and (tmp_path / "film.gif").stat().st_size
+    dialog.spiele()
+    dialog.reject()
+    assert not dialog.laeuft()
+
+    f.projekt.stumm.update(f.projekt.alle_quellen())
+    f._zeige_film()
+    assert "stumm" in meldungen.pop()
+    f.projekt.raum = None
+    f._zeige_film()
+    assert "braucht einen Raum" in meldungen.pop()
     f.geaendert = False
     f.close()
 

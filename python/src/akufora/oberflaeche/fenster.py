@@ -136,6 +136,7 @@ from akufora.oberflaeche.felder import (
     px,
     warnfarbe,
 )
+from akufora.oberflaeche.filmfenster import Film, Filmwahl
 from akufora.oberflaeche.filterdialog import Filterdialog
 from akufora.oberflaeche.flaechenwahl import Flaechenwahl
 from akufora.oberflaeche.gehaeusedialog import frage_gehaeuse
@@ -160,6 +161,7 @@ from akufora.oberflaeche.publikumsmodus import Publikumsmodus
 from akufora.oberflaeche.rechnung import (
     Anpassungslauf,
     Einflusslauf,
+    Filmlauf,
     Rechnung,
     Reportlauf,
     berichte,
@@ -244,7 +246,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._merkt_aufteilung = False
         self.flaechenwahl: Flaechenwahl | None = None  # offen, solange umgruppiert wird
         # Was gerade laeuft
-        self.rechnung: Rechnung | Reportlauf | Anpassungslauf | Einflusslauf | None = None
+        self.rechnung: Rechnung | Reportlauf | Anpassungslauf | Einflusslauf | Filmlauf | None = (
+            None
+        )
         # Art, Name und Objekt der letzten Kopie; gilt auch in anderen Varianten und Projekten
         self._kopie: tuple[str, str, object] | None = None
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
@@ -479,6 +483,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             _t("Aus&gabe"),
             (_t("Am &Hörplatz anhören …"), "Ctrl+H", self._hoere),
             (_t("&Diagramme und Bilder …"), "Ctrl+B", self._zeige_bilder),
+            (_t("Wellen&ausbreitung als Animation …"), None, self._zeige_film),
             (_t("&Einfluss geschätzter Materialwerte auf T30 …"), None, self._zeige_einfluss),
             (_t("&Report erstellen (PDF) …"), "Ctrl+R", self._erstelle_report),
             None,
@@ -2028,6 +2033,24 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.rechnung = Einflusslauf(p, radius_m=empfangsradius_m(p))
             self._beginne_lauf()
 
+    def _zeige_film(self):
+        """Fragt nach der Ebene und rechnet, wie sich ein Impuls darin ausbreitet."""
+        if self.rechnung is not None:
+            self._melde(_t("Bitte warten, bis die laufende Rechnung fertig ist."))
+            return
+        self.eigenschaften.uebernimm_eingabe()
+        p = self.projekt
+        fehlt = self._huelle_fehlt(p)
+        if not fehlt and not p.aktive_quellen():
+            fehlt = _t("Alle Lautsprecher sind stumm, oder es gibt keine.")
+        if fehlt:
+            self._melde(fehlt)
+            return
+        wahl = Filmwahl(p, self)
+        if wahl.exec():
+            self.rechnung = Filmlauf(p, **wahl.angaben())
+            self._beginne_lauf()
+
     def _zeige_fertigen_einfluss(self, einfluss: Materialeinfluss):
         QApplication.alert(self)
         self.geaendert = True
@@ -2036,10 +2059,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _fehlt_zum_rechnen(self, p: Projekt, mit_box: bool, ohne_box: str) -> str:
         """Was fuer eine Rechnung mit Strahlen an den Hoerplaetzen fehlt; sonst leer."""
-        if p.raum is None:
-            return _t("Diese Rechnung braucht einen Raum.")
-        if fehler := self._raumfehler(p.raum):
-            return _t("Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n") + _kurz(fehler)
+        if fehlt := self._huelle_fehlt(p):
+            return fehlt
         if not p.punkte_m:
             return _t("Es gibt keine Hörplätze.")
         if not mit_box:
@@ -2048,6 +2069,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             empfangsradius_m(p)
         except ValueError as fehler:
             return fehlertext(fehler)
+        return ""
+
+    def _huelle_fehlt(self, p: Projekt) -> str:
+        if p.raum is None:
+            return _t("Diese Rechnung braucht einen Raum.")
+        if fehler := self._raumfehler(p.raum):
+            return _t("Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n") + _kurz(fehler)
         return ""
 
     def _zeige_anpassung(self, lauf: Anpassungslauf, stand: Kalibrierung):
@@ -3902,7 +3930,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 rechnung.brich_ab()
                 fehler = _t("Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus.")
             self._beende_rechnung()
-            if isinstance(rechnung, Reportlauf | Anpassungslauf | Einflusslauf):
+            if isinstance(rechnung, Reportlauf | Anpassungslauf | Einflusslauf | Filmlauf):
                 self._melde(
                     _t("{was}: fehlgeschlagen\n\n{fehler}", was=was, fehler=fehlertext(fehler))
                 )
@@ -3944,6 +3972,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         if isinstance(rechnung, Einflusslauf):
             self._zeige_fertigen_einfluss(ergebnis)
+            return
+        if isinstance(rechnung, Filmlauf):
+            QApplication.alert(self)
+            Film(ergebnis, rechnung.projekt.name, self).exec()
             return
         try:
             self._zeige_fertiges(rechnung)

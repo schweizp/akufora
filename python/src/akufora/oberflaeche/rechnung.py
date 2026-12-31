@@ -20,6 +20,7 @@ from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.projekt import Ergebnis, Projekt
 from akufora.sammelimport import Sammelergebnis, importiere_sammlung
 from akufora.texte import zahlentext
+from akufora.wellenfilm import Wellenfilm
 
 STUECK_BYTES = 64 * 2**20  # auf einmal durchs Rohr: Windows nimmt hoechstens 4 GB an
 ENDE_S = 5.0  # so lange darf der Prozess nach seinem Ergebnis noch aufraeumen
@@ -301,6 +302,19 @@ class Einflusslauf(_Auftrag):
             ergebnis = replace(ergebnis, eingabe=self._eingabe)
             self.projekt.materialeinfluss = ergebnis
         return ergebnis
+
+
+def _rechne_film(projekt: Projekt, angaben: dict) -> Wellenfilm:
+    return projekt.berechne_wellenfilm(**angaben)
+
+
+class Filmlauf(_Auftrag):
+    """`Projekt.berechne_wellenfilm`; der Film bleibt nicht im Projekt."""
+
+    def __init__(self, projekt: Projekt, **angaben):
+        self.projekt = projekt
+        name = _t("Wellenausbreitung als Animation")
+        super().__init__(name, _rechne_film, _kopie(projekt, {}), angaben)
 
 
 class Importlauf(_Auftrag):

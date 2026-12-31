@@ -113,6 +113,7 @@ from akufora.sprache import Sprachsituation
 from akufora.symbol import Symbol
 from akufora.texte import uebersetze, zahlentext
 from akufora.wege import Weg, waehle_wege
+from akufora.wellenfilm import Wellenfilm, wellenfilm
 
 FORMAT = "akufora-projekt"
 _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
@@ -646,6 +647,24 @@ class Projekt:
         )
         self.materialeinfluss = replace(ergebnis, punkte=tuple(self.punkte_m), eingabe=eingabe)
         return self.materialeinfluss
+
+    def berechne_wellenfilm(self, schnitt: str | Schnittebene, **angaben) -> Wellenfilm:
+        """Animation der Wellenausbreitung aller aktiven Quellen in einer Schnittebene.
+
+        schnitt: Name einer Schnittebene des Projekts oder eine eigene. Der Film bleibt nicht im
+        Projekt. angaben: weitere Parameter von `wellenfilm.wellenfilm`, etwa dauer_s.
+        """
+        if self.raum is None:
+            raise ValueError("Diese Rechnung braucht einen Raum")
+        if isinstance(schnitt, str):
+            if schnitt not in self.schnitte:
+                raise ValueError(f"Schnittebene '{schnitt}' gibt es nicht")
+            angaben.setdefault("titel", schnitt)
+            schnitt = self.schnitte[schnitt]
+        if not (quellen := self.aktive_quellen()):
+            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen")
+        angaben = {"symbole": self._symbole(), **angaben}
+        return wellenfilm(quellen, self.rechenraum, schnitt, luft=self.luft, **angaben)
 
     def aktueller_materialeinfluss(self) -> Materialeinfluss | None:
         """None, wenn er fehlt oder sich das Modell seitdem geaendert hat."""

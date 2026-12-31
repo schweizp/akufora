@@ -741,6 +741,7 @@ Everything is in the *Output* menu. Out-of-date results cannot be output, they h
 | Entry | Content |
 | --- | --- |
 | Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity plot, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
+| Wave propagation as an animation | A pulse spreads in a plane of the hall, see [below](#wave-propagation-as-an-animation) |
 | Create report (PDF) | Room, loudspeakers, materials, maps and parameters, comparison of the audience areas, in German or English. Created in the background and can be cancelled |
 | Table (CSV) | Overview, all values per third-octave band or the frequency response of an impulse response |
 | Impulse responses as WAV, SOFA | Needs a result with the method *Broadband impulse response* |
@@ -750,6 +751,22 @@ Which images are possible depends on the result. Reflectogram, reflection paths,
 
 **Resolution:** For PNG images and the clipboard you can choose 150, 300 or 600 dpi. 300 dpi is enough for printing in a report, 600 dpi is for large printouts. In SVG and
 PDF, lines and text stay sharp at any size.
+
+### Wave propagation as an animation
+
+*Output → Wave propagation as an animation* shows what the bass does in the hall. All loudspeakers that are switched on emit a short pulse at the same time, with their level, delay, EQ and
+polarity. Red is positive pressure, blue negative pressure.
+
+1. **Plane:** *Horizontal at ear height*, lengthwise or crosswise through the middle of the room, or a [section plane](#placing-section-planes) of your own.
+2. **Duration:** the suggestion is the time in which sound travels one and a half times through the hall.
+3. **Frequencies:** The pulse reaches up to 63, 125 or 250 Hz. Low tones have long waves and are calculated faster.
+4. *Calculate*. The film then plays in slow motion, 20 to 160 times slower. The slider takes you to any point in time.
+5. *Save as video (GIF)* writes an animated GIF in the chosen slow motion. It plays in the browser and in presentations and usually has a few MB.
+
+- The film shows where the sound goes, but no levels. For these there is the method *Bass range* and the map.
+- Quiet waves are coloured more strongly than their pressure suggests, otherwise reflections would hardly be visible.
+- Level and directivity of a loudspeaker apply to the whole pulse as at its middle frequency.
+- The film does not stay in the project. The room envelope must be closed; listening positions are not needed.
 
 ## Mouse in the 3D view
 
@@ -844,6 +861,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `rechnung.py` | calculation and report in a separate process so that the window stays responsive |
 | `hoerdialog.py` | listening at a position and playback |
 | `vorschlagdialog.py` | showing and applying suggestions for delays and aiming |
+| `filmfenster.py` | wave propagation as an animation: settings, playback, saving |
 | `anpassdialog.py` | entering measured values for fitting the materials, showing the result |
 | `ausrichtung.py` | axes, aiming at a point, coverage cones |
 | `nachfuehrung.py` | direct sound in short sections and as a preview, in the window's process |

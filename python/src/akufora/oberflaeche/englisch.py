@@ -69,6 +69,45 @@ ENGLISCH = {
     "Polardiagramm": "Polar diagram",
     "Richtdiagramm": "Directivity plot",
     "Richtung": "Direction",
+    "Wellenausbreitung als Animation": "Wave propagation as an animation",
+    "Wellen&ausbreitung als Animation …": "Wave propagation as an &animation …",
+    "Waagrecht in Ohrhöhe": "Horizontal at ear height",
+    "Senkrecht, längs durch die Mitte": "Vertical, lengthwise through the middle",
+    "Senkrecht, quer durch die Mitte": "Vertical, crosswise through the middle",
+    "In 100 ms läuft der Schall rund 34 m weit.": "In 100 ms sound travels about 34 m.",
+    "bis {f} Hz": "up to {f} Hz",
+    "Tiefere Töne haben längere Wellen und sind schneller gerechnet.": (
+        "Lower tones have longer waves and are calculated faster."
+    ),
+    (
+        "Alle eingeschalteten Lautsprecher geben zugleich einen kurzen Impuls ab, mit ihrem Pegel, "
+        "Delay, EQ und ihrer Polung. Der Film zeigt, wie er sich im Saal ausbreitet, auf Wände "
+        "trifft und sich überlagert. Eigene Ebenen kommen aus Einfügen → Schnittebene."
+    ): (
+        "All loudspeakers that are switched on emit a short pulse at the same time, with their "
+        "level, delay, EQ and polarity. The film shows how it spreads in the hall, hits walls and "
+        "overlaps. Your own planes come from Insert → Section plane."
+    ),
+    "Dauer": "Duration",
+    "Ebene": "Plane",
+    "Berechnen": "Calculate",
+    "Frequenzen": "Frequencies",
+    "Schalldruck in der Ebene": "Sound pressure in the plane",
+    "Zeitpunkt": "Point in time",
+    "{faktor}-mal langsamer": "{faktor} times slower",
+    "Zeitlupe": "Slow motion",
+    "Als Video speichern (GIF) …": "Save as video (GIF) …",
+    "Animiertes GIF: läuft im Browser und in Präsentationen.": (
+        "Animated GIF: plays in the browser and in presentations."
+    ),
+    "Anhalten": "Pause",
+    "Abspielen": "Play",
+    "Video speichern": "Save video",
+    "Animiertes GIF (*.gif)": "Animated GIF (*.gif)",
+    "Das Video wird gespeichert …": "Saving the video …",
+    "Das Video lässt sich nicht speichern:\n{pfad}\n\n{fehler}": (
+        "The video cannot be saved:\n{pfad}\n\n{fehler}"
+    ),
     "Einfluss geschätzter Materialwerte": "Influence of estimated material values",
     "&Einfluss geschätzter Materialwerte auf T30 …": (
         "&Influence of estimated material values on T30 …"

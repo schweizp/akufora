@@ -80,7 +80,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch beim Anklicken des Lautsprechers, der Ballon drehbar. Ab 0.2.1 dazu das Richtdiagramm, horizontal, vertikal oder beides |
 | Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist; ab 0.1.2 steht das sofort da, nicht erst nach langer Rechnung |
 | Seitenschallgrad LF und IACC | Kann | teilweise | teilweise | LF als Karte. IACC ab 0.2.1 an den Hörplätzen einer Impulsantwort, mit Kugelkopf |
-| Animation der Wellenausbreitung | Kann | offen | offen | |
+| Animation der Wellenausbreitung | Kann | offen | offen | Ab 0.2.1 fertig: *Ausgabe → Wellenausbreitung als Animation*, speichern als animiertes GIF |
 | Export als PDF, PNG, SVG, CSV, WAV, SOFA, glTF | ohne Angabe | fertig | fertig | Menü *Ausgabe* |
 
 ## Bedienung

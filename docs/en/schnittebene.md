@@ -49,3 +49,15 @@ Everything from [Audience areas and maps](publikum.md#map) applies, including co
 - The colour scale ends at the 98 % value at the top. Otherwise the high levels close to the loudspeakers would make the rest a single colour.
 - Sources more than 0.5 m beside the plane are light circles, sources in the plane black dots.
 - Vertical planes along x or y are labelled with the room coordinate, oblique ones with the distance from `von_m`.
+
+## Animation of wave propagation
+
+```python
+from akufora.wellenfilm import speichere_gif
+
+film = projekt.berechne_wellenfilm("Mitte", dauer_s=0.15, f_max_hz=250)
+speichere_gif(film, "ausbreitung.gif", tempo=40)      # 40 times slower
+```
+
+All active sources emit a short pulse at the same time. `film.druck_pa` contains the sound pressure in Pa per frame and grid point, `film.zeit_s` the time after the pulse. What the film shows and what it does not is in the
+[guide to the window](oberflaeche.md#wave-propagation-as-an-animation).

@@ -63,3 +63,16 @@ Differenzkarten zwischen Varianten. Unterschiede:
 - Quellen mehr als 0,5 m neben der Ebene sind helle Kreise, Quellen in der Ebene schwarze Punkte.
 - Senkrechte Ebenen längs x oder y sind mit der Raumkoordinate beschriftet, schräge mit der Strecke ab
   `von_m`.
+
+## Animation der Wellenausbreitung
+
+```python
+from akufora.wellenfilm import speichere_gif
+
+film = projekt.berechne_wellenfilm("Mitte", dauer_s=0.15, f_max_hz=250)
+speichere_gif(film, "ausbreitung.gif", tempo=40)      # 40-mal langsamer
+```
+
+Alle aktiven Quellen geben zugleich einen kurzen Impuls ab. `film.druck_pa` enthält den Schalldruck in Pa je Bild und Rasterpunkt,
+`film.zeit_s` die Zeit nach dem Impuls. Was der Film zeigt und was nicht, steht in der
+[Anleitung zum Fenster](oberflaeche.md#wellenausbreitung-als-animation).

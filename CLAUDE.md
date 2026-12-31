@@ -75,7 +75,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 - **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV,
   Anlagen aus XLD;
   Materialdatenbank (PTB, pyroomacoustics) und Benutzerdatenbank, auch als Sammelimport aus ZIP oder Ordner.
-- **Ergebnisse:** Karten, Schnittebenen, Diagramme, 3D-Ansicht, Variantenvergleich, Report (deutsch und
+- **Ergebnisse:** Karten, Schnittebenen, Animation der Wellenausbreitung, Diagramme, 3D-Ansicht, Variantenvergleich, Report (deutsch und
   englisch), Export als CSV, WAV, SOFA und glTF; alles über `Projekt` und die Projektdatei.
 - **Geprüft** an analytischen Fällen, drei BRAS-Räumen, dem Messraum Arni, der Nikolauskapelle Aachen
   (dort auch gegen ODEON und TREBLE), pyroomacoustics und PFFDTD. Die Zielgenauigkeit wird noch
@@ -88,7 +88,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Pendelwege rechnen noch in Python, kosten aber kaum Zeit.
 - Weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
-- Optional: CLF-Import, sobald die Formatbeschreibung verfügbar ist. Animation der Wellenausbreitung (Priorität „Kann“).
+- Optional: CLF-Import, sobald die Formatbeschreibung verfügbar ist.
 - Desktop-Oberfläche (deutsch und englisch): Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, Karte wahlweise in Ohrhöhe, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,

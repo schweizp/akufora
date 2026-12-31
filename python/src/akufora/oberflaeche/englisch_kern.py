@@ -556,6 +556,7 @@ MELDUNGEN = {
         "A receiver sphere cuts a surface, reduce radius_m"
     ),
     "Negative Verzögerungen sind hier nicht möglich": "Negative delays are not possible here",
+    "Die Dauer muss zwischen 0,05 und 0,5 s liegen": "The duration must be between 0.05 and 0.5 s",
     "Strahlen": "Rays",
     "Strahlen auf der Grafikkarte": "Rays on the graphics card",
     "Strahlen und Wellen": "Rays and waves",
