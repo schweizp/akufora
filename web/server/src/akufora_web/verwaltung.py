@@ -39,9 +39,9 @@ def konto(
     benutzer.passwort, benutzer.aktiv = verschluesselt, True
     benutzer.verwaltung = benutzer.verwaltung or verwaltung
     benutzer.anlegen = benutzer.anlegen or anlegen or verwaltung
-    if ohne_faktor:
-        benutzer.totp = None
     db.flush()
+    if ohne_faktor:
+        anmeldung.entferne_faktor(db, benutzer)
     anmeldung.beende_alle(db, benutzer.id)
     db.commit()
     return f"Konto {name} angelegt" if neu else f"Neues Passwort für {name} gesetzt"

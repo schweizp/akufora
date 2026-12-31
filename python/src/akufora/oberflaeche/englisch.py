@@ -2534,8 +2534,10 @@ ENGLISCH = {
     "Der Code stimmt nicht oder wurde schon benutzt.": (
         "The code is wrong or has already been used."
     ),
-    "Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App eingeben.": (
-        "Your account has a second factor. Please enter the code from the app."
+    "Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App eingeben, ohne "
+    "Handy einen Notfallcode.": (
+        "Your account has a second factor. Please enter the code from the app or, without your "
+        "phone, a recovery code."
     ),
     "Bitte wählen": "Please choose",
     "Dein Konto darf keine Projekte anlegen. Wähle eines, das dir zum Bearbeiten "

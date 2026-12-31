@@ -19,7 +19,7 @@ import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 
 from akufora_web import anmeldung
 from akufora_web.app import erstelle_app
@@ -806,7 +806,7 @@ def test_faktor_einrichten_und_entfernen(haus):
     assert anna.put(weg, json=daten | {"code": "12"}).status_code == 428
     assert anna.put(weg, json=daten | {"geheimnis": "KURZ"}).status_code == 422
     assert anna.get("/api/ich").json()["zweiter_faktor"] is False
-    assert anna.put(weg, json=daten).json()["zweiter_faktor"] is True
+    assert anna.put(weg, json=daten).json()["ich"]["zweiter_faktor"] is True
     assert handy.get("/api/ich").status_code == 401  # andere Geraete sind abgemeldet
     assert anna.put(weg, json=daten).status_code == 409
     ab = {"passwort": GEHEIM, "code": daten["code"]}
@@ -1011,3 +1011,94 @@ def test_fassungen_ohne_kennung_sperren_niemanden_aus(haus):
     p, anna, ben, _ = teams_projekt(haus)
     assert lade_hoch(anna, p, projektdatei()).status_code == 201  # Akufora bis 0.1.2
     assert lade_hoch(ben, p, datei("b")).status_code == 201
+
+
+FAKTOR, NOTFALL = "/api/ich/zweiter-faktor", "/api/ich/notfallcodes"
+
+
+def mit_notfallcodes(haus, name="anna"):
+    """Richtet den zweiten Faktor ein; Browser, Geheimnis und Notfallcodes."""
+    c = haus.als(name)
+    geheimnis = c.get(FAKTOR).json()["geheimnis"]
+    daten = {"passwort": GEHEIM, "geheimnis": geheimnis, "code": code(geheimnis=geheimnis)}
+    return c, geheimnis, c.put(FAKTOR, json=daten).json()["codes"]
+
+
+def melde_an(haus, name, code_):
+    c = haus.fremd()
+    daten = {"name": name, "passwort": GEHEIM, "code": code_}
+    return c, c.post("/api/anmeldung", json=daten)
+
+
+def test_handy_verloren(haus):
+    alt, geheimnis, codes = mit_notfallcodes(haus)
+    assert len(set(codes)) == 10 and all(re.fullmatch(r"([A-Z2-7]{4}-?){3}", c) for c in codes)
+    assert alt.get("/api/ich").json()["notfallcodes"] == 10
+    with haus.app.state.sitzungen() as db:  # in der Datenbank stehen nur Streuwerte
+        gespeichert = db.execute(text("SELECT streuwert FROM notfallcode")).scalars().all()
+    assert len(gespeichert) == 10 and all(len(s) == 64 for s in gespeichert)
+    ohne_passwort = {"name": "anna", "passwort": "falsch", "code": codes[0]}
+    assert haus.fremd().post("/api/anmeldung", json=ohne_passwort).status_code == 401
+    # Klein, mit Leerzeichen, mit 0 statt O: alles gut
+    c, antwort = melde_an(haus, "anna", codes[0].lower().replace("-", " ").replace("o", "0"))
+    assert antwort.status_code == 200
+    assert antwort.json()["notfall"] is True and antwort.json()["notfallcodes"] == 9
+    assert melde_an(haus, "anna", codes[0])[1].status_code == 428  # gilt nur einmal
+    # Das alte Handy entfernen: mit Passwort, aber ohne weiteren Code
+    assert c.post(f"{FAKTOR}/entfernen", json={"passwort": "falsch"}).status_code == 403
+    weg = c.post(f"{FAKTOR}/entfernen", json={"passwort": GEHEIM}).json()
+    assert (weg["zweiter_faktor"], weg["notfall"], weg["notfallcodes"]) == (False, False, 0)
+    assert alt.get("/api/ich").status_code == 401  # auch auf dem verlorenen Handy
+    neu = c.get(FAKTOR).json()["geheimnis"]
+    daten = {"passwort": GEHEIM, "geheimnis": neu, "code": code(geheimnis=neu)}
+    frisch = c.put(FAKTOR, json=daten).json()["codes"]
+    assert melde_an(haus, "anna", codes[1])[1].status_code == 428
+    assert melde_an(haus, "anna", code(1, geheimnis))[1].status_code == 428
+    assert melde_an(haus, "anna", frisch[0])[1].status_code == 200
+
+
+def test_notfall_gilt_nur_kurz_und_nur_in_dieser_sitzung(haus):
+    alt, _, codes = mit_notfallcodes(haus)
+    c, _ = melde_an(haus, "anna", codes[0])
+    ohne = {"passwort": GEHEIM}
+    assert alt.get("/api/ich").json()["notfall"] is False
+    assert alt.post(f"{FAKTOR}/entfernen", json=ohne).status_code == 428
+    assert alt.post(NOTFALL, json=ohne).status_code == 428
+    with haus.app.state.sitzungen() as db:
+        db.execute(update(Sitzung).values(notfall_bis=jetzt()))
+        db.commit()
+    assert c.get("/api/ich").json()["notfall"] is False
+    assert c.post(f"{FAKTOR}/entfernen", json=ohne).status_code == 428
+    assert c.post(f"{FAKTOR}/entfernen", json=ohne | {"code": codes[1]}).status_code == 200
+
+
+def test_notfallcodes_erneuern(haus):
+    anna, geheimnis, alte = mit_notfallcodes(haus)
+    assert haus.als("ben").post(NOTFALL, json={"passwort": GEHEIM}).status_code == 409
+    daten = {"passwort": GEHEIM, "code": code(1, geheimnis)}
+    neue = anna.post(NOTFALL, json=daten).json()
+    assert neue["ich"]["notfallcodes"] == 10 and not set(neue["codes"]) & set(alte)
+    assert melde_an(haus, "anna", alte[0])[1].status_code == 428
+    # Codes anderer helfen nicht
+    mit_notfallcodes(haus, "ben")
+    assert melde_an(haus, "ben", neue["codes"][0])[1].status_code == 428
+    # Hilft die Verwaltung, verfallen sie auch
+    chef, nr = haus.als("chef"), anna.get("/api/ich").json()["id"]
+    konten = chef.get("/api/benutzer")
+    assert "notfall" not in konten.text
+    chef.patch(f"/api/benutzer/{nr}", json={"zweiter_faktor": False})
+    with haus.app.state.sitzungen() as db:
+        assert db.scalar(text(f"SELECT count(*) FROM notfallcode WHERE benutzer_id = {nr}")) == 0
+
+
+def test_notfallcode_gilt_auch_gleichzeitig_nur_einmal(haus):
+    _, _, codes = mit_notfallcodes(haus)
+    with ThreadPoolExecutor(2) as faeden:
+        zahlen = faeden.map(lambda _: melde_an(haus, "anna", codes[0])[1].status_code, range(2))
+        assert sorted(zahlen) == [200, 428]
+
+
+def test_notfallcodes_durchprobieren_wird_gebremst(haus):
+    _, _, codes = mit_notfallcodes(haus)
+    zahlen = [melde_an(haus, "anna", "AAAA-AAAA-AAAA")[1].status_code for _ in range(10)]
+    assert zahlen == [428] * 10 and melde_an(haus, "anna", codes[0])[1].status_code == 429

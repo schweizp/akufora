@@ -42,7 +42,7 @@ class Anmeldung(_Dialog):
         self.adresse, self.name = QLineEdit(adresse), QLineEdit(name)
         self.adresse.setPlaceholderText("https://")
         self.passwort = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
-        self.code = QLineEdit(maxLength=10)
+        self.code = QLineEdit(maxLength=20)  # auch fuer Notfallcodes
         self.code.setPlaceholderText("123456")
         self.formular = formular = Formular()
         formular.addRow(_t("Adresse"), self.adresse)
@@ -93,7 +93,10 @@ class Anmeldung(_Dialog):
             if erstmals:
                 self.formular.setRowVisible(self.code, True)
             self.meldung.setText(
-                _t("Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App eingeben.")
+                _t(
+                    "Dein Konto hat einen zweiten Faktor. Bitte den Code aus der App "
+                    "eingeben, ohne Handy einen Notfallcode."
+                )
                 if erstmals
                 else str(fehler)
             )

@@ -87,9 +87,11 @@ class FaktorEin(BaseModel):
     code: Code
 
 
-class FaktorAus(BaseModel):
+class Bestaetigung(BaseModel):
+    """Code vom Handy oder Notfallcode; kurz nach der Anmeldung mit einem Notfallcode keiner."""
+
     passwort: Annotated[str, Field(max_length=anmeldung.PASSWORT_MAX)]
-    code: Code
+    code: Code = ""
 
 
 class Passwortwechsel(BaseModel):
@@ -147,6 +149,20 @@ class Konto(Person):
     anlegen: bool
     aktiv: bool
     zweiter_faktor: bool
+
+
+class Selbst(Konto):
+    """Das eigene Konto; wie viele Notfallcodes es hat, erfaehrt sonst niemand."""
+
+    notfallcodes: int
+    notfall: bool  # damit angemeldet: Das Handy laesst sich ohne Code entfernen
+
+
+class SelbstMitCodes(BaseModel):
+    """Die Codes gibt es nur dieses eine Mal zu lesen."""
+
+    ich: Selbst
+    codes: list[str]
 
 
 class RechtAus(_Aus):
@@ -315,15 +331,34 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         except ValueError as fehler:
             raise HTTPException(422, str(fehler)) from fehler
 
-    def pruefe_code(benutzer: Benutzer, code: str):
-        """Fuer gesperrt gelesene Konten, sonst gaelte ein Code zweimal zugleich."""
+    def pruefe_code(db: Session, benutzer: Benutzer, code: str) -> bool:
+        """Fuer gesperrt gelesene Konten, sonst gaelte ein Code zweimal zugleich.
+
+        Rueckgabe: ob es ein Notfallcode war. Beide Arten teilen sich die Bremse.
+        """
         if not je_code.beginne(benutzer.name):
             raise HTTPException(429, "Zu viele falsche Codes. Bitte in einer Stunde noch einmal.")
         schritt = anmeldung.loese_ein(benutzer.totp, code, benutzer.totp_zuletzt)
-        if schritt is None:
+        notfall = schritt is None and anmeldung.loese_notfallcode_ein(db, benutzer, code)
+        if schritt is None and not notfall:
             raise HTTPException(428, "Der Code stimmt nicht oder wurde schon benutzt.")
         je_code.gelungen(benutzer.name)
-        benutzer.totp_zuletzt = schritt
+        benutzer.totp_zuletzt = schritt or benutzer.totp_zuletzt
+        return notfall
+
+    def als_selbst(db: Session, ich: Benutzer, schluessel: str) -> Selbst:
+        angaben = Konto.model_validate(ich).model_dump()
+        return Selbst(
+            **angaben,
+            notfallcodes=anmeldung.zahl_notfallcodes(db, ich),
+            notfall=ich.zweiter_faktor and anmeldung.ist_notfall(db, schluessel),
+        )
+
+    def bestaetige(db: Session, ich: Benutzer, daten: Bestaetigung, schluessel: str):
+        """Passwort und Code noch einmal: Ein offener Browser allein genuegt nicht."""
+        noch_ich(db, ich, pruefe_eigenes(ich, daten.passwort), schluessel)
+        if ich.zweiter_faktor and not anmeldung.ist_notfall(db, schluessel):
+            pruefe_code(db, ich, daten.code)
 
     def pruefe_eigenes(ich: Benutzer, passwort: str) -> str:
         """Eigenes Passwort noch einmal; gibt den geprueften Stand fuer `noch_ich` zurueck."""
@@ -348,7 +383,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     # --- Anmeldung ---
 
     @app.post("/api/anmeldung")
-    def melde_an(daten: Anmeldedaten, anfrage: Request, antwort: Response, db: Db) -> Konto:
+    def melde_an(daten: Anmeldedaten, anfrage: Request, antwort: Response, db: Db) -> Selbst:
         rechner = anmeldung.anschluss(anfrage.client.host if anfrage.client else "")
         konto = daten.name.strip().lower()
         bekannt = (konto, rechner) in vertraut
@@ -363,15 +398,16 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         je_rechner.gelungen(rechner)
         if not bekannt:
             je_konto.gelungen(konto)
+        notfall = False
         if benutzer.zweiter_faktor:
             if not daten.code.strip():
                 raise HTTPException(428, "Bitte den Code aus der Authenticator-App eingeben.")
-            pruefe_code(benutzer, daten.code)
+            notfall = pruefe_code(db, benutzer, daten.code)
         if not bekannt:
             vertraut[konto, rechner] = None
             if len(vertraut) > 10_000:
                 del vertraut[next(iter(vertraut))]
-        schluessel = anmeldung.beginne(db, benutzer, e.sitzung_tage)
+        schluessel = anmeldung.beginne(db, benutzer, e.sitzung_tage, notfall)
         db.commit()
         antwort.set_cookie(
             cookie,
@@ -382,7 +418,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             samesite="strict",
             path="/",
         )
-        return benutzer
+        return als_selbst(db, benutzer, schluessel)
 
     @app.delete("/api/anmeldung", status_code=204)
     def melde_ab(antwort: Response, db: Db, schluessel: Schluessel = None):
@@ -392,8 +428,8 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
         antwort.delete_cookie(cookie, path="/", secure=e.sicher, httponly=True, samesite="strict")
 
     @app.get("/api/ich")
-    def wer_bin_ich(ich: Ich) -> Konto:
-        return ich
+    def wer_bin_ich(ich: Ich, db: Db, schluessel: Schluessel = None) -> Selbst:
+        return als_selbst(db, ich, schluessel)
 
     @app.put("/api/ich/passwort", status_code=204)
     def aendere_passwort(daten: Passwortwechsel, ich: Ich, db: Db, schluessel: Schluessel = None):
@@ -414,25 +450,38 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
     @app.put("/api/ich/zweiter-faktor")
     def richte_faktor_ein(
         daten: FaktorEin, ich: Ich, db: Db, schluessel: Schluessel = None
-    ) -> Konto:
+    ) -> SelbstMitCodes:
         noch_ich(db, ich, pruefe_eigenes(ich, daten.passwort), schluessel)
         if ich.zweiter_faktor:
             raise HTTPException(409, "Der zweite Faktor ist schon eingerichtet.")
         ich.totp, ich.totp_zuletzt = daten.geheimnis, 0
-        pruefe_code(ich, daten.code)
+        pruefe_code(db, ich, daten.code)
+        codes = anmeldung.neue_notfallcodes(db, ich)
         anmeldung.beende_alle(db, ich.id, ausser=schluessel)
         db.commit()
-        return ich
+        return SelbstMitCodes(ich=als_selbst(db, ich, schluessel), codes=codes)
+
+    @app.post("/api/ich/notfallcodes")
+    def erneuere_notfallcodes(
+        daten: Bestaetigung, ich: Ich, db: Db, schluessel: Schluessel = None
+    ) -> SelbstMitCodes:
+        bestaetige(db, ich, daten, schluessel)
+        if not ich.zweiter_faktor:
+            raise HTTPException(409, "Dafür zuerst den zweiten Faktor einrichten.")
+        codes = anmeldung.neue_notfallcodes(db, ich)
+        db.commit()
+        return SelbstMitCodes(ich=als_selbst(db, ich, schluessel), codes=codes)
 
     @app.post("/api/ich/zweiter-faktor/entfernen")
-    def entferne_faktor(daten: FaktorAus, ich: Ich, db: Db, schluessel: Schluessel = None) -> Konto:
-        noch_ich(db, ich, pruefe_eigenes(ich, daten.passwort), schluessel)
+    def entferne_faktor(
+        daten: Bestaetigung, ich: Ich, db: Db, schluessel: Schluessel = None
+    ) -> Selbst:
+        bestaetige(db, ich, daten, schluessel)
         if ich.zweiter_faktor:
-            pruefe_code(ich, daten.code)
-            ich.totp = None
+            anmeldung.entferne_faktor(db, ich)
             anmeldung.beende_alle(db, ich.id, ausser=schluessel)
             db.commit()
-        return ich
+        return als_selbst(db, ich, schluessel)
 
     # --- Konten ---
 
@@ -471,7 +520,7 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
                 raise HTTPException(
                     409, "Den eigenen zweiten Faktor bitte im eigenen Konto entfernen."
                 )
-            benutzer.totp = None
+            anmeldung.entferne_faktor(db, benutzer)
             anmeldung.beende_alle(db, benutzer.id)
         for feld, wert in angaben.items():
             setattr(benutzer, feld, wert)

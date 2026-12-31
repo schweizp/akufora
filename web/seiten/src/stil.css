@@ -50,6 +50,8 @@ td.knoepfe > * { display: inline-block; margin: 0 0 .35rem .5rem; }
 .arbeit.wichtig { border-color: var(--akzent); }
 small.wichtig { color: var(--akzent); font-weight: 600; }
 .zahl { display: inline-block; min-width: 1.4rem; margin-left: .35rem; padding: 0 .35rem; border-radius: 1rem; text-align: center; font-size: .85rem; background: var(--akzent); color: var(--auf-akzent); }
+.codes { columns: 2; max-width: 24rem; padding: 0; list-style: none; font-size: 1.1rem; }
+p.wichtig { color: var(--schrift); font-weight: 600; }
 .qr { width: 14rem; max-width: 100%; border-radius: 4px; }
 code { font-size: 1rem; }
 small { display: block; color: var(--leise); overflow-wrap: anywhere; }

@@ -12,10 +12,10 @@ from datetime import timedelta
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from akufora_web.datenbank import Benutzer, Sitzung, jetzt
+from akufora_web.datenbank import Benutzer, Notfallcode, Sitzung, jetzt
 
 PASSWORT_MIN = 12
 PASSWORT_MAX = 200
@@ -51,8 +51,11 @@ def _streuwert(schluessel: str) -> str:
     return hashlib.sha256(schluessel.encode()).hexdigest()
 
 
-def beginne(db: Session, benutzer: Benutzer, tage: int) -> str:
-    """Neue Sitzung; in der Datenbank steht nur der Streuwert, nie der Schluessel selbst."""
+def beginne(db: Session, benutzer: Benutzer, tage: int, notfall: bool = False) -> str:
+    """Neue Sitzung; in der Datenbank steht nur der Streuwert, nie der Schluessel selbst.
+
+    notfall: mit einem Notfallcode statt mit dem Handy angemeldet.
+    """
     db.execute(delete(Sitzung).where(Sitzung.gueltig_bis < jetzt()))
     schluessel = secrets.token_urlsafe(32)
     db.add(
@@ -60,6 +63,7 @@ def beginne(db: Session, benutzer: Benutzer, tage: int) -> str:
             schluessel=_streuwert(schluessel),
             benutzer_id=benutzer.id,
             gueltig_bis=jetzt() + timedelta(days=tage),
+            notfall_bis=jetzt() + timedelta(seconds=NOTFALL_S) if notfall else None,
         )
     )
     return schluessel
@@ -128,6 +132,50 @@ def loese_ein(geheimnis: str, code: str, zuletzt: int = 0) -> int | None:
         if passt and schritt > zuletzt:
             return schritt
     return None
+
+
+NOTFALLCODES = 10
+NOTFALL_S = 3600.0
+# Ohne 0, 1, 8 und 9; Base32 wie die Geheimnisse der App
+_ZEICHEN = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+_VERTIPPT = str.maketrans("018", "OIB")
+
+
+def neue_notfallcodes(db: Session, benutzer: Benutzer) -> list[str]:
+    """Zehn neue, etwa ABCD-EFGH-IJKL; die alten gelten nicht mehr.
+
+    Mit 60 bit Zufall sind sie auch aus der Datenbank nicht zu erraten, SHA-256 genuegt.
+    """
+    codes = ["".join(secrets.choice(_ZEICHEN) for _ in range(12)) for _ in range(NOTFALLCODES)]
+    db.execute(delete(Notfallcode).where(Notfallcode.benutzer_id == benutzer.id))
+    db.add_all(Notfallcode(benutzer_id=benutzer.id, streuwert=_streuwert(c)) for c in codes)
+    return ["-".join((c[:4], c[4:8], c[8:])) for c in codes]
+
+
+def loese_notfallcode_ein(db: Session, benutzer: Benutzer, code: str) -> bool:
+    """Ob er stimmt; danach gilt er nicht mehr. Schreibweise und Striche sind egal."""
+    code = "".join(z for z in code.upper() if z.isalnum()).translate(_VERTIPPT)
+    treffer = db.execute(
+        delete(Notfallcode).where(
+            Notfallcode.benutzer_id == benutzer.id, Notfallcode.streuwert == _streuwert(code)
+        )
+    )
+    return treffer.rowcount == 1
+
+
+def zahl_notfallcodes(db: Session, benutzer: Benutzer) -> int:
+    return db.scalar(select(func.count()).where(Notfallcode.benutzer_id == benutzer.id))
+
+
+def ist_notfall(db: Session, schluessel: str) -> bool:
+    """Ob diese Sitzung vor kurzem mit einem Notfallcode begonnen hat."""
+    bis = db.scalar(select(Sitzung.notfall_bis).where(Sitzung.schluessel == _streuwert(schluessel)))
+    return bis is not None and bis > jetzt()
+
+
+def entferne_faktor(db: Session, benutzer: Benutzer):
+    benutzer.totp = None
+    db.execute(delete(Notfallcode).where(Notfallcode.benutzer_id == benutzer.id))
 
 
 class Bremse:

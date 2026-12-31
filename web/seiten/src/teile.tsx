@@ -7,12 +7,25 @@ export function Feld({ text, children }: { text: string; children: ReactNode }) 
   return <label className="feld"><span>{text}</span>{children}</label>;
 }
 
-/** Sechs Ziffern aus der App; Handys schlagen dafuer die Zifferntastatur vor. */
-export function Codefeld() {
+/** Sechs Ziffern aus der App, mit Zifferntastatur; `ersatz`: Es geht auch ein Notfallcode. */
+export function Codefeld({ ersatz = false }: { ersatz?: boolean }) {
+  const [notfall, setzeNotfall] = useState(false);
+  if (notfall) return (
+    <>
+      <Feld text={t("Notfallcode")}>
+        <input key="notfall" name="code" autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          placeholder="ABCD-EFGH-IJKL" maxLength={20} required autoFocus />
+      </Feld>
+      <button type="button" className="schlicht" onClick={() => setzeNotfall(false)}>{t("Doch den Code aus der App verwenden")}</button>
+    </>
+  );
   return (
+    <>
     <Feld text={t("Code aus der Authenticator-App")}>
       <input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*(\d\s*){6}" maxLength={10} required autoFocus />
     </Feld>
+    {ersatz && <button type="button" className="schlicht" onClick={() => setzeNotfall(true)}>{t("Handy nicht da? Notfallcode verwenden")}</button>}
+    </>
   );
 }
 

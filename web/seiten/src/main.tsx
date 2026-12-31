@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, Fehler, type Konto, type ProjektKurz } from "./api";
+import { api, Fehler, type Konto, type ProjektKurz, type Selbst } from "./api";
 import { Kontoseite, Kontenseite } from "./konten";
 import { betrifft, Projektliste, Projektseite } from "./projekte";
 import { meldung, sprache, t, wechsle } from "./sprache";
@@ -49,7 +49,7 @@ function Sprachwahl() {
   );
 }
 
-function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
+function Anmeldung({ fertig }: { fertig: (ich: Selbst) => void }) {
   const [fehler, setzeFehler] = useState("");
   const [laeuft, setzeLaeuft] = useState(false);
   const [mitCode, setzeMitCode] = useState(false);
@@ -57,7 +57,7 @@ function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
     setzeLaeuft(true);
     setzeFehler("");
     try {
-      fertig(await api<Konto>("POST", "/anmeldung", Object.fromEntries(daten)));
+      fertig(await api<Selbst>("POST", "/anmeldung", Object.fromEntries(daten)));
     } catch (e) {
       const { status, message } = e as Fehler;
       // 428: Das Passwort stimmt, es fehlt der Code. Beim ersten Mal ist das kein Fehler
@@ -76,7 +76,7 @@ function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
         <Feld text={t("Passwort")}>
           <input name="passwort" type="password" autoComplete="current-password" required />
         </Feld>
-        {mitCode && <Codefeld />}
+        {mitCode && <Codefeld ersatz />}
         <Hinweis fehler={fehler} />
         <button className="haupt" disabled={laeuft}>{t("Anmelden")}</button>
       </form>
@@ -86,12 +86,12 @@ function Anmeldung({ fertig }: { fertig: (ich: Konto) => void }) {
 }
 
 function Anwendung() {
-  const [ich, setzeIch] = useState<Konto | null>();
+  const [ich, setzeIch] = useState<Selbst | null>();
   const [fehler, setzeFehler] = useState("");
   const weg = useWeg();
   const nachrichten = useNachrichten(ich, weg);
   useEffect(() => {
-    api<Konto>("GET", "/ich").then(setzeIch, (e: Fehler) =>
+    api<Selbst>("GET", "/ich").then(setzeIch, (e: Fehler) =>
       e.status === 401 ? setzeIch(null) : setzeFehler(e.message));
   }, []);
   // Abgelaufene Sitzung: zurueck zur Anmeldung, danach geht es auf derselben Seite weiter
@@ -126,6 +126,8 @@ function Anwendung() {
         </nav>
       </header>
       <main>
+        {ich.notfall && weg !== "/konto" && <p className="arbeit wichtig">{t("Mit einem Notfallcode angemeldet. Handy verloren?")}{" "}
+          <a href="#/konto">{t("Neues Handy einrichten")}</a></p>}
         {projekt ? <Projektseite key={projekt} id={projekt} ich={ich} abgemeldet={abgemeldet} />
           : weg === "/konto" ? <Kontoseite ich={ich} geaendert={setzeIch} abgemeldet={abgemeldet} />
           : weg === "/konten" && ich.verwaltung ? <Kontenseite ich={ich} abgemeldet={abgemeldet} />

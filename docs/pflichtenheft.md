@@ -366,7 +366,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
 | Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
-| Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, zweiter Faktor (Einmalcodes) als Pflicht für die Verwaltung, Projekte anlegen nur mit eigenem Recht, regelmäßige Backups der Projektdateien und Datenbank |
+| Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, zweiter Faktor (Einmalcodes) als Pflicht für die Verwaltung, dazu Notfallcodes bei verlorenem Handy, Projekte anlegen nur mit eigenem Recht, regelmäßige Backups der Projektdateien und Datenbank |
 
 ## Technologie und Architektur
 

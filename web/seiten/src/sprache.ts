@@ -28,8 +28,31 @@ const ENGLISCH: Record<string, string> = {
   "Einrichten": "Set up",
   "Entfernen": "Remove",
   "Für die Verwaltung der Konten ist er nötig.": "It is required for managing accounts.",
-  "Handy verloren? Die Verwaltung kann den zweiten Faktor entfernen.":
-    "Lost your phone? An administrator can remove the second factor.",
+  "Als Textdatei speichern": "Save as text file",
+  "Altes Handy entfernen": "Remove old phone",
+  "Am besten ausdrucken oder in einem Passwortspeicher ablegen, nicht nur auf dem Handy.":
+    "It is best to print them or store them in a password manager, not only on the phone.",
+  "Doch den Code aus der App verwenden": "Use the code from the app instead",
+  "Du bekommst zehn neue Codes. Die bisherigen gelten dann nicht mehr.":
+    "You will get ten new codes. The previous ones will no longer work.",
+  "Handy nicht da? Notfallcode verwenden": "Phone not at hand? Use a recovery code",
+  "Handy verloren? Entferne das alte und richte gleich danach das neue ein. Nach der Anmeldung mit einem Notfallcode geht das eine Stunde lang ohne weiteren Code. Hast du das Handy nur gerade nicht dabei, ist nichts zu tun.":
+    "Lost your phone? Remove the old one and set up the new one right after. For one hour after signing in with a recovery code, this works without another code. If you just do not have the phone with you, there is nothing to do.",
+  "Ich habe sie aufgehoben": "I have stored them",
+  "Ist das Handy weg, meldest du dich mit deinem Passwort und einem dieser Codes an. Jeder gilt einmal. Hier stehen sie nur jetzt.":
+    "If your phone is gone, sign in with your password and one of these codes. Each works once. They are only shown now.",
+  "Keine Notfallcodes mehr. Ohne sie hilft bei verlorenem Handy nur die Verwaltung.":
+    "No recovery codes left. Without them, only the administrators can help if you lose your phone.",
+  "Kopieren": "Copy",
+  "Kopieren geht hier nicht. Bitte die Codes markieren.": "Copying does not work here. Please select the codes.",
+  "Kopiert.": "Copied.",
+  "Mit einem Notfallcode angemeldet. Handy verloren?": "Signed in with a recovery code. Lost your phone?",
+  "Neue Notfallcodes": "New recovery codes",
+  "Neues Handy einrichten": "Set up a new phone",
+  "Notfallcode": "Recovery code",
+  "Notfallcodes jetzt aufheben": "Store your recovery codes now",
+  "Notfallcodes übrig: {zahl}": "Recovery codes left: {zahl}",
+  "Notfallcodes, jeder gilt einmal:": "Recovery codes, each works once:",
   "In der App öffnen": "Open in the app",
   "Jetziges Passwort": "Current password",
   "mit zweitem Faktor": "with second factor",

@@ -1,16 +1,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from "react";
-import { api, type FaktorNeu, type Konto } from "./api";
+import { api, type FaktorNeu, type Konto, type Selbst, type SelbstMitCodes } from "./api";
 import { t } from "./sprache";
 import { Codefeld, Feld, Hinweis, useDaten } from "./teile";
 
 type Angaben = { ich: Konto; abgemeldet: () => void };
+type Eigenes = { ich: Selbst; abgemeldet: () => void; geaendert: (ich: Selbst) => void };
 
-/** Einrichten und Entfernen verlangen Passwort und Code: Ein offener Browser allein genuegt nicht. */
-function ZweiterFaktor({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (ich: Konto) => void }) {
+/** Nur jetzt zu sehen: Gespeichert ist am Server nur, woran er sie erkennt. */
+function Notfallcodes({ codes, name, fertig }: { codes: string[]; name: string; fertig: () => void }) {
+  const [erfolg, setzeErfolg] = useState("");
+  const text = `Akufora ${location.host}, ${name}\n${t("Notfallcodes, jeder gilt einmal:")}\n\n${codes.join("\n")}\n`;
+  function speichere() {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = "akufora-notfallcodes.txt";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return (
+    <div className="arbeit wichtig">
+      <h3>{t("Notfallcodes jetzt aufheben")}</h3>
+      <p>{t("Ist das Handy weg, meldest du dich mit deinem Passwort und einem dieser Codes an. Jeder gilt einmal. Hier stehen sie nur jetzt.")}</p>
+      <ul className="codes">{codes.map((c) => <li key={c}><code>{c}</code></li>)}</ul>
+      <p>{t("Am besten ausdrucken oder in einem Passwortspeicher ablegen, nicht nur auf dem Handy.")}</p>
+      <Hinweis erfolg={erfolg} />
+      <div className="knoepfe">
+        <button onClick={speichere}>{t("Als Textdatei speichern")}</button>
+        <button onClick={() => void navigator.clipboard.writeText(text).then(
+          () => setzeErfolg(t("Kopiert.")), () => alert(t("Kopieren geht hier nicht. Bitte die Codes markieren.")))}>{t("Kopieren")}</button>
+        <button className="haupt" onClick={fertig}>{t("Ich habe sie aufgehoben")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** Aendern verlangt Passwort und Code: Ein offener Browser allein genuegt nicht. */
+function ZweiterFaktor({ ich, geaendert, abgemeldet }: Eigenes) {
   const { fehler, laeuft, tue } = useDaten<Konto>("/ich", abgemeldet);
-  const [offen, setzeOffen] = useState(false);
+  const [offen, setzeOffen] = useState<"" | "faktor" | "codes">("");
   const [neu, setzeNeu] = useState<FaktorNeu>();
+  const [codes, setzeCodes] = useState<string[]>();
   const an = ich.zweiter_faktor;
   useEffect(() => {
     setzeNeu(undefined);
@@ -18,20 +48,33 @@ function ZweiterFaktor({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (i
   }, [offen, an, tue]);
   async function sende(daten: FormData) {
     const angaben = Object.fromEntries(daten);
-    const gut = await tue(async () => geaendert(an
-      ? await api<Konto>("POST", "/ich/zweiter-faktor/entfernen", angaben)
-      : await api<Konto>("PUT", "/ich/zweiter-faktor", { ...angaben, geheimnis: neu!.geheimnis })), false);
-    if (gut) setzeOffen(false);
+    const gut = await tue(async () => {
+      if (an && offen === "faktor") return geaendert(await api<Selbst>("POST", "/ich/zweiter-faktor/entfernen", angaben));
+      const antwort = an ? await api<SelbstMitCodes>("POST", "/ich/notfallcodes", angaben)
+        : await api<SelbstMitCodes>("PUT", "/ich/zweiter-faktor", { ...angaben, geheimnis: neu!.geheimnis });
+      setzeCodes(antwort.codes);
+      geaendert(antwort.ich);
+    }, false);
+    // Nach dem verlorenen Handy geht es gleich mit dem neuen weiter
+    if (gut && !(ich.notfall && offen === "faktor")) setzeOffen("");
   }
+  const tat = !an ? t("Einrichten") : offen === "codes" ? t("Neue Notfallcodes") : t("Entfernen");
   return (
     <section>
       <h2>{t("Zweiter Faktor")}</h2>
       {an ? <Hinweis erfolg={t("Eingerichtet. Beim Anmelden fragt Akufora zusätzlich nach einem Code vom Handy.")} />
         : <p>{t("Mit einem Code vom Handy kommt niemand in dein Konto, der nur das Passwort kennt.")}{" "}
           {ich.verwaltung && <strong>{t("Für die Verwaltung der Konten ist er nötig.")}</strong>}</p>}
-      {!offen && <button onClick={() => setzeOffen(true)}>{an ? t("Entfernen") : t("Einrichten")}</button>}
+      {codes && <Notfallcodes codes={codes} name={ich.name} fertig={() => setzeCodes(undefined)} />}
+      {an && !codes && <p className={ich.notfallcodes < 4 ? "wichtig" : ""}>
+        {ich.notfallcodes ? t("Notfallcodes übrig: {zahl}", { zahl: String(ich.notfallcodes) }) : t("Keine Notfallcodes mehr. Ohne sie hilft bei verlorenem Handy nur die Verwaltung.")}</p>}
+      {ich.notfall && !offen && <p className="arbeit wichtig">{t("Handy verloren? Entferne das alte und richte gleich danach das neue ein. Nach der Anmeldung mit einem Notfallcode geht das eine Stunde lang ohne weiteren Code. Hast du das Handy nur gerade nicht dabei, ist nichts zu tun.")}</p>}
+      {!offen && !codes && <div className="knoepfe">
+        <button className={ich.notfall ? "haupt" : ""} onClick={() => setzeOffen("faktor")}>{!an ? t("Einrichten") : ich.notfall ? t("Altes Handy entfernen") : t("Entfernen")}</button>
+        {an && <button onClick={() => setzeOffen("codes")}>{t("Neue Notfallcodes")}</button>}
+      </div>}
       {!offen || (!an && !neu) ? <Hinweis fehler={fehler} /> : (
-        <form onSubmit={(e) => { e.preventDefault(); void sende(new FormData(e.currentTarget)); }}>
+        <form key={String(an) + offen} onSubmit={(e) => { e.preventDefault(); void sende(new FormData(e.currentTarget)); }}>
           {neu && <>
             <p>{t("1. Eine Authenticator-App öffnen, zum Beispiel Aegis, 2FAS, Google oder Microsoft Authenticator.")}</p>
             <p>{t("2. Dieses Bild damit scannen, oder am Handy den Link darunter antippen.")}</p>
@@ -40,23 +83,23 @@ function ZweiterFaktor({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (i
               <small>{t("Von Hand eintippen:")} <code>{neu.geheimnis.match(/.{4}/g)!.join(" ")}</code></small></p>
             <p>{t("3. Den Code aus der App und dein Passwort eingeben.")}</p>
           </>}
-          <Codefeld />
+          {offen === "codes" && <p>{t("Du bekommst zehn neue Codes. Die bisherigen gelten dann nicht mehr.")}</p>}
+          {!ich.notfall && <Codefeld ersatz={an} />}
           <Feld text={t("Jetziges Passwort")}>
             <input name="passwort" type="password" autoComplete="current-password" required />
           </Feld>
           <Hinweis fehler={fehler} />
           <div className="knoepfe">
-            <button className="haupt" disabled={laeuft}>{an ? t("Entfernen") : t("Einrichten")}</button>
-            <button type="button" onClick={() => setzeOffen(false)}>{t("Abbrechen")}</button>
+            <button className="haupt" disabled={laeuft}>{tat}</button>
+            <button type="button" onClick={() => setzeOffen("")}>{t("Abbrechen")}</button>
           </div>
         </form>
       )}
-      {!an && <p><small>{t("Handy verloren? Die Verwaltung kann den zweiten Faktor entfernen.")}</small></p>}
     </section>
   );
 }
 
-export function Kontoseite({ ich, geaendert, abgemeldet }: Angaben & { geaendert: (ich: Konto) => void }) {
+export function Kontoseite({ ich, geaendert, abgemeldet }: Eigenes) {
   const { fehler, laeuft, tue } = useDaten<Konto>("/ich", abgemeldet);
   const [erfolg, setzeErfolg] = useState("");
   async function sende(formular: HTMLFormElement) {

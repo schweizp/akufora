@@ -228,6 +228,8 @@ being built; you will receive the address and an account once it is running.
 1. The first time, sign in with address, user name and password. Akufora remembers the address and name but never the password, and
    you stay signed in until you close Akufora. If your account has a second factor, Akufora then asks for the code from the
    authenticator app. You can set it up in the browser under your name.
+   If your phone is gone, one of the recovery codes you received during setup works there too. Set up the new phone in the
+   browser.
 2. Choose the destination: a new project, if your account may create them, or one for which you have the *edit* permission. If you own exactly one with the same name, it is
    already selected, and so is a project you opened for editing. Projects of others show who owns them. Every upload creates a new version; earlier ones are kept.
 3. Choose the contents as for the copy to pass on. The 3D view for the browser is preselected here.

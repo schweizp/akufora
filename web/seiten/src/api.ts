@@ -4,6 +4,9 @@
 export type Rolle = "ansehen" | "lesen" | "bearbeiten" | "besitzen";
 export type Person = { id: number; name: string; anzeigename: string };
 export type Konto = Person & { verwaltung: boolean; anlegen: boolean; aktiv: boolean; zweiter_faktor: boolean };
+/** Das eigene Konto; notfall: vor kurzem mit einem Notfallcode angemeldet. */
+export type Selbst = Konto & { notfallcodes: number; notfall: boolean };
+export type SelbstMitCodes = { ich: Selbst; codes: string[] };
 export type FaktorNeu = { geheimnis: string; adresse: string; bild: string };
 export type Recht = { benutzer: Person; rolle: Rolle };
 export type Ausleihe = { benutzer: Person; seit: string };

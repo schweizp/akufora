@@ -89,7 +89,17 @@ class Sitzung(Basis):
     schluessel: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256 des Cookies
     benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), index=True)
     gueltig_bis: Mapped[datetime] = mapped_column(Zeitpunkt)
+    # Mit Notfallcode angemeldet: So lange laesst sich das alte Handy ohne Code entfernen
+    notfall_bis: Mapped[datetime | None] = mapped_column(Zeitpunkt)
     benutzer: Mapped[Benutzer] = relationship()
+
+
+class Notfallcode(Basis):
+    """Ersatz fuer das Handy; gilt einmal, danach ist der Eintrag weg."""
+
+    __tablename__ = "notfallcode"
+    benutzer_id: Mapped[int] = mapped_column(ForeignKey("benutzer.id"), primary_key=True)
+    streuwert: Mapped[str] = mapped_column(String(64), primary_key=True)  # SHA-256
 
 
 class Projekt(Basis):

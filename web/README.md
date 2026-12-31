@@ -17,6 +17,9 @@ mit *Datei → Von der Web-Plattform öffnen*. Auf einem Server läuft die Platt
 
 - **Zweiter Faktor:** Einmalcodes aus einer Authenticator-App (TOTP), jeder richtet sie unter seinem Namen selbst ein. Ohne sie kommt
   auch die Verwaltung nicht an die Konten. Für alle anderen sind sie freiwillig.
+- **Notfallcodes:** Beim Einrichten gibt es zehn dazu, zum Ausdrucken. Ist das Handy weg, meldet man sich mit Passwort und einem davon
+  an, im Browser oder in Akufora, und richtet im Browser unter dem eigenen Namen das neue Handy ein. Sind auch die Codes weg, entfernt die Verwaltung unter
+  *Konten* den zweiten Faktor. Für das letzte Konto mit Verwaltung bleibt der Befehl auf dem Server, siehe unten.
 - **Projekte anlegen** darf ein Konto nur mit eigenem Recht, vergeben unter *Konten*. Personen außerhalb des Teams bekommen es nicht und
   sehen nur, was ihnen freigegeben ist.
 
@@ -75,7 +78,7 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
 3. **Einstellungen:** `cp .env.example .env`, ausfüllen, `chmod 600 .env` (alles in `web/betrieb`).
 4. **Starten:** `docker compose up -d --build`, dann `docker compose ps`: `akufora-web` und `db` müssen `healthy` sein.
 5. **Erstes Konto:** `docker compose exec akufora-web akufora-web konto <name> --verwaltung` fragt nach dem Passwort. Derselbe
-   Befehl setzt ein vergessenes Passwort neu, mit `--ohne-zweiten-faktor` hilft er nach einem verlorenen Handy.
+   Befehl setzt ein vergessenes Passwort neu, mit `--ohne-zweiten-faktor` hilft er, wenn Handy und Notfallcodes weg sind.
 6. **Caddy:** In dessen `docker-compose.yml` beim Dienst `caddy` das Netz ergänzen und den Block aus
    `akufora.caddy` in das `Caddyfile` übernehmen:
 
@@ -92,7 +95,7 @@ veröffentlicht selbst keine Ports, die anderen Dienste laufen weiter.
    Beim Übernehmen startet der Caddy-Container neu, die anderen Seiten sind dabei einige Sekunden nicht erreichbar.
 
 7. **Zweiter Faktor:** Sofort anmelden und unter dem eigenen Namen einrichten. Bis dahin schützt nur das Passwort, und die Seite
-   *Konten* bleibt gesperrt. Ein zweites Konto mit Verwaltung hilft, wenn ein Handy verloren geht. Die Uhr des Servers muss auf 30
+   *Konten* bleibt gesperrt. Die Notfallcodes ausdrucken und sicher aufheben, nicht am Handy. Die Uhr des Servers muss auf 30
    Sekunden genau gehen (`timedatectl`).
 8. **Prüfen:** Nach der ersten Anmeldung muss in `docker compose logs akufora-web` die echte Adresse des Besuchers stehen, nicht die von
    Caddy. Steht im Caddyfile `trusted_proxies`, vorher klären, ob sich die Adresse damit vortäuschen lässt.
@@ -144,6 +147,8 @@ Startet die neue Fassung nicht, zeigt `docker compose logs akufora-web` den Grun
 
 - Codes des zweiten Faktors: jeder gilt nur einmal, höchstens 10 falsche je Konto und Stunde. Ihre Geheimnisse stehen in der Datenbank
   und damit auch in den Sicherungen. Diese daher so hüten wie Passwörter.
+- Notfallcodes: jeder gilt einmal, gespeichert sind nur Streuwerte. Sie ersetzen nie das Passwort, und für Fehlversuche gilt dieselbe
+  Grenze wie bei den Codes vom Handy. Nach einer Anmeldung damit lässt sich das alte Handy eine Stunde lang nur mit dem Passwort entfernen.
 - Wer nur `ansehen` darf, bekommt vom Server weder die Projektdatei noch Namen, Kommentare oder Dateinamen.
 - Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten. Von einem
   Anschluss, an dem das Konto schon angemeldet war, gilt nur die erste Grenze: So sperren Fremde niemanden aus.
