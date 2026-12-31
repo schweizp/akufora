@@ -53,6 +53,8 @@ Nach einem Wechsel der Python-Version muss es neu gebaut werden.
 Das Ray Tracing läuft wahlweise auf der Grafikkarte (`akufora/gpu.py`, Shader in `daten/strahlen.wgsl`). Das Paket
 [wgpu](https://github.com/pygfx/wgpu-py) spricht sie unter Windows und Linux über Vulkan an, unter macOS über Metal. Es
 gehört zu den Extras `gpu`, `desktop` und `dev`. Spiegelquellen, Beugung und FDTD rechnen auf dem Prozessor.
+Bei der Impulsantwort laufen Karte und Prozessor gleichzeitig: Während die Karte die Strahlen verfolgt, rechnet der Prozessor die FDTD
+(`fortschritt.gleichzeitig`). Am Ergebnis ändert das nichts.
 
 - **Von selbst** rechnet die Karte ab 300 Plätzen und 10 Mio. Paaren aus Platz und Strahl. Bei weniger Plätzen
   lohnt es sich kaum. Eingebaute Grafik nutzt Akufora dabei nicht, außer bei Apple.
@@ -203,5 +205,23 @@ Auswertung einer Impulsantwort von 4 s je Platz, gemessen am 29.12.2026 am Stadt
 Größe beim Umschalten der Karte 22 s (0,13 s je Platz). Jetzt entstehen alle Größen zusammen in rund 4 s (0,025 s je
 Platz) am Ende der Rechnung, das Umschalten dauert unter 0,1 s.
 
-Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Bei Ray Tracing und FDTD begrenzt die
-Einstellung `kerne` die Zahl der Threads.
+Am 31.12.2026 kamen zwei Änderungen dazu, gemessen auf dem i5-13500 mit GTX 1060:
+
+- **Strahlen und FDTD gleichzeitig:** Beides zusammen dauert im Stadtsaal mit 2.576 Plätzen 20,6 statt 29,3 s.
+- **Zahl der Threads bei der FDTD:** Der Arbeitsspeicher bremst oft schon bei wenigen Threads. `_Threadwahl` probiert deshalb in den
+  ersten Abschnitten der Rechnung mehrere Zahlen und bleibt bei der schnellsten. Auch diese Abschnitte gehören zum Ergebnis, das nicht von
+  der Zahl abhängt.
+
+| Ganze Bassrechnung, 4 s Schall, mit Gitter | alle 20 Threads | gesucht |
+| --- | --- | --- |
+| 3.100 m³ | 6,9 s | 5,7 s (8 Threads) |
+| 12.500 m³ | 24,8 s | 22,0 s (6 Threads) |
+
+Läuft die FDTD ohnehin neben den Strahlen, bestimmt die Karte das Ende. Die Threadwahl spart dann nichts mehr.
+
+**FDTD auf Prozessor und Karte aufteilen: geprüft, nicht eingebaut.** Beide müssten laufend ihre Randwerte austauschen. Das
+unterbricht das Rechnen aus dem Cache: Einfach gekoppelt war es in jeder Messung langsamer als der Prozessor allein. Als Fließband
+wären ab 12.500 m³ höchstens rund 1,3- bis 1,4-fache Geschwindigkeit möglich (Schätzung ohne Wartezeiten), bei 3.100 m³ nichts.
+
+Der Kern verteilt die Strahlen mit oneTBB auf alle Prozessorkerne. Bei Ray Tracing und FDTD legt die
+Einstellung `kerne` die Zahl der Threads fest.

@@ -375,7 +375,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Rechenzeit | Direktschall-Mapping bei Änderung eines Lautsprechers < 1 s; volle Hybridsimulation eines Saals mit 2.000 Flächen < 10 min auf einem aktuellen Desktop-PC |
 | Genauigkeit | Abweichung zu BRAS-Referenzszenen bzw. Messungen: T30 innerhalb 1 JND (5 %), C80 innerhalb 1 dB, STI innerhalb 0,03 – als Zielwerte, nicht als Garantie |
 | Plattform | Desktop: Windows, macOS (inkl. Apple Silicon) und Linux als Muss; Web-Plattform: aktuelle Browser |
-| Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
+| Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple). Prozessor und Grafikkarte rechnen gleichzeitig, wo sich Aufgaben trennen lassen |
 | Reproduzierbarkeit | Gleicher Startwert und gleiche Eingabe liefern auf demselben Rechenweg gleiche Ergebnisse; Prozessor, Grafikkarte und Python-Prototyp würfeln verschieden und stimmen im Rahmen der Streuung überein; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
 | Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema, Maus und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |

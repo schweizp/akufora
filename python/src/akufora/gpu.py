@@ -82,6 +82,11 @@ def karte() -> str:
         raise Fehlt(str(fehler)) from fehler
 
 
+def rechnet_mit(plaetze: int, strahlen: int) -> bool:
+    """Ob die Karte fuer diese Rechnung vorgesehen und da ist; ausfallen kann sie trotzdem noch."""
+    return lohnt_sich(plaetze, strahlen) and _hat_adapter()
+
+
 def pruefe(auch_eingebaute: bool = False) -> str:
     """Name der Grafikkarte, nachdem sie wie vor jeder Rechnung geprueft ist; sonst `Fehlt`."""
     from akufora import kern

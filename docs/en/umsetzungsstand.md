@@ -113,6 +113,6 @@ and understandable error messages. Open or uncertain:
 | Map follows while dragging | under 1 s | done | done | 17 ms in the example hall, about 0.1 s as a preview with two large arrays |
 | Whole hall with 2,000 surfaces | under 10 min | done | done | about 37 s with one loudspeaker and 100 listening positions |
 | Windows, macOS, Linux | all three | done | done | Packages for all three, not signed yet: a warning appears at the first start |
-| Graphics card for calculating | optional | open | open | From 0.1.2 partly: reverberation (ray tracing) from 300 positions on, tested on an NVIDIA card on Windows. AMD and Apple cards still need testing (*File → Settings → Test graphics card*), the bass range is calculated on the processor |
+| Graphics card for calculating | optional | open | open | From 0.1.2 partly: reverberation (ray tracing) from 300 positions on, tested on an NVIDIA card on Windows. AMD and Apple cards still need testing (*File → Settings → Test graphics card*), the bass range is calculated on the processor, from 0.2.1 at the same time as the card for impulse responses |
 
 Details on accuracy are under [Validation](../validierung.md) (German).

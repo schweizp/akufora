@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
-from akufora import impulsantwort
+from akufora import fortschritt, gpu, impulsantwort, kern
 from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, schalldruck
 from akufora.fdtd import schalldruck_wellen
@@ -172,6 +172,23 @@ def test_wav_und_wiederholbarkeit(tmp_path):
     rate, h = wavfile.read(tmp_path / "h.wav")
     assert rate == 44_100
     np.testing.assert_allclose(h * spitze, a.druck_pa[0], atol=1e-6 * spitze)
+
+
+@pytest.mark.skipif(kern.modul is None, reason="C++-Kern nicht gebaut")
+def test_strahlen_und_wellen_gleichzeitig(raum, antwort, monkeypatch):
+    """Neben der Grafikkarte rechnet der Prozessor den Bass; am Ergebnis aendert das nichts."""
+    schritte = []
+    monkeypatch.setattr(gpu, "rechnet_mit", lambda plaetze, strahlen: True)
+    monkeypatch.setattr(gpu, "lohnt_sich", lambda plaetze, strahlen: False)  # Zufall des Kerns
+    fortschritt.empfange(lambda schritt, anteil: schritte.append(schritt))
+    try:
+        ist = breitband_impulsantwort([QUELLE], PUNKTE, raum, **OPTION)
+        with pytest.raises(ValueError, match="Empfangskugel"):
+            breitband_impulsantwort([QUELLE], PUNKTE, raum, **{**OPTION, "radius_m": 50})
+    finally:
+        fortschritt.empfange(None)
+    np.testing.assert_array_equal(ist.druck_pa, antwort.druck_pa)
+    assert "Strahlen und Wellen" in schritte and "Wellen" not in schritte
 
 
 def test_ungueltige_eingaben(raum):

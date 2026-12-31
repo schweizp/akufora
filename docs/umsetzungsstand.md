@@ -111,6 +111,6 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | Karte folgt beim Ziehen | unter 1 s | fertig | fertig | 17 ms im Beispielsaal, rund 0,1 s als Vorschau bei zwei großen Arrays |
 | Ganzer Saal mit 2.000 Flächen | unter 10 min | fertig | fertig | rund 37 s mit einem Lautsprecher und 100 Hörplätzen |
 | Windows, macOS, Linux | alle drei | fertig | fertig | Pakete für alle drei, noch nicht signiert: Beim ersten Start erscheint eine Warnung |
-| Grafikkarte zum Rechnen | optional | offen | offen | Ab 0.1.2 teilweise: Nachhall (Ray Tracing) ab 300 Plätzen, geprüft auf einer NVIDIA-Karte unter Windows. Karten von AMD und Apple sind noch zu testen (*Datei → Einstellungen → Grafikkarte prüfen*), der Bassbereich rechnet auf dem Prozessor |
+| Grafikkarte zum Rechnen | optional | offen | offen | Ab 0.1.2 teilweise: Nachhall (Ray Tracing) ab 300 Plätzen, geprüft auf einer NVIDIA-Karte unter Windows. Karten von AMD und Apple sind noch zu testen (*Datei → Einstellungen → Grafikkarte prüfen*), der Bassbereich rechnet auf dem Prozessor, ab 0.2.1 bei Impulsantworten gleichzeitig mit der Karte |
 
 Einzelheiten zur Genauigkeit stehen unter [Validierung](validierung.md).

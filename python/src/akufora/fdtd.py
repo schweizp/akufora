@@ -23,6 +23,7 @@ auf etwa eine halbe Zelle genau.
 
 import os
 import threading
+import time
 import warnings
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -48,6 +49,7 @@ ZELLEN_JE_BLOCK = 100_000  # Bloecke passen in den Cache und werden parallel ger
 EINZELNE_JE_BLOCK = 20_000  # dasselbe fuer geschnittene Zellen
 WANDSEITEN_JE_BLOCK = 20_000  # und fuer die Resonanzkreise der Waende
 SCHRITTE_JE_AUFRUF = 512  # so viele rechnet der C++-Kern mindestens am Stueck
+THREADZAHLEN = (4, 6, 8, 12, 16)  # probiert `_Threadwahl` neben allen Prozessorkernen
 UNTERTEILUNG = 8  # Abtastung geschnittener Zellen in x und y
 VOLUMEN_MIN = 0.02  # kleinere Zellreste entfallen
 # Kleiner Versatz in Zellen, damit keine Abtastlinie genau durch eine Kante laeuft
@@ -725,8 +727,8 @@ def wellenantwort(
         am Ende nicht abgeklungen, sind schmale Resonanzen im Spektrum verbreitert.
     punkte_je_wellenlaenge: bei f_max_hz; mit 10 ist die Welle bei f_max_hz bis zu 1,1 % zu
         langsam, der Fehler sinkt quadratisch mit der Frequenz und der Punktzahl.
-    kerne: Zahl der Threads, aendert das Ergebnis nicht. Voreingestellt nutzt der C++-Kern alle
-        Prozessorkerne, Python hoechstens 4.
+    kerne: Zahl der Threads, aendert das Ergebnis nicht. Voreingestellt sucht der C++-Kern beim
+        Rechnen die schnellste (`_Threadwahl`), Python nimmt hoechstens 4.
     mittelung_hz: ohne Angabe gilt der Absorptionsgrad je Terz; mit Angabe ein fester Wert,
         gemittelt ueber die Terzmittenfrequenzen in diesem Bereich.
     multipol: statt der Punktquelle ein Dipol (3 Werte) oder Quadrupol (5 Werte, Reihenfolge wie in
@@ -741,6 +743,41 @@ def wellenantwort(
     return rechnung.antwort(position_m, multipol, kerne)
 
 
+class _Threadwahl:
+    """Findet waehrend der Rechnung die schnellste Zahl der Threads fuer den C++-Kern.
+
+    Oft bremst der Arbeitsspeicher schon bei wenigen Threads, weitere kosten dann nur Zeit. Wo das
+    beginnt, haengt vom Prozessor und vom Saal ab. Verlorene Zeit gibt es kaum: Auch die Abschnitte
+    zum Probieren gehoeren zur Rechnung, denn das Ergebnis haengt nicht von der Zahl ab.
+    """
+
+    def __init__(self, prozessoren: int | None = None):
+        prozessoren = prozessoren or os.cpu_count() or 1
+        self.zeiten = {n: [] for n in THREADZAHLEN if n < prozessoren} | {0: []}  # 0: alle
+        # Der erste Abschnitt zaehlt nicht mit: Cache und Speicher sind noch kalt
+        self.offen = [0, *self.zeiten]
+        self.warm = self.zweite_runde = False
+
+    def naechste(self) -> int:
+        """Threads fuer den naechsten Abschnitt."""
+        return self.offen[0] if self.offen else self.beste()[0]
+
+    def beste(self) -> list[int]:
+        """Schnellste zuerst, im Mittel der Messungen."""
+        return sorted(self.zeiten, key=lambda n: np.mean(self.zeiten[n] or np.inf))
+
+    def merke(self, sekunden: float):
+        """Dauer des Abschnitts mit den Threads aus `naechste`; alle Abschnitte sind gleich lang."""
+        if not self.offen:
+            return
+        threads = self.offen.pop(0)
+        if self.warm:
+            self.zeiten[threads].append(sekunden)
+        self.warm = True
+        if not self.offen and not self.zweite_runde:  # einzelne Messungen schwanken
+            self.zweite_runde, self.offen = True, self.beste()[:3]
+
+
 class _Wellenrechnung:
     """Gitter und Empfangspunkte, gemeinsam fuer mehrere Quellen; Angaben wie `wellenantwort`.
 
@@ -753,7 +790,7 @@ class _Wellenrechnung:
         self, raum, punkte_m, dauer_s=None, f_max_hz=250.0, punkte_je_wellenlaenge=10.0,
         luft=None, mittelung_hz=None, abtastrate_hz=None, luecken=False, doppelt=None,
     ):  # fmt: skip
-        self.doppelt = doppelt
+        self.doppelt, self.threadwahl = doppelt, _Threadwahl()
         if f_max_hz <= 20 or punkte_je_wellenlaenge < 4:
             raise ValueError("f_max_hz muss über 20 Hz liegen, mindestens 4 Punkte je Wellenlänge")
         punkte = np.atleast_2d(np.asarray(punkte_m, dtype=float))
@@ -858,8 +895,9 @@ class _Wellenrechnung:
         je_schritt = np.ascontiguousarray(signale.T)
         if gitter.raum._kern:
             rechne = _im_kern(
-                aufbau, kreise, schwinger, quellzellen, self.empfangszellen, art, self.jeder, kerne
-            )
+                aufbau, kreise, schwinger, quellzellen, self.empfangszellen, art, self.jeder, kerne,
+                self.threadwahl,
+            )  # fmt: skip
         else:
             rechne = _in_python(
                 aufbau, kreise, schwinger, quellzellen, self.empfangszellen, art, self.jeder, kerne
@@ -1367,19 +1405,29 @@ def _koeffizienten(gitter: Gitter, courant: np.ndarray, g: np.ndarray, art) -> _
 
 def _im_kern(
     aufbau: _Koeffizienten, kreise: _Kreise, schwinger, quellzellen, empfangszellen, art,
-    jeder: int, kerne: int | None,
+    jeder: int, kerne: int | None, wahl: _Threadwahl | None = None,
 ):  # fmt: skip
     """Funktion, die im C++-Kern um die Zeilen von anregung (Schritte, Quellzellen) weiterrechnet.
 
     Sie gibt den Druck der Empfangszellen vor jedem jeder-ten Schritt zurueck, je Zeitpunkt eine
-    Zeile.
+    Zeile. Ohne kerne bestimmt wahl die Threads, ohne beides sind es alle Prozessorkerne.
     """
     klasse = kern.modul.Wellenrechnung64 if art == np.float64 else kern.modul.Wellenrechnung32
     rechnung = klasse(
         **vars(aufbau), kreise=kreise.stoffe, schwinger=schwinger, quellzellen=quellzellen,
         empfangszellen=empfangszellen,
     )  # fmt: skip
-    return lambda anregung: rechnung.rechne(anregung, len(empfangszellen), jeder, kerne or 0)
+
+    def rechne(anregung):
+        if kerne or wahl is None:
+            return rechnung.rechne(anregung, len(empfangszellen), jeder, kerne or 0)
+        beginn = time.perf_counter()
+        druck = rechnung.rechne(anregung, len(empfangszellen), jeder, wahl.naechste())
+        if len(anregung) >= SCHRITTE_JE_AUFRUF:  # der Rest am Ende ist kuerzer
+            wahl.merke(time.perf_counter() - beginn)
+        return druck
+
+    return rechne
 
 
 def _in_python(

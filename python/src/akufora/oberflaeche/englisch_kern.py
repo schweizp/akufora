@@ -558,6 +558,7 @@ MELDUNGEN = {
     "Negative Verzögerungen sind hier nicht möglich": "Negative delays are not possible here",
     "Strahlen": "Rays",
     "Strahlen auf der Grafikkarte": "Rays on the graphics card",
+    "Strahlen und Wellen": "Rays and waves",
     "Keine Karte im Report zu: {}": "No map in the report for: {0}",
     'Der Report braucht matplotlib: pip install "akufora[karte]"': (
         'The report needs matplotlib: pip install "akufora[karte]"'

@@ -397,7 +397,7 @@ def main(volumen: list[float]):
         print(f"\n{raum.volumen_m3:.0f} m3, {len(aufbau.k) / 1e6:.2f} Mio. Zellen", flush=True)
         soll = ist = None
         if kern.modul:
-            zeit, soll = miss(fdtd._im_kern(*angaben), anregung)
+            zeit, soll = miss(fdtd._im_kern(*angaben[:8]), anregung)  # alle Prozessorkerne
             print(f"  Kern:  {zeit:.3f} ms je Schritt", flush=True)
         if adapter:
             try:

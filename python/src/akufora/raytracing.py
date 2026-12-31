@@ -479,7 +479,7 @@ def energie_zeit_kurve(
     gruppen = _streugruppen(streu[:, auswahl], reflexionen)
     folge = np.random.SeedSequence(seed)
     verbuende = _verbuende(quellen, verbuende)
-    reihe, fertig = threading.Condition(), [0]
+    reihe, fertig, melde = threading.Condition(), [0], fortschritt.melder()
     pendel = None
     if mit_pendelwegen and spiegelordnung >= 0:
         pendel = Pendelwege(
@@ -547,7 +547,7 @@ def energie_zeit_kurve(
         return raum._kern.verfolge(
             **gemeinsam, **strahlen_eines(pool, bloecke), kurve=kurve, seitlich=seitlich,
             threads=kerne or 0,
-            fortschritt=lambda fertig: fortschritt.melde(
+            fortschritt=lambda fertig: melde(  # kommt aus den Threads des Kerns
                 "Strahlen", (nummer + fertig / strahlen) / len(auftraege)
             ),
         )  # fmt: skip

@@ -25,7 +25,7 @@ import numpy as np
 from scipy.fft import irfft, next_fast_len, rfft
 from scipy.io import wavfile
 
-from akufora import fortschritt, kern
+from akufora import fortschritt, gpu, kern
 from akufora.baender import bandgrenzen, exakte_mittenfrequenzen
 from akufora.direktschall import P_BEZUG_PA, Quelle, _pruefe
 from akufora.fdtd import schalldruck_wellen
@@ -273,22 +273,32 @@ def breitband_impulsantwort(
     f_unten = f_max_hz / UEBERGANG
     unten, oben = bandgrenzen(mitten)
     baender = np.flatnonzero((oben * 1.06 > f_unten) & (unten < abtastrate_hz / 2))
-    kurve = energie_zeit_kurve(
-        quellen, punkte, raum, strahlen, spiegelordnung, radius_m, dauer_s,
-        luft=luft, seed=seed, baender=baender, mit_spiegelquellen=False,
-        verbuende=verbuende, kerne=kerne,
-    )  # fmt: skip
-
     abtastwerte = int(np.ceil(dauer_s * abtastrate_hz))
     laenge = next_fast_len(abtastwerte + int(AUSLAUF_S * abtastrate_hz), real=True)
     f = np.fft.rfftfreq(laenge, 1 / abtastrate_hz)
     geometrie = _blende(f, f_unten, f_max_hz)
     hoch = np.flatnonzero(geometrie > 0)
     tief = np.flatnonzero((geometrie < 1) & (f > 0))  # den Gleichanteil entfernt der Hochpass
-    wellen = schalldruck_wellen(
-        quellen, punkte, f[tief], raum, dauer_s=dauer_s, f_max_hz=f_max_hz,
-        punkte_je_wellenlaenge=punkte_je_wellenlaenge, luft=luft, kerne=kerne,
-    )  # fmt: skip
+
+    def nachhallkurve():
+        return energie_zeit_kurve(
+            quellen, punkte, raum, strahlen, spiegelordnung, radius_m, dauer_s,
+            luft=luft, seed=seed, baender=baender, mit_spiegelquellen=False,
+            verbuende=verbuende, kerne=kerne,
+        )  # fmt: skip
+
+    def bass():
+        return schalldruck_wellen(
+            quellen, punkte, f[tief], raum, dauer_s=dauer_s, f_max_hz=f_max_hz,
+            punkte_je_wellenlaenge=punkte_je_wellenlaenge, luft=luft, kerne=kerne,
+        )  # fmt: skip
+
+    # Rechnet die Karte die Strahlen, ist der Prozessor so lange frei. raum._kern legt den Kern an,
+    # bevor ihn beide Aufgaben brauchen
+    if raum._kern and gpu.rechnet_mit(len(punkte), strahlen):
+        kurve, wellen = fortschritt.gleichzeitig("Strahlen und Wellen", nachhallkurve, bass)
+    else:
+        kurve, wellen = nachhallkurve(), bass()
     fortschritt.melde("Reflexionen")
     spiegelschall = _Spiegelschall(quellen, punkte, raum, spiegelordnung, f[hoch], luft)
     nachhall = _Nachhall(kurve, baender.tolist(), laenge, abtastrate_hz)

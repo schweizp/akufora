@@ -581,3 +581,27 @@ def test_naechste_flaeche():
     ist = abstand[[nummern.index(n) for n in nummer], np.arange(500)]
     np.testing.assert_allclose(ist, abstand.min(axis=0), atol=1e-8)
     assert np.all(_naechste_flaeche(punkte, raum, [], 0.5) == -1)
+
+
+def test_threadwahl_findet_die_schnellste():
+    dauer = {4: 1.5, 6: 1.1, 8: 1.2, 12: 1.3, 16: 1.35, 0: 1.4}
+    wahl, probiert = fdtd._Threadwahl(20), []
+    for nr in range(12):
+        probiert.append(wahl.naechste())
+        # Der erste Abschnitt ist langsam und zaehlt nicht, der dritte (6 Threads) ein Ausreisser
+        wahl.merke(9.0 if nr == 0 else 1.29 if nr == 2 else dauer[probiert[-1]])
+    assert probiert[:7] == [0, 4, 6, 8, 12, 16, 0] and set(probiert[7:10]) == {8, 6, 12}
+    assert probiert[10:] == [6, 6]
+    # Wenige Prozessorkerne: nichts zu probieren ausser kleineren Zahlen
+    assert list(fdtd._Threadwahl(4).zeiten) == [0]
+    assert list(fdtd._Threadwahl(8).zeiten) == [4, 6, 0]
+
+
+def test_threadwahl_aendert_das_ergebnis_nicht():
+    raum = quader(6, 5, 3, Material("Putz", 0.1))
+    if raum._kern is None:
+        pytest.skip("C++-Kern nicht gebaut")
+    a, b = [1.2, 1.7, 1.1], [3.4, 4.2, 1.5]
+    fest, gesucht = (wellenantwort(a, b, raum, 1.5, kerne=k).druck for k in (2, None))
+    assert fest.shape[1] > 9 * fdtd.SCHRITTE_JE_AUFRUF
+    np.testing.assert_array_equal(fest, gesucht)
