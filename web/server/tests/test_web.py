@@ -56,21 +56,26 @@ def einstellungen(tmp_path):
             v.execute(text("DROP SCHEMA public CASCADE"))
             v.execute(text("CREATE SCHEMA public"))
         maschine.dispose()
-    return Einstellungen(
+    yield Einstellungen(
         datenbank=adresse or f"sqlite:///{tmp_path / 'web.db'}",
         ablage=tmp_path / "ablage",
         adresse=ADRESSE,
         frei_min_byte=0,
     )
+    while Haus.offen:  # PostgreSQL nimmt nur 100 Verbindungen auf einmal an
+        Haus.offen.pop().dispose()
 
 
 class Haus:
     """Eine laufende Plattform mit den Konten chef (Verwaltung), anna, ben und carl."""
 
+    offen = []
+
     def __init__(self, einstellungen):
         self.einstellungen = einstellungen
         self.app = erstelle_app(einstellungen)
         with self.app.state.sitzungen() as db:
+            self.offen.append(db.get_bind())
             for name in ("chef", "anna", "ben", "carl"):
                 konto(db, name, name.title(), name == "chef", GEHEIM, anlegen=name != "carl")
             db.scalar(select(Benutzer).where(Benutzer.name == "chef")).totp = GEHEIMNIS
