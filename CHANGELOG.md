@@ -41,6 +41,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Report auf der Web-Plattform:** Beim Hochladen und bei der Kopie zum Weitergeben legt Akufora auf Wunsch je Variante den Report als PDF
   dazu, beim Hochladen ist das vorgewählt. Im Browser steht er neben der 3D-Ansicht zum Herunterladen, für alle mit dem Recht *lesen*.
   Bei großen Projekten dauert das Vorbereiten dadurch länger; der Haken *Report als PDF dazulegen* schaltet es ab.
+- **Wie räumlich klingt es?** Bei Impulsantworten steht je Hörplatz der Wert IACC in Tabelle, Report und CSV. Er sagt, wie ähnlich der Schall
+  an beiden Ohren ist: je kleiner, desto räumlicher. Vorhandene Ergebnisse dafür neu rechnen.
 - **Wie sicher ist T30?** *Ausgabe → Einfluss geschätzter Materialwerte auf T30* rechnet mit abweichenden Absorptions- und Streugraden und
   nennt je Hörplatz, zwischen welchen Werten T30 dann liegt. Der Bereich steht auch beim Ergebnis und im Report. Andere Fehler im Modell,
   etwa fehlende Flächen, deckt er nicht ab.

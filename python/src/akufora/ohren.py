@@ -184,7 +184,18 @@ def ohrantworten(
     quellen, raum, spiegelordnung, luft: wie bei der Rechnung von antwort.
     blick_m: Richtung, in die der Kopf schaut; er bleibt aufrecht.
     """
-    kopf, luft = kopf or Kugelkopf(), luft or Luft()
+    kopf = kopf or Kugelkopf()
+    ohren, rest = _zerlege(
+        antwort, nummer, quellen, punkt_m, raum, spiegelordnung, blick_m, kopf, luft
+    )
+    return ohren + _rundumschall(rest, antwort.abtastrate_hz, antwort.f_max_wellen_hz, kopf, seed)
+
+
+def _zerlege(
+    antwort, nummer, quellen, punkt_m, raum, spiegelordnung, blick_m, kopf, luft
+) -> tuple[np.ndarray, np.ndarray]:
+    """Schall aus bekannten Richtungen an beiden Ohren (2, T) und der Rest ohne Richtung (T,)."""
+    luft = luft or Luft()
     rate, h = antwort.abtastrate_hz, antwort.druck_pa[nummer].astype(float)
     f_max = antwort.f_max_wellen_hz
     punkte, achsen = np.atleast_2d(np.asarray(punkt_m, dtype=float)), kopfachsen(blick_m)
@@ -218,9 +229,9 @@ def ohrantworten(
     n = min(kurz, len(h))
     rest = h.copy()
     rest[:n] -= irfft(mono, kurz)[:n]
-    ergebnis = _rundumschall(rest, rate, f_max, kopf, seed)
-    ergebnis[:, :n] += irfft(ohren, kurz, axis=1)[:, :n]
-    return ergebnis
+    gerichtet = np.zeros((2, len(h)))
+    gerichtet[:, :n] = irfft(ohren, kurz, axis=1)[:, :n]
+    return gerichtet, rest
 
 
 def _rundumschall(rest: np.ndarray, rate: int, f_max: float, kopf: Kopf, seed: int) -> np.ndarray:

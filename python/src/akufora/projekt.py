@@ -88,6 +88,8 @@ from akufora.groessen import (
 from akufora.groessen import groesse as finde_groesse
 from akufora.gruppe import Gruppe, LineArray, fernfeld
 from akufora.hdf5 import hole
+from akufora.iacc import MITTEL as IACC_MITTEL
+from akufora.iacc import iacc
 from akufora.import_xld import lade_xld
 from akufora.impulsantwort import Impulsantwort, breitband_impulsantwort
 from akufora.kalibrierung import Kalibrierung, kalibriere
@@ -213,6 +215,8 @@ class Ergebnis:
         weiter, auch wenn sie inzwischen auf ein anderes eingestellt ist.
     fertig_um: wann die Rechnung fertig war, ISO 8601 auf die Sekunde mit Zeitzone; leer in Dateien
         bis 0.2.0, dort gibt es nur datum.
+    iacc: je Hoerplatz, frueh und spaet und Oktave wie `iacc.iacc`, Blick zur Mitte der aktiven
+        Lautsprecher; nur bei Impulsantworten an Hoerplaetzen, None in Dateien bis 0.2.0.
     """
 
     daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
@@ -228,6 +232,7 @@ class Ergebnis:
     rechenzeit_s: float | None = None
     raster_m: float | None = None
     fertig_um: str = ""
+    iacc: np.ndarray | None = None
 
     @property
     def platzzahl(self) -> int:
@@ -237,6 +242,11 @@ class Ergebnis:
     def mit_nachhall(self) -> bool:
         """Ob es ausser dem Pegel weitere Groessen gibt."""
         return isinstance(self.daten, EnergieZeitKurve | Impulsantwort | OhneRohdaten)
+
+    @property
+    def iacc_mittel(self) -> np.ndarray | None:
+        """IACC frueh und spaet je Hoerplatz (2, P), Mittel der Oktaven 500 Hz bis 2 kHz."""
+        return None if self.iacc is None else self.iacc[:, :, IACC_MITTEL].mean(axis=2).T
 
     @property
     def mit_rohdaten(self) -> bool:
@@ -604,6 +614,14 @@ class Projekt:
             schnitt=schnitt or "",
             raster_m=self.raster_m(flaeche, schnitt),
         )
+        if einzeln and isinstance(daten, Impulsantwort):
+            orte = np.asarray(punkte, dtype=float)
+            blicke = self._blickziel(None) - orte
+            werte = iacc(
+                daten, eingaben["quellen"], orte, eingaben["raum"], parameter["spiegelordnung"],
+                blicke, luft=self.luft,
+            )  # fmt: skip
+            self.ergebnisse[name] = replace(self.ergebnisse[name], iacc=werte)
         dauer_s = time.perf_counter() - beginn  # samt Auswertung
         self.ergebnisse[name] = replace(
             self.ergebnisse[name], rechenzeit_s=dauer_s, fertig_um=jetzt_iso()
@@ -1475,7 +1493,6 @@ class Projekt:
         if not isinstance(e.daten, Impulsantwort) or platz not in e.punkte:
             raise ValueError(f"Für '{platz}' gibt es in '{ergebnis}' keine Impulsantwort")
         punkt = np.asarray(self.punkte_m[platz], dtype=float)
-        orte = [q.position_m for q in self._gewaehlte(blick).values()]
         return ohrantworten(
             e.daten,
             e.punkte.index(platz),
@@ -1483,10 +1500,14 @@ class Projekt:
             punkt,
             self.rechenraum,
             e.angaben["spiegelordnung"],
-            np.mean(orte, axis=0) - punkt,
+            self._blickziel(blick) - punkt,
             kopf,
             self.luft,
         )
+
+    def _blickziel(self, blick: str | None) -> np.ndarray:
+        """Mitte der Quelle oder Gruppe, ohne Angabe die aller aktiven."""
+        return np.mean([q.position_m for q in self._gewaehlte(blick).values()], axis=0)
 
     def exportiere_wav(self, ergebnis: str, ordner: str | Path, **angaben) -> dict[str, Path]:
         """Impulsantworten als WAV-Dateien mit gemeinsamem Bezug, dazu eine Tabelle.
@@ -1930,7 +1951,7 @@ class Projekt:
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
             for nr, (name, e) in enumerate(self.ergebnisse.items()):
-                eigene = {"daten", "auswertung", "rechenzeit_s", "raster_m", "fertig_um"}
+                eigene = {"daten", "auswertung", "rechenzeit_s", "raster_m", "fertig_um", "iacc"}
                 ziele = angaben if e.mit_rohdaten else knappe
                 # eigene stehen anderswo
                 ziele[name] = {k: w for k, w in vars(e).items() if k not in eigene}
@@ -1989,6 +2010,11 @@ class Projekt:
             kopf["raster_m"] = raster
         if fertig := {n: e.fertig_um for n, e in self.ergebnisse.items() if e.fertig_um}:
             kopf["fertig_um"] = fertig  # Versionen bis 0.2.0 uebergehen es
+        werte = {n: e.iacc for n, e in self.ergebnisse.items() if e.iacc is not None}
+        if werte:  # Versionen bis 0.2.0 uebergehen sie
+            kopf["iacc"] = {
+                n: np.where(np.isfinite(w), np.round(w, 4), None).tolist() for n, w in werte.items()
+            }
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
         if self.materialeinfluss is not None:  # Versionen bis 0.2.0 uebergehen ihn
@@ -2224,12 +2250,14 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
         with h5py.File(_lies_stueckweise(archiv, "ergebnisse.h5", lesen), "r") as datei:
             for name, angaben in sorted(alle.items(), key=lambda a: int(a[1]["gruppe"])):
                 e = _lies_ergebnis(angaben, datei, name not in knappe, stand)
+                korrelation = daten.get("iacc", {}).get(name)
                 zeit, weite = zeiten_s.get(name), daten.get("raster_m", {}).get(name)
                 ergebnisse[name] = replace(
                     e,
                     rechenzeit_s=None if zeit is None else float(zeit),
                     raster_m=None if weite is None else float(weite),
                     fertig_um=_zeitpunkt(daten.get("fertig_um", {}).get(name)),
+                    iacc=None if korrelation is None else np.array(korrelation, dtype=float),
                 )
     varianten, nr = [], 0
     endung = daten["format"].removesuffix("-projekt")
@@ -2342,7 +2370,8 @@ def _terzpegel(e: Ergebnis) -> np.ndarray:
 def _teil(e: Ergebnis, nummern: list[int]) -> Ergebnis:
     """Dasselbe Ergebnis nur fuer die gewaehlten Plaetze."""
     werte = None if e.auswertung is None else e.auswertung.waehle(nummern)
-    return replace(e, daten=waehle(e.daten, nummern), auswertung=werte)
+    korrelation = None if e.iacc is None else e.iacc[nummern]
+    return replace(e, daten=waehle(e.daten, nummern), auswertung=werte, iacc=korrelation)
 
 
 def _pruefe_rohdaten(e: Ergebnis):

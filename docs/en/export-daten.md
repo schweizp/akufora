@@ -19,7 +19,7 @@ With `plaetze="Reihe 5"` only single positions, as for [diagrams](diagramme.md).
 
 | Type | Structure | Works with |
 | --- | --- | --- |
-| `uebersicht` (overview, default) | location and overall level per position, plus T30, EDT, C80, D50 and STI as single numbers | all results; parameters only with reverberation |
+| `uebersicht` (overview, default) | location and overall level per position, plus T30, EDT, C80, D50 and STI as single numbers, with `impulsantwort` also [IACC](publikum.md#similarity-at-both-ears-iacc) early and late | all results; parameters only with reverberation |
 | `terzwerte` (third-octave values) | one row per position and quantity, bands as columns: level, T20, T30, EDT, C50, C80, D50, Ts, with `blick_m` also LF | as above |
 | `frequenzgang` (frequency response) | one row per frequency, positions as columns | method `impulsantwort` |
 

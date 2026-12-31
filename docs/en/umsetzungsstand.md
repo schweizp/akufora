@@ -51,10 +51,10 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F17 | Systems from EASE Focus (XLD) | Could | done | done | *File → Import system from EASE Focus*. Import the measured data of the loudspeakers separately |
 | F18 | Listening at a position (binaural) | Could | open | open | Impulse responses are available as mono WAV. From 0.1.2 done: *Output → Listen at a position* with headphones |
 | F19 | Optimise aiming and delays automatically | Could | open | open | From 0.1.2 done: *Edit → Suggest delays* and *Suggest aiming*. Line arrays get delays only |
-| F20 | Web platform for exchanging and viewing | Should | open | open | Programmed but not in operation yet; until then, pass projects on as files. The menu items under *File* are already there from 0.2.0 |
+| F20 | Web platform for exchanging and viewing | Should | open | open | Programmed but not in operation yet; until then, pass projects on as files. The menu items under *File* are already there from 0.2.0. From 0.2.1 the report as a PDF accompanies the 3D view if you wish |
 | F21 | Automatic backup | Must | done | done | every 2 minutes and after each calculation |
 | F22 | Undo and redo | Must | done | done | *Edit*, up to 100 steps |
-| F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red. Note on uneven reverberation from 0.2.1 |
+| F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red. Note on uneven reverberation from 0.2.1, also *Output → Influence of estimated material values on T30* |
 | F24 | Progress and cancelling | Must | done | done | top right |
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
@@ -81,7 +81,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.2.0 directly in the 3D view, also for all listening positions, and levels relative to the direct sound. Filters by order, time and level from 0.2.1 |
 | Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.2.0 also by clicking the loudspeaker, with a balloon you can rotate. From 0.2.1 also the directivity plot, horizontal, vertical or both |
 | Strength G, centre time Ts, echo criterion | Should | done | done | as a map quantity. G only if exactly one loudspeaker is active when calculating; from 0.1.2 this is shown at once, not only after a long calculation |
-| Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map, IACC is missing |
+| Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map. IACC from 0.2.1 at the listening positions of an impulse response, with a spherical head |
 | Animation of wave propagation | Could | open | open | |
 | Export as PDF, PNG, SVG, CSV, WAV, SOFA, glTF | not stated | done | done | Menu *Output* |
 

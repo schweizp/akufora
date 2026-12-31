@@ -818,6 +818,7 @@ for feedback.
   about 0.06 s with 500,000.
 - **Progress:** The step is shown below the bar: *Rays*, *Waves*, *Impulse responses* and *Quantities* with a percentage, *Room grid* and *Reflections* without. Each step starts
   again at 0 %. If the hall reverberates longer than estimated, Akufora calculates the rays once more with twice the duration.
+- **IACC** appears in the table of listening positions only for impulse responses calculated with version 0.2.1 or later.
 - **A dash** in the table means: the value cannot be evaluated at this position.
 
 ## What is still missing

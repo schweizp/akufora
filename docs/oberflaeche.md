@@ -883,6 +883,7 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 - **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen*, *Wellen*, *Impulsantworten* und *Kenngrößen* mit Prozent, *Raumgitter* und
   *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
   die Strahlen mit doppelter Dauer noch einmal.
+- **IACC** steht in der Tabelle der Hörplätze nur bei Impulsantworten, die ab Version 0.2.1 gerechnet sind.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.
 
 ## Was noch fehlt

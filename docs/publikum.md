@@ -121,6 +121,28 @@ projekt.zeichne_karte("Nachhall", "lf.png", groesse="lf")
 - Nur für `energie_zeit_kurve`, nicht für `impulsantwort`. Die Terzwerte stehen auch in der
   [CSV-Tabelle](export-daten.md) `terzwerte`.
 
+### Ähnlichkeit an beiden Ohren (IACC)
+
+IACC sagt, wie gleich der Schall an beiden Ohren ist: 1 heißt gleich, 0 heißt ganz verschieden. Je kleiner,
+desto räumlicher klingt es. Die Werte gibt es an Hörplätzen mit dem Verfahren `impulsantwort`, ohne weitere
+Angabe:
+
+```python
+projekt.berechne("Impulsantwort", "impulsantwort", radius_m=0.9)
+frueh, spaet = projekt.ergebnisse["Impulsantwort"].iacc_mittel   # je Hörplatz
+```
+
+- **Früh** (bis 80 ms nach dem ersten Schall) beschreibt, wie breit die Quelle klingt, **spät** (80 ms bis 1 s),
+  wie sehr der Hall umhüllt. Beides ist das Mittel der Oktaven 500 Hz bis 2 kHz, `iacc` enthält die Oktaven von
+  125 Hz bis 4 kHz einzeln.
+- Der Kopf schaut zur Mitte der eingeschalteten Lautsprecher. Er ist eine Kugel ohne Ohrmuscheln, Messungen mit
+  einem Kunstkopf weichen deshalb ab, vor allem ab 2 kHz.
+- Direktschall und erste Reflexionen kommen aus ihrer Richtung, der übrige Schall gleichmäßig von allen Seiten.
+  Kommt der Hall im Saal vor allem aus einer Richtung, ist der späte Wert zu klein.
+- Bis etwa 250 Hz sind beide Ohren durch die Rechnung nahezu gleich, dort sagt der Wert nichts.
+- Sehr gute Konzertsäle haben früh etwa 0,3 bis 0,4, mit einer ungerichteten Quelle auf der Bühne. Unter einer
+  Beschallung von vorn ist der Wert höher; für Sprache schadet das nicht.
+
 ### Frequenzbereich und Bewertung
 
 ```python

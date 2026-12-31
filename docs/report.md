@@ -22,7 +22,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Flatterechos | Parallele Flächen, zwischen denen der Schall hörbar hin und her laufen kann (nur mit `flatterechos=True`, rechnet bis zu einer Minute) |
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
 | Publikumsflächen im Vergleich | sobald mindestens zwei Flächen gleich gerechnet sind: gemeinsame Karte des Pegels, Frequenzgang, Nachhallzeit und Verteilung je Fläche, Tabelle auch für alle zusammen, nach Quadratmetern gewichtet |
-| Hörplätze | Tabelle mit Buchstabe aus dem 3D-Bild, Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
+| Hörplätze | Tabelle mit Buchstabe aus dem 3D-Bild, Pegel, T30, EDT, C80, D50 und STI, bei Impulsantworten auch IACC; Frequenzgang und Nachhallzeit |
 | Einfluss geschätzter Materialwerte auf T30 | Bereich je Hörplatz, wenn er [gerechnet](oberflaeche.md#einfluss-geschätzter-materialwerte) ist und noch zum Modell passt |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren, dazu ein Hinweis bei [ungleichmäßigem Nachhall](oberflaeche.md#ungleichmäßiger-nachhall) |
 

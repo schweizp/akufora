@@ -391,6 +391,19 @@ def tabelle(
                 for t, d in zip(texte, _unterschied(np.round(werte, stellen), andere), strict=True)
             ]
         spalten.append(texte)
+    if e.iacc_mittel is not None:
+        frueher = None if gegen is None else gegen.ergebnisse[ergebnis].iacc_mittel
+        for i, kopf in enumerate((_t("IACC früh"), _t("IACC spät"))):
+            werte = np.round(e.iacc_mittel[i], 2)
+            texte = [_dezimal(w, 2) if np.isfinite(w) else "–" for w in werte]
+            if frueher is not None:
+                abstand = werte - np.round(frueher[i], 2)
+                texte = [
+                    f"{t} ({_mit_vorzeichen(d, 2)})" if np.isfinite(d) else t
+                    for t, d in zip(texte, abstand, strict=True)
+                ]
+            koepfe.append(kopf)
+            spalten.append(texte)
     return koepfe, [list(zeile) for zeile in zip(*spalten, strict=True)]
 
 

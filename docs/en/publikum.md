@@ -108,6 +108,21 @@ projekt.zeichne_karte("Nachhall", "lf.png", groesse="lf")
 - For comparison with measurements or guide values, switch on only one omnidirectional source on the stage. With a sound system of several loudspeakers, their direct sound also counts as lateral if it arrives more than 5 ms after the first.
 - Only for `energie_zeit_kurve`, not for `impulsantwort`. The third-octave values are also in the [CSV table](export-daten.md) `terzwerte`.
 
+### Similarity at both ears (IACC)
+
+IACC tells how alike the sound is at both ears: 1 means identical, 0 entirely different. The smaller, the more spacious it sounds. The values are available at listening positions with the method `impulsantwort`, without further details:
+
+```python
+projekt.berechne("Impulsantwort", "impulsantwort", radius_m=0.9)
+frueh, spaet = projekt.ergebnisse["Impulsantwort"].iacc_mittel   # per listening position
+```
+
+- **Early** (up to 80 ms after the first sound) describes how wide the source sounds, **late** (80 ms to 1 s) how much the reverberation envelops you. Both are the mean of the octaves 500 Hz to 2 kHz; `iacc` contains the octaves from 125 Hz to 4 kHz individually.
+- The head faces the centre of the loudspeakers that are switched on. It is a sphere without outer ears, so measurements with a dummy head differ, above all from 2 kHz.
+- Direct sound and first reflections come from their direction, the remaining sound evenly from all sides. If the reverberation in the hall comes mainly from one direction, the late value is too small.
+- Up to about 250 Hz the calculation makes both ears almost identical, so the value means nothing there.
+- Very good concert halls have about 0.3 to 0.4 early, with an omnidirectional source on the stage. With loudspeakers in front the value is higher; this does no harm to speech.
+
 ### Frequency range and weighting
 
 ```python

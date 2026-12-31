@@ -281,6 +281,15 @@ ENGLISCH = {
     "Hörplätze": "Listening positions",
     "Nr.": "No.",
     "Platz": "Position",
+    "IACC früh": "IACC early",
+    "IACC spät": "IACC late",
+    (
+        " IACC: Ähnlichkeit an beiden Ohren, Mittel der Oktaven 500 Hz bis 2 kHz, bis "
+        "80 ms und danach; Kugelkopf mit Blick zur Mitte der Lautsprecher."
+    ): (
+        " IACC: similarity at both ears, mean of the 500 Hz to 2 kHz octaves, up to 80 ms and "
+        "after; spherical head facing the centre of the loudspeakers."
+    ),
     " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.": (
         " T30, EDT, C80 and D50: mean of the 500 Hz and 1 kHz octaves."
     ),

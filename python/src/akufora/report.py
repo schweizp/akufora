@@ -718,6 +718,7 @@ def _hoerplaetze(seiten, projekt, wahl):
                 " / ".join(_dezimal(x, 2) for x in projekt.punkte_m[platz]),
                 _zahl(pegel[i], 1),
                 *(_zahl(w[i], 1 if g == "C80" else 2) for g, w in werte.items()),
+                *([] if e.iacc is None else (_zahl(w, 2) for w in e.iacc_mittel[:, i])),
             ]
             for i, platz in enumerate(e.punkte)
         ]
@@ -726,11 +727,19 @@ def _hoerplaetze(seiten, projekt, wahl):
         if werte:
             kopf += [_t("T30 in s"), _t("EDT in s"), _t("C80 in dB"), "D50", "STI"]
             breiten += [44] * 5
+        if e.iacc is not None:
+            kopf += [_t("IACC früh"), _t("IACC spät")]
+            breiten = [24, 80, 92, 45, *[38] * 5, 38, 38]
         seiten.tabelle(kopf, zeilen, breiten, rechts=set(range(3, len(kopf))))
         text = f"{was}."
         if werte:
             text += _t(" T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.")
             text += f" {beschrifte_sti(projekt.sprache)}."
+        if e.iacc is not None:
+            text += _t(
+                " IACC: Ähnlichkeit an beiden Ohren, Mittel der Oktaven 500 Hz bis 2 kHz, bis "
+                "80 ms und danach; Kugelkopf mit Blick zur Mitte der Lautsprecher."
+            )
         seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
         alle = range(len(e.punkte))
         gruppen = [alle[i : i + KURVEN_MAX] for i in range(0, len(alle), KURVEN_MAX)]

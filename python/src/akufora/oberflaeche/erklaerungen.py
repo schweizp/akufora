@@ -115,6 +115,14 @@ KENNGROESSEN = {
 }  # fmt: skip
 
 WEITERE = {
+    "iacc": Erklaerung(
+        _t("Ähnlichkeit an beiden Ohren IACC"),
+        _t("Wie gleich der Schall an beiden Ohren ist, von 0 (ganz verschieden) bis 1 (gleich). "
+        "Früh, die ersten 80 ms: wie breit die Quelle klingt. Spät: wie sehr der Hall umhüllt."),
+        _t("Je kleiner, desto räumlicher. Sehr gute Konzertsäle haben früh etwa 0,3 bis 0,4. Unter "
+        "Beschallung von vorn ist der Wert höher, für Sprache schadet das nicht. Der Kopf schaut "
+        "zur Mitte der Lautsprecher."),
+    ),
     "alpha": Erklaerung(
         _t("Absorptionsgrad α"),
         _t("Wie viel Schall eine Fläche schluckt, von 0 (nichts) bis 1 (alles)."),

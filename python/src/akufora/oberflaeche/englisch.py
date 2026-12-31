@@ -841,6 +841,26 @@ ENGLISCH = {
         "values sound clear, low ones blend."
     ),
     "Deutlichkeit D50": "Definition D50",
+    "IACC früh": "IACC early",
+    "IACC spät": "IACC late",
+    "Ähnlichkeit an beiden Ohren IACC": "Similarity at both ears IACC",
+    (
+        "Wie gleich der Schall an beiden Ohren ist, von 0 (ganz verschieden) bis 1 (gleich). "
+        "Früh, die ersten 80 ms: wie breit die Quelle klingt. Spät: wie sehr der Hall umhüllt."
+    ): (
+        "How alike the sound is at both ears, from 0 (entirely different) to 1 (identical). "
+        "Early, the first 80 ms: how wide the source sounds. Late: how much the reverberation "
+        "envelops you."
+    ),
+    (
+        "Je kleiner, desto räumlicher. Sehr gute Konzertsäle haben früh etwa 0,3 bis 0,4. Unter "
+        "Beschallung von vorn ist der Wert höher, für Sprache schadet das nicht. Der Kopf schaut "
+        "zur Mitte der Lautsprecher."
+    ): (
+        "The smaller, the more spacious. Very good concert halls have about 0.3 to 0.4 early. With "
+        "loudspeakers in front the value is higher, which does no harm to speech. The head faces "
+        "the centre of the loudspeakers."
+    ),
     (
         "Anteil des Schalls, der in den ersten 50 ms ankommt. Dieselbe Aussage wie C50, "
         "nur als Zahl von 0 bis 1."

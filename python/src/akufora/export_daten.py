@@ -80,6 +80,9 @@ def exportiere_csv(
                 ]
                 stellen = {"T30": 3, "EDT": 3, "C80": 2, "D50": 3, "STI": 3}
                 spalten += [(werte[g], n) for g, n in stellen.items()]
+            if e.iacc is not None:
+                kopf += [_t("IACC früh"), _t("IACC spät")]
+                spalten += [(w, 3) for w in teil.iacc_mittel]
             zeilen = [[*ortskopf, *kopf]]
             for i, name in enumerate(nummern):
                 zeilen.append([name, *_ort(orte[i]), *(_zelle(w[i], n) for w, n in spalten)])

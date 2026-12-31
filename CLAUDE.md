@@ -69,7 +69,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 [`docs/README.md`](docs/README.md).
 
 - **Rechnen:** Direktschall, Beugung an Kanten (UTD), Spiegelquellen, Ray Tracing, FDTD bis 250 Hz,
-  Breitband-Impulsantwort, Kennwerte nach ISO 3382-1 mit Seitenschallgrad, STI mit Störgeräusch, Echo-Kriterium,
+  Breitband-Impulsantwort, Kennwerte nach ISO 3382-1 mit Seitenschallgrad und IACC, STI mit Störgeräusch, Echo-Kriterium,
   Flatterechos, EQ und Weichen, Line-Arrays, Anpassung der Materialien an gemessene Nachhallzeiten, Vorschläge für
   Delays und Ausrichtung, Anhören am Hörplatz (binaural, Kugelkopf oder HRTF aus SOFA).
 - **Importe:** OBJ, glTF, DXF, IFC, SKP (optional) und Baukasten für Säle; Lautsprecher aus SOFA und CSV,
@@ -88,7 +88,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
   Pendelwege rechnen noch in Python, kosten aber kaum Zeit.
 - Weitere Referenzdatensätze aus dem Pflichtenheft,
   Praxistest durch das Technikerteam.
-- Optional: CLF-Import, sobald die Formatbeschreibung verfügbar ist. IACC, Animation der Wellenausbreitung (Priorität „Kann“).
+- Optional: CLF-Import, sobald die Formatbeschreibung verfügbar ist. Animation der Wellenausbreitung (Priorität „Kann“).
 - Desktop-Oberfläche (deutsch und englisch): Werkzeugleiste mit den Modi *Saal bauen* und *Akustik rechnen*, Säle bauen und importieren, Flächen umgruppieren, Datenbank verwalten, Kenngrößen erklärt, Materialien, Lautsprecher und Plätze bearbeiten, Rechnen,
   Ausrichten per Maus mit Abstrahlkegel, mitlaufender Direktschall beim Verschieben, Karten mit Abfrage per Maus, Kennwerte je Publikumsfläche per Klick,
   Schichten ausblenden, Blick vom Hörplatz, Abstände messen, Isolinien, Zielbereiche, Karte wahlweise in Ohrhöhe, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal, automatische und eigene Farbskalen, Diagramme, EQ, Line-Arrays,
