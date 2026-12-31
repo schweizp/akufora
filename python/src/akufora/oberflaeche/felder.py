@@ -6,6 +6,7 @@ darunter. Zahlen gelten mit Komma und mit Punkt, gleich welche Sprache das Syste
 """
 
 import re
+import sys
 from itertools import pairwise
 
 from PySide6.QtCore import QEvent, QSignalBlocker, Qt
@@ -61,6 +62,19 @@ def setze_groesse(fenster: QWidget, breite: int, hoehe: int):
     platz = 0.9 * fenster.screen().availableSize()
     fenster.resize(min(px(fenster, breite), max(breite, platz.width())),
                    min(px(fenster, hoehe), max(hoehe, platz.height())))  # fmt: skip
+
+
+def setze_zeiger(feld: QWidget, form: Qt.CursorShape | None):
+    """Mauszeiger ueber einem Feld, None: der uebliche. Nie direkt `setCursor` aufrufen.
+
+    Unter macOS bleibt es beim ueblichen: Dort stuerzt Qt 6.11 beim Umstellen ab.
+    """
+    if sys.platform == "darwin":
+        return
+    if form is None:
+        feld.unsetCursor()
+    else:
+        feld.setCursor(form)
 
 
 def reihe_ein(vorher: QWidget, inhalt: QWidget):

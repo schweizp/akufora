@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 
 from akufora.oberflaeche import bauen
 from akufora.oberflaeche.bearbeiten import NULLPUNKT
-from akufora.oberflaeche.felder import nebenfarbe, px
+from akufora.oberflaeche.felder import nebenfarbe, px, setze_zeiger
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import Saalplan, Teil
 from akufora.texte import zahlentext
@@ -424,7 +424,9 @@ class Saalbild(QWidget):
         if self._zug is None:
             if not ereignis.buttons() and hasattr(self, "_null"):
                 an = self._griff_an(ort) is not None
-                self.setCursor(Qt.CursorShape.SizeAllCursor if an else Qt.CursorShape.ArrowCursor)
+                setze_zeiger(
+                    self, Qt.CursorShape.SizeAllCursor if an else Qt.CursorShape.ArrowCursor
+                )
             return
         griff, name, achsen, anfang = self._zug
         weg = ort - anfang

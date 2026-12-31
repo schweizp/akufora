@@ -22,7 +22,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import bildgroesse
 from akufora.oberflaeche import ausgabe, details
 from akufora.oberflaeche.bilder import RELATIV, Bildfeld, _fuelle
-from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px
+from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px, setze_zeiger
 from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
@@ -58,7 +58,7 @@ class Wegbild(Bildfeld):
         self.setAccessibleName(_t("Reflektogramm") if mit else "")
         self.setAccessibleDescription(self._text(self.schluessel))
         if not mit:
-            self.unsetCursor()
+            setze_zeiger(self, None)
 
     def _text(self, schluessel) -> str:
         return beschreibe([w for w, _, _ in self.marken], schluessel)
@@ -88,10 +88,10 @@ class Wegbild(Bildfeld):
             return
         weg = self.weg_an(ereignis.position().x(), ereignis.position().y())
         if weg is None:
-            self.unsetCursor()
+            setze_zeiger(self, None)
             QToolTip.hideText()
             return
-        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        setze_zeiger(self, Qt.CursorShape.PointingHandCursor)
         gleiche = gleiche_ankunft([w for w, _, _ in self.marken], weg)
         QToolTip.showText(
             ereignis.globalPosition().toPoint(),

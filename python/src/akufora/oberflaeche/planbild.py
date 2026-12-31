@@ -8,7 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QTransform
 from PySide6.QtWidgets import QWidget
 
-from akufora.oberflaeche.felder import nebenfarbe, px
+from akufora.oberflaeche.felder import nebenfarbe, px, setze_zeiger
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import im_vieleck
 
@@ -101,8 +101,8 @@ class Planbild(QWidget):
             self._melde_zug()
 
     def _melde_zug(self):
-        self.setCursor(
-            Qt.CursorShape.ArrowCursor if self.zug is None else Qt.CursorShape.CrossCursor
+        setze_zeiger(
+            self, Qt.CursorShape.ArrowCursor if self.zug is None else Qt.CursorShape.CrossCursor
         )
         self.zeichnet_neu.emit()
         self.update()

@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt
 
 from akufora.oberflaeche import bearbeiten, publikumsbau
 from akufora.oberflaeche.besetzung import frage_besetzung
+from akufora.oberflaeche.felder import setze_zeiger
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.publikum import Publikumsflaeche
@@ -38,7 +39,7 @@ class Publikumsmodus:
             self.flaechenwahl.close()
         self._zeichnet_rechteck = True
         self._ansicht.platziert = "publikum"
-        self._ansicht.setCursor(Qt.CursorShape.CrossCursor)
+        setze_zeiger(self._ansicht, Qt.CursorShape.CrossCursor)
         self._esc.setEnabled(True)
         self.statusBar().showMessage(ERSTE_ECKE)
 
@@ -47,7 +48,7 @@ class Publikumsmodus:
             return
         self._zeichnet_rechteck = False
         self._ansicht.platziert = None
-        self._ansicht.unsetCursor()
+        setze_zeiger(self._ansicht, None)
         self._esc.setEnabled(False)
         self.statusBar().clearMessage()
         self._ansicht.szene.anfang = None

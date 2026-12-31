@@ -17,7 +17,7 @@ from vtkmodules.vtkRenderingCore import vtkRenderer, vtkRenderWindow
 from akufora.abstrahlung import BEREICH_DB, Ballonkoerper, ballonkoerper, richtpegel_db
 from akufora.farbskala import Farbskala
 from akufora.karte import STANDARD, Einfaerbung
-from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.felder import px, setze_zeiger
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.szene import _koerper, _netz
 from akufora.richtbild import _beschreibe, ballonskala
@@ -46,7 +46,7 @@ class Drehansicht(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(px(self, 240), px(self, 120))
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        setze_zeiger(self, Qt.CursorShape.OpenHandCursor)
         self.azimut_grad, self.hoehe_grad = self.BLICK
         self.zoom = 1.0
         self.koerper = None  # was zu sehen ist; ohne bleibt das Bild leer
@@ -153,7 +153,7 @@ class Drehansicht(QWidget):
     def mousePressEvent(self, ereignis):
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._maus = ereignis.position()
-            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            setze_zeiger(self, Qt.CursorShape.ClosedHandCursor)
 
     def mouseMoveEvent(self, ereignis):
         if self._maus is not None:
@@ -162,7 +162,7 @@ class Drehansicht(QWidget):
 
     def mouseReleaseEvent(self, _):
         self._maus = None
-        self.setCursor(Qt.CursorShape.OpenHandCursor)
+        setze_zeiger(self, Qt.CursorShape.OpenHandCursor)
 
     def mouseDoubleClickEvent(self, _):
         self.stelle_zurueck()

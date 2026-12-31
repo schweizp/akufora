@@ -30,7 +30,7 @@ from akufora.nullpunkt import raum_ab
 from akufora.oberflaeche import bauen, bearbeiten, einstellungen, merkliste
 from akufora.oberflaeche.dialoge import zahlenfeld
 from akufora.oberflaeche.farben import Textfeld
-from akufora.oberflaeche.felder import Auswahl, warnfarbe
+from akufora.oberflaeche.felder import Auswahl, setze_zeiger, warnfarbe
 from akufora.oberflaeche.hilfe import PROGRAMM
 from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.meldungen import fehlertext
@@ -537,9 +537,9 @@ class Baumodus:
             if bild is not None:
                 bild.platziert = art
                 if art:
-                    bild.setCursor(Qt.CursorShape.CrossCursor)
+                    setze_zeiger(bild, Qt.CursorShape.CrossCursor)
                 else:
-                    bild.unsetCursor()
+                    setze_zeiger(bild, None)
         self._zeige_bauhinweis()
 
     def _wahltext(self) -> str:

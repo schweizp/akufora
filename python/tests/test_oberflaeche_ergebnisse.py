@@ -2,8 +2,10 @@
 """Karte umschalten, Erklaerungen, Rechtsklick im Projektbaum: neu berechnen und einfuegen."""
 
 import os
+import re
 import time
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -228,6 +230,21 @@ def test_kein_wartezeiger_unter_macos(f, monkeypatch):
     monkeypatch.setattr("akufora.oberflaeche.warten.sys.platform", "win32")
     f._zeichne_karte()
     assert len(zeiger) == 1 and QApplication.overrideCursor() is None
+
+
+def test_kein_eigener_mauszeiger_unter_macos(app, monkeypatch):
+    """Qt stuerzt dort beim Umstellen ab, beim Ballon schon mit dem ersten Fenster."""
+    from akufora.oberflaeche import felder
+    from akufora.oberflaeche.ballonansicht import Ballonansicht
+
+    ordner = Path(felder.__file__).parent
+    for datei in ordner.glob("*.py"):
+        treffer = re.findall(r"\.(?:unsetC|setC)ursor\(", datei.read_text(encoding="utf-8"))
+        assert len(treffer) == (2 if datei.name == "felder.py" else 0), datei.name
+    monkeypatch.setattr(felder.sys, "platform", "darwin")
+    assert Ballonansicht().cursor().shape() == Qt.CursorShape.ArrowCursor
+    monkeypatch.setattr(felder.sys, "platform", "win32")
+    assert Ballonansicht().cursor().shape() == Qt.CursorShape.OpenHandCursor
 
 
 def test_import_eines_lautsprechers_meldet_was_er_liest(f, monkeypatch):
