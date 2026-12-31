@@ -70,6 +70,7 @@ def waehle_wege(
     anzahl: int = BENANNTE_REFLEXIONEN,
     ab_ms: float = 0.0,
     relativ: bool = False,
+    leiser_db: float | None = None,
 ) -> Auswahl:
     """Wege aller Quellen, die staerksten mit Nummer.
 
@@ -79,11 +80,15 @@ def waehle_wege(
     anzahl, ab_ms: Nummern bekommen die anzahl staerksten Reflexionen ab diesem Zeitpunkt.
     relativ: Pegel gegenueber dem Direktschall, der zuerst eintrifft. Ist er ueberall verdeckt,
         zaehlt die erste Ankunft. Auswahl und Nummern bleiben dieselben.
+    leiser_db: genaue Grenze unter dem lautesten Weg; bereich_db gilt nur auf 10 dB genau, weil
+        dort die Achse des Diagramms endet.
     """
     if anzahl < 0:
         raise ValueError("anzahl darf nicht negativ sein")
     if bis_ms is not None and bis_ms <= 0:
         raise ValueError("bis_ms muss größer 0 sein")
+    if leiser_db is not None and leiser_db < 0:
+        raise ValueError("leiser_db darf nicht negativ sein")
     alle = []
     for quelle, liste in ankuenfte.items():
         for a in liste:
@@ -109,7 +114,11 @@ def waehle_wege(
     if bis_ms is None:
         bis_ms = max(max(w.zeit_ms for w in alle) * 1.05, 10.0)
     unten, oben = pegelbereich(np.array([w.pegel_db for w in alle]), bereich_db)
-    sichtbar = [w for w in alle if w.zeit_ms <= bis_ms and w.pegel_db >= unten]
+    grenze = unten
+    if leiser_db is not None:
+        grenze = max(unten, max(w.pegel_db for w in alle) - leiser_db)
+        unten = max(unten, np.floor((grenze - 2) / 10) * 10)
+    sichtbar = [w for w in alle if w.zeit_ms <= bis_ms and w.pegel_db >= grenze]
     wege, bezug = _nummeriere(sichtbar, anzahl, ab_ms), None
     if relativ:
         bezug = min(alle, key=lambda w: (w.ordnung > 0, round(w.zeit_ms, 1), -w.pegel_db))

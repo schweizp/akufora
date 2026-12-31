@@ -228,6 +228,37 @@ def test_wege_mit_tasten_und_ausblenden(f):
     assert gemeldet[-1] == []
 
 
+def test_wege_filtern(f):
+    gemeldet = []
+    f.details.wege_neu.connect(lambda *was: gemeldet.append(was[0]))
+    f.waehle("platz", "A")
+    d = zeige(f, "reflektogramm")
+    d.wege.setChecked(True)
+    d._melde_wege()
+    alle, marken = gemeldet[-1], d.feld.marken
+    assert d.wegefilter.text() == "Filter" and max(w.ordnung for w in alle) == 2
+
+    def filtere(angabe, wert):
+        aktionen = d.wegefilter.gruppen[angabe].actions()
+        next(a for a in aktionen if a.data() == wert).trigger()
+        d.zeichne()
+        d._melde_wege()
+        return gemeldet[-1]
+
+    erste = filtere("ordnung", 1)
+    assert d.wegefilter.text() == "Filter (1)"
+    assert len(erste) == 7 and len(d.feld.marken) == 7 < len(marken)  # direkt und sechs Flaechen
+    kurz = filtere("bis_ms", 10)
+    beginn = min(w.zeit_ms for w in alle)
+    assert 1 < len(kurz) < 7 and max(w.zeit_ms for w in kurz) <= beginn + 10
+    filtere("ordnung", None)
+    filtere("bis_ms", None)
+    laut = filtere("leiser_db", 10)
+    assert 1 < len(laut) < len(alle)
+    assert min(w.pegel_db for w in laut) >= max(w.pegel_db for w in alle) - 10
+    assert len(filtere("leiser_db", None)) == len(alle) and d.wegefilter.text() == "Filter"
+
+
 def test_relative_pegel(f):
     f.waehle("platz", "A")
     d = zeige(f, "reflektogramm")

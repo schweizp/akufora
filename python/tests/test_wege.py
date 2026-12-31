@@ -69,6 +69,19 @@ def test_auswahl(projekt):
     assert texte[1].startswith("Direktschall Links\n0,0 ms, ") and texte[1].endswith(" dB")
 
 
+def test_genaue_grenze_unter_dem_lautesten(projekt):
+    alle = projekt.reflexionswege("Seite")
+    lautester = max(w.pegel_db for w in alle)
+    for grenze_db in (0, 3, 7.5, 12, 200):
+        wege = projekt.reflexionswege("Seite", leiser_db=grenze_db)
+        erwartet = {w.schluessel for w in alle if w.pegel_db >= lautester - grenze_db}
+        assert {w.schluessel for w in wege} == erwartet
+        relativ = projekt.reflexionswege("Seite", leiser_db=grenze_db, relativ=True)
+        assert {w.schluessel for w in relativ} == erwartet
+    with pytest.raises(ValueError, match="leiser_db"):
+        projekt.reflexionswege("Seite", leiser_db=-1)
+
+
 def test_fehler(projekt):
     with pytest.raises(ValueError, match="Hörplatz 'X'"):
         projekt.reflexionswege("X")

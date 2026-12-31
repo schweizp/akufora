@@ -201,6 +201,7 @@ def zeichne_reflektogramm(
     ab_ms: float = 0.0,
     gewaehlt: Collection[tuple] = (),
     relativ: bool = False,
+    leiser_db: float | None = None,
 ) -> list[tuple[Weg, float, float]]:
     """Direktschall und Reflexionen eines Platzes als einzelne Linien ueber der Zeit.
 
@@ -211,7 +212,9 @@ def zeichne_reflektogramm(
 
     Ergebnis: je Weg im Bild auch, wo seine Marke liegt, von links und von oben, 0 bis 1.
     """
-    auswahl = waehle_wege(ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms, relativ)
+    auswahl = waehle_wege(
+        ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms, relativ, leiser_db
+    )
     beginn, bis_ms, (unten, oben) = auswahl.beginn_s, auswahl.bis_ms, auswahl.grenzen_db
 
     unterzeile = uebersetze("Erste Ankunft nach {beginn} ms", beginn=_dezimal(beginn * 1e3, 1))

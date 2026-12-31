@@ -27,6 +27,7 @@ from akufora.oberflaeche.karte import hat_kurve
 from akufora.oberflaeche.klartext import Beschriftung, klar
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
+from akufora.oberflaeche.wegefilter import Wegefilter
 from akufora.projekt import Projekt
 from akufora.texte import zahlentext
 from akufora.wege import Weg, beschreibe, gleiche_ankunft
@@ -149,7 +150,11 @@ class Detailauswertung(QWidget):
         self.was: details.Gegenstand | None = None
         self._wege: details.Auswertungen | None = None
         self._gezeigt: tuple[str | None, ...] = ()
-        self._karte = ("pegel", None)  # Groesse und Terz, wie unter "Karte" gewaehlt
+        self._karte = (
+            "pegel",
+            None,
+            None,
+        )  # Groesse, Terz, Bewertung wie unter "Karte"
         self._gemerkt: dict[str, str] = {}  # zuletzt gewaehltes Bild je Art des Objekts
         self._stand = None  # woraus das Bild entstanden ist
         self._dauer_s, self._fertig_s = 0.0, 0.0  # des letzten Bildes
@@ -200,6 +205,8 @@ class Detailauswertung(QWidget):
         self.relativ = QCheckBox(_t("Relative Pegel"))
         self.relativ.setToolTip(RELATIV)
         self.relativ.toggled.connect(self._zeichne_gleich)
+        self.wegefilter = Wegefilter()
+        self.wegefilter.geaendert.connect(self._filtere_wege)
         self._raum = None
         self._wegdauer_s = 0.0  # so lange brauchen die Wege
         self._wegtakt = QTimer(self, singleShot=True)  # je Schritt nur einmal
@@ -211,6 +218,7 @@ class Detailauswertung(QWidget):
         kopf = QHBoxLayout()
         kopf.addWidget(self.titel)
         kopf.addWidget(self.reiter, 1)
+        kopf.addWidget(self.wegefilter)
         kopf.addWidget(self.relativ)
         kopf.addWidget(self.wege)
         kopf.addWidget(self.platz)
@@ -226,12 +234,15 @@ class Detailauswertung(QWidget):
             spalte.addWidget(ballon, 1)
             ballon.hide()
 
-    def zeige(self, projekt: Projekt, auswahl, gezeigt=(), groesse="pegel", band_hz=None):
+    def zeige(
+        self, projekt: Projekt, auswahl, gezeigt=(), groesse="pegel", band_hz=None, bewertung=None
+    ):
         """auswahl: Art und Name des Objekts oder None.
 
-        gezeigt: Ergebnis der Karte und das der Tabelle. groesse, band_hz: wie unter "Karte".
+        gezeigt: Ergebnis der Karte und das der Tabelle. Uebrige: wie unter "Karte".
         """
-        self.projekt, self._gezeigt, self._karte = projekt, tuple(gezeigt), (groesse, band_hz)
+        self.projekt, self._gezeigt = projekt, tuple(gezeigt)
+        self._karte = groesse, band_hz, bewertung
         vorher, self.was = self.was, details.gegenstand(projekt, auswahl, next(iter(gezeigt), None))
         raum = projekt.rechenraum
         if raum is not self._raum:  # die Nummern der Flaechen gelten nicht mehr
@@ -295,6 +306,7 @@ class Detailauswertung(QWidget):
             self.band.setItemText(0, ausgabe.BILDARTEN[bild].ohne)
         self.ballonband.setVisible(bild == "ballon" and self.ballon is not None)
         self.wege.setVisible(wege)
+        self.wegefilter.setVisible(wege)
         self.relativ.setVisible(bild == "reflektogramm" and not self._wege.hindernis(bild))
         self.platz.setVisible(wege and self.was.art in details.BOXEN)
         self._zeichne_bald()
@@ -318,6 +330,10 @@ class Detailauswertung(QWidget):
             self.feld.schluessel = frozenset()
         self._zeichne_gleich()
 
+    def _filtere_wege(self):
+        self.feld.schluessel = frozenset()  # der hervorgehobene faellt vielleicht weg
+        self._zeichne_gleich()
+
     def _waehle_weg(self, weg: Weg | None):
         """Hebt den Weg hervor; derselbe noch einmal oder ein Klick daneben hebt das auf."""
         wege = [w for w, _, _ in self.feld.marken]
@@ -339,7 +355,10 @@ class Detailauswertung(QWidget):
                 for platz in self.projekt.punkte_m if alle else [self._ort("reflektogramm")]:
                     with suppress(ValueError):  # es kommt kein Schall an, das steht im Diagramm
                         wege += self.projekt.reflexionswege(
-                            platz, quellen=self._box(), band_hz=band_hz
+                            platz,
+                            quellen=self._box(),
+                            band_hz=band_hz,
+                            **self.wegefilter.angaben(),
                         )
         if alle:  # alle Wege aller Plaetze waeren ein Knaeuel
             wege = [w for w in wege if w.nummer]
@@ -391,6 +410,8 @@ class Detailauswertung(QWidget):
             "art": bild, "ergebnis": name, "ort": self._ort(bild), "groesse": groesse,
             "band_hz": band_hz,
             "box": self._box() if bild == "reflektogramm" else None,
+            "bewertung": self._karte[2] if groesse == "pegel" and bild == "karte" else None,
+            "wegefilter": self.wegefilter.angaben() if bild == "reflektogramm" else None,
             "relativ": bild == "reflektogramm" and self.relativ.isChecked(),
             "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip

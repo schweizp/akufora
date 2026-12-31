@@ -45,6 +45,7 @@ GEWAEHLTE_WAND = "#f3b6c3"
 BAUWAND = "#e58ba0"  # die ganze Wand, an der das gewaehlte Teil liegt
 NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
+PLATZ_M = (0.2, 0.3)  # Kante der Wuerfel an den Hoerplaetzen: rund ein Kopf, kleinste und groesste
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
@@ -253,7 +254,7 @@ class Szene:
         for name, ort in projekt.punkte_m.items():
             if name == self.platzblick:
                 continue  # sonst saehe die Kamera nur den Wuerfel von innen
-            halb = max(0.1, 0.004 * self.groesse_m)
+            halb = float(np.clip(0.008 * self.groesse_m, *PLATZ_M)) / 2
             wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
             self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))

@@ -31,19 +31,33 @@ from akufora.oberflaeche.ausgabe import (
     orte,
     zeichne,
 )
-from akufora.oberflaeche.felder import Auswahl, Formular, Terzwahl, px, setze_groesse
+from akufora.oberflaeche.felder import (
+    Auswahl,
+    Bewertungswahl,
+    Formular,
+    Terzwahl,
+    px,
+    setze_groesse,
+)
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.klartext import Beschriftung, Meldung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import groessenname
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.warten import wartezeiger
+from akufora.oberflaeche.wegefilter import Wegefilter
 from akufora.projekt import Projekt
 
 RELATIV = _t(
     "Der Direktschall, der zuerst eintrifft, zählt als 0 dB. Die übrigen Werte zeigen, wie viel "
     "leiser (−) oder lauter (+) ein Schallweg ist."
 )
+#: Beim Speichern und Kopieren; None ist die des Bildes auf dem Bildschirm
+AUFLOESUNGEN = {
+    _t("Bildschirm (150 dpi)"): None,
+    _t("Druck (300 dpi)"): 300,
+    _t("Großer Druck (600 dpi)"): 600,
+}
 FORMATE = _t("PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)")
 
 
@@ -88,27 +102,40 @@ class Bilder(QDialog):
         self.projekt, self.staende = Projekt(""), []
         self.art, self.ergebnis, self.ort = Auswahl(), Auswahl(), Auswahl()
         self.groesse, self.band = Auswahl(), Terzwahl()
-        self.box, self.bezug = Auswahl(), Auswahl()
+        self.box, self.bezug, self.bewertung = Auswahl(), Auswahl(), Bewertungswahl()
         self.ergebnis.currentIndexChanged.connect(self._fuelle_arten)
         self.art.currentIndexChanged.connect(self._fuelle_orte)
         for auswahl in (
             self.ort, self.groesse, self.band, self.band.bis, self.box, self.bezug,
+            self.bewertung,
         ):  # fmt: skip
             auswahl.currentIndexChanged.connect(self._zeichne)
         self.relativ = QCheckBox(_t("Relative Pegel"))
         self.relativ.setToolTip(RELATIV)
         self.relativ.toggled.connect(self._zeichne)
+        self.wegefilter = Wegefilter()
+        self.wegefilter.geaendert.connect(self._zeichne)
+        self.aufloesung = Auswahl()
+        for text, dpi in AUFLOESUNGEN.items():
+            self.aufloesung.addItem(text, dpi)
+        self.aufloesung.setToolTip(
+            _t(
+                "Für PNG-Bilder und die Zwischenablage. SVG und PDF bleiben bei Linien und Text in "
+                "jeder Größe scharf."
+            )
+        )
         self.feld = Bildfeld()
         self._speichern = QPushButton(_t("Speichern unter …"), autoDefault=False)
         self._speichern.clicked.connect(self._frage_pfad)
         self._kopieren = QPushButton(_t("In die Zwischenablage"), autoDefault=False)
-        self._kopieren.clicked.connect(lambda: QApplication.clipboard().setPixmap(self.feld.bild))
+        self._kopieren.clicked.connect(self._kopiere)
         links = QWidget()
         links.setFixedWidth(px(links, 270))
         self._form = Formular(links)
         for text, auswahl in (
             (_t("Ergebnis"), self.ergebnis), (_t("Bild"), self.art), (_t("Ort"), self.ort),
             (_t("Größe"), self.groesse), (_t("Terz"), self.band), (_t("bis Terz"), self.band.bis),
+            (_t("Bewertung"), self.bewertung),
             (_t("Lautsprecher"), self.box), (_t("Verglichen mit"), self.bezug),
         ):  # fmt: skip
             auswahl.setSizeAdjustPolicy(
@@ -117,6 +144,8 @@ class Bilder(QDialog):
             auswahl.setMinimumContentsLength(10)
             self._form.addRow(text, auswahl)
         self._form.addRow(self.relativ)
+        self._form.addRow(self.wegefilter)
+        self._form.addRow(_t("Auflösung"), self.aufloesung)
         self._form.addRow(self._speichern)
         self._form.addRow(self._kopieren)
         reihe = QHBoxLayout(self)
@@ -152,11 +181,15 @@ class Bilder(QDialog):
             "box": self.box.currentData() if was.box else None,
             "relativ": art in {"reflektogramm", "wege"} and self.relativ.isChecked(),
             "bezug": self.bezug.currentData() if was.bezug else None,
+            "bewertung": self.bewertung.currentData() if art in KARTEN else None,
+            "wegefilter": self.wegefilter.angaben() if art in {"reflektogramm", "wege"} else None,
         }  # fmt: skip
 
     def speichere(self, pfad: str | Path) -> bool:
         try:
-            zeichne(self.projekt, ziel=pfad, staende=self.staende, **self.angaben())
+            dpi = self.aufloesung.currentData()
+            with wartezeiger():
+                zeichne(self.projekt, ziel=pfad, staende=self.staende, dpi=dpi, **self.angaben())
         except (OSError, ValueError) as fehler:
             text = _t(
                 "Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}",
@@ -166,6 +199,15 @@ class Bilder(QDialog):
             Meldung.warning(self, self.windowTitle(), text)
             return False
         return True
+
+    def _kopiere(self):
+        bild, dpi = self.feld.bild, self.aufloesung.currentData()
+        if dpi is not None:
+            puffer, bild = io.BytesIO(), QPixmap()
+            with wartezeiger():
+                zeichne(self.projekt, ziel=puffer, staende=self.staende, dpi=dpi, **self.angaben())
+                bild.loadFromData(puffer.getvalue())
+        QApplication.clipboard().setPixmap(bild)
 
     def _fuelle_arten(self):
         arten = bildarten(self.projekt, self.ergebnis.currentData(), self.staende)
@@ -205,13 +247,17 @@ class Bilder(QDialog):
             _fuelle(auswahl, {ohne: None, **namen}, auswahl.currentData())
         self._form.setRowVisible(self.box, was.box)
         self._form.setRowVisible(self.bezug, was.bezug)
-        self._form.setRowVisible(self.relativ, art in {"reflektogramm", "wege"})
+        for teil in (self.relativ, self.wegefilter):
+            self._form.setRowVisible(teil, art in {"reflektogramm", "wege"})
         self.band.setItemText(0, was.ohne)
         self._zeichne()
 
     def _zeichne(self):
         angaben = self.angaben()
         self.band.setEnabled(angaben["art"] not in KARTEN or angaben["groesse"] not in OHNE_BAND)
+        self._form.setRowVisible(
+            self.bewertung, angaben["art"] in KARTEN and angaben["groesse"] == "pegel"
+        )
         puffer, bild = io.BytesIO(), QPixmap()
         try:
             with wartezeiger():

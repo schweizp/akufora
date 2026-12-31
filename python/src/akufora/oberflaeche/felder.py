@@ -98,6 +98,27 @@ class Auswahl(_RuhigesRad, QComboBox):
     pass
 
 
+class Bewertungswahl(Auswahl):
+    """A- oder unbewerteter Pegel, sonst wie ueblich: der gesamte A-bewertet, Terzen nicht."""
+
+    def __init__(self):
+        super().__init__()
+        self.addItem(_t("Wie üblich"), None)
+        self.addItem(_t("A-bewertet, dB(A)"), "A")
+        self.addItem(_t("Unbewertet (Z)"), "Z")
+        self.setToolTip(
+            _t(
+                "A-bewertet: wie das Ohr, tiefe Töne zählen weniger. Unbewertet: alle Töne zählen "
+                "gleich, gut für den Bass.\nWie üblich: der Pegel über alle Terzen A-bewertet, "
+                "einzelne Terzen und Bereiche unbewertet."
+            )
+        )
+
+    def bewertung(self, groesse: str | None) -> str | None:
+        """Angabe fuer `Projekt.kartenwerte`; andere Groessen als der Pegel haben keine."""
+        return self.currentData() if groesse == "pegel" else None
+
+
 class Terzwahl(Auswahl):
     """Eine Terz oder, zusammen mit `bis`, ein Bereich aus mehreren.
 

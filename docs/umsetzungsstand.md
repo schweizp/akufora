@@ -11,7 +11,7 @@ nicht überall erreicht.
 
 ## Welche Version gilt für mich?
 
-Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 und 0.2.0 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt, für 0.2.0 auch „Ab 0.2.0“.
+Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 und 0.2.0 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt, für 0.2.0 auch „Ab 0.2.0“. Was „ab 0.2.1“ dabeisteht, ist fertig programmiert, aber noch in keinem veröffentlichten Paket.
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
@@ -68,14 +68,14 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | --- | --- | --- | --- | --- |
 | Karten für Pegel, STI, C50, C80, D50, T20, T30, EDT | Muss | fertig | fertig | Größe unter *Karte* wählen |
 | Karte der Ankunftszeit, für den Delay-Abgleich | Muss | teilweise | fertig | *Ausgabe → Diagramme und Bilder*. In 0.1.0 nur in Python |
-| Einzelne Terz oder alle zusammen | Muss | teilweise | fertig | Unter *Karte*. Bereiche mit *bis Terz* ab 0.1.1. Oktaven nur im Report |
+| Einzelne Terz oder alle zusammen | Muss | teilweise | fertig | Unter *Karte*. Bereiche mit *bis Terz* ab 0.1.1, darüber lassen sich auch Oktaven einstellen. Pegel wahlweise mit oder ohne A-Bewertung ab 0.2.1 |
 | Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
 | 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Ab 0.2.0 auch die Maße des Raums: links *Raum* anklicken, und das Dach ab einer Höhe durchsichtig: *Dach* in der Werkzeugleiste. Ab 0.2.0 Lautsprecher in echter Größe oder als 3D-Modell: *Eigenschaften → Gehäuse und 3D-Modell* |
 | Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften*. Ab 0.1.2 mit einstellbarem Abstand zu Wänden und Einbauten, damit auch Nachhall und Kennwerte gehen |
-| Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch als *Detailauswertung* unter dem 3D-Bild |
-| Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.2.0 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall |
+| Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch als *Detailauswertung* unter dem 3D-Bild. Auflösung bis 600 dpi ab 0.2.1 |
+| Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.2.0 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall. Filter nach Ordnung, Zeit und Pegel ab 0.2.1 |
 | Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch beim Anklicken des Lautsprechers, der Ballon drehbar |
 | Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist; ab 0.1.2 steht das sofort da, nicht erst nach langer Rechnung |
 | Seitenschallgrad LF und IACC | Kann | teilweise | teilweise | LF als Karte, IACC fehlt |

@@ -2,7 +2,7 @@
 """Welche Bilder es zu einem Projekt gibt und wie sie entstehen, ohne Qt."""
 
 import warnings
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
 from akufora.groessen import Frequenzwahl
@@ -143,41 +143,48 @@ def zeichne(
     projekt: Projekt, art: str, ziel, ergebnis: str | None = None, ort=None,
     groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
-    relativ: bool = False,
+    relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
+    wegefilter: Mapping[str, float] | None = None,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
     box: nur dieser Lautsprecher, bezug: die Ankunftszeit gegenueber diesem.
     gewaehlt: hervorgehobene Wege im Reflektogramm. Dieses gibt zurueck, wo sie im Bild liegen.
     relativ: dessen Pegel gegenueber dem Direktschall.
+    bewertung: "A" oder "Z" fuer Karten des Pegels, siehe `Projekt.kartenwerte`.
+    dpi: Aufloesung von Pixelbildern, sonst die fuer den Bildschirm.
+    wegefilter: ordnung, bis_ms und leiser_db fuer Reflektogramm und Wege, wie bei
+        `Projekt.reflexionswege`.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
 
     if groesse in OHNE_BAND and art in KARTEN:
         band_hz = None
+    wahl = {"groesse": groesse, "band_hz": band_hz}
+    wahl["bewertung"] = bewertung if groesse == "pegel" else None
+    wegewahl = {"quellen": box, "band_hz": band_hz, "relativ": relativ, **(wegefilter or {})}
     # Namen mit $ sind keine Formeln, Schrift in SVG und PDF bleibt Text
-    with rc_context({"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}):
+    schrift = {"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}
+    with rc_context(schrift | ({} if dpi is None else {"savefig.dpi": dpi})):
         if art == "karte":
-            projekt.zeichne_karte(ergebnis, ziel, groesse=groesse, band_hz=band_hz)
+            projekt.zeichne_karte(ergebnis, ziel, **wahl)
         elif art == "ansicht":
             namen = zugehoerige(projekt, ergebnis)
-            projekt.zeichne_ansicht(ziel, namen, groesse=groesse, band_hz=band_hz)
+            projekt.zeichne_ansicht(ziel, namen, **wahl)
         elif art == "vergleich":
             andere = vergleichbare(projekt, ergebnis, staende)
             erster, *weitere = [p for p in staende if p is projekt or p in andere]
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
-                erster.zeichne_vergleich(ergebnis, weitere, ziel, groesse=groesse, band_hz=band_hz)
+                erster.zeichne_vergleich(ergebnis, weitere, ziel, **wahl)
         elif art == "differenz":
             (gegen,) = [p for p in staende if p.name == ort]
-            projekt.zeichne_differenz(ergebnis, gegen, ziel, groesse, band_hz=band_hz)
+            projekt.zeichne_differenz(ergebnis, gegen, ziel, **wahl)
         elif art == "reflektogramm":
-            return projekt.zeichne_reflektogramm(
-                ort, ziel, quellen=box, band_hz=band_hz, gewaehlt=gewaehlt, relativ=relativ
-            )
+            return projekt.zeichne_reflektogramm(ort, ziel, gewaehlt=gewaehlt, **wegewahl)
         elif art == "wege":
-            wege = projekt.reflexionswege(ort, quellen=box, band_hz=band_hz, relativ=relativ)
+            wege = projekt.reflexionswege(ort, **wegewahl)
             projekt.zeichne_ansicht(ziel, plaetze=[ort], wege=wege)
         elif art == "ankunftszeit":
             wo, _, name = ort.partition(":")

@@ -153,13 +153,14 @@ def _mit_vorzeichen(wert: float, stellen: int) -> str:
 
 def karte(
     projekt: Projekt, ergebnis: str, groesse: str, band_hz: Frequenzwahl | None,
-    gegen: Projekt | None = None, mit: Sequence[str] = (),
+    gegen: Projekt | None = None, mit: Sequence[str] = (), bewertung: str | None = None,
 ) -> Karte:  # fmt: skip
     """Karte eines Ergebnisses auf Publikumsflaeche oder Schnittebene.
 
     mit: Ergebnisse auf weiteren Flaechen in derselben Karte und Farbskala, siehe `zugehoerige`.
         Was sich nicht auswerten oder vergleichen laesst, fehlt.
     gegen: Variante, deren Werte abgezogen werden.
+    bewertung: "A" oder "Z" fuer den Pegel, siehe `Projekt.kartenwerte`.
     ValueError, wenn ein Ergebnis fehlt, veraltet oder an keinem Platz auswertbar ist.
     """
     pruefe_karte(projekt, ergebnis, groesse, band_hz, gegen)
@@ -168,9 +169,11 @@ def karte(
 
     def hole(name):
         if gegen is None:
-            return projekt._werte(projekt._kartenergebnis(name), groesse, band_hz)
+            return projekt._werte(projekt._kartenergebnis(name), groesse, band_hz, bewertung)
         pruefe_vergleich(projekt, gegen, name)
-        werte, andere, text, vorgaben = projekt._gegenueber(gegen, name, groesse, band_hz)
+        werte, andere, text, vorgaben = projekt._gegenueber(
+            gegen, name, groesse, band_hz, bewertung
+        )
         return _unterschied(werte, andere), text, vorgaben
 
     werte, text, vorgaben = hole(ergebnis)
@@ -313,10 +316,10 @@ def _verdeckt(skala: Einfaerbung, von: float, bis: float) -> bool:
 
 def gemeinsame_grenzen(
     staende: Sequence[Projekt], ergebnis: str, groesse: str, band_hz: Frequenzwahl | None,
-    stufe: float,
+    stufe: float, bewertung: str | None = None,
 ) -> tuple[float, float] | None:  # fmt: skip
     """Enden einer Skala, die fuer dieses Ergebnis in allen Staenden passt; None ohne Werte."""
-    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz)
+    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz, bewertung)
     if len(werte) == 0:
         return None
     grenzen = np.round(_grenzen(werte, stufe, hoechster, MAX_FESTE_STUFEN), 9)
@@ -329,20 +332,21 @@ def gemeinsame_stufe(
     groesse: str,
     band_hz: Frequenzwahl | None,
     stufenzahl: int = MAX_STUFEN,
+    bewertung: str | None = None,
 ) -> float:
     """Automatische Stufe fuer dieses Ergebnis in allen Staenden, ohne Werte die uebliche."""
-    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz)
+    werte, hoechster = _werte_aller(staende, ergebnis, groesse, band_hz, bewertung)
     ueblich = GROESSEN[groesse].stufe
     return passende_stufe(werte, ueblich, hoechster, stufenzahl) if len(werte) else ueblich
 
 
-def _werte_aller(staende, ergebnis, groesse, band_hz) -> tuple[np.ndarray, float]:
+def _werte_aller(staende, ergebnis, groesse, band_hz, bewertung) -> tuple[np.ndarray, float]:
     """Endliche Werte aller Staende und das obere Ende der Skala wie in `zeichne_karte`."""
     alle, oben = [], 100
     for p in staende:
         try:
             for name in zugehoerige(p, ergebnis):
-                alle.append(p.kartenwerte(name, groesse, band_hz))
+                alle.append(p.kartenwerte(name, groesse, band_hz, bewertung))
         except (KeyError, ValueError):  # nicht gerechnet, veraltet oder nicht auswertbar
             continue
         oben = 98 if p.ergebnisse[ergebnis].schnitt else 100

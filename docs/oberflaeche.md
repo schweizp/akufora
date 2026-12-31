@@ -468,6 +468,18 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
   Publikumsflächen ist z die Ohrhöhe, auf ansteigenden samt Boden. Für genauere Orte das Raster der Fläche verkleinern.
 - *nicht auswertbar* heißt, dass es an diesem Platz keinen Wert gibt, etwa für T30.
 
+### Pegel mit oder ohne A-Bewertung
+
+Unter *Karte* und unter *Ausgabe → Diagramme und Bilder* lässt sich bei der Größe *Pegel* die *Bewertung* wählen:
+
+| Auswahl | Bedeutung |
+| --- | --- |
+| Wie üblich (Vorgabe) | alle Terzen zusammen A-bewertet, einzelne Terzen und Bereiche unbewertet; im Bassbereich auch die Summe unbewertet |
+| A-bewertet, dB(A) | wie das Ohr: tiefe Töne zählen weniger |
+| Unbewertet (Z) | alle Töne zählen gleich. Gut, um den Bass zu beurteilen |
+
+Welche Bewertung gilt, steht über der Legende und im Titel des Bildes. Differenzen, Detailauswertung und 3D-Modell folgen der Auswahl.
+
 ## Hineinsehen und messen
 
 - **Schichten ausblenden:** Decke, Rang oder eine andere Schicht anklicken, unter *Eigenschaften* bei *Anzeige*
@@ -674,6 +686,9 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 - **Relative Pegel:** Der Schalter *Relative Pegel* beim *Reflektogramm* setzt den Direktschall auf 0 dB. Jede Reflexion zeigt dann,
   wie viel leiser (−) oder lauter (+) sie ist. Bei mehreren Lautsprechern gilt der Direktschall, der zuerst eintrifft, bei
   verdecktem Direktschall die erste Ankunft. Welcher Weg 0 dB ist und sein Pegel stehen über dem Diagramm.
+- **Wege filtern:** Der Knopf *Filter* beim *Reflektogramm* lässt nur Reflexionen 1. Ordnung übrig, nur solche bis zu einer
+  Zeit nach der ersten Ankunft oder nur die lautesten, etwa bis 10 dB unter dem lautesten Weg. Das gilt im Diagramm und im
+  Saal. Am Knopf steht, wie viele Filter an sind; wie viele Ankünfte fehlen, steht über dem Diagramm.
 - **Wege aller Hörplätze:** Im Projektbaum auf die Überschrift *Hörplätze* klicken und beim *Reflektogramm* *Wege im Saal*
   einschalten. Zu sehen sind je Platz der Direktschall und die vier stärksten Reflexionen, alle Wege wären zu unübersichtlich.
   Ein Diagramm gibt es dazu nicht, es gilt immer für einen Platz.
@@ -703,6 +718,9 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 | 3D-Modell (glTF) | Der Saal mit der Karte, die gerade zu sehen ist |
 
 Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswege, Ankunftszeit und Abstrahlung brauchen keines.
+
+**Auflösung:** Für PNG-Bilder und die Zwischenablage stehen 150, 300 und 600 dpi zur Wahl. 300 dpi reichen für den Druck in einem
+Bericht, 600 dpi für große Ausdrucke. SVG und PDF bleiben bei Linien und Text in jeder Größe scharf.
 
 ## Einstellungen
 
@@ -742,9 +760,9 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen* und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
 | Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
-| Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
+| Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Beim Pegel auch die [Bewertung](#pegel-mit-oder-ohne-a-bewertung). Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Detailauswertung (unten) | Diagramme zum gewählten Objekt, siehe [Detailauswertung](#detailauswertung) |
-| Hörplätze (unten, eigener Reiter) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz |
+| Hörplätze (unten, eigener Reiter) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz. Ein Klick auf eine Zeile wählt den Hörplatz auch im 3D-Bild und im Projekt; umgekehrt ist seine Zeile markiert |
 
 - **Veraltet:** Ändert sich etwas, das in die Rechnung eingeht, rechnet der angezeigte Direktschall von selbst neu.
   Jedes andere Ergebnis ist danach als „veraltet“ markiert und verschwindet aus Karte und Tabelle.

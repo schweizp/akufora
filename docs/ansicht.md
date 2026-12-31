@@ -66,6 +66,7 @@ Farben wie im Reflektogramm: Direktschall schwarz, 1. Ordnung blau, 2. Ordnung o
 | `quellen="Links"` | nur diese Boxen, sonst alle aktiven |
 | `ab_ms`, `bis_ms` | Zeitbereich nach der ersten Ankunft; `ab_ms` gilt nur für die Nummern der Reflexionen |
 | `bereich_db=50` | lässt Wege weg, die weit unter dem lautesten liegen |
+| `leiser_db=10` | genaue Grenze: nur Wege bis 10 dB unter dem lautesten |
 | `anzahl=4` | so viele Reflexionen bekommen eine Nummer |
 | `band_hz=1000` | Pegel dieser Terz statt A-bewertet, `(40, 100)` für einen [Bereich](publikum.md#frequenzbereich-und-bewertung) |
 

@@ -1,6 +1,6 @@
 # Pflichtenheft: Akufora – Raumakustik-Simulation für Veranstaltungssäle
 
-Stand: 28.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
+Stand: 31.12.2026 · Original (Claude Doc): https://claude.ai/artifact/NUaqZjJ2Dhc5PJK1GEQkDQ
 
 **Inhalt**
 
@@ -50,7 +50,7 @@ Die Applikation **Akufora** berechnet, wie Lautsprecher in einem gegebenen Veran
 
 - Bauphysik und Schallschutz zwischen Räumen
 - Freifeld- und Open-Air-Beschallung mit Wettereinfluss
-- Delay- und EQ-Optimierung per DSP-Export (spätere Ausbaustufe)
+- Export von Delay und EQ in die Formate der DSP-Hersteller (spätere Ausbaustufe). Vorschläge für Delay, Pegel und Ausrichtung gibt es in der Applikation (F19)
 - Zertifizierte Nachweise nach Norm (die Ergebnisse sind Planungshilfen)
 
 Dieses Dokument ist ein Arbeitsentwurf. Getroffene Entscheidungen sind in den jeweiligen Abschnitten als „festgelegt“ markiert.
@@ -111,18 +111,29 @@ Die Priorisierung folgt MoSCoW: **Muss** = Version 1, **Soll** = Version 1 wenn 
 | F28 | Kenngrößen und Verfahren direkt im Programm erklären, mit Richtwerten | Soll |
 | F29 | Materialien im Programm an gemessene Nachhallzeiten anpassen: Werte je Oktave oder Terz eingeben oder aus einer Aufnahme lesen (Impulsantwort, Luftballon), veränderliche Materialien wählen, Ergebnis als Variante | Soll |
 
+### Vorgemerkte Verbesserungen
+
+Aus der Durchsicht eines Textes von B.-I. Dalenbäck (CATT-Acoustic) zu Sälen mit ungleichmäßigem Nachhall, geprüft am 31.12.2026. Testfall war ein Quader von 25 × 16 × 8 m, in dem nur die Decke dämpft (α 0,9, sonst 0,05), mit je fünf Startwerten und 30.000 Strahlen: Bei Streugrad 0,1 ergibt die Simulation bei 500 Hz und 1 kHz rund 3 s, Eyring 1,1 s. Bei Streugrad 0,3 sind es nur noch 1,4 bis 2 s. Schon der Startwert allein ändert T30 an einem Platz um bis zu 0,8 s. Mit gleichmäßig verteilter Dämpfung sind es höchstens 0,07 s.
+
+| Verbesserung | Nutzen | Priorität |
+| --- | --- | --- |
+| **Warnung bei ungleichmäßigem Nachhall:** T30 der Simulation mit Eyring vergleichen und bei großem Unterschied den Grund nennen, etwa „nur die Decke dämpft“. Dazu die Absorption je Raumrichtung auswerten. Die Grenze wird vorher an den validierten Räumen festgelegt | Der Nutzer erkennt, dass T30 stark vom geschätzten Streugrad abhängt | Soll |
+| **Unsicherheit als Bereich:** T30 auf Wunsch mit mehreren Startwerten sowie mit niedrigem und hohem Streugrad rechnen, Ausgabe als Bereich in Tabelle und Report | Kein scheinbar genauer Einzelwert; braucht ein Vielfaches der Rechenzeit | Soll |
+| **Strahlen aufteilen:** bei den ersten Reflexionen einen gespiegelten und mehrere gestreute Strahlen verfolgen, statt zu würfeln | Weniger Zufall in solchen Sälen. Erst messen, ob es bei gleicher Rechenzeit mehr bringt als mehr Strahlen | Kann |
+| **Bauteile und Maße behalten:** Im Fenster gebaute Säle speichern sie bereits und bleiben änderbar. Offen ist das für Säle aus dem Baukasten in Python | Maße später ändern und Varianten vergleichen, ohne das Skript aufzuheben | Kann |
+
 ## Berechnungsverfahren
 
-Vorschlag: ein dreistufiges Hybridverfahren. Die Stufen werden bei Bedarf einzeln gerechnet, damit der Nutzer schnell erste Ergebnisse sieht.
+Festgelegt: ein vierstufiges Hybridverfahren. Die Stufen werden bei Bedarf einzeln gerechnet, damit der Nutzer schnell erste Ergebnisse sieht.
 
 | Stufe | Verfahren | Frequenzbereich | Liefert | Rechenzeit (Größenordnung) |
 | --- | --- | --- | --- | --- |
 | 1 Direktschall | Analytisch: Abstand, Richtcharakteristik, komplexe Summation aller Quellen | gesamt | SPL-Mapping, Interferenz, Abdeckung | Echtzeit bis Sekunden |
 | 2 Frühe Reflexionen | Spiegelschallquellen-Methode bis Ordnung 2–3, mit Sichtbarkeitsprüfung | ab ca. Schröder-Frequenz | Reflexionsmuster, Echos, C50/C80 | Sekunden bis Minuten |
 | 3 Nachhall | Ray- oder Cone-Tracing mit diffuser Streuung (Lambert) bzw. Radiosity | ab ca. Schröder-Frequenz | Energie-Zeit-Kurven, T30, EDT, STI | Minuten |
-| 4 Bassbereich (Muss) | Wellenbasiert: FEM, BEM oder FDTD | bis 250 Hz (festgelegt) | Raummoden, Bassverteilung | Minuten bis Stunden |
+| 4 Bassbereich (Muss) | Wellenbasiert: FDTD im Zeitbereich (festgelegt) | bis 250 Hz (festgelegt) | Raummoden, Bassverteilung | Minuten bis Stunden |
 
-Die Übergangsfrequenz zwischen wellenbasiertem und geometrischem Teil ist die Schröder-Frequenz:
+Der Übergang zwischen wellenbasiertem und geometrischem Teil liegt fest bei 250 Hz; darunter werden beide über eine Terz (200 bis 250 Hz) ineinander überblendet. Ab welcher Frequenz die geometrische Rechnung überhaupt trägt, schätzt die Schröder-Frequenz ab:
 
 ```latex
 f_S \approx 2000 \sqrt{\frac{T}{V}}
@@ -230,14 +241,14 @@ Die Applikation liefert Mappings über Publikumsflächen, Detailauswertungen je 
 | SPL direkt und gesamt, A/Z-bewertet, je Band | – | Mapping, Frequenzgang je Platz | Muss |
 | Nachhallzeit T20, T30, EDT | ISO 3382-1/-2 | Diagramm je Band, Mapping | Muss |
 | Klarheitsmaß C50, C80, Deutlichkeit D50 | ISO 3382-1 | Mapping | Muss |
-| Sprachübertragungsindex STI | IEC 60268-16 | Mapping, inkl. Störgeräusch und Maskierung | Muss |
+| Sprachübertragungsindex STI | IEC 60268-16 | Mapping, inkl. Störgeräusch und Maskierung. Eingabe von Sprachpegel und Störgeräusch, dieses als Grenzkurve (NR) oder je Oktave | Muss |
 | Impulsantwort, Energie-Zeit-Kurve, Reflektogramm | – | Diagramm je Platz | Muss |
 | Schwerpunktzeit Ts, Stärkemaß G | ISO 3382-1 | Mapping | Soll |
 | Seitenschallgrad LF, IACC | ISO 3382-1 | je Platz | Kann |
-| Echo-Kriterium, Ankunftszeitdifferenzen | – | Warnung im Mapping | Soll |
+| Echo-Kriterium, Flatterechos, Ankunftszeitdifferenzen | – | Warnung im Mapping | Soll |
 | Auralisation (Mono, binaural) | – | WAV-Export, Abhören | Kann |
 
-**Exporte:** PDF-Report, Mappings als PNG, Rohdaten als CSV, Impulsantworten als WAV oder SOFA (Konvention SingleRoomSRIR bzw. SimpleFreeFieldHRIR).
+**Exporte:** PDF-Report, Mappings als PNG, Rohdaten als CSV, Impulsantworten als WAV oder SOFA (Konvention SingleRoomSRIR). SimpleFreeFieldHRIR ist das Importformat für Außenohrdaten (HRTF) beim Anhören.
 
 ### Darstellungsformen
 
@@ -255,7 +266,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 
 ### Mappings im Detail
 
-- **Größe:** wählbar aus SPL (Direkt- oder Gesamtschall), STI, C50, C80, D50, T30, EDT, G und Ankunftszeit des Direktschalls (für Delay-Abgleich).
+- **Größe:** wählbar aus SPL (Direkt- oder Gesamtschall), STI, C50, C80, D50, T20, T30, EDT, Ts, G, LF, Sprachpegel, Echo-Kriterium und Ankunftszeit des Direktschalls (für Delay-Abgleich).
 - **Frequenz:** einzelnes Terzband, frei gewählter Bandbereich oder breitbandig, A- oder Z-bewertet.
 - **Auflösung:** Rasterweite in Stufen wählbar: 2 m, 1 m, 0,5 m, 0,25 m und 0,1 m als feinste Stufe. Grobe Stufen dienen als schnelle Vorschau beim Verschieben von Lautsprechern (dafür gilt die 1-s-Vorgabe), feine Stufen für Detailbereiche und den Report. Bei feinen Stufen rechnen Reflexionen und Nachhall entsprechend länger; der Fortschritt wird angezeigt. Die Auswahl steht beim Rechnen und nennt die Zahl der Plätze. Vor Rechnungen, deren Ergebnisse den Arbeitsspeicher füllen könnten, fragt die Applikation nach.
 - **Farbskala:** automatisch skaliert (Vorgabe) oder fest, stufig (z. B. 3-dB-Stufen) oder stufenlos; Legende immer mit Einheit und Frequenzangabe.
@@ -280,7 +291,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 ### Report, Bild- und 3D-Export
 
 - **Report:** Vorlage mit Projekt- und Raumdaten, Lautsprecherliste (Typ, Position, Ausrichtung, Pegel, Delay, EQ), Materialliste mit Quellen, Mappings mit Legende, Kennwerte-Tabelle je Hörplatz sowie den Annahmen und Grenzen der Simulation; Deutsch oder Englisch.
-- **Bilder:** Mappings, Diagramme und 3D-Ansichten als PNG oder SVG in wählbarer Auflösung.
+- **Bilder:** Mappings, Diagramme und 3D-Ansichten als PNG in wählbarer Auflösung (150, 300 oder 600 dpi), als SVG oder PDF.
 - **3D-Modell:** Export als glTF mit dem Mapping als Farbtextur; dieses Format nutzt auch die Web-Plattform.
 - **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen.
 
@@ -362,7 +373,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Genauigkeit | Abweichung zu BRAS-Referenzszenen bzw. Messungen: T30 innerhalb 1 JND (5 %), C80 innerhalb 1 dB, STI innerhalb 0,03 – als Zielwerte, nicht als Garantie |
 | Plattform | Desktop: Windows, macOS (inkl. Apple Silicon) und Linux als Muss; Web-Plattform: aktuelle Browser |
 | Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
-| Reproduzierbarkeit | Gleicher Seed und gleiche Eingabe liefern gleiche Ergebnisse; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
+| Reproduzierbarkeit | Gleicher Startwert und gleiche Eingabe liefern auf demselben Rechenweg gleiche Ergebnisse; Prozessor, Grafikkarte und Python-Prototyp würfeln verschieden und stimmen im Rahmen der Streuung überein; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
 | Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
@@ -370,7 +381,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 
 ## Technologie und Architektur
 
-Festgelegt: ein eigener Rechenkern in C++ mit Python-Anbindung, getrennt von der Oberfläche. Bestehende Open-Source-Werkzeuge dienen nur als Referenz beim Validieren. So lässt sich der Kern zuerst in Python prototypisch entwickeln und gegen BRAS validieren, bevor die Oberfläche entsteht.
+Festgelegt: ein eigener Rechenkern in C++ mit Python-Anbindung, getrennt von der Oberfläche. Bestehende Open-Source-Werkzeuge dienen nur als Referenz beim Validieren. So ließ sich der Kern zuerst in Python prototypisch entwickeln und gegen BRAS validieren.
 
 ```text
 Raumgeometrie (IFC, OBJ, DXF, glTF)   Lautsprecher (SOFA, CSV, XLD)   Materialien (alpha, s je Terzband)
@@ -390,15 +401,15 @@ Alle Eingaben landen in einem offenen Projektmodell. Die Desktop-Applikation rec
 | Schicht | Empfehlung | Alternativen | Lizenz der Kernbausteine |
 | --- | --- | --- | --- |
 | Prototyp und Tests | Python mit NumPy/SciPy, pyroomacoustics als Vergleich | Julia, MATLAB | BSD, MIT |
-| Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), Eigen, oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), MPL 2.0 (Eigen), BSD (pybind11) |
-| Geometrie-Import | IfcOpenShell (IFC), Assimp (OBJ, glTF, DXF u. a.); SketchUp über OBJ- oder glTF-Export, optional direkt über openskp | Open CASCADE | LGPL, BSD |
+| Rechenkern geometrisch (eigen) | C++20 mit Intel Embree (Strahl-Geometrie-Schnitte), oneTBB für Parallelisierung; Anbindung per pybind11; alle Bausteine laufen auf x86 und ARM (auch Apple Silicon) | pyroomacoustics, Pachyderm, I-Simpa nur als Vergleich | Apache 2.0 (Embree, oneTBB), BSD (pybind11) |
+| Geometrie-Import | IfcOpenShell (IFC), ezdxf (DXF), eigene Leser für OBJ und glTF; SketchUp über OBJ- oder glTF-Export, optional direkt über openskp | Open CASCADE, Assimp | LGPL, MIT |
 | Lautsprecher-/IR-Daten | netCDF/HDF5 für SOFA, sofar in Python; eigener CLF-Parser, falls das Format verfügbar wird | libmysofa (nur HRTF-Konventionen) | BSD, MIT |
 | Rechenkern wellenbasiert (eigen) | Eigenes FDTD im Zeitbereich in C++ (CPU, oneTBB); GPU später auf demselben Weg wie beim Ray Tracing (siehe Plattformen); kein CUDA | PFFDTD, openCFS, edg-acoustics nur als Vergleich | eigener Code |
-| Oberfläche Desktop | Qt 6 mit VTK oder Qt 3D; alternativ PySide6 | Tauri + Three.js | LGPL, BSD |
+| Oberfläche Desktop | Qt 6 mit VTK über PySide6 (festgelegt) | Tauri + Three.js | LGPL, BSD |
 | Web-Plattform (Austausch, Betrachter) | TypeScript, React, Three.js; Backend in Python (z. B. FastAPI) mit PostgreSQL; rechnet selbst nicht (Vorschlag); Betrieb auf eigenem Server als Docker-Container | CHORAS (TU Eindhoven) als Vorbild oder Basis | MIT |
 | Projektformat | JSON für Struktur, HDF5 für Ergebnisse und Impulsantworten | SQLite | offen |
 
-Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit einer Web-Plattform zum Austausch und Betrachten der Projekte. Die Desktop-Applikation lädt Projektdateien hoch und öffnet sie von dort; die Web-Plattform zeigt 3D-Modell, Mappings und Reports im Browser. An einem Projekt arbeitet immer nur eine Person: Sie reserviert es, andere können es ansehen und anfragen. Fehlen in einer Datei Änderungen aus einer neueren Fassung, nimmt der Server sie nicht an.
+Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit einer Web-Plattform zum Austausch und Betrachten der Projekte. Die Desktop-Applikation lädt Projektdateien hoch und öffnet sie von dort; die Web-Plattform zeigt 3D-Modell, Mappings und Reports im Browser. An einem Projekt arbeitet immer nur eine Person: Sie reserviert es, andere können es ansehen und anfragen. Fehlen in einer Datei Änderungen aus einer neueren Fassung, nimmt der Server sie nicht an. Frühere Fassungen eines Projekts bleiben auf der Plattform erhalten und abrufbar.
 
 **Vorgeschlagene Ausbaustufen:**
 
@@ -411,14 +422,14 @@ Festgelegt: Desktop-Applikation für Modellierung und Berechnung, verbunden mit 
 
 ### Plattformen
 
-Windows, macOS und Linux sind realistisch, weil alle vorgesehenen Bausteine (Qt 6, Embree, oneTBB, Eigen, IfcOpenShell, Assimp) auf allen drei Systemen und auf Apple Silicon laufen. Drei Punkte erfordern Aufmerksamkeit:
+Windows, macOS und Linux sind realistisch, weil alle vorgesehenen Bausteine (Qt 6, VTK, Embree, oneTBB, IfcOpenShell) auf allen drei Systemen und auf Apple Silicon laufen. Drei Punkte erfordern Aufmerksamkeit:
 
 - **Parallelisierung:** oneTBB statt OpenMP, weil der Standard-Compiler auf macOS OpenMP nicht mitliefert.
 - **GPU:** kein CUDA, da es auf macOS nicht verfügbar ist. Im Team gibt es NVIDIA-, AMD- und Apple-GPUs, deshalb nutzt die GPU-Stufe wgpu: Es spricht die Karte unter Windows und Linux über Vulkan an, unter macOS über Metal. Auf der Karte läuft das Ray Tracing bei vielen Hörplätzen; vor jeder Rechnung vergleicht eine kurze Probe sie mit dem Prozessor. Die Nutzung ist abschaltbar, und ohne passende Karte rechnet der Prozessor. Als spätere Option vorgemerkt ist eine eigene Vulkan-Anbindung in C++ (macOS über MoltenVK), falls wgpu bei Tempo, Verteilung oder Pflege nicht genügt. Bis 250 Hz reicht die CPU-Variante (rund 5 Mio. Zellen im größten Saal); die GPU ist reine Beschleunigung.
-- **Verteilung:** Installationspakete je System (MSI, DMG, AppImage oder Flatpak); für macOS ist eine Signierung über ein Apple-Entwicklerkonto nötig, sonst warnt das System beim Start.
+- **Verteilung:** Installationspakete je System (Windows: MSI und ZIP; macOS: DMG; Linux: `.deb` und `.tar.gz`); für macOS ist eine Signierung über ein Apple-Entwicklerkonto nötig, sonst warnt das System beim Start.
 - **Entwicklung und Tests:** Hauptentwicklung unter Windows und Linux mit NVIDIA-GPU. Automatische Builds prüfen alle drei Systeme ohne GPU; die GPU-Stufe auf AMD und Apple testen Team-Mitglieder mit diesen Rechnern vor jeder Ausbaustufe.
 
-Automatische Builds und Tests auf allen drei Systemen (z. B. GitHub Actions) verhindern, dass ein System unbemerkt zurückfällt.
+Automatische Builds und Tests auf allen drei Systemen (GitHub Actions) verhindern, dass ein System unbemerkt zurückfällt. Die Installationspakete für macOS entstehen ebenfalls dort, die für Windows und Linux auf dem Entwicklungsrechner.
 
 ### Lizenz des Projekts
 
@@ -427,15 +438,16 @@ Alle Bausteine, die mit der Applikation ausgeliefert werden, stehen unter freiz�
 | Baustein | Lizenz | Folge für das Projekt |
 | --- | --- | --- |
 | Intel Embree, oneTBB | Apache 2.0 | mit GPL-3.0 kompatibel, nicht mit GPL-2.0-only |
-| Eigen | MPL 2.0 | keine Einschränkung |
-| pybind11, Assimp, wgpu (Grafikkarte, optional; darin wgpu-native unter MIT oder Apache 2.0) | BSD | keine Einschränkung |
-| Qt 6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
+| pybind11, VTK, wgpu (Grafikkarte, optional; darin wgpu-native unter MIT oder Apache 2.0) | BSD | keine Einschränkung |
+| Qt 6 mit PySide6, IfcOpenShell | LGPL-3.0 | dynamisch linken; Änderungen an diesen Bibliotheken offenlegen |
 | NumPy, SciPy, h5py | BSD | keine Einschränkung |
+| Web-Plattform: React, Three.js, FastAPI, SQLAlchemy | MIT | keine Einschränkung |
+| Web-Plattform: PostgreSQL mit psycopg | PostgreSQL-Lizenz, LGPL-3.0 | eigener Container bzw. unverändert genutzt |
 | Matplotlib | PSF-ähnlich | keine Einschränkung; optional für Karten, Diagramme und Report |
 | sofar, ezdxf | MIT | keine Einschränkung; optional für SOFA bzw. DXF |
 | manifold3d | Apache 2.0 | mit GPL-3.0 kompatibel, nicht mit GPL-2.0-only; optional für Baukasten und IFC-Import |
 | SketchUp SDK | proprietär | nicht vorgesehen; Import über OBJ/glTF oder openskp |
-| openskp | MIT | optional für SKP-Dateien, feste Version. Junges Projekt, Format per Reverse Engineering erschlossen: Rechtslage vor einer Veröffentlichung klären |
+| openskp | MIT | optional für SKP-Dateien, feste Version. Junges Projekt, Format per Reverse Engineering erschlossen: Rechtslage für das Projekt geklärt (31.12.2026) |
 | Vergleichswerkzeuge (pyroomacoustics, PFFDTD, edg-acoustics) | MIT bzw. GPL-3.0 | nur in Tests genutzt, nicht ausgeliefert: keine Auswirkung |
 
 Folgen der GPL-3.0-or-later: Weiterentwicklungen und abgeleitete Programme müssen ebenfalls unter der GPL offen bleiben; künftige GPL-Versionen können ohne Zustimmung aller Beitragenden übernommen werden; kommerzielle Nutzung bleibt erlaubt. Bausteine, die nur unter GPL-2.0-only stehen, dürfen nicht eingebunden werden. Jede Quelldatei bekommt einen Lizenzkopf (SPDX-Kennung), Beiträge Dritter werden über ein Developer Certificate of Origin (DCO) angenommen.
@@ -444,7 +456,7 @@ Datenbanken (Materialien, Lautsprecher) getrennt lizenzieren, z. B. unter CC BY 
 
 ## Validierung und Referenzdaten
 
-Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Oberfläche darauf aufbaut. Jede Stufe bekommt automatisierte Regressionstests.
+Die Rechenkerne werden gegen öffentliche Referenzdaten getestet. Jede Stufe bekommt automatisierte Regressionstests.
 
 | Referenz | Inhalt | Zweck | Lizenz und Ablage |
 | --- | --- | --- | --- |
@@ -458,7 +470,7 @@ Die Rechenkerne werden gegen öffentliche Referenzdaten getestet, bevor eine Obe
 | [GRAP](https://depositonce.tu-berlin.de/items/version/155) | 35 virtuelle Raummodelle mit Impulsantworten und Hörtestdaten | Plausibilität und Wahrnehmung | CC BY-NC-SA: nur lokal |
 | Lautsprecher-Richtcharakteristiken | [Aalto-Datensatz](https://zenodo.org/records/10255555) (Genelec 8030B, 8331A, Kugelstrahler), [Genelec 8030C](https://zenodo.org/records/21486919), QSC K8 aus BRAS | SOFA-Import, Interpolation, Direktschall einer PA-nahen Box | CC BY 4.0 bzw. CC BY-SA 4.0: Repository |
 | Herstellerdaten | Messdaten und Datenblätter von PA-Lautsprechern, Line-Array-Elementen und Subwoofern; Materialdaten von Herstellern | Importe, PA-typische Richtcharakteristiken, realistische Materialien | nur lokal in `daten/hersteller/`, nie im Repository |
-| Vergleichsrechnung | dieselben Modelle in pyroomacoustics, I-Simpa oder Pachyderm | Kreuzvergleich mit freien Werkzeugen | Ergebnisse lokal |
+| Vergleichsrechnung | dieselben Modelle in pyroomacoustics und PFFDTD; dazu veröffentlichte Rechnungen mit ODEON und TREBLE (Nikolauskapelle) | Kreuzvergleich mit anderen Programmen | Ergebnisse lokal |
 | Praxistest | Team von Veranstaltungstechnikern prüft jede Ausbaustufe an realen Sälen und Projekten | Bedienbarkeit, Plausibilität, Abnahme | – |
 
 Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validierung stützt sich auf veröffentlichte Messdaten.
@@ -496,7 +508,7 @@ Eigene Messungen sind aus Budgetgründen vorerst nicht vorgesehen; die Validieru
 | α | Absorptionsgrad einer Fläche, je Frequenzband | 0–1 |
 | α<sub>w</sub> | bewerteter Absorptionsgrad, Einzahlwert nach ISO 11654 | 0–1 |
 | f | Frequenz; Terz- bzw. Oktavbänder nach IEC 61260 | Hz |
-| f<sub>S</sub> | Schröder-Frequenz, Übergang zwischen wellenbasierter und geometrischer Berechnung | Hz |
+| f<sub>S</sub> | Schröder-Frequenz: Darüber überlagern sich so viele Raummoden, dass die geometrische Berechnung trägt | Hz |
 | λ | Wellenlänge | m |
 | s | Streugrad einer Fläche nach ISO 17497-1 | 0–1 |
 | S | Fläche | m² |

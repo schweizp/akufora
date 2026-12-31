@@ -445,6 +445,18 @@ areas and section planes, and with *Difference to* the difference.
   rising ones including the floor. For more precise locations, make the grid of the area smaller.
 - *not evaluable* means that there is no value at this position, for example for T30.
 
+### Level with or without A-weighting
+
+Under *Map* and under *Output → Diagrams and images* you can choose the *Weighting* for the quantity *Level*:
+
+| Choice | Meaning |
+| --- | --- |
+| Usual (default) | all third-octave bands together A-weighted, single bands and ranges unweighted; in the bass range the sum is unweighted too |
+| A-weighted, dB(A) | like the ear: low frequencies count less |
+| Unweighted (Z) | all frequencies count equally. Good for judging the bass |
+
+The weighting in use is shown above the legend and in the title of the image. Differences, detailed analysis and 3D model follow the choice.
+
 ## Looking inside and measuring
 
 - **Hiding layers:** Click the ceiling, balcony or another layer and choose transparent or hidden under *Properties* at *Display*. This affects only the
@@ -620,6 +632,9 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   and right arrow keys go through the points, Esc clears the selection. Reflections up to the 2nd order are included, plus diffraction at edges.
 - **Relative levels:** The switch *Relative levels* with the *Reflectogram* sets the direct sound to 0 dB. Each reflection then shows how much quieter (−) or louder (+) it is. With
   several loudspeakers, the direct sound that arrives first applies; if the direct sound is blocked, the first arrival. Above the diagram you see which path is 0 dB and its level.
+- **Filtering paths:** The *Filters* button with the *Reflectogram* leaves only 1st-order reflections, only those up to a certain time after the first arrival, or only the loudest,
+  for example down to 10 dB below the loudest path. This applies in the diagram and in the hall. The button shows how many filters are on; the number of arrivals left out is shown
+  above the diagram.
 - **Paths of all listening positions:** Click the heading *Listening positions* in the project tree and switch on *Paths in the hall* with the *Reflectogram*. You see the direct
   sound and the four strongest reflections per position; all paths would be too confusing. There is no diagram for this, as it always applies to one position.
 - **Reflections of one loudspeaker:** Click the loudspeaker, choose *Reflectogram* and set the listening position next to it. With the heading *Loudspeakers* it is all that are
@@ -646,6 +661,9 @@ Everything is in the *Output* menu. Out-of-date results cannot be output, they h
 | 3D model (glTF) | The hall with the map currently on display |
 
 Which images are possible depends on the result. Reflectogram, reflection paths, arrival time and directivity need none.
+
+**Resolution:** For PNG images and the clipboard you can choose 150, 300 or 600 dpi. 300 dpi is enough for printing in a report, 600 dpi is for large printouts. In SVG and
+PDF, lines and text stay sharp at any size.
 
 ## Settings
 
@@ -681,9 +699,9 @@ for feedback.
 | Toolbar (top) | Open, save, undo, the switch between *Build hall* and *Calculate acoustics* and whatever is often needed in the current mode. The same icons are in the menus and project tree. There a triangle means: material not assigned or object outside the room; a circular arrow: result is out of date |
 | Centre | Hall in 3D: dragging with the left button rotates, the middle button moves, the mouse wheel zooms. *View* sets fixed viewing directions. The window layout is kept for the next start, *View → Reset window layout* restores the original one |
 | Calculate (top right) | Choose method, places and accuracy. A running calculation can be cancelled at any time; the bar shows the share of the current step, see below |
-| Map (bottom right) | Quantity and third-octave band of the map, with *to band* also a range: as a sum for the level, otherwise as a mean. Also legend, share of positions per step, mean, range and standard deviation. The mouse shows single values in the hall |
+| Map (bottom right) | Quantity and third-octave band of the map, with *to band* also a range: as a sum for the level, otherwise as a mean. For the level also the [weighting](#level-with-or-without-a-weighting). Also legend, share of positions per step, mean, range and standard deviation. The mouse shows single values in the hall |
 | Detailed analysis (bottom) | Diagrams for the selected object, see [Detailed analysis](#detailed-analysis) |
-| Listening positions (bottom, separate tab) | Level, T30, EDT, C50, C80, D50 and STI per listening position |
+| Listening positions (bottom, separate tab) | Level, T30, EDT, C50, C80, D50 and STI per listening position. Clicking a row also selects the listening position in the 3D view and in the project; the other way round, its row is marked |
 
 - **Out of date:** If something that enters the calculation changes, the direct sound on display is recalculated automatically. Every other result is then marked “out of date” and
   disappears from map and table.

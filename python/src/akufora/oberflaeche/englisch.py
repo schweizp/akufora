@@ -280,6 +280,28 @@ ENGLISCH = {
     "Hörplatz": "Listening position",
     "Alle eingeschalteten": "All switched on",
     "Bild speichern": "Save image",
+    "Auflösung": "Resolution",
+    "Bildschirm (150 dpi)": "Screen (150 dpi)",
+    "Druck (300 dpi)": "Print (300 dpi)",
+    "Großer Druck (600 dpi)": "Large print (600 dpi)",
+    (
+        "Für PNG-Bilder und die Zwischenablage. SVG und PDF bleiben bei Linien und Text in "
+        "jeder Größe scharf."
+    ): "For PNG images and the clipboard. In SVG and PDF, lines and text stay sharp at any size.",
+    "Reflexionen": "Reflections",
+    "Bis zur 2. Ordnung": "Up to 2nd order",
+    "Nur 1. Ordnung": "1st order only",
+    "Ankunft": "Arrival",
+    "Bis {wert} ms nach der ersten": "Up to {wert} ms after the first",
+    "Bis {wert} dB unter dem lautesten": "Down to {wert} dB below the loudest",
+    (
+        "Zeigt nur Reflexionen bis zu einer Ordnung, Ankunftszeit oder Lautstärke, im "
+        "Diagramm und im Saal"
+    ): (
+        "Shows only reflections up to a certain order, arrival time or level, in the diagram "
+        "and in the hall"
+    ),
+    "Filter ({zahl})": "Filters ({zahl})",
     "Lautsprecher und/oder Materialien, auch gemischt in einer Datei": (
         "Loudspeakers and/or materials, also mixed in one file"
     ),
@@ -1224,6 +1246,19 @@ ENGLISCH = {
     "Orte": "Places",
     "Genauigkeit": "Accuracy",
     "Differenz zu": "Difference to",
+    "Bewertung": "Weighting",
+    "Wie üblich": "Usual",
+    "A-bewertet, dB(A)": "A-weighted, dB(A)",
+    "Unbewertet (Z)": "Unweighted (Z)",
+    (
+        "A-bewertet: wie das Ohr, tiefe Töne zählen weniger. Unbewertet: alle Töne zählen "
+        "gleich, gut für den Bass.\nWie üblich: der Pegel über alle Terzen A-bewertet, "
+        "einzelne Terzen und Bereiche unbewertet."
+    ): (
+        "A-weighted: like the ear, low frequencies count less. Unweighted: all frequencies "
+        "count equally, good for the bass.\nUsual: the level across all third-octave bands is "
+        "A-weighted, single bands and ranges are unweighted."
+    ),
     "Farben, Linien und Ziel …": "Colours, lines and target …",
     "Sprache und Störgeräusch …": "Speech and background noise …",
     "Bei Änderungen sofort neu rechnen": "Recalculate immediately after changes",

@@ -13,6 +13,7 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QFileDialog,
@@ -114,6 +115,38 @@ def test_jedes_bild_laesst_sich_zeichnen(projekt, ergebnis, arten):
             assert ziel.getvalue().startswith(b"\x89PNG"), art
 
 
+def waehle(wegefilter, angabe, wert):
+    aktionen = wegefilter.gruppen[angabe].actions()
+    next(a for a in aktionen if a.data() == wert).trigger()
+
+
+def test_aufloesung_beim_speichern_und_kopieren(app, projekt, tmp_path):
+    b = Bilder()
+    b.zeige_projekt(projekt, "Flaeche")
+    schirm = b.feld.bild.width()
+    b._kopiere()
+    assert QApplication.clipboard().pixmap().width() == schirm
+    b.aufloesung.setCurrentIndex(b.aufloesung.findData(600))
+    assert b.feld.bild.width() == schirm  # auf dem Bildschirm aendert sich nichts
+    assert b.speichere(tmp_path / "bild.png")
+    assert QImage(str(tmp_path / "bild.png")).width() == pytest.approx(4 * schirm, rel=0.01)
+    b._kopiere()
+    assert QApplication.clipboard().pixmap().width() == pytest.approx(4 * schirm, rel=0.01)
+
+
+def test_bewertung_im_bilderfenster(app, projekt):
+    b = Bilder()
+    b.zeige_projekt(projekt, "Flaeche")
+    b.art.setCurrentIndex(b.art.findData("karte"))
+    assert b.bewertung.isVisibleTo(b)
+    b.bewertung.setCurrentIndex(b.bewertung.findData("A"))
+    vorher = b.feld.bild.toImage()
+    b.bewertung.setCurrentIndex(b.bewertung.findData("Z"))
+    assert b.angaben()["bewertung"] == "Z" and b.feld.bild.toImage() != vorher
+    b.art.setCurrentIndex(b.art.findData("frequenzgang"))
+    assert not b.bewertung.isVisibleTo(b) and b.angaben()["bewertung"] is None
+
+
 def test_bilderfenster(app, projekt, meldungen, tmp_path):
     b = Bilder()
     b.zeige_projekt(projekt, "Kurve")
@@ -127,6 +160,7 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     assert b.angaben() == {
         "art": "energie_zeit_kurve", "ergebnis": "Kurve", "ort": "B", "groesse": "pegel",
         "band_hz": 500, "box": None, "bezug": None, "relativ": False,
+        "bewertung": None, "wegefilter": None,
     }  # fmt: skip
     for endung, anfang in {"png": b"\x89PNG", "svg": b"<?xml", "pdf": b"%PDF"}.items():
         assert b.speichere(tmp_path / f"bild.{endung}")
@@ -140,6 +174,9 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     vorher = b.feld.bild.toImage()
     b.relativ.setChecked(True)
     assert b.angaben()["relativ"] and b.feld.bild.toImage() != vorher
+    b.relativ.setChecked(False)
+    waehle(b.wegefilter, "ordnung", 1)
+    assert b.angaben()["wegefilter"] == {"ordnung": 1} and b.feld.bild.toImage() != vorher
     b.zeige_projekt(Projekt("leer"))
     assert "Noch kein Bild" in b.feld.text() and not b._speichern.isEnabled()
 

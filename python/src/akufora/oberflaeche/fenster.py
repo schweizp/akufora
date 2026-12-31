@@ -121,6 +121,7 @@ from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
 from akufora.oberflaeche.felder import (
     Auswahl,
+    Bewertungswahl,
     Formular,
     Tafel,
     Terzwahl,
@@ -673,8 +674,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._zeige_erklaerung()
 
     def _baue_ergebnis(self):
-        self.groesse, self.band = Auswahl(), Terzwahl()
-        for auswahl in (self.groesse, self.band, self.band.bis):
+        self.groesse, self.band, self.bewertung = Auswahl(), Terzwahl(), Bewertungswahl()
+        for auswahl in (self.groesse, self.band, self.band.bis, self.bewertung):
             auswahl.currentIndexChanged.connect(self._zeichne_bald)
         self._kartentakt = QTimer(self, singleShot=True, interval=KARTE_NACH_MS)
         self._kartentakt.timeout.connect(self._zeichne_karte)
@@ -689,6 +690,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         form.addRow(self._groessentext)
         form.addRow(_t("Terz"), self.band)
         form.addRow(_t("bis Terz"), self.band.bis)
+        form.addRow(_t("Bewertung"), self.bewertung)
         form.addRow(_t("Differenz zu"), self.vergleich)
         self._kartenform = form
         self.farben = QPushButton(_t("Farben, Linien und Ziel …"))
@@ -712,6 +714,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.tafel = Tafel()
         self.tafel.setAccessibleName(_t("Kennwerte an den Hörplätzen"))
         self.tafel.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.tafel.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.tafel.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.tafel.itemSelectionChanged.connect(self._waehle_in_tabelle)
         self.tafel.verticalHeader().hide()
         self.tafel.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self._dock("Hörplätze", _t("Hörplätze"), self.tafel, Qt.DockWidgetArea.BottomDockWidgetArea)
@@ -759,7 +764,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             "" if self._alle == bearbeiten.RAUM[0] else self._alle
         )  # der Raum hat keine Diagramme
         auswahl = self.auswahl or (alle and (alle, ""))
-        self.details.zeige(projekt, auswahl or None, gezeigt, groesse, self._band_hz())
+        self.details.zeige(
+            projekt, auswahl or None, gezeigt, groesse, self._band_hz(), self._bewertung()
+        )
 
     # Projekt
 
@@ -1238,6 +1245,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             for aktion in aktionen if titel != _t("Raum") else ():
                 aktion.setEnabled(rechnet)
         self._schalte_bearbeiten()
+        self._markiere_in_tabelle()
         raum = bearbeiten.RAUM if self._alle == bearbeiten.RAUM[0] and not self.baut else None
         self.eigenschaften.zeige(self.projekt, self.auswahl or raum, self.gegen)
         if self.baut:
@@ -1411,8 +1419,33 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 except ValueError as fehler:
                     raise ValueError(_t("„{name}“: {grund}", name=name, grund=fehler)) from None
 
+    def _gewaehlter_eintrag(self) -> tuple[QTreeWidgetItem | None, tuple]:
+        """Der markierte Eintrag und woran er nach dem Neuaufbau zu erkennen ist."""
+        eintrag = next(iter(self.baum.selectedItems()), None)
+        merkmale = (GRUPPE, NAME, ZWEIGART)
+        return eintrag, tuple(eintrag.data(0, m) for m in merkmale) if eintrag else ()
+
+    def _stelle_baum_hin(self, rollstand: int, vorher: tuple, war_sichtbar: bool):
+        """Nach dem Neuaufbau wieder dieselbe Stelle, sonst spraenge der Baum bei jeder Eingabe.
+
+        Nur wenn anderes gewaehlt ist oder die Auswahl eben noch zu sehen war, rollt er so weit,
+        dass sie zu sehen ist.
+        """
+        self.baum.doItemsLayout()  # sonst kennt der Rollbalken die neue Laenge noch nicht
+        self.baum.verticalScrollBar().setValue(rollstand)
+        eintrag, jetzt = self._gewaehlter_eintrag()
+        if eintrag is not None and (war_sichtbar or jetzt != vorher):
+            quer = self.baum.horizontalScrollBar().value()
+            self.baum.scrollToItem(eintrag)
+            self.baum.horizontalScrollBar().setValue(quer)
+
     def _fuelle_baum(self):
         p = self.projekt
+        rollstand = self.baum.verticalScrollBar().value()
+        eintrag, vorher = self._gewaehlter_eintrag()
+        war_sichtbar = eintrag is not None and self.baum.viewport().rect().intersects(
+            self.baum.visualItemRect(eintrag)
+        )
         self.baum.blockSignals(True)
         self.baum.clear()
         zweig = self._zweig(_t("Raum"))
@@ -1515,6 +1548,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if self.baut:
             self._graue_aus()
         self.baum.expandAll()
+        self._stelle_baum_hin(rollstand, vorher, war_sichtbar)
         self.baum.blockSignals(False)
         self._schalte_neurechnen()
 
@@ -2847,7 +2881,28 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._tafelergebnis = name
             self._fuelle_tabelle()
 
+    def _waehle_in_tabelle(self):
+        """Der Hoerplatz einer Zeile ist auch im Baum, im 3D-Bild und in der Auswertung gewaehlt."""
+        feld = self.tafel.item(self.tafel.currentRow(), 0)
+        if feld is None or not self.tafel.selectedItems():
+            return
+        # Das Ergebnis kann aelter sein als das Projekt; im Baumodus sind Teile des Saals waehlbar
+        if feld.text() in self.projekt.punkte_m and not self.baut:
+            self.waehle("platz", feld.text())
+
+    def _markiere_in_tabelle(self):
+        """Die Zeile des gewaehlten Hoerplatzes, sonst keine."""
+        art, name = self.auswahl or ("", "")
+        zeilen = self.tafel.findItems(name, Qt.MatchFlag.MatchExactly) if art == "platz" else []
+        nr = next((z.row() for z in zeilen if z.column() == 0), None)
+        with QSignalBlocker(self.tafel):
+            if nr is None:
+                self.tafel.clearSelection()
+            elif nr not in {z.row() for z in self.tafel.selectedItems()}:
+                self.tafel.selectRow(nr)
+
     def _fuelle_tabelle(self):
+        sperre = QSignalBlocker(self.tafel)
         self.tafel.clear()
         koepfe, zeilen = [], []
         try:
@@ -2870,11 +2925,16 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
                     )
                 self.tafel.setItem(i, j, feld)
+        sperre.unblock()
+        self._markiere_in_tabelle()
         self._zeige_details()
 
     def _band_hz(self):
         """Terz oder Bereich der Karte; None fuer alle und fuer Groessen ohne Terzwahl."""
         return None if self.groesse.currentData() in OHNE_BAND else self.band.band_hz()
+
+    def _bewertung(self) -> str | None:
+        return self.bewertung.bewertung(self.groesse.currentData())
 
     def _zeichne_bald(self):
         """Zeigt gleich, dass die Auswahl angekommen ist, und zeichnet dann erst.
@@ -2929,6 +2989,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._kartenform.setRowVisible(self._groessentext, auf_flaeche)
         self._groessentext.setText(self._zur_groesse())
         self.band.setEnabled(auf_flaeche and groesse not in OHNE_BAND)
+        self._kartenform.setRowVisible(self.bewertung, auf_flaeche and groesse == "pegel")
         self.farben.setEnabled(auf_flaeche)
         kurve = e is not None and hat_kurve(projekt, self._ergebnis)
         self._kartenform.setRowVisible(
@@ -2944,7 +3005,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 flaechen = [projekt.ergebnisse[n].flaeche for n in namen[1:]]
                 pruefe_karte(projekt, self._ergebnis, groesse, band_hz, gegen)
                 self._werte_aus(ohne_auswertung(projekt, namen, groesse, gegen))
-                bild = karte(projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:])
+                bild = karte(
+                    projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:], self._bewertung()
+                )
                 text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
                 if self._vorschau:
                     text += _t("\nVorschau in grobem Raster, wird verfeinert …")
@@ -3015,11 +3078,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _stelle_farben_ein(self):
         groesse, band_hz = self.groesse.currentData(), self._band_hz()
 
+        was = self.staende(), self._ergebnis, groesse, band_hz
+
         def grenzen(stufe: float):
-            return gemeinsame_grenzen(self.staende(), self._ergebnis, groesse, band_hz, stufe)
+            return gemeinsame_grenzen(*was, stufe, self._bewertung())
 
         def automatik(stufenzahl: int):
-            return gemeinsame_stufe(self.staende(), self._ergebnis, groesse, band_hz, stufenzahl)
+            return gemeinsame_stufe(*was, stufenzahl, self._bewertung())
 
         dialog = Farbdialog(self.projekt, groesse, grenzen, self, self.staende(), automatik)
         if not dialog.exec():
@@ -3297,6 +3362,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             groesse, band_hz = self.groesse.currentData(), self._band_hz()
             namen = zugehoerige(self.projekt, self._ergebnis)
             angaben = {"ergebnisse": namen, "groesse": groesse, "band_hz": band_hz}
+            angaben["bewertung"] = self._bewertung()
         pfad = self._frage_ziel(
             _t("3D-Modell speichern"), self.projekt.name, ".glb", _t("3D-Modell (*.glb)")
         )

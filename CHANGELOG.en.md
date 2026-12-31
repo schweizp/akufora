@@ -8,8 +8,23 @@ What already works overall and what is missing is listed in the
 
 ## 0.2.1 (in progress)
 
+### New
+
+- **Level with or without A-weighting:** Under *Map* and for the images you can choose the *Weighting*, for example unweighted to
+  judge the bass. Until now it was fixed.
+- **Filtering reflection paths:** The *Filters* button with the reflectogram shows only 1st-order reflections, only early ones or only
+  loud ones, in the diagram and in the hall.
+- **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
+
+### Improved
+
+- **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
+  in the project. If you click it there, its row is marked.
+- **Listening positions in large halls:** Their cubes in the 3D view are at most 30 cm in size instead of growing with the hall.
+
 ### Fixed
 
+- **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.
 
 ## 0.2.0, 31 December 2026

@@ -111,6 +111,35 @@ def test_gemeinsame_grenzen():
     assert gemeinsame_grenzen([a, b], "fehlt", "pegel", None, 3.0) is None
 
 
+def test_bewertung_der_karte():
+    """Frequenzgang mit einer Terz: A und Z unterscheiden sich um die A-Bewertung bei 100 Hz."""
+    a = saal()
+    terz = {w: karte(a, "K", "pegel", 100, bewertung=w).werte for w in ("A", "Z")}
+    assert terz["A"] - terz["Z"] == pytest.approx(-19.1, abs=0.1)
+    assert np.array_equal(karte(a, "K", "pegel", 100).werte, terz["Z"])
+    alles = {w: karte(a, "K", "pegel", None, bewertung=w) for w in ("A", "Z", None)}
+    assert np.array_equal(alles[None].werte, alles["A"].werte)
+    assert np.all(alles["Z"].werte > alles["A"].werte)
+    assert "dB(A)" in alles["A"].beschriftung and "unbewertet" in alles["Z"].beschriftung
+    # Dieselbe Bewertung gilt fuer die Grenzen der Farbskala und den Vergleich
+    z = alles["Z"].werte
+    von, bis = gemeinsame_grenzen([a], "K", "pegel", None, 3.0, "Z")
+    assert von <= z.min() and bis >= np.percentile(z, 98) and bis != gemeinsame_grenzen(
+        [a], "K", "pegel", None, 3.0
+    )[1]  # fmt: skip
+    unterschied = karte(a.varianten[0], "K", "pegel", None, a, bewertung="Z")
+    assert "unbewertet" in unterschied.beschriftung
+
+
+def test_bewertung_im_fenster(f):
+    f.zeige_ergebnis("K")
+    f._zeichne_karte()
+    assert f._kartenform.isRowVisible(f.bewertung) and "dB(A)" in f.beschriftung.text()
+    f.bewertung.setCurrentIndex(f.bewertung.findData("Z"))
+    f._zeichne_karte()
+    assert "unbewertet" in f.beschriftung.text() and f.details._karte[2] == "Z"
+
+
 def test_toleranzband():
     a = saal()
     werte = a.kartenwerte("K")

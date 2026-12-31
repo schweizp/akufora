@@ -62,6 +62,7 @@ after the first arrival and level are listed per number. Colours as in the refle
 | `quellen="Links"` | only these loudspeakers, otherwise all active ones |
 | `ab_ms`, `bis_ms` | time range after the first arrival; `ab_ms` applies only to the numbers of the reflections |
 | `bereich_db=50` | leaves out paths far below the loudest one |
+| `leiser_db=10` | exact limit: only paths down to 10 dB below the loudest one |
 | `anzahl=4` | this many reflections get a number |
 | `band_hz=1000` | level of this third-octave band instead of A-weighted, `(40, 100)` for a [range](publikum.md#frequency-range-and-weighting) |
 

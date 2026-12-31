@@ -8,8 +8,23 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ## 0.2.1 (in Arbeit)
 
+### Neu
+
+- **Pegel mit oder ohne A-Bewertung:** Unter *Karte* und bei den Bildern lässt sich die *Bewertung* wählen, unbewertet etwa, um den
+  Bass zu beurteilen. Bisher war sie fest vorgegeben.
+- **Reflexionswege filtern:** Der Knopf *Filter* beim Reflektogramm zeigt nur Reflexionen 1. Ordnung, nur frühe oder nur laute, im
+  Diagramm und im Saal.
+- **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
+
+### Verbessert
+
+- **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
+  dort anklickt, sieht seine Zeile markiert.
+- **Hörplätze in großen Sälen:** Ihre Würfel im 3D-Bild werden höchstens 30 cm groß, statt mit dem Saal weiter zu wachsen.
+
 ### Behoben
 
+- **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.
 
 ## 0.2.0, 31.12.2026
