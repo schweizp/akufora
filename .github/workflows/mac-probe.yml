@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Voruebergehend: Welcher Mauszeiger laesst Qt unter macOS abstuerzen, und wo?
+name: Mac-Probe
+
+on:
+  push:
+    branches: [paket-macos]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: |
+          uv venv --python 3.13 --managed-python umgebung
+          uv pip install --python umgebung/bin/python -r installation/anforderungen.txt cmake ninja
+          uv pip install --python umgebung/bin/python --no-deps -e python
+          echo "$PWD/umgebung/bin" >> "$GITHUB_PATH"
+      - name: Je Zeiger ein eigenes Fenster
+        run: |
+          cat > zeiger.py <<'ENDE'
+          import subprocess, sys
+          from PySide6.QtCore import Qt, QTimer
+          FORMEN = ["ArrowCursor", "CrossCursor", "SizeAllCursor", "PointingHandCursor",
+                    "OpenHandCursor", "ClosedHandCursor", "WaitCursor"]
+          if len(sys.argv) > 1:
+              from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
+              app, form = QApplication([]), getattr(Qt.CursorShape, sys.argv[1])
+              fenster, teil = QWidget(), QWidget()
+              QVBoxLayout(fenster).addWidget(teil)
+              fenster.resize(1360, 860)
+              if sys.argv[2] == "vorher":
+                  teil.setCursor(form)
+              if sys.argv[3] == "versteckt":
+                  teil.hide()
+              fenster.show()
+              if sys.argv[2] == "nachher":
+                  QTimer.singleShot(1000, lambda: teil.setCursor(form))
+              QTimer.singleShot(2500, app.quit)
+              app.exec()
+          else:
+              for form in FORMEN:
+                  for wann in ("vorher", "nachher"):
+                      for wie in ("sichtbar", "versteckt"):
+                          lauf = subprocess.run([sys.executable, __file__, form, wann, wie], capture_output=True)
+                          print(f"{form:20} {wann:8} {wie:10} Code {lauf.returncode}", flush=True)
+          ENDE
+          python zeiger.py
+      - name: Rechenkern
+        run: |
+          cmake --preset python -DPython_EXECUTABLE="$PWD/umgebung/bin/python"
+          cmake --build --preset python
+      - name: Selbsttest mit Korrektur, dann ohne
+        run: |
+          python installation/start.py --selbsttest neu.txt; echo "mit Korrektur: Code $?"
+          cat neu.txt
+          git worktree add -q ../alt fbaded1
+          cp python/src/akufora/_kern*.so ../alt/python/src/akufora/
+          PYTHONPATH="$PWD/../alt/python/src" python ../alt/installation/start.py --selbsttest alt.txt; echo "ohne Korrektur: Code $?"
+          cat alt.txt
+        shell: bash {0}
+      - name: Absturzberichte des Systems
+        if: always()
+        run: |
+          sleep 15
+          cat > lies.py <<'ENDE'
+          import json, pathlib
+          for datei in sorted(pathlib.Path.home().glob("Library/Logs/DiagnosticReports/*.ips")):
+              kopf, rest = datei.read_text().split("\n", 1)
+              b = json.loads(rest)
+              print("==", datei.name, b.get("exception"), b.get("termination"))
+              for f in b["threads"][b["faultingThread"]]["frames"][:30]:
+                  print("  ", b["usedImages"][f["imageIndex"]].get("name"), f.get("symbol"), f.get("symbolLocation"))
+          ENDE
+          python lies.py
