@@ -59,7 +59,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
 | F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.2.0 also enclosure data, assigned to the loudspeakers |
-| F28 | Quantities and methods explained in the program | Should | open | done | From 0.1.1 under *Method* and *Quantity*, all together under *Help → Quantities and methods explained* |
+| F28 | Quantities and methods explained in the program | Should | open | done | From 0.1.1 under *Method* and *Quantity*, all together under *Help → Quantities and methods explained*. Pictures of the methods from 0.2.1 |
 | F29 | Fit materials to measured reverberation times | Should | partly | partly | Up to 0.1.2 only with Python. Done from 0.2.0: *Variants → Fit to measured reverberation time*, with typed values or from recordings. Not yet tried in one of our halls because measured values are missing |
 
 ## Results and presentation

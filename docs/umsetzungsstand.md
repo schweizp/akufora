@@ -57,7 +57,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, Menü *Hilfe* |
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |
 | F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren. Ab 0.2.0 auch Gehäusedaten, mit Zuordnung zu den Lautsprechern |
-| F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt* |
+| F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt*. Bilder zu den Verfahren ab 0.2.1 |
 | F29 | Materialien an gemessene Nachhallzeiten anpassen | Soll | teilweise | teilweise | Bis 0.1.2 nur mit Python. Ab 0.2.0 fertig: *Varianten → An gemessene Nachhallzeit anpassen*, mit eingetippten Werten oder aus Aufnahmen. An einem unserer Säle noch nicht erprobt, weil Messwerte fehlen |
 
 ## Ergebnisse und Darstellung
