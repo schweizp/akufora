@@ -24,6 +24,10 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Startbild:** Beim Start erscheint sofort ein Bild mit Name und Version, bis das Fenster da ist.
 - **Maus einstellen:** Unter *Datei → Einstellungen* lässt sich wählen, ob die mittlere Taste im 3D-Bild verschiebt oder dreht und in welche
   Richtung das Mausrad heranholt.
+- **Größe und Rechenzeit:** Ein Klick auf ein Ergebnis zeigt unter *Eigenschaften*, wie lange die Rechnung gedauert hat und wie viel Platz sie
+  braucht. Die Überschrift *Ergebnisse* zeigt die Summen, die Größe der Projektdatei und die größten Ergebnisse.
+- **Viel kleinere Kopien mit Karten:** Beim Weitergeben und Hochladen lassen sich die Rohdaten der Flächen weglassen. Karten, Kennwerte,
+  Vergleich und Report bleiben, aus Gigabytes werden meist einige zehn MB. Beim Hochladen ist das jetzt vorgewählt, bisher war es die Kopie ohne Ergebnisse.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
@@ -41,6 +45,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ### Behoben
 
+- **Falscher Pegel bei einzelnen Plätzen:** Unter dem Frequenzgang eines einzelnen Platzes stand bei Ergebnissen mit Nachhall der
+  Summenpegel des ersten Platzes, ebenso in Tabellen, die über Python nur für einzelne Plätze entstehen. Die Kurven selbst und die Karten waren richtig.
 - **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.

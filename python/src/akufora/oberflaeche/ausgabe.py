@@ -78,7 +78,7 @@ def bildarten(projekt: Projekt, ergebnis: str | None, staende: Sequence[Projekt]
         e = projekt.ergebnisse[ergebnis]
         arten.append("frequenzgang")
         if hat_kurve(projekt, ergebnis):
-            arten += ["nachhallzeit", "energie_zeit_kurve"]
+            arten += ["nachhallzeit", "energie_zeit_kurve"] if e.mit_rohdaten else ["nachhallzeit"]
         if isinstance(e.daten, Impulsantwort):
             arten.append("impulsantwort")
         if e.flaeche or e.schnitt:

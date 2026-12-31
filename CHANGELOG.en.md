@@ -23,6 +23,10 @@ What already works overall and what is missing is listed in the
 - **Start screen:** When starting, a picture with name and version appears at once until the window is ready.
 - **Mouse settings:** Under *File → Settings* you can choose whether the middle button moves or rotates in the 3D view, and in which
   direction the mouse wheel zooms in.
+- **Size and computing time:** Clicking a result shows under *Properties* how long the calculation took and how much space it needs. The
+  heading *Results* shows the totals, the size of the project file and the largest results.
+- **Much smaller copies with maps:** When passing on and uploading, the raw data of the areas can be left out. Maps, parameters, comparison and
+  report remain, and gigabytes usually become some tens of MB. This is now preselected when uploading; before it was the copy without results.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
@@ -40,6 +44,8 @@ What already works overall and what is missing is listed in the
 
 ### Fixed
 
+- **Wrong level for single positions:** Below the frequency response of a single position, results with reverberation showed the overall level
+  of the first position, and so did tables created in Python for single positions only. The curves themselves and the maps were correct.
 - **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.

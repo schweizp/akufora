@@ -196,6 +196,18 @@ So you can lose only what was added since the last backup. Saving, discarding an
 saving. It is in the user folder under `sicherung`, on Windows `%LOCALAPPDATA%\akufora\sicherung`, and can be opened like any project file if
 necessary.
 
+### Size and computing time
+
+Click a result in the project tree. *Properties* then shows how it was calculated, how long that took and how much space it needs in the
+file. Both also appear briefly in the tooltip when the mouse pointer rests on the result.
+
+Clicking the heading *Results* shows the totals over all variants, the size of the project file and the three largest results. Delete what
+you no longer need with *Del*; the file gets smaller the next time you save.
+
+- **Computing time:** It applies to the computer that did the calculation. Results from version 0.2.0 and earlier show *not recorded*. The
+  total counts only existing results, not deleted or repeated runs.
+- **Size:** Until the first backup after calculating it is an estimate, shown as *at most*.
+
 ### Passing on a project
 
 A project file contains the complete measured data of the loudspeakers used and imported materials. *File → Copy to pass on* lists them first,
@@ -206,7 +218,11 @@ If the project has results, you also choose what goes into the copy. The approxi
 
 - **Without calculation results** (default): hall, loudspeakers, positions and all variants, plus a list of the calculations with their
   settings. The file is usually only a few MB.
-- **With calculation results:** maps and parameters are there as soon as the file is opened. For large halls this can exceed 1 GB even when
+- **With maps and parameters, without raw data of the areas:** maps, parameters, comparison, report and 3D view are there as soon as the file is
+  opened, and the listener positions are complete, including listening. Only single positions on audience areas and section planes lack the impulse
+  response, the energy-time curve and the export as WAV or SOFA. To get them, right-click the result there and recalculate it. The file is
+  about 15 to 70 times smaller for large halls than with all raw data. The choice appears if there is such raw data.
+- **With calculation results:** everything, including the raw data of every position. For large halls this can exceed 1 GB even when
   compressed. A good three digits are enough for the raw data per position; maps and parameters stay unchanged, see [project file](projektdatei.md).
 
 With *With 3D view for the browser*, Akufora adds the hall, loudspeakers, listener positions and the ticked maps (level, T30, C80, STI) as
@@ -214,12 +230,15 @@ finished 3D models. The web platform shows them in the browser, even without cal
 the loudspeakers, but it does contain loaded 3D models of enclosures. It shows the state when the copy was saved; opening the copy in
 Akufora and saving it again removes the view. The web platform is still in progress.
 
-Your open project stays as it is in any case. The open file cannot be overwritten without results.
+Your open project stays as it is in any case. The open file cannot be overwritten with a copy that lacks something.
 
 Whoever opens a copy without results sees the calculations in the project tree under *Results* as *still to calculate*. *Start outstanding
 calculations*, on the right under *Calculate* or in the *Edit* menu, runs them one after the other, including those of the variants. After
 *Cancel*, the rest stays in the list. Remove what you do not need with *Del*. Version 0.1.2 opens such files too, but does not show the list
 and loses it when saving.
+
+Results without raw data are shown from version 0.2.1. Version 0.2.0 lists them as *still to calculate*, earlier versions do not show them. If an
+older version saves the file, they are missing afterwards.
 
 ### Uploading to the web platform
 
@@ -233,7 +252,8 @@ being built; you will receive the address and an account once it is running.
    browser.
 2. Choose the destination: a new project, if your account may create them, or one for which you have the *edit* permission. If you own exactly one with the same name, it is
    already selected, and so is a project you opened for editing. Projects of others show who owns them. Every upload creates a new version; earlier ones are kept.
-3. Choose the contents as for the copy to pass on. The 3D view for the browser is preselected here.
+3. Choose the contents as for the copy to pass on. Maps and parameters without the raw data of the areas and the 3D view for the browser
+   are preselected here. Whoever opens the project from the platform and continues with it does not have this raw data. Keep your own file.
 
 At first only you can see a new project. You can share it in the browser. If the project contains imported data, everyone with the
 *read* permission can download it; with the *view* permission there is only the 3D view. Akufora only connects to the platform when you

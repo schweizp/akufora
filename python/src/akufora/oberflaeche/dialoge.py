@@ -61,6 +61,25 @@ def groessentext(bytes_: float) -> str:
     return f"{mb:.0f} MB" if mb >= 1 else _t("weniger als 1 MB")
 
 
+def dauertext(dauer_s: float) -> str:
+    minuten = round(dauer_s) // 60
+    if minuten < 60:
+        return f"{minuten} min {round(dauer_s) % 60} s" if minuten else f"{dauer_s:.0f} s"
+    return f"{minuten // 60} h {minuten % 60} min"
+
+
+def ergebnisgroessentext(bytes_: float, genau: bool) -> str:
+    """Wie `groessentext`; vor dem ersten Sichern ist die Groesse nur nach oben begrenzt."""
+    text = groessentext(bytes_)
+    return text if genau or bytes_ < 1e6 else _t("höchstens {groesse}", groesse=text)
+
+
+def rechenzeittext(dauer_s: float | None) -> str:
+    if dauer_s is None:
+        return _t("nicht aufgezeichnet")
+    return dauertext(dauer_s) if dauer_s >= 1 else _t("weniger als 1 s")
+
+
 def zahlenfeld(wert: float, von: float, bis: float, stellen=2, schritt=0.1, einheit="") -> (
     Zahlenfeld
 ):  # fmt: skip
@@ -94,6 +113,7 @@ class Weitergabe(_Dialog):
     def __init__(
         self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None,
         karten: list[str] | None = None, ziel: QWidget | None = None,
+        bytes_knapp: int | None = None,
     ):  # fmt: skip
         titel = _t("Auf die Web-Plattform hochladen") if ziel else _t("Kopie zum Weitergeben")
         super().__init__(titel, eltern)
@@ -105,8 +125,15 @@ class Weitergabe(_Dialog):
             _t("Ohne Rechenergebnisse (rund {groesse})", groesse=groessentext(bytes_ohne))
         )
         self.ohne.setChecked(True)
-        self.mit = QRadioButton()
+        self.knapp, self.mit = QRadioButton(), QRadioButton()
         if bytes_mit is not None:
+            if bytes_knapp is not None:
+                self.knapp.setText(
+                    _t(
+                        "Mit Karten und Kennwerten, ohne Rohdaten der Flächen (rund {groesse})",
+                        groesse=groessentext(bytes_knapp),
+                    )
+                )
             self.mit.setText(
                 _t("Mit Rechenergebnissen (bis zu {groesse})", groesse=groessentext(bytes_mit))
             )
@@ -118,12 +145,29 @@ class Weitergabe(_Dialog):
                         "startet die Rechnungen dort mit einem Klick, mit denselben Einstellungen."
                     ),
                 ),
-                (self.mit, _t("Karten und Kennwerte sind nach dem Öffnen sofort da.")),
+                (
+                    self.knapp,
+                    _t(
+                        "Karten, Kennwerte, Vergleich und Report sind nach dem Öffnen sofort da, "
+                        "Hörplätze sind vollständig. Nur für einzelne Plätze auf Publikumsflächen "
+                        "und Schnittebenen fehlen Impulsantwort und Energie-Zeit-Kurve."
+                    ),
+                ),
+                (
+                    self.mit,
+                    _t("Karten und Kennwerte sind nach dem Öffnen sofort da.")
+                    if bytes_knapp is None
+                    else _t("Alles, auch die Rohdaten jedes Platzes auf den Flächen."),
+                ),
             ):
+                if knopf is self.knapp and bytes_knapp is None:
+                    continue
                 aufbau.addWidget(knopf)
                 hinweis = Beschriftung(text, wordWrap=True)
                 hinweis.setContentsMargins(px(self, 22), 0, 0, px(self, 6))
                 aufbau.addWidget(hinweis)
+            if ziel is not None:  # Karten und Kennwerte gehoeren auf die Plattform
+                (self.mit if bytes_knapp is None else self.knapp).setChecked(True)
             aufbau.addWidget(
                 Beschriftung(
                     _t("Dein geöffnetes Projekt und seine Ergebnisse bleiben, wie sie sind."),
@@ -206,7 +250,11 @@ class Weitergabe(_Dialog):
 
     @property
     def mit_ergebnissen(self) -> bool:
-        return self.mit.isChecked()
+        return self.mit.isChecked() or self.knapp.isChecked()
+
+    @property
+    def mit_rohdaten(self) -> bool:
+        return not self.knapp.isChecked()
 
 
 class Luftangaben(_Dialog):

@@ -19,8 +19,9 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from akufora import Publikumsflaeche, Quelle  # noqa: E402
 from akufora.geometrie import Material, Raum, quader  # noqa: E402
 from akufora.groessen import GROESSEN  # noqa: E402
-from akufora.oberflaeche import bearbeiten, erklaerungen, verfahrensbild  # noqa: E402
+from akufora.oberflaeche import ausgabe, bearbeiten, erklaerungen, verfahrensbild  # noqa: E402
 from akufora.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
+from akufora.oberflaeche.klartext import Beschriftung  # noqa: E402
 from akufora.oberflaeche.warten import Wartefenster, warte_auf  # noqa: E402
 
 
@@ -291,3 +292,73 @@ def test_hinweis_auf_ungleichmaessigen_nachhall(f):
         assert (hinweis in f.beschriftung.text()) == erwartet
     f.zeige_ergebnis("Plaetze")
     assert "nach Eyring" in f.beschriftung.text()
+
+
+def eigenschaften(f):
+    return {n: feld.text() for n, feld in f.eigenschaften.felder.items()}
+
+
+def test_eigenschaften_nennen_groesse_und_rechenzeit(f, tmp_path):
+    f.waehle()
+    zeilen = eigenschaften(f)
+    assert zeilen["verfahren"] == VERFAHREN["energie_zeit_kurve"]
+    assert zeilen["ort"] == "Parkett, 42 Plätze" and zeilen["strahlen"] == "500"
+    assert re.fullmatch(r"weniger als 1 s|\d+ s", zeilen["rechenzeit"])
+    assert "MB" in zeilen["groesse"] and "Version" in zeilen["gerechnet"]
+
+    f.waehle("platz", "A")
+    assert "rechenzeit" not in f.eigenschaften.felder
+    f.baum.setCurrentItem(f._suche_eintrag("ergebnis", "Direkt"))
+    assert eigenschaften(f)["verfahren"] == VERFAHREN["direktschall"]
+    assert "strahlen" not in f.eigenschaften.felder
+    assert "MB" in f._suche_eintrag("ergebnis", "Karte").toolTip(0)
+
+
+def test_ueberschrift_ergebnisse_zaehlt_alle_varianten(f, tmp_path):
+    p = f.projekt
+    p.varianten.append(p.variante("Leiser"))
+    p.varianten[0].berechne("Direkt", "direktschall", flaeche="Parkett")
+    zeiten = {"Karte": 90.0, "Plaetze": 30.0, "Direkt": None}
+    p.ergebnisse = {n: replace(e, rechenzeit_s=zeiten[n]) for n, e in p.ergebnisse.items()}
+    f._zeige_projekt()
+    f.baum.setCurrentItem(zweig(f, "Ergebnisse"))
+    zeilen = eigenschaften(f)
+    assert zeilen["anzahl"] == "4" and zeilen["rechenzeit"] == "2 min 0 s, 1 ohne Angabe"
+    assert zeilen["datei"] == "noch nicht gespeichert"
+    assert zeilen["groesste"].splitlines()[0].endswith(f": Karte ({p.name})")
+    assert not f.loeschen.isEnabled()  # Entf darf hier kein Ergebnis treffen
+
+    f.speichere(tmp_path / "saal.akufora")
+    f.baum.setCurrentItem(zweig(f, "Ergebnisse"))
+    assert "MB" in eigenschaften(f)["datei"] and "beim" not in eigenschaften(f)["datei"]
+    f.geaendert = True
+    f._zeige_auswahl()
+    assert eigenschaften(f)["datei"].endswith("beim letzten Speichern")
+
+
+def test_ueberschrift_ohne_ergebnisse(f):
+    f.projekt.ergebnisse.clear()
+    f._zeige_projekt()
+    f.baum.setCurrentItem(zweig(f, "Ergebnisse"))
+    assert not f.eigenschaften.felder
+
+
+def test_projekt_ohne_rohdaten_im_fenster(f, monkeypatch, tmp_path):
+    p = f.projekt
+    p.berechne("IR", "impulsantwort", flaeche="Parkett", strahlen=500, radius_m=1.0, f_max_hz=50)
+    p.exportiere(tmp_path / "klein.akufora", mit_rohdaten=False)
+    assert f.lade(tmp_path / "klein.akufora")
+    f.zeige_ergebnis("Karte")
+    for groesse in ("pegel", "t30", "sti"):
+        f.groesse.setCurrentIndex(f.groesse.findData(groesse))
+        f._zeichne_karte_neu()
+        assert not f.projekt.ergebnisse["Karte"].mit_rohdaten
+    f.waehle()
+    hinweise = [w.text() for w in f.eigenschaften.widget().findChildren(Beschriftung)]
+    assert any("ohne die Rohdaten der Flächen" in t for t in hinweise)
+    meldungen = []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    f._exportiere_wav()
+    assert "ohne die Rohdaten" in meldungen[0]
+    assert "energie_zeit_kurve" not in ausgabe.bildarten(f.projekt, "Karte")
+    assert "energie_zeit_kurve" in ausgabe.bildarten(f.projekt, "Plaetze")

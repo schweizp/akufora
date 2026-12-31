@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import time
 import uuid
 import warnings
 import zipfile
@@ -95,7 +96,7 @@ from akufora.richtbild import zeichne_ballon, zeichne_polar
 from akufora.saalplan import Saalplan, saalplan_aus_json
 from akufora.schnitt import Schnittebene, Schnittraster
 from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
-from akufora.sprache import Sprachsituation, sprachpegel_dba
+from akufora.sprache import Sprachsituation
 from akufora.symbol import Symbol
 from akufora.texte import uebersetze, zahlentext
 from akufora.wege import Weg, waehle_wege
@@ -130,6 +131,11 @@ class Terzpegel:
         return self.pegel_db
 
 
+@dataclass(frozen=True, eq=False)
+class OhneRohdaten(Terzpegel):
+    """Statt Kurven oder Impulsantworten, siehe `Projekt.ohne_rohdaten`; dazu die Auswertung."""
+
+
 _VERFAHREN = {
     "direktschall": (terzpegel, Terzpegel),
     "reflexionen": (terzpegel_mit_reflexionen, Terzpegel),
@@ -152,6 +158,7 @@ _QUELLENWERTE = (
 _gehaeusedateien: WeakKeyDictionary[Gehaeuse, bytes] = WeakKeyDictionary()
 _boxdateien: WeakKeyDictionary[Lautsprecher, bytes] = WeakKeyDictionary()
 _pegelspeicher: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> {"pegel": Terzpegel}
+_packgroessen: WeakKeyDictionary = WeakKeyDictionary()  # Daten -> Bytes in der letzten Datei
 
 
 class Veraltet(ValueError):
@@ -173,6 +180,8 @@ class Ergebnis:
     eingabe: Pruefsumme der Eingaben, siehe `Projekt.ist_aktuell`.
     auswertung: Groessen aus Kurven und Impulsantworten; None bei anderen Verfahren und solange sie
         niemand braucht, siehe `Projekt.werte_aus`.
+    rechenzeit_s: Dauer der Rechnung auf dem Rechner, der sie gemacht hat; None, wenn sie niemand
+        aufgezeichnet hat (Dateien bis 0.2.0).
     """
 
     daten: Terzpegel | Wellenfeld | EnergieZeitKurve | Impulsantwort
@@ -185,6 +194,21 @@ class Ergebnis:
     flaeche: str = ""
     schnitt: str = ""
     auswertung: Auswertung | None = None
+    rechenzeit_s: float | None = None
+
+    @property
+    def platzzahl(self) -> int:
+        return len(next(iter(vars(self.daten).values())))
+
+    @property
+    def mit_nachhall(self) -> bool:
+        """Ob es ausser dem Pegel weitere Groessen gibt."""
+        return isinstance(self.daten, EnergieZeitKurve | Impulsantwort | OhneRohdaten)
+
+    @property
+    def mit_rohdaten(self) -> bool:
+        """False, wenn sie beim Weitergeben wegblieben, siehe `Projekt.ohne_rohdaten`."""
+        return not isinstance(self.daten, OhneRohdaten)
 
 
 @dataclass(frozen=True)
@@ -529,6 +553,7 @@ class Projekt:
             if k not in eingaben
         }
         eingabe = self.pruefsumme(flaeche, schnitt)
+        beginn = time.perf_counter()
         daten = funktion(*aufruf.args, **aufruf.kwargs)
         mit_kurve = isinstance(daten, EnergieZeitKurve | Impulsantwort)
         self.ergebnisse[name] = Ergebnis(
@@ -543,6 +568,8 @@ class Projekt:
             flaeche=flaeche or "",
             schnitt=schnitt or "",
         )
+        dauer_s = time.perf_counter() - beginn  # samt Auswertung
+        self.ergebnisse[name] = replace(self.ergebnisse[name], rechenzeit_s=dauer_s)
         self.offen.pop(name, None)
         return self.ergebnisse[name]
 
@@ -575,17 +602,40 @@ class Projekt:
         Womit sie gerechnet waren, steht dort in `offen`. Ergebnisse, die sich nicht wiederholen
         lassen, etwa weil es die Flaeche nicht mehr gibt, fehlen in der Liste.
         """
-        offen = {}
-        for name in [*self.ergebnisse, *self.noch_zu_rechnen()]:
+        offen = self._wiederholbare([*self.ergebnisse, *self.noch_zu_rechnen()])
+        varianten = [v.ohne_ergebnisse() for v in self.varianten]
+        return self.variante(self.name, varianten=varianten, offen=offen)
+
+    def _wiederholbare(self, namen: Sequence[str]) -> dict[str, dict]:
+        """Angaben fuer `berechne` zu allen, deren Verfahren und Ort es noch gibt."""
+        alle = {}
+        for name in namen:
             try:
                 angaben = self.rechenangaben(name)
             except ValueError:
                 continue
             flaeche, schnitt = angaben.get("flaeche"), angaben.get("schnitt")
             if flaeche in self.publikum or schnitt in self.schnitte or not (flaeche or schnitt):
-                offen[name] = angaben
-        varianten = [v.ohne_ergebnisse() for v in self.varianten]
-        return self.variante(self.name, varianten=varianten, offen=offen)
+                alle[name] = angaben
+        return alle
+
+    def ohne_rohdaten(self) -> "Projekt":
+        """Kopie samt Varianten, deren Flaechen und Schnittebenen nur Pegel und Kennwerte haben.
+
+        Karten, Vergleiche und Report bleiben gleich, die Datei wird um ein Vielfaches kleiner.
+        Impulsantwort, Energie-Zeit-Kurve und feiner Frequenzgang einzelner Rasterplaetze fehlen.
+        Hoerplaetze behalten alles.
+        """
+        ergebnisse = {}
+        for name, e in self.ergebnisse.items():
+            if (e.flaeche or e.schnitt) and e.mit_nachhall and e.mit_rohdaten:
+                werte = _auswertung(e)  # rechnet nur bei Dateien von 0.1.1 und frueher
+                e = replace(e, daten=OhneRohdaten(werte.terzpegel_db), auswertung=werte)
+            ergebnisse[name] = e
+        varianten = [v.ohne_rohdaten() for v in self.varianten]
+        return self.variante(
+            self.name, ergebnisse=ergebnisse, varianten=varianten, offen=dict(self.offen)
+        )
 
     def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
         if flaeche and schnitt:
@@ -801,6 +851,7 @@ class Projekt:
         if callable(groesse):
             if band_hz is not None or bewertung is not None:
                 raise ValueError("band_hz und bewertung gelten nicht für eine eigene Funktion")
+            _pruefe_rohdaten(e)
             return groesse(e.daten), "", {}
         groesse = groesse or "pegel"
         art = finde_groesse(groesse)
@@ -832,13 +883,16 @@ class Projekt:
     def _pruefe_groesse(self, e: Ergebnis, groesse: str, band_hz: Frequenzwahl | None):
         if groesse == "pegel":
             return
-        if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+        if not e.mit_nachhall:
             wofuer = "Echos brauchen" if finde_groesse(groesse).echo else "Diese Größe braucht"
             raise ValueError(f'{wofuer} ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"')
         mit_blick = getattr(e.daten, "seitlich_pa2", None) is not None
+        if not e.mit_rohdaten:
+            mit_blick = e.auswertung.seitlich is not None
         pruefe_groesse(groesse, band_hz, list(self.aktive_quellen().values()), mit_blick)
         art = finde_groesse(groesse).echo
         if art and (e.auswertung is None or e.auswertung.echos is None):
+            _pruefe_rohdaten(e)
             echo_kriterium(waehle(e.daten, slice(0, 1)), art)  # ein Platz zeigt, ob es geht
 
     def stelle_sprachpegel_ein(self, ergebnis: str, pegel_dba: float, platz: str | None = None):
@@ -860,7 +914,9 @@ class Projekt:
         nummern = list(self._platznummern(e, platz).values())
         probe = Sprachsituation(sprachpegel_1m_dba=0.0)
         quellen = list(self.aktive_quellen().values())
-        ist = sprachpegel_dba(_energiekurve(e.daten, nummern), probe, quellen)
+        if not e.mit_nachhall:
+            _energiekurve(e, nummern)  # nennt den Grund
+        ist = _auswertung(_teil(e, nummern)).groesse("sprachpegel", None, quellen, probe)
         if not np.isfinite(ist).any():
             raise ValueError("An diesen Plätzen kommt keine Sprache an")
         return float(10 * np.log10(np.nanmean(10 ** (ist / 10))))
@@ -912,7 +968,7 @@ class Projekt:
         return nachhallhinweis(raum, self.luft, float(gueltig.mean()) if len(gueltig) else None)
 
     def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
-        if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+        if not e.mit_nachhall:
             raise ValueError(
                 'Echos brauchen ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
             )
@@ -925,6 +981,7 @@ class Projekt:
             )
         nr = list(ECHOARTEN).index(art) if art in ECHOARTEN else None
         if nr is None or (echos := _auswertung(e).echos) is None:
+            _pruefe_rohdaten(e)
             return echo_kriterium(e.daten, art)  # nennt den Grund
         return echos[:, nr, 0], echos[:, nr, 1]
 
@@ -1271,7 +1328,6 @@ class Projekt:
         self._pruefe_aktuell(ergebnis)
         nummern = self._platznummern(e, plaetze)
         einer = next(iter(nummern)) if len(nummern) == 1 else None
-        daten = e.daten
         if art not in _DIAGRAMME:
             raise ValueError(f"Diagramm '{art}' gibt es nicht: {', '.join(_DIAGRAMME)}")
         titel = titel or f"{uebersetze(_DIAGRAMME[art])}: {f'{einer}, ' if einer else ''}{ergebnis}"
@@ -1281,39 +1337,43 @@ class Projekt:
             if aufloesung is not None:
                 raise ValueError(f"Diagramm '{art}' hat keine aufloesung")
             if art == "impulsantwort":
-                if not isinstance(daten, Impulsantwort):
+                _pruefe_rohdaten(e)
+                if not isinstance(e.daten, Impulsantwort):
                     raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
-                zeichne_impulsantwort(daten, pfad, titel, nummern[einer], **angaben)
+                zeichne_impulsantwort(e.daten, pfad, titel, nummern[einer], **angaben)
             else:
-                kurve = _energiekurve(daten, list(nummern.values()))
+                kurve = _energiekurve(e, list(nummern.values()))
                 zeichne_energie_zeit_kurve(kurve, pfad, titel, **angaben)
             return
-        fein = art == "frequenzgang" and isinstance(daten, Impulsantwort)
+        fein = art == "frequenzgang" and isinstance(e.daten, Impulsantwort)
         aufloesung = aufloesung or ("fein" if fein else "terz")
         if aufloesung not in {"terz", "oktave", *(["fein"] if fein else [])}:
             raise ValueError(f"Auflösung '{aufloesung}' gibt es hier nicht")
         if art == "frequenzgang":
-            daten = waehle(daten, list(nummern.values()))
+            teil = _teil(e, list(nummern.values()))
             if aufloesung == "fein":
-                f, pegel = daten.pegel_db()
+                f, pegel = teil.daten.pegel_db()
                 kurven = {name: (f, p) for name, p in zip(nummern, pegel, strict=True)}
             else:
-                kurven = dict(zip(nummern, daten.terzpegel_db(), strict=True))
+                kurven = dict(zip(nummern, _terzpegel(teil), strict=True))
             if aufloesung == "oktave":
                 kurven = {name: _oktavpegel(p) for name, p in kurven.items()}
             if einer is not None and "unterzeile" not in angaben:
-                summe, was = _summenpegel(replace(e, daten=daten))
+                summe, was = _summenpegel(teil)
                 angaben["unterzeile"] = f"{was}: {zahlentext(f'{summe[0]:.1f}')} dB"
             zeichne_frequenzgang(kurven, pfad, titel, **angaben)
             return
-        kurve = _energiekurve(daten, list(nummern.values()))
-        if aufloesung == "oktave":
-            kurve = replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2))
-        k = kennwerte(kurve)
-        if einer is not None:
-            kurven = {"T30": k.t30_s[0], "T20": k.t20_s[0], "EDT": k.edt_s[0]}
+        if aufloesung == "oktave" or not e.mit_nachhall:
+            kurve = _energiekurve(e, list(nummern.values()))
+            k = kennwerte(replace(kurve, energie_pa2=oktavenergie(kurve.energie_pa2)))
+            zeiten_s = {"T30": k.t30_s, "T20": k.t20_s, "EDT": k.edt_s}
         else:
-            kurven = dict(zip(nummern, k.t30_s, strict=True))
+            werte = _auswertung(_teil(e, list(nummern.values())))
+            zeiten_s = {n: werte.je_terz(n.lower() + "_s") for n in ("T30", "T20", "EDT")}
+        if einer is not None:
+            kurven = {name: zeit[0] for name, zeit in zeiten_s.items()}
+        else:
+            kurven = dict(zip(nummern, zeiten_s["T30"], strict=True))
             angaben = {"unterzeile": "T30", **angaben}
         if aufloesung == "oktave":
             kurven = {name: (oktavmitten(), werte) for name, werte in kurven.items()}
@@ -1321,7 +1381,7 @@ class Projekt:
 
     def _platznummern(self, e: Ergebnis, plaetze) -> dict[str, int]:
         """Name und Nummer der gewaehlten Plaetze eines Ergebnisses."""
-        anzahl = len(next(iter(vars(e.daten).values())))
+        anzahl = e.platzzahl
         if plaetze is None:
             plaetze = e.punkte or range(anzahl)
         elif isinstance(plaetze, str | int):
@@ -1525,7 +1585,11 @@ class Projekt:
         return list(dict.fromkeys(zeilen))
 
     def exportiere(
-        self, pfad: str | Path, mit_ergebnissen: bool = True, mit_webansicht: bool = False
+        self,
+        pfad: str | Path,
+        mit_ergebnissen: bool = True,
+        mit_webansicht: bool = False,
+        mit_rohdaten: bool = True,
     ):
         """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt.
 
@@ -1533,13 +1597,16 @@ class Projekt:
             `ohne_ergebnisse`. Das Projekt selbst behaelt seine Ergebnisse.
         mit_webansicht: legt den Saal und alle Karten als 3D-Modelle fuer die Web-Plattform dazu,
             auch ohne Ergebnisse; siehe `webansicht`.
+        mit_rohdaten: False laesst bei Publikumsflaechen und Schnittebenen nur Pegel und Kennwerte
+            uebrig, siehe `ohne_rohdaten`.
         """
         beilagen = {}
         if mit_webansicht:
             from akufora import webansicht
 
             beilagen = webansicht.erstelle(self, webansicht.moegliche_karten(self))
-        (self if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad, beilagen)
+        kopie = self if mit_rohdaten else self.ohne_rohdaten()
+        (kopie if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad, beilagen)
         if daten := self.importierte_daten():
             warnings.warn(
                 "Mit dem Projekt werden diese Daten weitergegeben, bitte die Rechte prüfen: "
@@ -1579,17 +1646,23 @@ class Projekt:
             struktur["gruppen"] = {
                 name: _gruppe_als_json(name, g, boxen) for name, g in self.gruppen.items()
             }
-        angaben = {}
+        angaben, knappe = {}, {}
         puffer = io.BytesIO()
         with h5py.File(puffer, "w") as datei:
             for nr, (name, e) in enumerate(self.ergebnisse.items()):
-                angaben[name] = {
-                    k: w for k, w in vars(e).items() if k not in {"daten", "auswertung"}
-                }
-                angaben[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
-                _schreibe_felder(datei.create_group(str(nr)), e.daten)
+                eigene = {"daten", "auswertung", "rechenzeit_s"}  # stehen anderswo
+                ziele = angaben if e.mit_rohdaten else knappe
+                ziele[name] = {k: w for k, w in vars(e).items() if k not in eigene}
+                ziele[name]["gruppe"] = str(nr)  # Namen duerfen "/" enthalten
+                gruppen = []
+                if e.mit_rohdaten:
+                    gruppen.append(datei.create_group(str(nr)))
+                    _schreibe_felder(gruppen[-1], e.daten)
                 if e.auswertung is not None:  # eigene Gruppe: Versionen bis 0.1.1 uebergehen sie
-                    _schreibe_felder(datei.create_group(f"{AUSWERTUNG}{nr}"), e.auswertung)
+                    gruppen.append(datei.create_group(f"{AUSWERTUNG}{nr}"))
+                    _schreibe_felder(gruppen[-1], e.auswertung)
+                datei.flush()  # erst danach stimmt die gepackte Groesse
+                _packgroessen[e.daten] = _packgroesse(gruppen)
         version = 3 if self.varianten else 2 if self.gruppen else 1
         if any(d.auflagen() for d in self.darstellung.values()):
             version = 4
@@ -1621,8 +1694,15 @@ class Projekt:
         gehaeuse = {k: g for k, g in gehaeuse.items() if k in kennungen and mit_gehaeusen}
         if gehaeuse:  # Versionen bis 0.1.2 uebergehen sie
             kopf["gehaeuse"] = {k: nr for nr, k in enumerate(gehaeuse)}
-        if offen := {n: self.offen[n] for n in self.noch_zu_rechnen()}:
+        offen = {n: self.offen[n] for n in self.noch_zu_rechnen()}
+        if knappe:  # Versionen bis 0.2.0 kennen sie nicht, dort sind sie noch zu rechnen
+            kopf["ergebnisse_ohne_rohdaten"] = knappe
+            offen |= self._wiederholbare(list(knappe))
+        if offen:
             kopf["offene_rechnungen"] = offen  # Versionen bis 0.1.2 uebergehen sie
+        zeiten = {n: e.rechenzeit_s for n, e in self.ergebnisse.items()}
+        if zeiten := {n: round(t, 2) for n, t in zeiten.items() if t is not None}:
+            kopf["rechenzeiten_s"] = zeiten  # Versionen bis 0.2.0 uebergehen sie
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
         if herkunft:  # Versionen bis 0.1.2 uebergehen sie
@@ -1643,7 +1723,7 @@ class Projekt:
                 archiv.writestr(f"lautsprecher/{nr}.h5", inhalt)
             for nr, g in enumerate(gehaeuse.values()):
                 archiv.writestr(f"gehaeuse/{nr}.h5", _gehaeusedatei(g))
-            if angaben:
+            if angaben or knappe:
                 archiv.writestr("ergebnisse.h5", puffer.getvalue())
             for nr, variante in enumerate(self.varianten):
                 inhalt = io.BytesIO()
@@ -1654,13 +1734,18 @@ class Projekt:
 
     def ergebnisgroesse(self) -> int:
         """Bytes der Ergebnisse samt Varianten in der Projektdatei, geschaetzt und eher zu hoch."""
-        eigene = sum(
-            np.size(wert) * (2 if feld in ROHDATEN else 8 if np.iscomplexobj(wert) else 4)
-            for e in self.ergebnisse.values()
-            for feld, wert in vars(e.daten).items()
-            if np.ndim(wert) > 1
-        )
+        eigene = sum(_geschaetzt(e) for e in self.ergebnisse.values())
         return eigene + sum(v.ergebnisgroesse() for v in self.varianten)
+
+    def groesse_in_datei(self, ergebnis: str) -> tuple[int, bool]:
+        """Bytes eines Ergebnisses in der Projektdatei und ob das genau ist.
+
+        Genau ist es, sobald das Ergebnis einmal gespeichert, gesichert oder geladen wurde; vorher
+        geschaetzt und eher zu hoch.
+        """
+        e = self.ergebnisse[ergebnis]
+        genau = _packgroessen.get(e.daten)
+        return (_geschaetzt(e), False) if genau is None else (genau, True)
 
     def dateigroesse(self) -> int:
         """Bytes der Projektdatei, wenn man jetzt speicherte; dafuer wird sie gepackt."""
@@ -1802,10 +1887,13 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
     }
     quellen = {name: _quelle_aus_json(q, boxen) for name, q in daten["quellen"].items()}
     ergebnisse = {}
-    if daten["ergebnisse"]:
+    knappe, zeiten_s = daten.get("ergebnisse_ohne_rohdaten", {}), daten.get("rechenzeiten_s", {})
+    if alle := {**daten["ergebnisse"], **knappe}:
         with h5py.File(io.BytesIO(archiv.read("ergebnisse.h5")), "r") as datei:
-            for name, angaben in daten["ergebnisse"].items():
-                ergebnisse[name] = _lies_ergebnis(angaben, datei)
+            for name, angaben in sorted(alle.items(), key=lambda a: int(a[1]["gruppe"])):
+                e = _lies_ergebnis(angaben, datei, name not in knappe)
+                zeit = zeiten_s.get(name)
+                ergebnisse[name] = replace(e, rechenzeit_s=None if zeit is None else float(zeit))
     varianten, nr = [], 0
     endung = daten["format"].removesuffix("-projekt")
     while mit_varianten and f"varianten/{nr}.{endung}" in archiv.namelist():
@@ -1845,6 +1933,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, mit_varianten: bool = True) -> Projek
         offen={
             n: {**a, "verfahren": a["verfahren"]}
             for n, a in daten.get("offene_rechnungen", {}).items()
+            if n not in knappe
         },
         gehaeuse=gehaeuse,
         nachhall_gemessen_s={
@@ -1896,12 +1985,27 @@ def _terzpegel(e: Ergebnis) -> np.ndarray:
     return merke["pegel"]
 
 
-def _energiekurve(daten, nummern: list[int] | slice) -> EnergieZeitKurve:
-    if not isinstance(daten, EnergieZeitKurve | Impulsantwort):
+def _teil(e: Ergebnis, nummern: list[int]) -> Ergebnis:
+    """Dasselbe Ergebnis nur fuer die gewaehlten Plaetze."""
+    werte = None if e.auswertung is None else e.auswertung.waehle(nummern)
+    return replace(e, daten=waehle(e.daten, nummern), auswertung=werte)
+
+
+def _pruefe_rohdaten(e: Ergebnis):
+    if not e.mit_rohdaten:
+        raise ValueError(
+            "Dieses Ergebnis kam ohne Rohdaten in die Datei, es enthält nur Pegel und Kennwerte. "
+            "Dafür bitte neu berechnen"
+        )
+
+
+def _energiekurve(e: Ergebnis, nummern: list[int] | slice) -> EnergieZeitKurve:
+    if not e.mit_nachhall:
         raise ValueError(
             'Dafür braucht es ein Ergebnis mit "energie_zeit_kurve" oder "impulsantwort"'
         )
-    daten = waehle(daten, nummern)
+    _pruefe_rohdaten(e)
+    daten = waehle(e.daten, nummern)
     return daten.energie_zeit_kurve() if isinstance(daten, Impulsantwort) else daten
 
 
@@ -1979,6 +2083,20 @@ def _schreibe_felder(gruppe: h5py.Group, daten):
             gruppe[feld] = wert
 
 
+def _geschaetzt(e: Ergebnis) -> int:
+    """Bytes in der Projektdatei, eher zu hoch; kostet keine Zeit."""
+    felder = [*vars(e.daten).items(), *(vars(e.auswertung).items() if e.auswertung else ())]
+    return sum(
+        np.size(wert) * (2 if feld in ROHDATEN else 8 if np.iscomplexobj(wert) else 4)
+        for feld, wert in felder
+        if np.ndim(wert) > 1
+    )
+
+
+def _packgroesse(gruppen: Sequence[h5py.Group]) -> int:
+    return sum(hole(g, k).id.get_storage_size() for g in gruppen for k in g)
+
+
 def _gerundet(wert: np.ndarray, bit: int) -> np.ndarray:
     """float32 mit nur `bit` Nachkommastellen im Zweiersystem, relativer Fehler bis 2^-(bit + 1).
 
@@ -2029,14 +2147,20 @@ def _lies_felder(gruppe: h5py.Group) -> dict:
     return {k: d[()] if d.ndim else d[()].item() for k, d in felder.items()}
 
 
-def _lies_ergebnis(angaben: dict, datei: h5py.File) -> Ergebnis:
+def _lies_ergebnis(angaben: dict, datei: h5py.File, mit_rohdaten: bool = True) -> Ergebnis:
     angaben = dict(angaben)
     nr = angaben.pop("gruppe")
-    werte = _lies_felder(hole(datei, nr))
-    if f"{AUSWERTUNG}{nr}" in datei:
-        angaben["auswertung"] = Auswertung(**_lies_felder(hole(datei, f"{AUSWERTUNG}{nr}")))
+    gruppen = [hole(datei, nr)] if mit_rohdaten else []
+    if f"{AUSWERTUNG}{nr}" in datei or not mit_rohdaten:
+        gruppen.append(hole(datei, f"{AUSWERTUNG}{nr}"))
+        angaben["auswertung"] = Auswertung(**_lies_felder(gruppen[-1]))
+    if mit_rohdaten:
+        daten = _VERFAHREN[angaben["verfahren"]][1](**_lies_felder(gruppen[0]))
+    else:
+        daten = OhneRohdaten(angaben["auswertung"].terzpegel_db)
     angaben["punkte"] = tuple(angaben["punkte"])
-    return Ergebnis(daten=_VERFAHREN[angaben["verfahren"]][1](**werte), **angaben)
+    _packgroessen[daten] = _packgroesse(gruppen)
+    return Ergebnis(daten=daten, **angaben)
 
 
 def _programmversion() -> str:

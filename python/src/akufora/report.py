@@ -236,7 +236,7 @@ def _gemeinsame_grenzen(wahl, werte: dict[str, np.ndarray], angaben: dict) -> np
 
 
 def _mit_nachhall(e: Ergebnis) -> bool:
-    return isinstance(e.daten, EnergieZeitKurve | Impulsantwort)
+    return e.mit_nachhall
 
 
 def _kurve(e: Ergebnis) -> EnergieZeitKurve | None:

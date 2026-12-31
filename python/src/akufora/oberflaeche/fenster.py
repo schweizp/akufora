@@ -115,9 +115,13 @@ from akufora.oberflaeche.dialoge import (
     Reportangaben,
     Subangaben,
     Weitergabe,
+    dauertext,
+    ergebnisgroessentext,
     frage_box,
+    groessentext,
+    rechenzeittext,
 )
-from akufora.oberflaeche.eigenschaften import ALLE, Eigenschaften
+from akufora.oberflaeche.eigenschaften import ALLE, ERGEBNISSE, OHNE_ROHDATEN, Eigenschaften
 from akufora.oberflaeche.farbdialog import Farbdialog
 from akufora.oberflaeche.farben import Stufenlegende, Textfeld
 from akufora.oberflaeche.felder import (
@@ -180,13 +184,7 @@ RECHNET = "background: #ffd54f; color: #1a1a1a; font-weight: bold; padding: 4px;
 DATEIEN = _t("Projekt (*.akufora)")
 ALLE_DATEIEN = _t("Projekt (*.akufora *.raumakustik)")  # auch aus der Zeit vor der Umbenennung
 OHNE_NAMEN = _t("Neues Projekt")
-VERFAHREN = {
-    "energie_zeit_kurve": _t("Nachhall und Kennwerte"),
-    "direktschall": _t("Direktschall"),
-    "reflexionen": _t("Direktschall und Reflexionen"),
-    "wellen": _t("Bassbereich bis 250 Hz"),
-    "impulsantwort": _t("Breitband-Impulsantwort"),
-}
+VERFAHREN = erklaerungen.VERFAHRENSNAMEN
 # Mit 20.000 Strahlen streut T30 merklich, siehe docs/oberflaeche.md; Python braucht zu lange
 _STRAHLEN = (20_000, 100_000, 500_000) if kern.modul else (2_000, 20_000, 100_000)
 STRAHLEN = dict(zip((_t("Vorschau"), _t("Standard"), _t("Genau")), _STRAHLEN, strict=True))
@@ -602,6 +600,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.platzblick_gewuenscht.connect(self._blicke_vom_platz)
         self.eigenschaften.wand_gewuenscht.connect(self._waehle_wand)
         self.eigenschaften.raumfehler = self._raumfehler
+        self.eigenschaften.dateistand = self._dateitext
+        self.eigenschaften.staende = self.staende
         self.eigenschaften.bau_gewuenscht.connect(lambda: self.setze_modus("bauen"))
         self.eigenschaften.fehler.connect(self._lehne_ab)
         seite = Qt.DockWidgetArea.LeftDockWidgetArea
@@ -753,9 +753,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             projekt = self._vorschau[0]  # die Karte in grobem Raster, solange gerechnet wird
         groesse = self.groesse.currentData() or "pegel"
         gezeigt = (self._ergebnis, self._tafelergebnis)
-        alle = (
-            "" if self._alle == bearbeiten.RAUM[0] else self._alle
-        )  # der Raum hat keine Diagramme
+        # Raum und Ergebnisse haben keine eigenen Diagramme
+        alle = "" if self._alle in {bearbeiten.RAUM[0], ERGEBNISSE[0]} else self._alle
         auswahl = self.auswahl or (alle and (alle, ""))
         self.details.zeige(
             projekt, auswahl or None, gezeigt, groesse, self._band_hz(), self._bewertung()
@@ -835,6 +834,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.startseite.zeige_zuletzt(merkliste.zuletzt())
         self._zeige_titel()
         self._fuelle_varianten()
+        if self.auswahl is None:
+            self._frische_kennwerte_auf()
         hinweis = _t(". Enthält importierte Daten") if self.grund.importierte_daten() else ""
         self.statusBar().showMessage(
             _t("Gespeichert: {pfad}{hinweis}", pfad=pfad, hinweis=hinweis), 10_000
@@ -847,12 +848,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         inhalt = self._frage_inhalt()
         if inhalt is None:
             return
-        schreibe, mit, ansicht = inhalt
+        schreibe, umfang, ansicht = inhalt
         pfad = self._frage_ziel(
             _t("Kopie zum Weitergeben speichern"),
-            _t("{name} - Kopie", name=self.grund.name)
-            if mit
-            else _t("{name} - ohne Ergebnisse", name=self.grund.name),
+            _t("{name} - ohne Ergebnisse", name=self.grund.name)
+            if umfang == "eingaben"
+            else _t("{name} - Kopie", name=self.grund.name),
             ".akufora",
             DATEIEN,
         )
@@ -866,13 +867,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     "Bitte einen anderen Namen wählen."
                 )
             )
-        elif mit:
+        elif umfang == "alles":
             self.speichere(pfad)  # keine Kopie, sondern die offene Datei
         else:
             self._melde(
                 _t(
-                    "Das ist die geöffnete Projektdatei. Ohne Rechenergebnisse gespeichert, "
-                    "wären sie dort verloren. Bitte einen anderen Namen wählen."
+                    "Das ist die geöffnete Projektdatei. Was in der Kopie fehlt, wäre dort "
+                    "verloren. Bitte einen anderen Namen wählen."
                 )
             )
 
@@ -906,30 +907,48 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _frage_inhalt(
         self, ziel: QWidget | None = None, bestaetigt: Callable = lambda: None
-    ) -> tuple[Callable, bool, bool] | None:
-        """Was in die Kopie kommt: schreibe(pfad), mit Ergebnissen, mit 3D-Ansicht; None = Abbruch.
+    ) -> tuple[Callable, str, bool] | None:
+        """Was in die Kopie kommt: schreibe(pfad), Umfang, mit 3D-Ansicht; None = Abbruch.
 
+        Umfang: "alles", "werte" (ohne Rohdaten der Flaechen) oder "eingaben".
         ziel: Feld fuer das Ziel auf der Web-Plattform, siehe `dialoge.Weitergabe`.
         bestaetigt: laeuft nach dem Bestaetigen, solange es den Dialog und ziel noch gibt.
         """
         stand = sicherung.kopie(self.grund)
         ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
+        knapp = stand
+        # Reine Pegel sind klein, da gibt es nichts wegzulassen
+        kuerzbar = any(
+            e.mit_nachhall and e.mit_rohdaten and (e.flaeche or e.schnitt)
+            for p in self.staende()
+            for e in p.ergebnisse.values()
+        )
         hat_ergebnisse = any(p.ergebnisse for p in self.staende())
-        mit, gewaehlt, karten = True, None, []
+        fertig, umfang, gewaehlt, karten = stand, "alles", None, []
         mit_raum = any(p.raum is not None for p in self.staende())
         if hat_ergebnisse or daten or mit_raum or ziel is not None:
 
             def bereite_vor():
-                return ohne.dateigroesse(), webansicht.moegliche_karten(stand)
+                nonlocal knapp
+                groesse = None
+                if kuerzbar:
+                    knapp = stand.ohne_rohdaten()
+                    groesse = knapp.dateigroesse()
+                return ohne.dateigroesse(), groesse, webansicht.moegliche_karten(stand)
 
-            klein, karten = warte_auf(self, _t("Kopie wird vorbereitet"), bereite_vor)
+            klein, mittel, karten = warte_auf(self, _t("Kopie wird vorbereitet"), bereite_vor)
             gross = klein + stand.ergebnisgroesse() if hat_ergebnisse else None
             namen = [p.name for p in self.staende()]
             titel = [k.titel + (f" ({namen[k.stand]})" if k.stand else "") for k in karten]
-            dialog = Weitergabe(klein, gross, daten, self, titel if mit_raum else None, ziel)
+            dialog = Weitergabe(
+                klein, gross, daten, self, titel if mit_raum else None, ziel, mittel
+            )
             if not dialog.exec():
                 return None
-            mit = dialog.mit_ergebnissen or not hat_ergebnisse
+            if hat_ergebnisse and not dialog.mit_ergebnissen:
+                fertig, umfang = ohne, "eingaben"
+            elif not dialog.mit_rohdaten:
+                fertig, umfang = knapp, "werte"
             gewaehlt = dialog.gewaehlte_karten()
             bestaetigt()
 
@@ -937,10 +956,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             beilagen = {}
             if gewaehlt is not None:
                 beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
-            (stand if mit else ohne).speichere(pfad, beilagen)
+            fertig.speichere(pfad, beilagen)
 
-        schreibe.herkunft = lambda: (stand if mit else ohne).herkunft
-        return schreibe, mit, gewaehlt is not None
+        schreibe.herkunft = lambda: fertig.herkunft
+        return schreibe, umfang, gewaehlt is not None
 
     def _ist_offene_datei(self, pfad: Path | None) -> bool:
         if pfad is None or self.pfad is None:
@@ -1102,6 +1121,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _sicherung_gelingt(self):
         self._sicherungswarnung.hide()
+        if self.auswahl is None:  # jetzt stehen die Groessen in der Datei fest
+            self._frische_kennwerte_auf()
 
     def biete_sicherungen_an(self):
         """Beim Start: Sicherungen nach einem Absturz, bis eine wiederhergestellt ist."""
@@ -1239,8 +1260,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 aktion.setEnabled(rechnet)
         self._schalte_bearbeiten()
         self._markiere_in_tabelle()
-        raum = bearbeiten.RAUM if self._alle == bearbeiten.RAUM[0] and not self.baut else None
-        self.eigenschaften.zeige(self.projekt, self.auswahl or raum, self.gegen)
+        self.eigenschaften.zeige(self.projekt, self._gegenstand(), self.gegen)
         if self.baut:
             self._zeige_bauplatz()
             return
@@ -1260,10 +1280,21 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 )
         self._zeichne_karte()
 
+    def _gegenstand(self) -> tuple[str, str] | None:
+        """Was die Eigenschaften zeigen: das gewaehlte Objekt, der Raum oder Ergebnisse."""
+        if self.auswahl or self.baut:
+            return self.auswahl
+        if self._alle in {bearbeiten.RAUM[0], ERGEBNISSE[0]}:
+            return self._alle, ""
+        if self._alle or self._markierte_offene() is not None:
+            return None
+        return ("ergebnis", self._ergebnis) if self._ergebnis in self.projekt.ergebnisse else None
+
     def _frische_kennwerte_auf(self):
         """Nach neuen Werten ohne Aenderung am Projekt."""
-        if self.auswahl and self.auswahl[0] == "flaeche":
-            self.eigenschaften.zeige(self.projekt, self.auswahl, self.gegen)
+        was = self._gegenstand()
+        if was and was[0] in {"flaeche", "ergebnis", ERGEBNISSE[0]}:
+            self.eigenschaften.zeige(self.projekt, was, self.gegen)
 
     def _namen(self, art: str):
         if art == "schicht":
@@ -1276,6 +1307,18 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 return {_t("Saal"): plan} if plan else {}
             return {t.name: t for t in plan.teile} if plan else {}
         return getattr(self.projekt, bearbeiten.FELDER[art])
+
+    def _dateitext(self) -> str:
+        """Groesse der Projektdatei, wie sie jetzt auf der Platte liegt."""
+        try:
+            groesse = groessentext(self.pfad.stat().st_size) if self.pfad else ""
+        except OSError:  # geloescht oder Laufwerk weg
+            groesse = ""
+        if not groesse:
+            return _t("noch nicht gespeichert")
+        if self.geaendert:
+            return _t("{groesse} beim letzten Speichern", groesse=groesse)
+        return groesse
 
     def _raumfehler(self, raum: Raum | None) -> list[str]:
         """Fehler der Huelle; die Pruefung laeuft je Raum nur einmal."""
@@ -1535,10 +1578,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         zweig = self._zweig(_t("Ergebnisse"))
         for name in p.ergebnisse:
             eintrag = self._eintrag(zweig, name, "ergebnis")
+            groesse = ergebnisgroessentext(*p.groesse_in_datei(name))
+            dauer = p.ergebnisse[name].rechenzeit_s
+            hinweis = groesse + ("" if dauer is None else ", " + rechenzeittext(dauer))
             if not p.ist_aktuell(name):
                 eintrag.setText(0, _t("{name} (veraltet)", name=name))
                 eintrag.setIcon(0, symbol("neu-berechnen"))
-                eintrag.setToolTip(0, _t("Neu berechnen: Rechtsklick oder F5"))
+                hinweis += "\n" + _t("Neu berechnen: Rechtsklick oder F5")
+            eintrag.setToolTip(0, klar(hinweis))
             if name == self._ergebnis and self.auswahl is None and not self._alle:
                 self.baum.setCurrentItem(eintrag)
         for name in p.noch_zu_rechnen():
@@ -1684,7 +1731,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         zweig.setIcon(0, symbol(ZWEIGE[titel]))
         alle = {
             _t("Raum"): bearbeiten.RAUM[0], _t("Lautsprecher"): "quellen",
-            _t("Hörplätze"): "plaetze",
+            _t("Hörplätze"): "plaetze", _t("Ergebnisse"): ERGEBNISSE[0],
         }.get(titel)  # fmt: skip
         if alle and not self.baut:
             zweig.setFlags(zweig.flags() | Qt.ItemFlag.ItemIsSelectable)
@@ -1753,6 +1800,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 self.auswahl = None
                 self._zeige_auswahl()
                 self.zeige_ergebnis(name)
+                self._frische_kennwerte_auf()
             elif art is not None:
                 self.auswahl = (art, name)
                 self._zeige_auswahl()
@@ -3396,9 +3444,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             was = ""
             if daten is Impulsantwort:
                 was = _t(" mit dem Verfahren „{verfahren}“", verfahren=VERFAHREN["impulsantwort"])
-            self._melde(
-                _t("Dafür braucht es ein aktuelles Ergebnis{was}. Bitte erst rechnen.", was=was)
-            )
+            text = _t("Dafür braucht es ein aktuelles Ergebnis{was}. Bitte erst rechnen.", was=was)
+            if daten is Impulsantwort and any(
+                e.verfahren == "impulsantwort" and not e.mit_rohdaten for e in ergebnisse.values()
+            ):
+                text += "\n\n" + OHNE_ROHDATEN
+            self._melde(text)
             return None
         if len(namen) == 1:
             return namen[0]
@@ -3706,7 +3757,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Meldet alles Misslungene auf einmal: Vorher hielte die Meldung den Rest auf."""
         fertig = self._gesamt - len(self._misslungen)
         if self._gesamt > 1:
-            dauer = _dauertext(time.monotonic() - self._gesamtstart)
+            dauer = dauertext(time.monotonic() - self._gesamtstart)
             text = _t(
                 "{fertig} von {gesamt} Rechnungen fertig nach {dauer}",
                 fertig=fertig,
@@ -3802,7 +3853,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     "{was}\n{schritt} seit {dauer}",
                     was=was,
                     schritt=schritt,
-                    dauer=_dauertext(dauer),
+                    dauer=dauertext(dauer),
                 )
             )
             return
@@ -3889,13 +3940,6 @@ def _passt(ergebnis: Ergebnis, angaben: dict) -> bool:
 def _menuetext(name: str) -> str:
     """Name in einem Menue: gekuerzt, und & ist dort keine Tastenmarke."""
     return (name if len(name) <= 30 else name[:29] + "…").replace("&", "&&")
-
-
-def _dauertext(dauer_s: float) -> str:
-    minuten = round(dauer_s) // 60
-    if minuten < 60:
-        return f"{minuten} min {round(dauer_s) % 60} s" if minuten else f"{dauer_s:.0f} s"
-    return f"{minuten // 60} h {minuten % 60} min"
 
 
 def _anzahl(zahl: int, genau: bool = True) -> str:

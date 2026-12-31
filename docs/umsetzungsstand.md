@@ -41,7 +41,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F09 | Impulsantworten und Energie-Zeit-Kurven | Muss | fertig | fertig | *Verfahren: Breitband-Impulsantwort* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Muss | fertig | fertig | *Verfahren: Nachhall und Kennwerte* |
 | F11 | Nachhallzeit nach Sabine und Eyring | Muss | fertig | fertig | Links unter dem Raum. 0.1.0 zeigt nur den Wert nach Sabine |
-| F12 | Projektdatei speichern und laden | Muss | fertig | fertig | *Datei*. Ab 0.2.0 Kopie zum Weitergeben auch ohne Rechenergebnisse, mit Liste der Rechnungen zum Nachholen. Ab 0.2.1 mit Ergebnissen etwa halb so groß |
+| F12 | Projektdatei speichern und laden | Muss | fertig | fertig | *Datei*. Ab 0.2.0 Kopie zum Weitergeben auch ohne Rechenergebnisse, mit Liste der Rechnungen zum Nachholen. Ab 0.2.1 mit Ergebnissen etwa halb so groß, Kopie auch ohne die Rohdaten der Flächen, Anzeige von Größe und Rechenzeit |
 | F13 | Line-Arrays und Gruppen | Soll | fertig | fertig | *Einfügen → Line-Array* oder *Sub-Array* |
 | F14 | Bassbereich bis 250 Hz als Wellenrechnung | Muss | fertig | fertig | *Verfahren: Bassbereich bis 250 Hz*. Zur Genauigkeit siehe unten |
 | F15 | Report als PDF | Soll | fertig | fertig | *Ausgabe → Report erstellen*, deutsch oder englisch |

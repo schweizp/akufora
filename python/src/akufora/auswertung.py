@@ -83,6 +83,14 @@ class Auswertung:
             return self.seitlich[:, terzen(band_hz)].mean(axis=1)
         raise ValueError(f"'{name}' ist kein Kennwert einer Energie-Zeit-Kurve")
 
+    def je_terz(self, feld: str) -> np.ndarray:
+        """Ein Feld aus `Kennwerte` je Platz und Terz, (P, 28)."""
+        return self.kennwerte[:, _FELDER.index(feld)]
+
+    def waehle(self, nummern: Sequence[int] | slice) -> "Auswertung":
+        """Dieselben Groessen nur fuer die gewaehlten Plaetze."""
+        return Auswertung(**{k: None if w is None else w[nummern] for k, w in vars(self).items()})
+
     def einzahlwerte(
         self, situation: Sprachsituation | None, quellen: Sequence[Quelle]
     ) -> dict[str, np.ndarray]:

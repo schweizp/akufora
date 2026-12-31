@@ -11,7 +11,6 @@ import numpy as np
 from akufora.export_daten import _schreibe, _zelle
 from akufora.groessen import beschrifte_sti
 from akufora.groessen import groesse as finde_groesse
-from akufora.impulsantwort import Impulsantwort
 from akufora.karte import (
     _NEBENTEXT,
     _TEXT,
@@ -23,7 +22,6 @@ from akufora.karte import (
 )
 from akufora.projekt import Projekt, _auswertung, _mit_stellen, _summenpegel
 from akufora.publikum import flaechenstatistik
-from akufora.raytracing import EnergieZeitKurve
 from akufora.schnitt import Schnittraster
 from akufora.texte import textsprache
 from akufora.texte import uebersetze as _t
@@ -63,7 +61,7 @@ def _pruefe(projekte: Sequence[Projekt], ergebnis: str):
 def _kennwerte(projekt: Projekt, e) -> dict[str, np.ndarray]:
     """Werte je Platz, Schluessel wie _STELLEN; ohne Nachhall nur der Pegel."""
     werte = {"Pegel": _summenpegel(e)[0]}
-    if isinstance(e.daten, EnergieZeitKurve | Impulsantwort):
+    if e.mit_nachhall:
         quellen = list(projekt.aktive_quellen().values())
         werte |= _auswertung(e).einzahlwerte(projekt.sprache, quellen)
     return werte

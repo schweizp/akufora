@@ -26,10 +26,13 @@ from akufora import (
     quader,
     terzpegel,
 )
+from akufora.direktschall import summenpegel
 from akufora.geometrie import Schwinger
 from akufora.lautsprecher import RASTERFORM, Ballon, rasterrichtungen
 from akufora.projekt import VERSION
+from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import EnergieZeitKurve
+from akufora.sprache import Sprachsituation
 
 SCHNELL = dict(strahlen=500, dauer_s=0.3, radius_m=0.5)
 
@@ -389,3 +392,126 @@ def test_kennwerte_bleiben_nach_dem_runden():
     vorher, nachher = kennwerte(kurve), kennwerte(rund)
     assert nachher.t30_s == pytest.approx(2.0, rel=2e-3)
     assert nachher.c80_db == pytest.approx(vorher.c80_db, abs=0.01)
+
+
+def _mit_flaeche():
+    p = Projekt(
+        "Saal", raum=quader(10, 8, 4, Material("Decke", 0.4)), quellen={"Q": Quelle((2, 3, 2))},
+        punkte_m={"Mitte": (6, 4, 1.2), "Seite": (8, 6, 1.2)},
+        publikum={"Parkett": Publikumsflaeche([(4, 1, 0), (8, 1, 0), (8, 7, 0), (4, 7, 0)])},
+    )  # fmt: skip
+    angaben = {"strahlen": 2000, "dauer_s": 0.7, "radius_m": 0.8}
+    p.berechne("Hall", flaeche="Parkett", **angaben)
+    p.berechne("Impuls", "impulsantwort", flaeche="Parkett", f_max_hz=63, **angaben)
+    p.berechne("Plätze", **angaben)
+    p.berechne("Direkt", "direktschall", flaeche="Parkett")
+    p.varianten = [p.variante("Leiser", quellen={"Q": Quelle((2, 3, 2), verstaerkung_db=-6)})]
+    p.varianten[0].berechne("Hall", flaeche="Parkett", **angaben)
+    return p
+
+
+def test_ohne_rohdaten_bleiben_karten_und_kennwerte(tmp_path):
+    p = _mit_flaeche()
+    p.sprache = Sprachsituation(sprachpegel_1m_dba=70.0)
+    klein, gross = tmp_path / "klein.akufora", tmp_path / "gross.akufora"
+    p.exportiere(klein, mit_rohdaten=False)
+    p.exportiere(gross)
+    assert klein.stat().st_size < 0.5 * gross.stat().st_size
+    assert p.ergebnisse["Hall"].mit_rohdaten  # das Projekt selbst bleibt vollstaendig
+
+    neu = lade_projekt(klein)
+    assert list(neu.ergebnisse) == list(p.ergebnisse) and not neu.offen
+    assert [n for n, e in neu.ergebnisse.items() if not e.mit_rohdaten] == ["Hall", "Impuls"]
+    assert not neu.varianten[0].ergebnisse["Hall"].mit_rohdaten
+    for name in ("Hall", "Impuls"):
+        assert neu.ist_aktuell(name) and neu.ergebnisse[name].platzzahl == 24
+        for groesse in ("pegel", "t30", "edt", "c80", "d50", "sti", "sprachpegel"):
+            np.testing.assert_allclose(
+                neu.kartenwerte(name, groesse), p.kartenwerte(name, groesse), rtol=1e-5
+            )
+        soll = p.sprachpegel_gegen_1m_db(name)
+        assert neu.sprachpegel_gegen_1m_db(name) == pytest.approx(soll, abs=1e-3)
+        neu.zeichne_diagramm(name, tmp_path / "d.png", plaetze=3)
+        neu.zeichne_diagramm(name, tmp_path / "d.png", "nachhallzeit", plaetze=3)
+        for art in ("uebersicht", "terzwerte"):
+            for q, datei in ((neu, "neu.csv"), (p, "alt.csv")):
+                q.exportiere_csv(name, tmp_path / datei, art)
+            assert _tabelle(tmp_path / "neu.csv") == _tabelle(tmp_path / "alt.csv")
+        with pytest.raises(ValueError, match="ohne Rohdaten"):
+            neu.zeichne_diagramm(name, tmp_path / "d.png", "energie_zeit_kurve", plaetze=3)
+        with pytest.raises(ValueError, match="ohne Rohdaten"):
+            neu.exportiere_wav(name, tmp_path)
+    neu.zeichne_diagramm("Plätze", tmp_path / "d.png", "energie_zeit_kurve", plaetze="Mitte")
+    neu.zeichne_differenz("Hall", neu.varianten[0], tmp_path / "d.png")
+
+    neu.speichere(tmp_path / "nochmal.akufora")  # auch beim Empfaenger bleibt es dabei
+    assert not lade_projekt(tmp_path / "nochmal.akufora").ergebnisse["Hall"].mit_rohdaten
+    neu.berechne("Hall", **neu.rechenangaben("Hall"))
+    assert neu.ergebnisse["Hall"].mit_rohdaten
+
+
+def _tabelle(pfad):
+    """Zellen; Zahlen auf drei Stellen, die Datei enthaelt float32."""
+    zeilen = pfad.read_text("utf-8-sig").splitlines()
+    zellen = [z.split(";") for z in zeilen]
+    return [[c if '"' in c or not c else round(float(c.replace(",", ".")), 1) for c in z]
+            for z in zellen]  # fmt: skip
+
+
+def test_ohne_rohdaten_in_aelteren_versionen_noch_zu_rechnen(tmp_path):
+    """Bis 0.2.0 kennt niemand den eigenen Abschnitt, die Datei muss trotzdem aufgehen."""
+    p, pfad = _mit_flaeche(), tmp_path / "klein.akufora"
+    p.exportiere(pfad, mit_rohdaten=False)
+    kopf = _kopf(pfad)
+    assert list(kopf["ergebnisse"]) == ["Plätze", "Direkt"]
+    assert list(kopf["ergebnisse_ohne_rohdaten"]) == ["Hall", "Impuls"]
+    assert list(kopf["offene_rechnungen"]) == ["Hall", "Impuls"]
+    assert not any("rechenzeit_s" in e for e in kopf["ergebnisse"].values())
+
+
+def test_rechenzeit_und_groesse_je_ergebnis(tmp_path):
+    p = _mit_flaeche()
+    assert all(e.rechenzeit_s > 0 for e in p.ergebnisse.values())
+    geschaetzt, genau = p.groesse_in_datei("Impuls")
+    assert not genau
+    p.speichere(tmp_path / "p.akufora")
+    neu = lade_projekt(tmp_path / "p.akufora")
+    for name, e in p.ergebnisse.items():
+        assert neu.ergebnisse[name].rechenzeit_s == pytest.approx(e.rechenzeit_s, abs=0.006)
+        assert p.groesse_in_datei(name)[1] and p.groesse_in_datei(name) == neu.groesse_in_datei(
+            name
+        )
+    assert 0.3 * geschaetzt < p.groesse_in_datei("Impuls")[0] <= geschaetzt
+    with zipfile.ZipFile(tmp_path / "p.akufora") as archiv:
+        summe = sum(p.groesse_in_datei(n)[0] for n in p.ergebnisse)
+        assert 0.8 * summe < archiv.getinfo("ergebnisse.h5").file_size < 1.5 * summe + 100_000
+
+
+def test_rechenzeit_fehlt_in_alten_dateien(tmp_path):
+    p, pfad = _mit_flaeche(), tmp_path / "p.akufora"
+    p.ergebnisse = {n: replace(e, rechenzeit_s=None) for n, e in p.ergebnisse.items()}
+    p.speichere(pfad)
+    assert "rechenzeiten_s" not in _kopf(pfad)
+    assert lade_projekt(pfad).ergebnisse["Hall"].rechenzeit_s is None
+
+
+def test_pegel_gehoert_zum_gewaehlten_platz(tmp_path, monkeypatch):
+    """Frueher stand bei jedem einzelnen Platz der Pegel des ersten."""
+    p = _mit_flaeche()
+    soll = summenpegel(p.ergebnisse["Plätze"].daten.terzpegel_db(), "A")
+    assert abs(soll[0] - soll[1]) > 0.1
+    p.exportiere_csv("Plätze", tmp_path / "t.csv", plaetze="Seite")
+    assert float(_zellen(tmp_path / "t.csv")[1][4].replace(",", ".")) == pytest.approx(
+        soll[1], abs=0.006
+    )
+    unterzeilen = []
+    monkeypatch.setattr(
+        "akufora.projekt.zeichne_frequenzgang",
+        lambda *_, unterzeile: unterzeilen.append(unterzeile),
+    )
+    p.zeichne_diagramm("Plätze", tmp_path / "d.png", plaetze="Seite")
+    assert unterzeilen[0].endswith(f"{soll[1]:.1f} dB".replace(".", ","))
+
+
+def _zellen(pfad):
+    return [z.split(";") for z in pfad.read_text("utf-8-sig").splitlines()]

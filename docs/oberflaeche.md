@@ -208,6 +208,18 @@ Verloren gehen kann also, was seit der letzten Sicherung dazukam. Speichern, Ver
 Sicherung; das Speichern ersetzt sie nicht. Sie liegt im Benutzerordner unter `sicherung`, unter Windows
 `%LOCALAPPDATA%\akufora\sicherung`, und lässt sich notfalls wie jede Projektdatei öffnen.
 
+### Größe und Rechenzeit
+
+Klicke im Projektbaum auf ein Ergebnis. Unter *Eigenschaften* steht dann, womit es gerechnet ist, wie lange das gedauert hat und wie viel
+Platz es in der Datei braucht. Kurz steht beides auch im Hinweis, wenn der Mauszeiger auf dem Ergebnis ruht.
+
+Ein Klick auf die Überschrift *Ergebnisse* zeigt die Summen über alle Varianten, die Größe der Projektdatei und die drei größten
+Ergebnisse. Was du nicht mehr brauchst, löschst du mit *Entf*, die Datei wird beim nächsten Speichern kleiner.
+
+- **Rechenzeit:** Sie gilt für den Rechner, auf dem gerechnet wurde. Bei Ergebnissen aus Version 0.2.0 und früher steht *nicht
+  aufgezeichnet*. Die Summe zählt nur vorhandene Ergebnisse, keine gelöschten oder wiederholten Läufe.
+- **Größe:** Bis zur ersten Sicherung nach dem Rechnen ist sie geschätzt, dann steht *höchstens* davor.
+
 ### Projekt weitergeben
 
 Eine Projektdatei enthält die Messdaten der verwendeten Lautsprecher und importierte Materialien vollständig. *Datei →
@@ -218,7 +230,11 @@ Hat das Projekt Ergebnisse, wählst du außerdem, was in die Kopie kommt. Danebe
 
 - **Ohne Rechenergebnisse** (Vorgabe): Saal, Lautsprecher, Plätze und alle Varianten, dazu eine Liste der Rechnungen mit ihren
   Einstellungen. Die Datei hat meist nur wenige MB.
-- **Mit Rechenergebnissen:** Karten und Kennwerte sind nach dem Öffnen sofort da. Bei großen Sälen können das auch gepackt über 1 GB sein. Für
+- **Mit Karten und Kennwerten, ohne Rohdaten der Flächen:** Karten, Kennwerte, Vergleich, Report und 3D-Ansicht sind nach dem Öffnen sofort da, die
+  Hörplätze sind vollständig, auch zum Anhören. Nur einzelnen Plätzen auf Publikumsflächen und Schnittebenen fehlen Impulsantwort, Energie-Zeit-Kurve
+  und der Export als WAV oder SOFA. Dafür rechnet man das Ergebnis dort mit Rechtsklick neu. Die Datei ist
+  bei großen Sälen etwa 15- bis 70-mal kleiner als mit allen Rohdaten. Die Wahl erscheint, wenn es solche Rohdaten gibt.
+- **Mit Rechenergebnissen:** alles, auch die Rohdaten jedes Platzes. Bei großen Sälen können das auch gepackt über 1 GB sein. Für
   die Rohdaten je Platz genügen dabei gut drei Stellen, Karten und Kennwerte bleiben unverändert, siehe [Projektdatei](projektdatei.md).
 
 Mit *Mit 3D-Ansicht für den Browser* legt Akufora Saal, Lautsprecher, Hörplätze und die angehakten Karten (Pegel, T30, C80, STI) als
@@ -226,12 +242,15 @@ fertige 3D-Modelle dazu. Die Web-Plattform zeigt sie im Browser, auch ohne Reche
 in der Ansicht, geladene 3D-Modelle von Gehäusen schon. Die Ansicht zeigt den Stand beim Speichern der Kopie; wer die Kopie in Akufora
 öffnet und neu speichert, hat sie nicht mehr darin. Die Web-Plattform ist noch in Arbeit.
 
-Dein geöffnetes Projekt bleibt in jedem Fall, wie es ist. Ohne Ergebnisse lässt sich die geöffnete Datei nicht überschreiben.
+Dein geöffnetes Projekt bleibt in jedem Fall, wie es ist. Mit einer Kopie, der etwas fehlt, lässt sich die geöffnete Datei nicht überschreiben.
 
 Wer eine Kopie ohne Ergebnisse öffnet, sieht die Rechnungen im Projektbaum unter *Ergebnisse* als *noch zu rechnen*. *Offene
 Rechnungen starten* rechts unter *Rechnen* oder im Menü *Bearbeiten* rechnet sie nacheinander, auch in den Varianten. Nach
 *Abbrechen* bleibt der Rest in der Liste. Was du nicht brauchst, nimmst du mit *Entf* heraus. Version 0.1.2 öffnet solche Dateien
 auch, zeigt die Liste aber nicht und verliert sie beim Speichern.
+
+Ergebnisse ohne Rohdaten zeigt erst Version 0.2.1. In 0.2.0 stehen sie als *noch zu rechnen* in der Liste, frühere Versionen zeigen sie nicht. Speichert eine
+ältere Version die Datei, fehlen sie danach.
 
 ### Auf die Web-Plattform hochladen
 
@@ -245,7 +264,8 @@ noch in Arbeit; Adresse und Konto bekommst du, sobald sie läuft.
    Browser ein.
 2. Ziel wählen: ein neues Projekt, wenn dein Konto welche anlegen darf, oder eines, in dem du das Recht *bearbeiten* hast. Gehört dir genau eines mit demselben
    Namen, ist es schon gewählt, ebenso ein Projekt, das du zum Bearbeiten geöffnet hast. Bei Projekten anderer steht dabei, wem sie gehören. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
-3. Inhalt wählen wie bei der Kopie zum Weitergeben. Die 3D-Ansicht für den Browser ist hier vorgewählt.
+3. Inhalt wählen wie bei der Kopie zum Weitergeben. Vorgewählt sind hier Karten und Kennwerte ohne die Rohdaten der Flächen und die
+   3D-Ansicht für den Browser. Wer das Projekt von der Plattform öffnet und weiterbearbeitet, hat diese Rohdaten nicht. Bewahre deine eigene Datei auf.
 
 Ein neues Projekt siehst zuerst nur du. Freigeben kannst du es im Browser. Enthält das Projekt importierte Daten, können alle mit dem
 Recht *lesen* sie herunterladen; mit dem Recht *ansehen* gibt es nur die 3D-Ansicht. Akufora verbindet sich nur mit der Plattform, wenn du

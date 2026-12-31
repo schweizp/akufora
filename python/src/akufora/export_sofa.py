@@ -18,7 +18,7 @@ import numpy as np
 from akufora.benutzerdatenbank import _ersetze
 from akufora.export_daten import _waehle
 from akufora.impulsantwort import Impulsantwort
-from akufora.projekt import Projekt, _programmversion
+from akufora.projekt import Projekt, _programmversion, _pruefe_rohdaten
 
 BEMERKUNG = (
     "Simulated, not measured. Data.IR is sound pressure in Pa; its Fourier transform (sum over "
@@ -45,6 +45,7 @@ def exportiere_sofa(
     if pfad.suffix.lower() != ".sofa":
         raise ValueError("SOFA-Dateien brauchen die Endung .sofa")
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
+    _pruefe_rohdaten(e)
     if not isinstance(e.daten, Impulsantwort):
         raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
     try:

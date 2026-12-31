@@ -51,6 +51,8 @@ Herstellern oder andere importierte Daten enthalten sind. `projekt.importierte_d
 Mit `mit_ergebnissen=False` bleiben die Ergebnisse weg, die Datei ist dann meist nur wenige MB groß.
 Womit gerechnet wurde, steht nach dem Laden in `projekt.offen`; `projekt.noch_zu_rechnen()` nennt die Namen,
 und `projekt.berechne(name, **projekt.rechenangaben(name))` holt eine Rechnung nach.
+Mit `mit_rohdaten=False` behalten Publikumsflächen und Schnittebenen nur Pegel und Kennwerte, die Datei wird um ein Vielfaches kleiner.
+`ergebnis.mit_rohdaten` ist dann `False`; Impulsantwort und Energie-Zeit-Kurve einzelner Rasterplätze gibt es erst nach neuem Rechnen.
 Mit `mit_webansicht=True` kommen Saal und Karten als 3D-Modelle für die Web-Plattform dazu.
 Im Fenster geht dasselbe mit *Datei → Kopie zum Weitergeben*.
 Ob sie weitergegeben werden dürfen, muss vorher geklärt sein. Projektdateien gehören nicht ins
@@ -90,6 +92,8 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `saalplan` | Maße des Saals, wenn er im Fenster [aus Maßen gebaut](oberflaeche.md#einen-saal-ohne-3d-modell-bauen) ist (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` mit `art`, `name` und `masse`, bei freiem Grundriss `ecken_m`, bei englisch angelegten Sälen `schichten` mit den Namen für Boden, Wände, Decke und Oberseiten); gerechnet wird mit `flaechen`; darf fehlen |
 | `nullpunkt_m` | wo der Nullpunkt (x, y) im Saalplan bzw. im importierten Modell liegt; beim Saalplan ist (0, 0) die Mitte der Stirnwand. Alle Orte der Datei zählen schon ab dem Nullpunkt. Darf fehlen, dann (0, 0); bei einem rechteckigen `saalplan` aus frühen Testversionen von 0.1.2 das linke Ende der Stirnwand |
 | `offene_rechnungen` | je Name `verfahren`, wahlweise `flaeche` oder `schnitt` und die Parameter einer Rechnung, deren Ergebnis beim Weitergeben wegblieb; darf fehlen, Versionen bis 0.1.2 übergehen sie |
+| `ergebnisse_ohne_rohdaten` | wie `ergebnisse`, für Ergebnisse, die ohne Kurven und Impulsantworten weitergegeben wurden; in `ergebnisse.h5` steht nur ihre Gruppe `auswertung <Nummer>`. Dieselben Namen stehen auch in `offene_rechnungen`, damit Version 0.2.0 sie nachrechnen kann; darf fehlen, ab 0.2.1 |
+| `rechenzeiten_s` | je Ergebnis die Dauer der Rechnung in s; darf fehlen, ab 0.2.1 |
 | `nachhall_gemessen_s` | im Saal gemessene Nachhallzeit in s je Terzmittenfrequenz, etwa `{"125": 1.8}`, für die [Anpassung der Materialien](kalibrierung.md); darf fehlen, Versionen bis 0.1.2 übergehen sie |
 | `gehaeuse` | je Kennung aus Hersteller und Name die Nummer der Datei; nur für die Darstellung, nur im Hauptprojekt; darf fehlen, Versionen bis 0.1.2 übergehen es |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |

@@ -117,6 +117,11 @@ MELDUNGEN = {
         "The echo criterion needs time steps of at most 2 ms"
     ),
     "Ergebnis '{}' enthält keine Impulsantwort": "Result '{0}' contains no impulse response",
+    "Dieses Ergebnis kam ohne Rohdaten in die Datei, es enthält nur Pegel und Kennwerte. Dafür "
+    "bitte neu berechnen": (
+        "This result came into the file without raw data; it contains only levels and parameters. "
+        "Please recalculate it for this"
+    ),
     "Alle Impulsantworten sind leer": "All impulse responses are empty",
     "Ergebnis '{}' gibt es nicht": "Result '{0}' does not exist",
     "Der 3D-Export schreibt nur .glb (glTF in einer Datei)": (

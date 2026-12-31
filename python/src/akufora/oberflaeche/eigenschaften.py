@@ -2,6 +2,7 @@
 """Eigenschaften des gewaehlten Objekts zum Ansehen und Aendern."""
 
 from dataclasses import replace
+from datetime import date
 
 import numpy as np
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -37,8 +38,15 @@ from akufora.oberflaeche.bearbeiten import (
     nullpunktbezug_m,
     schichten,
 )
-from akufora.oberflaeche.dialoge import OKTAVEN, Typwahl, kurzliste, zahlenfeld
-from akufora.oberflaeche.erklaerungen import hinweis
+from akufora.oberflaeche.dialoge import (
+    OKTAVEN,
+    Typwahl,
+    ergebnisgroessentext,
+    kurzliste,
+    rechenzeittext,
+    zahlenfeld,
+)
+from akufora.oberflaeche.erklaerungen import VERFAHRENSNAMEN, hinweis
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, Tafel, px, reihe_ein
 from akufora.oberflaeche.filterdialog import filtertext
 from akufora.oberflaeche.gehaeusedialog import masstext
@@ -67,6 +75,12 @@ ABSTANDHINWEIS = _t(
     "Werte."
 )
 ALLE = -1  # statt der Nummer eines Elements
+ERGEBNISSE = ("ergebnisse", "")  # Auswahl: alle Ergebnisse zusammen, wie `bearbeiten.RAUM`
+GROESSTE = 3  # so viele Ergebnisse nennt die Uebersicht einzeln
+OHNE_ROHDATEN = _t(
+    "Dieses Projekt kam ohne die Rohdaten der Flächen. Karten und Kennwerte sind vollständig, für "
+    "Impulsantworten und Kurven einzelner Plätze das Ergebnis links mit Rechtsklick neu berechnen."
+)
 
 
 class Eigenschaften(QScrollArea):
@@ -96,6 +110,8 @@ class Eigenschaften(QScrollArea):
         self._offen: list[tuple] = []  # Wuensche, die noch auf das Ende des Ereignisses warten
         self.sichtbarkeit: dict[str, float] = {}  # Deckkraft je Schicht, setzt das Fenster
         self.raumfehler = Raum.pruefe  # das Fenster setzt eines, das sich das Ergebnis merkt
+        self.staende = list  # Projekt und Varianten, setzt das Fenster
+        self.dateistand = lambda: ""  # Groesse der Projektdatei als Text, setzt das Fenster
         self.zeige(None, None)
 
     def zeige(
@@ -128,6 +144,10 @@ class Eigenschaften(QScrollArea):
             self._nullpunkt(projekt, art, name)
         elif art == RAUM[0]:
             self._raum(projekt)
+        elif art == "ergebnis":
+            self._ergebnis(projekt, name)
+        elif art == ERGEBNISSE[0]:
+            self._ergebnisse(projekt)
         else:
             text = _t("Links oder im 3D-Bild ein Objekt wählen, um es zu ändern.")
             self._form.addRow(Beschriftung(text, wordWrap=True))
@@ -143,6 +163,65 @@ class Eigenschaften(QScrollArea):
             inhalt.adjustSize()  # sonst kennt der Rollbalken seine Laenge noch nicht
             self.verticalScrollBar().setValue(blatt)
 
+    def _textzeile(self, schluessel: str, text: str, wert: str):
+        """Nur zum Nachsehen und Kopieren."""
+        feld = Beschriftung(wert, wordWrap=True)
+        feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self._zeile(schluessel, text, feld)
+
+    def _ergebnis(self, projekt: Projekt, name: str):
+        """Womit, wie lange und wie gross."""
+        e = projekt.ergebnisse[name]
+        self._textzeile("verfahren", _t("Verfahren"), VERFAHRENSNAMEN[e.verfahren])
+        ort = e.flaeche or e.schnitt or _t("Hörplätze")
+        plaetze = _t("{ort}, {anzahl} Plätze", ort=ort, anzahl=zahlentext(f"{e.platzzahl:,}"))
+        self._textzeile("ort", _t("Ort"), plaetze)
+        if strahlen := e.angaben.get("strahlen"):
+            self._textzeile("strahlen", _t("Strahlen"), zahlentext(f"{strahlen:,}"))
+        self._textzeile("rechenzeit", _t("Rechenzeit"), rechenzeittext(e.rechenzeit_s))
+        groesse = ergebnisgroessentext(*projekt.groesse_in_datei(name))
+        self._textzeile("groesse", _t("Größe in der Datei"), groesse)
+        tag = date.fromisoformat(e.datum)
+        stand = _t("{tag:%d.%m.%Y}, Version {version}", tag=tag, version=e.programmversion or "?")
+        self._textzeile("gerechnet", _t("Gerechnet"), stand)
+        if not e.mit_rohdaten:
+            self._form.addRow(Beschriftung(OHNE_ROHDATEN, wordWrap=True))
+
+    def _ergebnisse(self, projekt: Projekt):
+        """Rechenzeit und Speicherbedarf aller Varianten zusammen."""
+        staende = self.staende() or [projekt]
+        alle = {(p.name, n): (p, e) for p in staende for n, e in p.ergebnisse.items()}
+        if not alle:
+            self._form.addRow(Beschriftung(_t("Hier ist noch nichts gerechnet."), wordWrap=True))
+            return
+        zeiten = [e.rechenzeit_s for _, e in alle.values()]
+        bekannt = [t for t in zeiten if t is not None]
+        dauer = rechenzeittext(sum(bekannt) if bekannt else None)
+        if bekannt and len(bekannt) < len(zeiten):
+            fehlen = len(zeiten) - len(bekannt)
+            dauer = _t("{dauer}, {fehlen} ohne Angabe", dauer=dauer, fehlen=fehlen)
+        groessen = {k: p.groesse_in_datei(k[1]) for k, (p, _) in alle.items()}
+        summe = sum(g for g, _ in groessen.values())
+        self._textzeile("anzahl", _t("Ergebnisse"), str(len(alle)))
+        self._textzeile("rechenzeit", _t("Rechenzeit"), dauer)
+        genau = all(g for _, g in groessen.values())
+        self._textzeile("groesse", _t("Speicherbedarf"), ergebnisgroessentext(summe, genau))
+        if datei := self.dateistand():
+            self._textzeile("datei", _t("Projektdatei"), datei)
+        grosse = sorted(groessen, key=lambda k: -groessen[k][0])[:GROESSTE]
+        zeilen = []
+        for stand, name in grosse:
+            wo = f" ({stand})" if len(staende) > 1 else ""
+            zeilen.append(f"{ergebnisgroessentext(*groessen[stand, name])}: {name}{wo}")
+        self._textzeile("groesste", _t("Am größten"), "\n".join(zeilen))
+        text = _t(
+            "Nicht mehr gebrauchte Ergebnisse links anklicken und löschen, das macht die Datei "
+            "beim nächsten Speichern kleiner."
+        )
+        if len(staende) > 1:
+            text = _t("Alle Varianten zusammen.") + " " + text
+        self._form.addRow(Beschriftung(text, wordWrap=True))
+
     def _raum(self, projekt: Projekt):
         """Masse des Raums zum Nachsehen; aendern lassen sie sich nur im Baumodus."""
         raum, plan = projekt.raum, projekt.saalplan
@@ -152,11 +231,7 @@ class Eigenschaften(QScrollArea):
             )
             self._form.addRow(Beschriftung(text, wordWrap=True))
             return
-
-        def zeile(schluessel, text, wert):
-            feld = Beschriftung(wert, wordWrap=True)
-            feld.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            self._zeile(schluessel, text, feld)
+        zeile = self._textzeile
 
         def zahl(schluessel, text, wert, einheit="m", stellen=2):
             zeile(schluessel, text, zahlentext(f"{wert:,.{stellen}f}") + f" {einheit}")

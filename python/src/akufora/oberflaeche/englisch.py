@@ -1173,6 +1173,47 @@ ENGLISCH = {
         "Hall, loudspeakers, positions and all variants. Whoever opens the file starts the "
         "calculations there with one click, using the same settings."
     ),
+    "Mit Karten und Kennwerten, ohne Rohdaten der Flächen (rund {groesse})": (
+        "With maps and parameters, without raw data of the areas (about {groesse})"
+    ),
+    "Karten, Kennwerte, Vergleich und Report sind nach dem Öffnen sofort da, Hörplätze sind "
+    "vollständig. Nur für einzelne Plätze auf Publikumsflächen und Schnittebenen fehlen "
+    "Impulsantwort und Energie-Zeit-Kurve.": (
+        "Maps, parameters, comparison and report are there as soon as the file is opened, and "
+        "listener positions are complete. Only single positions on audience areas and section "
+        "planes lack their impulse response and energy-time curve."
+    ),
+    "Alles, auch die Rohdaten jedes Platzes auf den Flächen.": (
+        "Everything, including the raw data of every position on the areas."
+    ),
+    "Dieses Projekt kam ohne die Rohdaten der Flächen. Karten und Kennwerte sind vollständig, für "
+    "Impulsantworten und Kurven einzelner Plätze das Ergebnis links mit Rechtsklick neu "
+    "berechnen.": (
+        "This project came without the raw data of the areas. Maps and parameters are complete; "
+        "for impulse responses and curves of single positions, right-click the result on the left "
+        "and recalculate it."
+    ),
+    "höchstens {groesse}": "at most {groesse}",
+    "nicht aufgezeichnet": "not recorded",
+    "weniger als 1 s": "less than 1 s",
+    "{groesse} beim letzten Speichern": "{groesse} when last saved",
+    "noch nicht gespeichert": "not saved yet",
+    "{ort}, {anzahl} Plätze": "{ort}, {anzahl} positions",
+    "Strahlen": "Rays",
+    "Projektdatei": "Project file",
+    "Rechenzeit": "Computing time",
+    "Größe in der Datei": "Size in the file",
+    "Gerechnet": "Calculated",
+    "{tag:%d.%m.%Y}, Version {version}": "{tag:%Y-%m-%d}, version {version}",
+    "{dauer}, {fehlen} ohne Angabe": "{dauer}, {fehlen} not recorded",
+    "Speicherbedarf": "Storage",
+    "Am größten": "Largest",
+    "Alle Varianten zusammen.": "All variants together.",
+    "Nicht mehr gebrauchte Ergebnisse links anklicken und löschen, das macht die Datei beim "
+    "nächsten Speichern kleiner.": (
+        "Click results you no longer need on the left and delete them; this makes the file "
+        "smaller the next time you save."
+    ),
     "Karten und Kennwerte sind nach dem Öffnen sofort da.": (
         "Maps and parameters are there as soon as the file is opened."
     ),
@@ -1184,10 +1225,10 @@ ENGLISCH = {
     ),
     "weniger als 1 MB": "less than 1 MB",
     "{name} - ohne Ergebnisse": "{name} - without results",
-    "Das ist die geöffnete Projektdatei. Ohne Rechenergebnisse gespeichert, wären sie dort "
-    "verloren. Bitte einen anderen Namen wählen.": (
-        "This is the open project file. Saving it without calculation results would lose them "
-        "there. Please choose a different name."
+    "Das ist die geöffnete Projektdatei. Was in der Kopie fehlt, wäre dort verloren. Bitte einen "
+    "anderen Namen wählen.": (
+        "This is the open project file. Whatever the copy leaves out would be lost there. "
+        "Please choose a different name."
     ),
     "&Einfügen": "&Insert",
     "&Lautsprecher": "&Loudspeaker",

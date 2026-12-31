@@ -14,7 +14,14 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtWidgets import QApplication, QFileDialog, QListWidget, QMessageBox  # noqa: E402
+from PySide6.QtCore import Signal  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QFileDialog,
+    QListWidget,
+    QMessageBox,
+    QWidget,
+)
 
 from akufora import Projekt, Publikumsflaeche, Quelle, lade_projekt  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
@@ -358,3 +365,54 @@ def test_stumme_boxen_stehen_nicht_zur_wahl(f):
     assert ausgabe.boxen(p) == ["R", "PA"]
     p.stumm = {"PA 1"}
     assert ausgabe.boxen(p) == ["L", "R"]
+
+
+def test_kopie_ohne_rohdaten_der_flaechen(f, monkeypatch, tmp_path):
+    ziel = tmp_path / "mittel.akufora"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(ziel), ""))
+    dialoge = []
+
+    def exec_(dialog):
+        dialoge.append(dialog)
+        return True
+
+    monkeypatch.setattr(Weitergabe, "exec", exec_)
+    f.projekt.berechne("Direkt", "direktschall", flaeche="Parkett")
+    f._gib_weiter()
+    assert dialoge[0].ohne.isChecked() and dialoge[0].knapp.parent() is None  # nichts zu sparen
+
+    f.projekt.berechne("Hall", flaeche="Parkett", strahlen=2000, radius_m=0.9)
+    f._gib_weiter()
+    assert dialoge[1].ohne.isChecked() and "Rohdaten" in dialoge[1].knapp.text()
+
+    def waehle(dialog):
+        dialog.knapp.setChecked(True)
+        assert dialog.mit_ergebnissen and not dialog.mit_rohdaten
+        return True
+
+    monkeypatch.setattr(Weitergabe, "exec", waehle)
+    f._gib_weiter()
+    assert not lade_projekt(ziel).ergebnisse["Hall"].mit_rohdaten
+    assert f.projekt.ergebnisse["Hall"].mit_rohdaten
+
+    f.speichere(ziel)  # die offene Datei verloere sonst ihre Rohdaten
+    meldungen = []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    f._gib_weiter()
+    assert "geöffnete Projektdatei" in meldungen[0]
+    assert lade_projekt(ziel).ergebnisse["Hall"].mit_rohdaten
+
+
+@pytest.mark.parametrize("knapp, gewaehlt", [(5e6, "knapp"), (None, "mit")])
+def test_vorauswahl_beim_hochladen(f, knapp, gewaehlt):
+    class Ziel(QWidget):
+        bereit = Signal(bool)
+
+        def zeige(self):
+            pass
+
+    dialog = Weitergabe(1e6, 9e8, [], f, None, Ziel(), knapp)
+    an = [n for n in ("ohne", "knapp", "mit") if getattr(dialog, n).isChecked()]
+    assert an == [gewaehlt] and dialog.mit_ergebnissen
+    ohne_ziel = Weitergabe(1e6, 9e8, [], f, None, None, knapp)
+    assert ohne_ziel.ohne.isChecked() and not ohne_ziel.mit_ergebnissen

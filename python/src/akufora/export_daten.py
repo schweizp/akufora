@@ -7,22 +7,17 @@ Englisch mit Komma und Dezimalpunkt. Fehlende Werte und Plaetze ohne Schall sind
 
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import fields, replace
 from pathlib import Path
 
 import numpy as np
 from scipy.io import wavfile
 
-from akufora.auswertung import waehle
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.benutzerdatenbank import _ersetze
 from akufora.groessen import beschrifte_sti
 from akufora.impulsantwort import Impulsantwort
-from akufora.kennwerte import kennwerte, seitenschallgrad
 from akufora.messung import ankunft_s
-from akufora.projekt import Projekt, _energiekurve, _summenpegel
-from akufora.raytracing import EnergieZeitKurve
-from akufora.sprache import einzahlwerte
+from akufora.projekt import Projekt, _auswertung, _pruefe_rohdaten, _summenpegel, _teil, _terzpegel
 from akufora.texte import textsprache
 from akufora.texte import uebersetze as _t
 
@@ -56,27 +51,26 @@ def exportiere_csv(
     if art not in ARTEN:
         raise ValueError(f"Tabelle '{art}' gibt es nicht: {', '.join(ARTEN)}")
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
-    daten = waehle(e.daten, list(nummern.values()))
-    mit_zeit = isinstance(daten, EnergieZeitKurve | Impulsantwort)
+    teil = _teil(e, list(nummern.values()))
     with textsprache(sprache):
         ortskopf = [_t("Platz"), "x in m", "y in m", "z in m"]
         zeilen: list[list]
         if art == "frequenzgang":
-            if not isinstance(daten, Impulsantwort):
+            _pruefe_rohdaten(e)
+            if not isinstance(teil.daten, Impulsantwort):
                 raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
-            f, pegel = daten.pegel_db()
+            f, pegel = teil.daten.pegel_db()
             namen = [_t("{platz}, Pegel in dB", platz=n) for n in nummern]
             zeilen = [[_t("Frequenz in Hz"), *namen]]
             zeilen += [
                 [_zelle(f[i], 2), *(_zelle(w, 2) for w in pegel[:, i])] for i in range(len(f))
             ]
         elif art == "uebersicht":
-            summe, was = _summenpegel(replace(e, daten=daten))
+            summe, was = _summenpegel(teil)
             kopf, spalten = [was], [(summe, 2)]
-            if mit_zeit:
+            if e.mit_nachhall:
                 quellen = list(projekt.aktive_quellen().values())
-                kurve = _energiekurve(daten, range(len(nummern)))
-                werte = einzahlwerte(kurve, projekt.sprache, quellen)
+                werte = _auswertung(teil).einzahlwerte(projekt.sprache, quellen)
                 kopf += [
                     _t("T30 in s"),
                     _t("EDT in s"),
@@ -90,13 +84,12 @@ def exportiere_csv(
             for i, name in enumerate(nummern):
                 zeilen.append([name, *_ort(orte[i]), *(_zelle(w[i], n) for w, n in spalten)])
         else:
-            groessen = [(_t("Pegel"), "dB", 2, daten.terzpegel_db())]
-            if mit_zeit:
-                kurve = _energiekurve(daten, range(len(nummern)))
-                k = kennwerte(kurve)
-                groessen += [(*_KENNWERTE[f.name], getattr(k, f.name)) for f in fields(k)]
-                if kurve.seitlich_pa2 is not None:
-                    groessen.append(("LF", "", 3, seitenschallgrad(kurve)))
+            groessen = [(_t("Pegel"), "dB", 2, _terzpegel(teil))]
+            if e.mit_nachhall:
+                k = _auswertung(teil)
+                groessen += [(*was, k.je_terz(feld)) for feld, was in _KENNWERTE.items()]
+                if k.seitlich is not None:
+                    groessen.append(("LF", "", 3, k.seitlich))
             baender = [_zelle(f, None) for f in TERZ_MITTENFREQUENZEN]
             zeilen = [[*ortskopf, _t("Größe"), _t("Einheit"), *baender]]
             for i, name in enumerate(nummern):
@@ -122,6 +115,7 @@ def exportiere_wav(
     Rueckgabe: Datei je Platz.
     """
     e, nummern, orte = _waehle(projekt, ergebnis, plaetze)
+    _pruefe_rohdaten(e)
     if not isinstance(e.daten, Impulsantwort):
         raise ValueError(f"Ergebnis '{ergebnis}' enthält keine Impulsantwort")
     druck, rate = e.daten.druck_pa[list(nummern.values())], e.daten.abtastrate_hz

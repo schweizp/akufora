@@ -140,6 +140,13 @@ WEITERE = {
     ),
 }  # fmt: skip
 
+VERFAHRENSNAMEN = {
+    "energie_zeit_kurve": _t("Nachhall und Kennwerte"),
+    "direktschall": _t("Direktschall"),
+    "reflexionen": _t("Direktschall und Reflexionen"),
+    "wellen": _t("Bassbereich bis 250 Hz"),
+    "impulsantwort": _t("Breitband-Impulsantwort"),
+}
 #: Verfahren -> was es rechnet, was das Ergebnis aussagt
 VERFAHREN = {
     "energie_zeit_kurve": (

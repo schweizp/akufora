@@ -74,6 +74,7 @@ class Direktschalllauf:
             eingabe=self._eingabe,
             datum=date.today().isoformat(),
             programmversion=_programmversion(),
+            rechenzeit_s=self._dauer_s,
         )
 
 
