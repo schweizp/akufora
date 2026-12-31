@@ -22,7 +22,7 @@ from akufora import lade_projekt  # noqa: E402
 from akufora.benutzerdatenbank import Benutzerdatenbank  # noqa: E402
 from akufora.direktschall import Quelle  # noqa: E402
 from akufora.gruppe import LineArray  # noqa: E402
-from akufora.oberflaeche import bearbeiten, merkliste, sicherung  # noqa: E402
+from akufora.oberflaeche import bearbeiten, merkliste, sicherung, warten  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.dialoge import zahlenfeld  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
@@ -166,7 +166,9 @@ def test_entf_in_einer_tabelle_loescht_kein_objekt(f):
     assert not f.projekt.gruppen
 
 
-def test_getippte_zahl_wird_mitgespeichert(f, tmp_path):
+def test_getippte_zahl_wird_mitgespeichert(f, tmp_path, monkeypatch):
+    # Ein langsamer Rechner zeigt das Wartefenster; ohne Fenstersystem kommt der Fokus nicht zurueck
+    monkeypatch.setattr(warten, "SOFORT_S", 60)
     pfad = tmp_path / "saal.akufora"
     assert f.speichere(pfad)
     name = next(iter(f.projekt.quellen))

@@ -72,6 +72,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ### Behoben
 
+- **Hochladen großer Projekte:** Dauerte es nach der Übertragung länger als 30 Sekunden, bis der Server antwortet, meldete Akufora
+  eine abgerissene Verbindung, obwohl alles angekommen sein konnte. Jetzt wartet es bis zu zehn Minuten; abbrechen kannst du jederzeit.
 - **Varianten wechseln:** Eine neue Variante hat jetzt wirklich keine Ergebnisse, bis du sie rechnest. Bisher erschien dort von selbst der
   Direktschall des anderen Stands. Beim Zurückwechseln verschwindet auch die eigene Karte nicht mehr, wenn der andere Stand noch nicht
   gerechnet ist; darunter steht dann *Ohne Differenz*.

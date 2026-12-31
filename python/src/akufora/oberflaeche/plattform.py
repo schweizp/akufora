@@ -23,6 +23,8 @@ from akufora import __version__
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 STILLE_MS = 30_000  # so lange darf gar nichts ankommen oder abgehen
+#: Ist alles abgeschickt, leert sich erst noch der Sendepuffer, dann prueft der Server die Datei
+PRUEFUNG_MS = 600_000
 ANZEIGE_MS = 50  # so oft erfaehrt der Aufrufer vom Fortschritt
 FRIST_MS = 60_000  # alles ausser dem Hochladen, denn so lange ist das Fenster gesperrt
 ANTWORT_MAX_BYTE = 16 * 1024**2
@@ -238,7 +240,6 @@ class Plattform:
             QNetworkRequest.Attribute.AuthenticationReuseAttribute,
             QNetworkRequest.LoadControl.Manual,
         )
-        anfrage.setTransferTimeout(STILLE_MS)
         inhaltsart = QNetworkRequest.KnownHeaders.ContentTypeHeader
         if isinstance(inhalt, dict):
             anfrage.setHeader(inhaltsart, "application/json")
@@ -274,6 +275,13 @@ class Plattform:
                 abgebrochen.append(True)
                 antwort.abort()
 
+        stille = QTimer(singleShot=True)
+        stille.timeout.connect(antwort.abort)
+        antwort.uploadProgress.connect(
+            lambda fertig, gesamt: stille.start(PRUEFUNG_MS if 0 < gesamt <= fertig else STILLE_MS)
+        )
+        antwort.downloadProgress.connect(lambda *_: stille.start(STILLE_MS))
+        stille.start(STILLE_MS)
         anzeige = QTimer(interval=ANZEIGE_MS)
         if fortschritt is not None:
             anzeige.timeout.connect(zeige)
@@ -328,6 +336,7 @@ class Plattform:
             return self._werte_aus(antwort, datei is not None)
         finally:
             frist.stop()
+            stille.stop()
             antwort.deleteLater()
 
     def _werte_aus(self, antwort: QNetworkReply, ist_datei: bool = False):

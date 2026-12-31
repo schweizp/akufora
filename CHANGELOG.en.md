@@ -70,6 +70,8 @@ What already works overall and what is missing is listed in the
 
 ### Fixed
 
+- **Uploading large projects:** If the server took longer than 30 seconds to answer after the transfer, Akufora reported a lost
+  connection although everything may have arrived. It now waits for up to ten minutes; you can cancel at any time.
 - **Switching variants:** A new variant now really has no results until you calculate it. Previously the direct sound of the other version
   appeared there by itself. When you switch back, your own map no longer disappears if the other version has not been calculated yet;
   *No difference* is then shown below it.

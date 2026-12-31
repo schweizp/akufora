@@ -244,7 +244,8 @@ def test_uebertragung_ist_unveraendert(server, anna, tmp_path):
 
 def test_langsame_leitung_mit_fortschrittsfenster(server, anna, tmp_path, monkeypatch):
     """Das Fenster arbeitet beim Zeichnen Ereignisse ab; ueber HTTP/2 stockte dadurch alles."""
-    monkeypatch.setattr(plattform, "STILLE_MS", 1500)
+    # Stockt es, dann fuer immer; grosszuegig, damit ein langsamer Rechner nicht dafuer gilt
+    monkeypatch.setattr(plattform, "STILLE_MS", 10_000)
     datei, server.leitung_s = tmp_path / "x.akufora", 0.02
     datei.write_bytes(os.urandom(20_000_000))
     eltern = QWidget()
@@ -255,6 +256,22 @@ def test_langsame_leitung_mit_fortschrittsfenster(server, anna, tmp_path, monkey
     ((_, _, inhalt),) = server.dateien
     assert inhalt == datei.read_bytes()
     eltern.close()
+
+
+def test_wartet_auf_die_pruefung_des_servers(server, anna, tmp_path, monkeypatch):
+    """Alles ist abgeschickt, nur die Antwort dauert: Das ist kein Abriss der Verbindung."""
+    monkeypatch.setattr(plattform, "STILLE_MS", 400)
+    datei, server.pause_s = tmp_path / "x.akufora", 1.5
+    datei.write_bytes(os.urandom(1_000_000))
+    anna.lade_hoch("a", datei)
+    assert len(server.dateien) == 1
+    # Ohne Ende wartet es aber auch dann nicht, und beim Abholen gilt die kurze Grenze
+    monkeypatch.setattr(plattform, "PRUEFUNG_MS", 400)
+    with pytest.raises(Plattformfehler, match="abgerissen oder zu langsam"):
+        anna.lade_hoch("a", datei)
+    monkeypatch.setattr(plattform, "PRUEFUNG_MS", 60_000)
+    with pytest.raises(Plattformfehler, match="abgerissen oder zu langsam"):
+        anna.projekte()
 
 
 def test_fortschritt_kommt_nie_aus_der_uebertragung(server, anna, tmp_path, monkeypatch):
