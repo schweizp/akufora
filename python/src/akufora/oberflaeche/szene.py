@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """3D-Szene eines Projekts mit VTK, unabhaengig vom Fenster."""
 
+import itertools
+import weakref
 from collections.abc import Collection, Sequence
 from dataclasses import replace
 from weakref import WeakKeyDictionary
@@ -45,7 +47,8 @@ GEWAEHLTE_WAND = "#f3b6c3"
 BAUWAND = "#e58ba0"  # die ganze Wand, an der das gewaehlte Teil liegt
 NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
-PLATZ_M = (0.2, 0.3)  # Kante der Wuerfel an den Hoerplaetzen: rund ein Kopf, kleinste und groesste
+WUERFEL_M = 0.15  # Kante aller Wuerfel: Hoerplaetze, Griffe, Ziele und Marken
+WUERFEL_BILD = 0.0055  # aus der Ferne mindestens so gross, im Verhaeltnis zur Bildhoehe
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
 FANG = 0.035  # so nah am Objekt zaehlt ein Klick, im Verhaeltnis zur halben Bildhoehe
@@ -138,6 +141,13 @@ def _modellkoerper(gehaeuse: Gehaeuse, achsen, ort, farbe: str | None = None) ->
     return alle
 
 
+def _wuerfel(ort_m, farbe: str) -> vtkActor:
+    """Wuerfel fuer Plaetze, Griffe und Marken, `Szene.passe_wuerfel_an` aendert seine Groesse."""
+    koerper = _koerper(_netz(_quader(_WUERFEL * WUERFEL_M, _SEITEN)[0].reshape(-1, 3), 3), farbe)
+    koerper.SetPosition(*ort_m)
+    return koerper
+
+
 def _nach_vorn(koerper: vtkActor, versatz: float) -> vtkActor:
     """Zeichnet Flaechen und Linien vor dem, was am selben Ort liegt."""
     abbildung = koerper.GetMapper()
@@ -167,6 +177,9 @@ class Szene:
             "wahl": [],
             "wege": [],
         }
+        self._wuerfel: dict[str, list[vtkActor]] = {gruppe: [] for gruppe in self._teile}
+        selbst = weakref.ref(self)  # sonst hielten Szene und Bild einander fest
+        self.bild.AddObserver("StartEvent", lambda *_: (s := selbst()) and s.passe_wuerfel_an())
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
@@ -254,14 +267,12 @@ class Szene:
         for name, ort in projekt.punkte_m.items():
             if name == self.platzblick:
                 continue  # sonst saehe die Kamera nur den Wuerfel von innen
-            halb = float(np.clip(0.008 * self.groesse_m, *PLATZ_M)) / 2
-            wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
-            self._lege("projekt", _koerper(_netz(wuerfel, 3), self._farbe("platz", name, PLATZ)))
-            self._beschrifte(name, np.add(ort, [0, 0, 2 * halb]))
+            self._lege_wuerfel("projekt", _wuerfel(ort, self._farbe("platz", name, PLATZ)))
+            self._beschrifte(name, np.add(ort, [0, 0, WUERFEL_M]))
             # Lot bis zur naechsten Flaeche darunter, sonst ist die Hoehe nicht zu erkennen
             _, (weite,) = _erste_dreiecke(self._dreiecke, ort, [[0.0, 0.0, -1.0]])
-            if halb < weite < np.inf:
+            if WUERFEL_M / 2 < weite < np.inf:
                 lot = np.array([ort, np.subtract(ort, [0, 0, weite])], dtype=float)
                 self._lege("projekt", _koerper(_netz(lot, 2), self._farbe("platz", name, PLATZ), 1))
         stoff = Material(_t("Publikum"), 0.0)
@@ -693,10 +704,27 @@ class Szene:
         self._teile[gruppe].append(teil)
         self.bild.AddActor(teil)
 
+    def _lege_wuerfel(self, gruppe: str, wuerfel: vtkActor):
+        self._wuerfel[gruppe].append(wuerfel)
+        self._lege(gruppe, wuerfel)
+
+    def passe_wuerfel_an(self):
+        """Groesse der Wuerfel fuer die jetzige Kamera, geschieht vor jedem Zeichnen.
+
+        Von nahem sind alle gleich gross (`WUERFEL_M`). Aus der Ferne waeren sie so kaum noch zu
+        sehen, dort nehmen sie den Anteil `WUERFEL_BILD` der Bildhoehe ein.
+        """
+        kamera = self.bild.GetActiveCamera()
+        auge, blick = np.array(kamera.GetPosition()), np.array(kamera.GetDirectionOfProjection())
+        je_meter = 2 * np.tan(np.radians(kamera.GetViewAngle()) / 2)  # Bildhoehe je m Abstand
+        for wuerfel in itertools.chain.from_iterable(self._wuerfel.values()):
+            tiefe = float((np.array(wuerfel.GetPosition()) - auge) @ blick)
+            wuerfel.SetScale(max(1.0, WUERFEL_BILD * je_meter * tiefe / WUERFEL_M))
+
     def _ersetze(self, gruppe: str, neu: list):
         for teil in self._teile[gruppe]:
             self.bild.RemoveActor(teil)
-        self._teile[gruppe] = []
+        self._teile[gruppe], self._wuerfel[gruppe] = [], []
         for teil in neu:
             self._lege(gruppe, teil)
 
@@ -805,7 +833,6 @@ class Szene:
         self._schnittnormalen = {}
         if projekt.raum is None:
             return
-        halb = max(0.12, 0.005 * self.groesse_m)
         for name, ebene in projekt.schnitte.items():
             gewaehlt = self.auswahl == ("schnitt", name)
             farbe = self._farbe("schnitt", name, SCHNITT)
@@ -820,17 +847,15 @@ class Szene:
                 [0, 0, ebene.hoehe_m] if ebene.hoehe_m is not None else [*ebene.von_m, 0], float
             )
             self._schnittnormalen[name] = ebene.normale
-            wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + griff
-            self._lege("projekt", _koerper(_netz(wuerfel, 3), farbe))
-            self._beschrifte(name + zusatz, griff + [0, 0, 2 * halb])
+            self._lege_wuerfel("projekt", _wuerfel(griff, farbe))
+            self._beschrifte(name + zusatz, griff + [0, 0, WUERFEL_M])
             if gewaehlt and not zusatz:
                 self._fuelle_schnitt(projekt.raum, ebene)
             if gewaehlt and ebene.von_m is not None:
                 for text, ort in ((_t("Von"), ebene.von_m), (_t("Bis"), ebene.bis_m)):
                     marke = np.array([*ort, self._unten[2]])
-                    wuerfel = _quader(_WUERFEL * halb, _SEITEN)[0].reshape(-1, 3) + marke
-                    self._lege("projekt", _koerper(_netz(wuerfel, 3), farbe))
-                    self._beschrifte(text, marke + [0, 0, halb])
+                    self._lege_wuerfel("projekt", _wuerfel(marke, farbe))
+                    self._beschrifte(text, marke + [0, 0, WUERFEL_M])
 
     def _rahmen(self, ebene: Schnittebene) -> np.ndarray:
         """Rechteck (4, 2, 3) in Raumgroesse fuer eine Ebene, die den Raum nicht trifft."""
@@ -889,11 +914,9 @@ class Szene:
         self._lege("projekt", _koerper(_netz(strecken[:1], 2), GEWAEHLT, 2))
         if strecken[1:]:
             self._lege("projekt", _koerper(_netz(strecken[1:], 2), GEWAEHLT, 1))
-        halb = max(0.12, 0.005 * self.groesse_m)
-        wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + self._ziel
-        self._lege("projekt", _koerper(_netz(wuerfel, 3), GEWAEHLT))
+        self._lege_wuerfel("projekt", _wuerfel(self._ziel, GEWAEHLT))
         weite = zahlentext(f"{np.linalg.norm(self._ziel - strecken[0][0]):.1f}")
-        self._beschrifte(_t("Ziel, {weite} m", weite=weite), self._ziel + [0, 0, 2 * halb])
+        self._beschrifte(_t("Ziel, {weite} m", weite=weite), self._ziel + [0, 0, WUERFEL_M])
 
     def _zeichne_kegel(self, projekt: Projekt):
         """Wo der Pegel 6 dB unter dem auf der Achse liegt, ohne Auswahl fuer die ganze Anlage."""
@@ -929,13 +952,12 @@ class Szene:
         """Raster auf dem Boden und Griffe am Gewaehlten."""
         self.griffe = {}
         self.zeichne_wahl()
-        halb = max(0.12, 0.005 * self.groesse_m)
         if self.bau is None:
             art, name = self.auswahl or ("", "")
             if art == "flaeche" and name in projekt.publikum:
                 self.griffe = publikumsbau.griffe(projekt.publikum[name])
             for griff in self.griffe.values():
-                self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
+                self._lege_vorn(griff.ort_m, GEWAEHLT)
             return
         null = np.array([*self.bau.null_m, 0.0])
         if self.bau.raster_m:
@@ -948,14 +970,13 @@ class Szene:
         self.griffe = {n: replace(g, ort_m=g.ort_m - null) for n, g in griffe.items()}
         for name, griff in self.griffe.items():
             if name not in ("lage", "nullpunkt"):  # den zeichnet `_zeichne_nullpunkt`
-                self._lege_vorn(griff.ort_m, 2 * halb, GEWAEHLT)
+                self._lege_vorn(griff.ort_m, GEWAEHLT)
 
     def zeichne_wahl(self):
         """Wand, an der das Gewaehlte liegt, und die `vorschau` beim Waehlen einer Flaeche."""
         self._ersetze("wahl", [])
         if self.anfang is not None:
-            kante_m = max(0.2, 0.008 * self.groesse_m)
-            self._lege_vorn(self.anfang.ort_m, kante_m, GEWAEHLT, "wahl")
+            self._lege_vorn(self.anfang.ort_m, GEWAEHLT, "wahl")
         if self.umriss_m is not None:
             strecken = np.stack([self.umriss_m, np.roll(self.umriss_m, -1, axis=0)], axis=1)
             self._lege("wahl", _nach_vorn(_koerper(_netz(strecken, 2), GEWAEHLT, 3), -66_000))
@@ -981,16 +1002,15 @@ class Szene:
             kanten = bauen.kanten_m(plan, teil) - null
             self._lege("wahl", _nach_vorn(_koerper(_netz(kanten, 2), GEWAEHLT, 3), -66_000))
 
-    def _lege_vorn(self, ort_m, kante_m: float, farbe: str, gruppe: str = "projekt"):
+    def _lege_vorn(self, ort_m, farbe: str, gruppe: str = "projekt"):
         """Wuerfel vor allem anderen, auch hinter einer Wand."""
-        wuerfel = _quader(_WUERFEL * kante_m, _SEITEN)[0].reshape(-1, 3) + ort_m
-        koerper = _koerper(_netz(wuerfel, 3), farbe)
+        koerper = _wuerfel(ort_m, farbe)
         abbildung = koerper.GetMapper()
         abbildung.SetResolveCoincidentTopologyToPolygonOffset()
         abbildung.SetRelativeCoincidentTopologyPolygonOffsetParameters(0, -66_000)
         koerper.GetProperty().SetAmbient(0.7)
         koerper.GetProperty().SetDiffuse(0.4)
-        self._lege(gruppe, koerper)
+        self._lege_wuerfel(gruppe, koerper)
 
     def _zeichne_nullpunkt(self, projekt: Projekt):
         """Wuerfel mit den Achsen x und y am Boden.
@@ -1005,8 +1025,8 @@ class Szene:
         ):
             return
         self._ziele[NULLPUNKT] = ort
-        farbe, halb = self._farbe(*NULLPUNKT, NULLFARBE), max(0.1, 0.004 * weit)
-        self._lege_vorn(ort, 2 * halb, farbe)
+        farbe = self._farbe(*NULLPUNKT, NULLFARBE)
+        self._lege_vorn(ort, farbe)
         enden = ort + NULLPFEIL * weit * np.eye(3)[:2]
         striche = [(ort, ende) for ende in enden]
         linien = _koerper(_netz(striche, 2), farbe, 3)
@@ -1060,7 +1080,7 @@ class Szene:
             marken = w.punkte_m[1:-1] if w.ordnung else w.punkte_m.mean(axis=0, keepdims=True)
             for ort in marken:
                 if hier:
-                    self._lege_vorn(ort, max(0.12, 0.005 * self.groesse_m), GEWAEHLT, "wege")
+                    self._lege_vorn(ort, GEWAEHLT, "wege")
                 elif str(w.nummer) not in (texte := belegt.setdefault(tuple(ort.round(2)), [])):
                     texte.append(str(w.nummer))
         for ort, texte in belegt.items():
@@ -1072,15 +1092,13 @@ class Szene:
         self._ersetze("messung", [])
         # An Objekten festgemachte Punkte gehen mit; gibt es das Objekt nicht mehr, bleiben sie
         self.messpunkte = [(z, self._ziele.get(z, ort)) for z, ort in self.messpunkte]
-        halb = max(0.08, 0.003 * self.groesse_m)
         for _, ort in self.messpunkte:
-            wuerfel = _quader(_WUERFEL * 2 * halb, _SEITEN)[0].reshape(-1, 3) + ort
-            self._lege("messung", _koerper(_netz(wuerfel, 3), MESSUNG))
+            self._lege_wuerfel("messung", _wuerfel(ort, MESSUNG))
         if (strecke := self.strecke_m) is not None:
             orte = np.array([ort for _, ort in self.messpunkte])
             self._lege("messung", _koerper(_netz(orte, 2), MESSUNG, 3))
             text = zahlentext(f"{np.linalg.norm(strecke):.2f}")
-            self._beschrifte(f"{text} m", orte.mean(axis=0) + [0, 0, 2 * halb], "messung")
+            self._beschrifte(f"{text} m", orte.mean(axis=0) + [0, 0, WUERFEL_M], "messung")
 
     def _beschrifte(self, text: str, ort_m, gruppe: str = "projekt"):
         schild = vtkBillboardTextActor3D()

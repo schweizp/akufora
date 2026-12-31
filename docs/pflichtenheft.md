@@ -293,7 +293,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Report:** Vorlage mit Projekt- und Raumdaten, Lautsprecherliste (Typ, Position, Ausrichtung, Pegel, Delay, EQ), Materialliste mit Quellen, Mappings mit Legende, Kennwerte-Tabelle je Hörplatz sowie den Annahmen und Grenzen der Simulation; Deutsch oder Englisch.
 - **Bilder:** Mappings, Diagramme und 3D-Ansichten als PNG in wählbarer Auflösung (150, 300 oder 600 dpi), als SVG oder PDF.
 - **3D-Modell:** Export als glTF mit dem Mapping als Farbtextur; dieses Format nutzt auch die Web-Plattform.
-- **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen.
+- **Web-Plattform:** zeigt 3D-Modell mit Mappings, 2D-Mappings, Diagramme und Reports hochgeladener Projekte an, ohne neu zu rechnen. Für 2D-Mappings, Diagramme und Detailauswertungen reicht vorerst der Report als PDF (entschieden am 31.12.2026).
 
 ## Bedienung und Zugänglichkeit
 

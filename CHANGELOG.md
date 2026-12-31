@@ -22,7 +22,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 - **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
   dort anklickt, sieht seine Zeile markiert.
-- **Hörplätze in großen Sälen:** Ihre Würfel im 3D-Bild werden höchstens 30 cm groß, statt mit dem Saal weiter zu wachsen.
+- **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
+  Lautsprechers, sind jetzt gleich groß: 15 cm, und nur so viel mehr, dass sie von weitem sichtbar bleiben.
+  Anklicken lassen sie sich so leicht wie bisher.
 
 ### Behoben
 

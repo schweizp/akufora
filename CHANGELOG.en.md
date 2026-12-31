@@ -22,7 +22,9 @@ What already works overall and what is missing is listed in the
 
 - **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
   in the project. If you click it there, its row is marked.
-- **Listening positions in large halls:** Their cubes in the 3D view are at most 30 cm in size instead of growing with the hall.
+- **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
+  the target of a loudspeaker, now have the same size: 15 cm, and only as much more as it takes to stay visible
+  from a distance. They are as easy to click as before.
 
 ### Fixed
 

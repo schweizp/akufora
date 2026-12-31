@@ -18,6 +18,8 @@ from akufora import Projekt, Quelle  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
 from akufora.oberflaeche import szene  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora.publikum import Publikumsflaeche  # noqa: E402
+from akufora.schnitt import Schnittebene  # noqa: E402
 
 
 @pytest.fixture
@@ -113,15 +115,37 @@ def test_tabelle_und_bild_zeigen_denselben_hoerplatz(f):
     assert f.auswahl is None
 
 
-@pytest.mark.parametrize("laenge_m, kante_m", [(10, 0.2), (30, 0.24), (100, 0.3)])
-def test_wuerfel_am_hoerplatz_bleiben_kopfgross(monkeypatch, laenge_m, kante_m):
+@pytest.mark.parametrize("laenge_m", [10, 30, 100])
+def test_alle_wuerfel_sind_gleich_gross(laenge_m):
+    """Plaetze, Griffe, Ziel, Schnittebenen, Messpunkte und Nullpunkt, in jedem Saal."""
     QApplication.instance() or QApplication([])
-    s, netze = szene.Szene(), []
+    s = szene.Szene()
     p = Projekt("Saal", quader(laenge_m, 12, 6, Material("Putz", 0.2)))
     p.punkte_m = {"P": (5, 6, 1.2)}
-    netz = szene._netz
-    monkeypatch.setattr(szene, "_netz", lambda e, n: netze.append(np.array(e)) or netz(e, n))
-    s.zeige(p)
-    mitte = [e.reshape(-1, 3) for e in netze]
-    kanten = [np.ptp(e, axis=0) for e in mitte if np.allclose(e.mean(axis=0), (5, 6, 1.2))]
-    assert np.allclose(kanten, kante_m) and len(kanten) == 1
+    p.quellen = {"L": Quelle((1, 6, 4), 100, 0, -20)}
+    p.publikum = {"Parkett": Publikumsflaeche([(3, 2, 0), (9, 2, 0), (9, 10, 0), (3, 10, 0)])}
+    p.schnitte = {"S": Schnittebene(von_m=(2, 1), bis_m=(2, 11))}
+    s.messpunkte = [(None, np.array([4.0, 5.0, 0.0]))]
+    kamera = s.bild.GetActiveCamera()
+    kamera.SetViewAngle(30)
+    # Ohne Auswahl Platz, Schnittebene, Messpunkt, Nullpunkt; dazu Ziel, Griffe, Von und Bis
+    for auswahl, anzahl in (
+        (None, 4),
+        (("quelle", "L"), 5),
+        (("flaeche", "Parkett"), 13),
+        (("schnitt", "S"), 6),
+    ):
+        s.auswahl = auswahl
+        s.zeige(p)
+        s._zeichne_messung()
+        wuerfel = sum(s._wuerfel.values(), [])
+        assert len(wuerfel) == anzahl
+        for hoehe_m in (12, 300):  # von oben, aus der Naehe und von weit weg
+            kamera.SetPosition(5, 6, hoehe_m)
+            kamera.SetFocalPoint(5, 6, 0)
+            s.passe_wuerfel_an()
+            for w in wuerfel:
+                kante_m = np.ptp(np.reshape(w.GetBounds(), (3, 2)), axis=1)
+                bildhoehe_m = 2 * np.tan(np.radians(15)) * (hoehe_m - w.GetPosition()[2])
+                soll_m = 0.15 if hoehe_m == 12 else szene.WUERFEL_BILD * bildhoehe_m
+                assert np.allclose(kante_m, soll_m)
