@@ -184,6 +184,11 @@ export default function Betrachter({ pfad, abgemeldet }: { pfad: string; abgemel
           )}
           <button onClick={() => buehne?.blicke("schraeg")}>{t("Ganzer Saal")}</button>
           <button onClick={() => buehne?.blicke("oben")}>{t("Von oben")}</button>
+          {stand?.report && (
+            <a className="knopf" href={`/api${pfad}/${stand.report}`} download={`${stand.name} - Report.pdf`}>
+              {t("Report (PDF)")}
+            </a>
+          )}
         </div>
       )}
       <div className="bild">

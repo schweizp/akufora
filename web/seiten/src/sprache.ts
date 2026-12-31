@@ -86,7 +86,7 @@ const ENGLISCH: Record<string, string> = {
   "Konten": "Accounts",
   "Konto anlegen": "Create account",
   "Lesen": "Read",
-  "Lesen: dazu die Projektdatei herunterladen": "Read: also download the project file",
+  "Lesen: dazu Projektdatei und Report herunterladen": "Read: also download the project file and the report",
   "3D-Ansicht": "3D view",
   "Ansehen": "View",
   "Ansehen: nur 3D-Ansicht, kein Herunterladen": "View: 3D view only, no download",
@@ -96,6 +96,7 @@ const ENGLISCH: Record<string, string> = {
   "Ganzer Saal": "Whole hall",
   "Karte": "Map",
   "Legende": "Legend",
+  "Report (PDF)": "Report (PDF)",
   "Noch ohne 3D-Ansicht. In Akufora beim Weitergeben „Mit 3D-Ansicht für den Browser“ ankreuzen und die Kopie hochladen.":
     "No 3D view yet. In Akufora, tick “With 3D view for the browser” under “Copy to pass on” and upload the copy.",
   "Ohne Karte": "Without map",

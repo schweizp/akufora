@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import time
 import uuid
 import warnings
@@ -1821,6 +1822,7 @@ class Projekt:
         mit_ergebnissen: bool = True,
         mit_webansicht: bool = False,
         mit_rohdaten: bool = True,
+        mit_report: bool = False,
     ):
         """Wie `speichere`, zum Weitergeben: warnt, wenn die Datei importierte Daten enthaelt.
 
@@ -1830,12 +1832,21 @@ class Projekt:
             auch ohne Ergebnisse; siehe `webansicht`.
         mit_rohdaten: False laesst bei Publikumsflaechen und Schnittebenen nur Pegel und Kennwerte
             uebrig, siehe `ohne_rohdaten`.
+        mit_report: legt mit der Webansicht je Variante mit aktuellen Ergebnissen den Report bei.
         """
         beilagen = {}
         if mit_webansicht:
             from akufora import webansicht
 
-            beilagen = webansicht.erstelle(self, webansicht.moegliche_karten(self))
+            berichte = {}
+            for nr in webansicht.mit_report(self) if mit_report else ():
+                stand = [self, *self.varianten][nr]
+                aktuell = [n for n in stand.ergebnisse if stand.ist_aktuell(n)]
+                with tempfile.TemporaryDirectory() as ordner:
+                    ziel = Path(ordner) / "report.pdf"
+                    stand.erstelle_report(ziel, aktuell, titel=webansicht.reporttitel(self, nr))
+                    berichte[nr] = ziel.read_bytes()
+            beilagen = webansicht.erstelle(self, webansicht.moegliche_karten(self), berichte)
         kopie = self if mit_rohdaten else self.ohne_rohdaten()
         (kopie if mit_ergebnissen else self.ohne_ergebnisse()).speichere(pfad, beilagen)
         if daten := self.importierte_daten():

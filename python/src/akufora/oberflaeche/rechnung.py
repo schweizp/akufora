@@ -5,12 +5,13 @@ import multiprocessing
 import pickle
 import shutil
 import tempfile
+import time
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
-from akufora import fortschritt
+from akufora import fortschritt, webansicht
 from akufora.kalibrierung import Kalibrierung
 from akufora.oberflaeche.bearbeiten import KLEINSTER_RADIUS_M, RADIUS_M, sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
@@ -230,6 +231,34 @@ class Reportlauf(_Auftrag):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
         kopie = _kopie(projekt, wahl).ohne_rohdaten()
         super().__init__(_t("Report"), _berichte, kopie, pfad, angaben)
+
+
+def berichte(projekt: Projekt, sprache: str) -> dict[int, bytes]:
+    """Reports aller Staende fuer `webansicht.erstelle`; wartet, bis sie fertig sind.
+
+    Fuer einen Nebenfaden: Gezeichnet wird im eigenen Prozess, das Fenster zeichnet ja auch.
+    """
+    fertige = {}
+    for nr in webansicht.mit_report(projekt):
+        stand = [projekt, *projekt.varianten][nr]
+        namen = [n for n in stand.ergebnisse if stand.ist_aktuell(n)]
+        for name in namen:  # Dateien von 0.1.1 und frueher haben noch keine fertigen Kennwerte
+            if stand.ergebnisse[name].mit_nachhall:
+                stand.werte_aus(name)
+        with tempfile.TemporaryDirectory(prefix="akufora-", ignore_cleanup_errors=True) as ordner:
+            titel = webansicht.reporttitel(projekt, nr)
+            lauf = Reportlauf(
+                stand, Path(ordner) / "report.pdf", namen, titel=titel, sprache=sprache
+            )
+            try:
+                while (pfad := lauf.abfrage()) is None:
+                    time.sleep(0.05)
+            except RuntimeError as fehler:
+                raise ValueError(
+                    _t("{was}: fehlgeschlagen\n\n{fehler}", was=_t("Report"), fehler=fehler)
+                ) from fehler
+            fertige[nr] = pfad.read_bytes()
+    return fertige
 
 
 def _passe_an(projekt: Projekt, gemessen_s: dict[float, float], angaben: dict) -> Kalibrierung:

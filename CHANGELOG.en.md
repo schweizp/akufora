@@ -36,6 +36,9 @@ What already works overall and what is missing is listed in the
 - **Directivity plot for loudspeakers:** The detailed analysis shows in one coloured image how widely a loudspeaker radiates per third-octave
   band, horizontally and vertically, with a line at −6 dB. You can choose *Horizontal*, *Vertical* or both, also for the polar diagram and
   under *Output → Diagrams and images*. This also works for line arrays and sub arrays.
+- **Report on the web platform:** When uploading and for the copy to pass on, Akufora can add the report of each variant as a PDF; this is
+  preselected when uploading. In the browser it can be downloaded next to the 3D view, by everyone with the *read* permission.
+  For large projects the preparation takes longer; the tick *Add the report as a PDF* switches it off.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved

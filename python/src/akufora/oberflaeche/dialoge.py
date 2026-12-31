@@ -107,13 +107,14 @@ class Weitergabe(_Dialog):
         bytes_mit None, wenn das Projekt keine Ergebnisse hat.
     daten: Zeilen aus `Projekt.importierte_daten`.
     karten: Titel der Karten, die in die 3D-Ansicht fuer den Browser koennen; None ohne Raum.
+    mit_report: ob es Ergebnisse fuer einen Report gibt, der neben der 3D-Ansicht liegen kann.
     ziel: Feld ueber dem Inhalt, wenn die Kopie auf die Web-Plattform geht statt in eine Datei.
     """
 
     def __init__(
         self, bytes_ohne: int, bytes_mit: int | None, daten: list[str], eltern=None,
         karten: list[str] | None = None, ziel: QWidget | None = None,
-        bytes_knapp: int | None = None,
+        bytes_knapp: int | None = None, mit_report: bool = False,
     ):  # fmt: skip
         titel = _t("Auf die Web-Plattform hochladen") if ziel else _t("Kopie zum Weitergeben")
         super().__init__(titel, eltern)
@@ -176,8 +177,19 @@ class Weitergabe(_Dialog):
             )
         self.web = QCheckBox(_t("Mit 3D-Ansicht für den Browser"))
         self.karten = QListWidget()
+        self.report = QCheckBox(_t("Report als PDF dazulegen"))
+        self.report.setEnabled(False)
+        self.report.setToolTip(
+            _t(
+                "Je Variante ein Report mit Karten, Kennwerten und Diagrammen aller aktuellen "
+                "Ergebnisse. Bei großen Projekten dauert das Vorbereiten dadurch länger."
+            )
+        )
         if karten is not None:
             self._zeige_web(aufbau, karten)
+            if mit_report:
+                self.web.toggled.connect(self.report.setEnabled)
+                aufbau.addWidget(self.report)
         if daten:
             aufbau.addWidget(
                 Beschriftung(
@@ -203,6 +215,7 @@ class Weitergabe(_Dialog):
         ok.setText(_t("Hochladen") if ziel else _t("Kopie speichern …"))
         if ziel is not None:
             self.web.setChecked(karten is not None)  # dafuer ist die Plattform da
+            self.report.setChecked(karten is not None and mit_report)
             ziel.bereit.connect(ok.setEnabled)
             ziel.zeige()
         ab = self.knoepfe.button(QDialogButtonBox.StandardButton.Cancel)
@@ -247,6 +260,10 @@ class Weitergabe(_Dialog):
         super().showEvent(ereignis)
         # Erst jetzt, Qt waehlt beim Zeigen OK: Fremde Daten nicht mit der Eingabetaste weitergeben
         self._vorgabe.setDefault(True)
+
+    @property
+    def mit_report(self) -> bool:
+        return self.web.isChecked() and self.report.isChecked()
 
     @property
     def mit_ergebnissen(self) -> bool:

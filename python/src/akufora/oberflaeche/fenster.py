@@ -160,6 +160,7 @@ from akufora.oberflaeche.rechnung import (
     Anpassungslauf,
     Rechnung,
     Reportlauf,
+    berichte,
     bytes_je_platz,
     empfangsradius_m,
     pruefe_abstand,
@@ -935,7 +936,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             for e in p.ergebnisse.values()
         )
         hat_ergebnisse = any(p.ergebnisse for p in self.staende())
-        fertig, umfang, gewaehlt, karten = stand, "alles", None, []
+        fertig, umfang, gewaehlt, karten, report = stand, "alles", None, [], False
         mit_raum = any(p.raum is not None for p in self.staende())
         if hat_ergebnisse or daten or mit_raum or ziel is not None:
 
@@ -952,21 +953,25 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             namen = [p.name for p in self.staende()]
             titel = [k.titel + (f" ({namen[k.stand]})" if k.stand else "") for k in karten]
             dialog = Weitergabe(
-                klein, gross, daten, self, titel if mit_raum else None, ziel, mittel
-            )
+                klein, gross, daten, self, titel if mit_raum else None, ziel, mittel,
+                bool(webansicht.mit_report(stand)),
+            )  # fmt: skip
             if not dialog.exec():
                 return None
             if hat_ergebnisse and not dialog.mit_ergebnissen:
                 fertig, umfang = ohne, "eingaben"
             elif not dialog.mit_rohdaten:
                 fertig, umfang = knapp, "werte"
-            gewaehlt = dialog.gewaehlte_karten()
+            gewaehlt, report = dialog.gewaehlte_karten(), dialog.mit_report
             bestaetigt()
+
+        sprache = einstellungen.lies("ausgabesprache")
 
         def schreibe(pfad: Path, verlauf: Callable[[float], None] | None = None):
             beilagen = {}
             if gewaehlt is not None:
-                beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt])
+                pdf = berichte(stand, sprache) if report else {}
+                beilagen = webansicht.erstelle(stand, [karten[i] for i in gewaehlt], pdf)
             fertig.speichere(pfad, beilagen, verlauf)
 
         schreibe.herkunft = lambda: fertig.herkunft

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""3D-Ansicht fuer den Browser: fertige Modelle, die in der Projektdatei mitreisen.
+"""3D-Ansicht und Reports fuer den Browser: fertige Dateien, die in der Projektdatei mitreisen.
 
 Die Web-Plattform zeigt sie, ohne zu rechnen und ohne Messdaten der Lautsprecher weiterzugeben. In
 der Projektdatei liegen sie unter `web/`; Akufora selbst uebergeht sie beim Laden.
@@ -7,7 +7,7 @@ der Projektdatei liegen sie unter `web/`; Akufora selbst uebergeht sie beim Lade
 
 import json
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -71,8 +71,27 @@ def moegliche_karten(projekt: "Projekt") -> list[Webkarte]:
     return karten
 
 
-def erstelle(projekt: "Projekt", karten: Sequence[Webkarte]) -> dict[str, bytes]:
-    """Dateien der Ansicht nach ihrem Namen im Archiv; ohne Raum keine."""
+def mit_report(projekt: "Projekt") -> list[int]:
+    """Staende, fuer die es einen Report geben kann: mit Raum und aktuellen Ergebnissen."""
+    return [
+        nr
+        for nr, stand in enumerate([projekt, *projekt.varianten])
+        if stand.raum is not None and any(stand.ist_aktuell(n) for n in stand.ergebnisse)
+    ]
+
+
+def reporttitel(projekt: "Projekt", nr: int) -> str:
+    return projekt.name if nr == 0 else f"{projekt.name}, {projekt.varianten[nr - 1].name}"
+
+
+def erstelle(
+    projekt: "Projekt", karten: Sequence[Webkarte], berichte: Mapping[int, bytes] | None = None
+) -> dict[str, bytes]:
+    """Dateien der Ansicht nach ihrem Namen im Archiv; ohne Raum keine.
+
+    berichte: Reports als PDF, nach `Webkarte.stand`.
+    """
+    berichte = berichte or {}
     dateien: dict[str, bytes] = {}
     staende = []
     for nr, stand in enumerate([projekt, *projekt.varianten]):
@@ -101,6 +120,9 @@ def erstelle(projekt: "Projekt", karten: Sequence[Webkarte]) -> dict[str, bytes]
                 {"titel": karte.titel, "text": unterzeile, "modell": modell, "legende": legende}
             )
         staende.append({"name": stand.name, "saal": saal, "karten": eintraege})
+        if nr in berichte:
+            staende[-1]["report"] = f"report_{nr}.pdf"
+            dateien[f"{ORDNER}report_{nr}.pdf"] = berichte[nr]
     if staende:
         kopf = {"format": "akufora-ansicht", "version": VERSION, "staende": staende}
         dateien[f"{ORDNER}ansicht.json"] = json.dumps(kopf, ensure_ascii=False).encode()

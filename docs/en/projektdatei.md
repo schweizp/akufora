@@ -54,6 +54,7 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | `varianten/<n>.akufora` | a complete project file per variant, counted from 0; missing without variants |
 | `web/ansicht.json` | 3D view for the web platform: `format` (`akufora-ansicht`), `version` (1) and `staende` with `name`, `saal` and `karten` (`titel`, `text`, `modell`, `legende`); usually missing, Akufora ignores it when loading |
 | `web/*.glb`, `web/*.png` | models of the hall and maps in m, y pointing up, and their legends |
+| `web/report_*.pdf` | report of a version, named in its directory entry under `report`, from 0.2.1 |
 
 | Field in `projekt.json` | Content |
 | --- | --- |

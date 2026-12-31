@@ -88,6 +88,23 @@ def test_ansicht_in_der_kopie(projekt, tmp_path):
         assert not [n for n in archiv.namelist() if n.startswith("web/")]
 
 
+def test_report_je_stand(tmp_path):
+    p = beispielprojekt()
+    p.berechne("Direkt", "direktschall", flaeche="Rang")
+    p.varianten = [p.variante("Leer"), p.variante("Zwei")]
+    p.varianten[1].berechne("Direkt", "direktschall", flaeche="Rang")
+    pfad = tmp_path / "kopie.akufora"
+    p.exportiere(pfad, mit_ergebnissen=False, mit_webansicht=True, mit_report=True)
+    with zipfile.ZipFile(pfad) as archiv:
+        staende = json.loads(archiv.read("web/ansicht.json"))["staende"]
+        assert [s.get("report") for s in staende] == ["report_0.pdf", None, "report_2.pdf"]
+        for nr in (0, 2):
+            assert archiv.read(f"web/report_{nr}.pdf").startswith(b"%PDF-")
+    assert webansicht.reporttitel(p, 2) == "Beispielsaal, Zwei"
+    p.quellen.pop("Links")  # veraltet
+    assert webansicht.mit_report(p) == [2]
+
+
 def test_auch_ohne_karten_und_ohne_raum(tmp_path):
     p = beispielprojekt()
     assert set(webansicht.erstelle(p, [])) == {"web/saal_0.glb", "web/ansicht.json"}

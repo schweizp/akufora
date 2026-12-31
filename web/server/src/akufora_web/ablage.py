@@ -27,7 +27,7 @@ KENNUNG = re.compile(r"[0-9a-f]{32}")
 
 
 # Dateien der 3D-Ansicht aus akufora.webansicht; andere Namen gibt der Server nie heraus
-ANSICHT_DATEI = re.compile(r"(?:saal|karte)_\d{1,4}\.glb|legende_\d{1,4}\.png")
+ANSICHT_DATEI = re.compile(r"(?:saal|karte)_\d{1,4}\.glb|legende_\d{1,4}\.png|report_\d{1,4}\.pdf")
 ANSICHT_MAX_BYTE = 200 * 1024**2  # je Datei, ausgepackt
 
 LESEFEHLER = (  # was beschaedigte oder boesartige Archive ausloesen
@@ -121,6 +121,15 @@ def _pruefe_bild(archiv: zipfile.ZipFile, name: str):
         raise ValueError
 
 
+def _pruefe_report(archiv: zipfile.ZipFile, name: str):
+    with archiv.open(name) as quelle:
+        if quelle.read(5) != b"%PDF-":
+            raise ValueError
+
+
+PRUEFER = {".glb": _pruefe_modell, ".png": _pruefe_bild, ".pdf": _pruefe_report}
+
+
 def lies_ansicht(datei: Path, pruefe: bool = False) -> dict | None:
     """Verzeichnis der 3D-Ansicht; None, wenn die Projektdatei keine hat.
 
@@ -149,16 +158,25 @@ def lies_ansicht(datei: Path, pruefe: bool = False) -> dict | None:
             }
             for s in daten["staende"]
         ]
+        for stand, s in zip(staende, daten["staende"], strict=True):
+            if "report" in s:
+                stand["report"] = str(s["report"])
         dateien = [s["saal"] for s in staende]
         dateien += [k[f] for s in staende for k in s["karten"] for f in ("modell", "legende")]
+        berichte = [s["report"] for s in staende if "report" in s]
+        # Reports brauchen ein hoeheres Recht: Nur als solche genannt darf ein PDF darin stehen
+        if any(d.endswith(".pdf") for d in dateien) or any(
+            not b.endswith(".pdf") for b in berichte
+        ):
+            raise ValueError
+        dateien += berichte
         for name in dateien:
             if not ANSICHT_DATEI.fullmatch(name) or groessen[f"web/{name}"] > ANSICHT_MAX_BYTE:
                 raise ValueError
         if pruefe:
             with zipfile.ZipFile(datei) as archiv:
                 for name in set(dateien):
-                    pruefer = _pruefe_modell if name.endswith(".glb") else _pruefe_bild
-                    pruefer(archiv, f"web/{name}")
+                    PRUEFER[name[-4:]](archiv, f"web/{name}")
     except LESEFEHLER as e:
         raise Abgelehnt("Die 3D-Ansicht in der Datei ist nicht lesbar.") from e
     return {"staende": staende}

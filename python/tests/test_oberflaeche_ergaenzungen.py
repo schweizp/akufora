@@ -160,8 +160,10 @@ def test_kopie_mit_webansicht(mit_ergebnis, monkeypatch, tmp_path):
 
     def exec_(dialog):
         assert not dialog.web.isChecked() and not dialog.karten.isEnabled()
+        assert not dialog.report.isEnabled() and not dialog.mit_report
         dialog.web.setChecked(True)
-        assert dialog.karten.isEnabled()
+        assert dialog.karten.isEnabled() and dialog.report.isEnabled()
+        dialog.report.setChecked(True)
         gezeigt.extend(dialog.karten.item(i).text() for i in range(dialog.karten.count()))
         return True
 
@@ -171,7 +173,9 @@ def test_kopie_mit_webansicht(mit_ergebnis, monkeypatch, tmp_path):
     with zipfile.ZipFile(ziel) as archiv:
         staende = json.loads(archiv.read("web/ansicht.json"))["staende"]
         assert "ergebnisse.h5" not in archiv.namelist()
+        assert archiv.read("web/report_0.pdf").startswith(b"%PDF-")
     assert [len(s["karten"]) for s in staende] == [1, 0]
+    assert [s.get("report") for s in staende] == ["report_0.pdf", "report_1.pdf"]
     antworte(monkeypatch, True)
     mit_ergebnis._gib_weiter()  # ohne Haken auch keine Ansicht
     with zipfile.ZipFile(ziel) as archiv:

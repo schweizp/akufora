@@ -3,7 +3,7 @@
 Projekte im Team austauschen und im Browser ansehen. Der Server rechnet nicht.
 
 **Stand:** Im Browser (deutsch und englisch) gehen Anmelden, Konten verwalten, Projekte anlegen, freigeben, hoch- und
-herunterladen. Dazu kommt die 3D-Ansicht mit Karten, wenn die Projektdatei sie enthält:
+herunterladen. Dazu kommen die 3D-Ansicht mit Karten und der Report als PDF, wenn die Projektdatei sie enthält:
 in Akufora *Datei → Kopie zum Weitergeben → Mit 3D-Ansicht für den Browser*. Hochladen geht
 im Browser oder direkt aus Akufora: *Datei → Auf die Web-Plattform hochladen*. Von dort öffnen lassen sich Projekte
 mit *Datei → Von der Web-Plattform öffnen*. Auf einem Server läuft die Plattform noch nicht.
@@ -26,7 +26,7 @@ mit *Datei → Von der Web-Plattform öffnen*. Auf einem Server läuft die Platt
 | Recht | erlaubt |
 | --- | --- |
 | `ansehen` | nur die 3D-Ansicht, ohne Kommentare, Dateinamen und die Namen der anderen. Sie enthält keine Messdaten von Lautsprechern, aber geladene 3D-Modelle von Gehäusen. Gedacht für Personen außerhalb des Teams |
-| `lesen` | dazu die Projektdatei herunterladen |
+| `lesen` | dazu die Projektdatei und den Report (PDF) herunterladen. Er nennt Absorptionsgrade, die von Herstellern stammen können |
 | `bearbeiten` | dazu neue Fassungen hochladen, Name und Beschreibung ändern |
 | `besitzen` | dazu Rechte vergeben, Fassungen und Projekt löschen |
 
@@ -149,13 +149,13 @@ Startet die neue Fassung nicht, zeigt `docker compose logs akufora-web` den Grun
   und damit auch in den Sicherungen. Diese daher so hüten wie Passwörter.
 - Notfallcodes: jeder gilt einmal, gespeichert sind nur Streuwerte. Sie ersetzen nie das Passwort, und für Fehlversuche gilt dieselbe
   Grenze wie bei den Codes vom Handy. Nach einer Anmeldung damit lässt sich das alte Handy eine Stunde lang nur mit dem Passwort entfernen.
-- Wer nur `ansehen` darf, bekommt vom Server weder die Projektdatei noch Namen, Kommentare oder Dateinamen.
+- Wer nur `ansehen` darf, bekommt vom Server weder die Projektdatei noch den Report noch Namen, Kommentare oder Dateinamen.
 - Bremse gegen Durchprobieren von Passwörtern: 20 Versuche je Anschluss und 100 je Konto in 15 Minuten. Von einem
   Anschluss, an dem das Konto schon angemeldet war, gilt nur die erste Grenze: So sperren Fremde niemanden aus.
 - Grenzen für Speicher, Rechenzeit, Dateigröße und Platz, damit andere Dienste desselben Servers weiterlaufen.
 - Hochgeladene Dateien werden nie ausgeführt und nur geprüft weitergegeben. Wer nach einer Minute im Schnitt unter 50 kB/s
-  sendet, wird getrennt, denn es lädt immer nur einer hoch. Aus der 3D-Ansicht gibt der Server nur Modelle und Bilder
-  mit festen Namen heraus.
+  sendet, wird getrennt, denn es lädt immer nur einer hoch. Aus der 3D-Ansicht gibt der Server nur Modelle, Bilder
+  und Reports mit festen Namen heraus, Reports nur zum Herunterladen.
 - Verdacht auf ein fremdes Konto: unter *Konten* sperren. Das beendet alle seine Anmeldungen sofort, und auch ein laufendes
   Hochladen kommt nicht mehr an.
 

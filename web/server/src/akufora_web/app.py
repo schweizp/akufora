@@ -9,6 +9,7 @@ import shutil
 import time
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import quote
 
@@ -892,24 +893,37 @@ def erstelle_app(e: Einstellungen | None = None) -> FastAPI:
             filename=fassung.dateiname,
         )
 
-    def _mit_ansicht(db: Session, ich: Benutzer, projekt_id: str, fassung_id: str):
-        projekt_mit(db, ich, projekt_id, Rolle.ANSEHEN)
+    def _mit_ansicht(
+        db: Session, ich: Benutzer, projekt_id: str, fassung_id: str, noetig=Rolle.ANSEHEN
+    ) -> tuple[Path, Rolle]:
+        _, rolle = projekt_mit(db, ich, projekt_id, noetig)
         fassung = _fassung(db, projekt_id, fassung_id)
         if not fassung.ansicht:
             raise HTTPException(404, "Diese Fassung hat keine 3D-Ansicht.")
-        return ablage.pfad(e.ablage, projekt_id, fassung.id)
+        return ablage.pfad(e.ablage, projekt_id, fassung.id), rolle
 
     @app.get("/api/projekte/{projekt_id}/fassungen/{fassung_id}/ansicht")
     def zeige_ansicht(projekt_id: str, fassung_id: str, ich: Ich, db: Db) -> dict:
-        return ablage.lies_ansicht(_mit_ansicht(db, ich, projekt_id, fassung_id))
+        datei, rolle = _mit_ansicht(db, ich, projekt_id, fassung_id)
+        ansicht = ablage.lies_ansicht(datei)
+        if not rolle.reicht_fuer(Rolle.LESEN):  # Reports nennen Materialdaten von Herstellern
+            for stand in ansicht["staende"]:
+                stand.pop("report", None)
+        return ansicht
 
     @app.get("/api/projekte/{projekt_id}/fassungen/{fassung_id}/ansicht/{name}")
     def ansichtsdatei(
         projekt_id: str, fassung_id: str, name: str, ich: Ich, db: Db
     ) -> StreamingResponse:
-        datei = _mit_ansicht(db, ich, projekt_id, fassung_id)
+        report = name.endswith(".pdf")
+        noetig = Rolle.LESEN if report else Rolle.ANSEHEN
+        datei, _ = _mit_ansicht(db, ich, projekt_id, fassung_id, noetig)
         if not ablage.ANSICHT_DATEI.fullmatch(name) or not ablage.enthaelt(datei, name):
             raise HTTPException(404, "Diese Datei gibt es nicht.")
+        if report:  # nie im Fenster der Plattform oeffnen, den Inhalt hat jemand hochgeladen
+            kopf = {"Content-Disposition": "attachment"}
+            inhalt = ablage.stuecke(datei, name)
+            return StreamingResponse(inhalt, media_type="application/pdf", headers=kopf)
         art = "image/png" if name.endswith(".png") else "model/gltf-binary"
         return StreamingResponse(ablage.stuecke(datei, name), media_type=art)
 

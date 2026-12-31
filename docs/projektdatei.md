@@ -72,6 +72,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `varianten/<n>.akufora` | je Variante eine vollständige Projektdatei, ab 0 gezählt; fehlt ohne Varianten |
 | `web/ansicht.json` | 3D-Ansicht für die Web-Plattform: `format` (`akufora-ansicht`), `version` (1) und `staende` mit `name`, `saal` und `karten` (`titel`, `text`, `modell`, `legende`); fehlt meist, Akufora übergeht sie beim Laden |
 | `web/*.glb`, `web/*.png` | Modelle von Saal und Karten in m, y nach oben, und die Legenden dazu |
+| `web/report_*.pdf` | Report eines Stands, im Verzeichnis bei ihm unter `report` genannt, ab 0.2.1 |
 
 | Feld in `projekt.json` | Inhalt |
 | --- | --- |

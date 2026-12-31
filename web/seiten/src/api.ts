@@ -20,7 +20,7 @@ export type Fassung = {
   dateiname: string; groesse_byte: number; sha256: string; programmversion: string; ansicht: boolean;
 };
 export type Karte = { titel: string; text: string; modell: string; legende: string };
-export type Stand = { name: string; saal: string; karten: Karte[] };
+export type Stand = { name: string; saal: string; karten: Karte[]; report?: string };
 export type Projekt = Arbeitsstand & {
   id: string; name: string; beschreibung: string; erstellt: string; rolle: Rolle;
   rechte: Recht[]; fassungen: Fassung[];

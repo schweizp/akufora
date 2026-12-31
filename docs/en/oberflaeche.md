@@ -232,6 +232,10 @@ finished 3D models. The web platform shows them in the browser, even without cal
 the loudspeakers, but it does contain loaded 3D models of enclosures. It shows the state when the copy was saved; opening the copy in
 Akufora and saving it again removes the view. The web platform is still in progress.
 
+*Add the report as a PDF* adds one report per variant with all up-to-date results to the view, in the language set under *File → Settings*.
+On the web platform it can be downloaded next to the 3D view. It lists the absorption coefficients of the materials, so the *read*
+permission is needed there. For large projects, this makes preparing the copy take longer.
+
 Your open project stays as it is in any case. The open file cannot be overwritten with a copy that lacks something.
 
 Whoever opens a copy without results sees the calculations in the project tree under *Results* as *still to calculate*. *Start outstanding
@@ -254,11 +258,11 @@ being built; you will receive the address and an account once it is running.
    browser.
 2. Choose the destination: a new project, if your account may create them, or one for which you have the *edit* permission. If you own exactly one with the same name, it is
    already selected, and so is a project you opened for editing. Projects of others show who owns them. Every upload creates a new version; earlier ones are kept.
-3. Choose the contents as for the copy to pass on. Maps and parameters without the raw data of the areas and the 3D view for the browser
+3. Choose the contents as for the copy to pass on. Maps and parameters without the raw data of the areas and the 3D view for the browser with the report
    are preselected here. Whoever opens the project from the platform and continues with it does not have this raw data. Keep your own file.
 
 At first only you can see a new project. You can share it in the browser. If the project contains imported data, everyone with the
-*read* permission can download it; with the *view* permission there is only the 3D view. Akufora only connects to the platform when you
+*read* permission can download it, and the report too; with the *view* permission there is only the 3D view. Akufora only connects to the platform when you
 upload or open a project from it, and only with encryption.
 
 ### Opening from the web platform

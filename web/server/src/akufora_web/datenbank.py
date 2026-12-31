@@ -46,7 +46,7 @@ class Zeitpunkt(TypeDecorator):
 
 class Rolle(enum.StrEnum):
     ANSEHEN = "ansehen"  # nur die 3D-Ansicht, ohne Messdaten von Herstellern
-    LESEN = "lesen"  # dazu die Projektdatei herunterladen
+    LESEN = "lesen"  # dazu Projektdatei und Report herunterladen
     BEARBEITEN = "bearbeiten"  # dazu neue Fassungen hochladen
     BESITZEN = "besitzen"  # dazu Rechte vergeben und loeschen
 

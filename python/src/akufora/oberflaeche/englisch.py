@@ -69,6 +69,12 @@ ENGLISCH = {
     "Polardiagramm": "Polar diagram",
     "Richtdiagramm": "Directivity plot",
     "Richtung": "Direction",
+    "Report als PDF dazulegen": "Add the report as a PDF",
+    "Je Variante ein Report mit Karten, Kennwerten und Diagrammen aller aktuellen "
+    "Ergebnisse. Bei großen Projekten dauert das Vorbereiten dadurch länger.": (
+        "One report per variant with maps, parameters and diagrams of all up-to-date results. "
+        "For large projects, this makes the preparation take longer."
+    ),
     "Horizontal und vertikal": "Horizontal and vertical",
     "Horizontal": "Horizontal",
     "Vertikal": "Vertical",

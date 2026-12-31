@@ -245,6 +245,10 @@ fertige 3D-Modelle dazu. Die Web-Plattform zeigt sie im Browser, auch ohne Reche
 in der Ansicht, geladene 3D-Modelle von Gehäusen schon. Die Ansicht zeigt den Stand beim Speichern der Kopie; wer die Kopie in Akufora
 öffnet und neu speichert, hat sie nicht mehr darin. Die Web-Plattform ist noch in Arbeit.
 
+*Report als PDF dazulegen* fügt der Ansicht je Variante einen Report mit allen aktuellen Ergebnissen hinzu, in der Sprache aus *Datei →
+Einstellungen*. Auf der Web-Plattform lässt er sich neben der 3D-Ansicht herunterladen. Er nennt die Absorptionsgrade der Materialien, deshalb braucht
+es dort das Recht *lesen*. Bei großen Projekten dauert das Vorbereiten der Kopie dadurch länger.
+
 Dein geöffnetes Projekt bleibt in jedem Fall, wie es ist. Mit einer Kopie, der etwas fehlt, lässt sich die geöffnete Datei nicht überschreiben.
 
 Wer eine Kopie ohne Ergebnisse öffnet, sieht die Rechnungen im Projektbaum unter *Ergebnisse* als *noch zu rechnen*. *Offene
@@ -268,10 +272,10 @@ noch in Arbeit; Adresse und Konto bekommst du, sobald sie läuft.
 2. Ziel wählen: ein neues Projekt, wenn dein Konto welche anlegen darf, oder eines, in dem du das Recht *bearbeiten* hast. Gehört dir genau eines mit demselben
    Namen, ist es schon gewählt, ebenso ein Projekt, das du zum Bearbeiten geöffnet hast. Bei Projekten anderer steht dabei, wem sie gehören. Jedes Hochladen ergibt eine neue Fassung, frühere bleiben erhalten.
 3. Inhalt wählen wie bei der Kopie zum Weitergeben. Vorgewählt sind hier Karten und Kennwerte ohne die Rohdaten der Flächen und die
-   3D-Ansicht für den Browser. Wer das Projekt von der Plattform öffnet und weiterbearbeitet, hat diese Rohdaten nicht. Bewahre deine eigene Datei auf.
+   3D-Ansicht für den Browser samt Report. Wer das Projekt von der Plattform öffnet und weiterbearbeitet, hat diese Rohdaten nicht. Bewahre deine eigene Datei auf.
 
 Ein neues Projekt siehst zuerst nur du. Freigeben kannst du es im Browser. Enthält das Projekt importierte Daten, können alle mit dem
-Recht *lesen* sie herunterladen; mit dem Recht *ansehen* gibt es nur die 3D-Ansicht. Akufora verbindet sich nur mit der Plattform, wenn du
+Recht *lesen* sie herunterladen, ebenso den Report; mit dem Recht *ansehen* gibt es nur die 3D-Ansicht. Akufora verbindet sich nur mit der Plattform, wenn du
 hochlädst oder von dort öffnest, und nur verschlüsselt.
 
 ### Von der Web-Plattform öffnen

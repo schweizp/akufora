@@ -211,7 +211,7 @@ export function Projektseite({ id, ich, abgemeldet }: Angaben) {
             <Feld text={t("Recht")}>
               <select name="rolle">
                 <option value="ansehen">{t("Ansehen: nur 3D-Ansicht, kein Herunterladen")}</option>
-                <option value="lesen">{t("Lesen: dazu die Projektdatei herunterladen")}</option>
+                <option value="lesen">{t("Lesen: dazu Projektdatei und Report herunterladen")}</option>
                 <option value="bearbeiten">{t("Bearbeiten: dazu neue Fassungen hochladen")}</option>
                 <option value="besitzen">{t("Besitzen: dazu freigeben und löschen")}</option>
               </select>

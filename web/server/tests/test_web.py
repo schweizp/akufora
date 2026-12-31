@@ -301,9 +301,44 @@ def test_nur_ansehen(haus):
     assert ben.delete(f"{p}/rechte/ben").status_code == 204
 
 
+def mit_report(report="report_0.pdf", inhalt=b"%PDF-1.7 Bericht", **karte) -> bytes:
+    stand = {"name": "Saal", "saal": "saal_0.glb", "karten": [karte] if karte else []}
+    kopf = {"format": "akufora-ansicht", "version": 1, "staende": [stand | {"report": report}]}
+    dateien = {"web/saal_0.glb": modell("saal"), "web/report_0.pdf": inhalt}
+    dateien |= {"web/karte_0.glb": modell(), "web/ansicht.json": json.dumps(kopf)}
+    return projektdatei(dateien=dateien)
+
+
+def test_report_erst_ab_lesen(haus):
+    """Er nennt Absorptionsgrade, die von Herstellern stammen koennen."""
+    anna, ben = haus.als("anna"), haus.als("ben")
+    p = neues_projekt(anna)
+    f = lade_hoch(anna, p, mit_report()).json()
+    pfad = f"{p}/fassungen/{f['id']}/ansicht"
+    assert anna.get(pfad).json()["staende"][0]["report"] == "report_0.pdf"
+    report = anna.get(f"{pfad}/report_0.pdf")
+    assert report.content == b"%PDF-1.7 Bericht"
+    assert report.headers["content-type"] == "application/pdf"
+    assert report.headers["content-disposition"] == "attachment"
+    assert anna.get(f"{pfad}/report_1.pdf").status_code == 404
+    assert ben.get(f"{pfad}/report_0.pdf").status_code == 404
+    anna.put(f"{p}/rechte/ben", json={"rolle": "ansehen"})
+    assert "report" not in ben.get(pfad).json()["staende"][0]
+    assert ben.get(f"{pfad}/report_0.pdf").status_code == 403
+    assert ben.get(f"{pfad}/saal_0.glb").status_code == 200
+    anna.put(f"{p}/rechte/ben", json={"rolle": "lesen"})
+    assert ben.get(f"{pfad}/report_0.pdf").status_code == 200
+
+
 @pytest.mark.parametrize(
     "inhalt",
     [
+        mit_report(inhalt=b"<html><script>"),
+        mit_report(report="report_7.pdf"),  # genannt, aber nicht dabei
+        mit_report(report="saal_0.glb"),
+        mit_report(report="../projekt.json"),
+        # Als Bild ausgegeben, kaemen auch Leute ohne das Recht an den Namen
+        mit_report(titel="", text="", modell="karte_0.glb", legende="report_0.pdf"),
         mit_ansicht(saal="../projekt.json"),
         mit_ansicht(saal="saal_7.glb"),  # genannt, aber nicht dabei
         mit_ansicht(version=99),
