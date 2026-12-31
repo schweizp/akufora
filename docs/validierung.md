@@ -949,6 +949,28 @@ Liegt die gemessene Nachhallzeit in dem Bereich, den *Einfluss geschätzter Mate
 
 Nachrechnen: `python validierung/materialeinfluss.py` (rund 1 Minute).
 
+### Strahlen aufteilen statt würfeln
+
+Trifft ein Strahl eine Fläche, entscheidet der Zufall, ob er gespiegelt oder gestreut weiterläuft. Der Vorschlag war, ihn bei den ersten
+Reflexionen stattdessen aufzuteilen: gespiegelt mit dem Anteil 1 − s, dazu gestreute Strahlen mit zusammen s. Gemessen am 31.12.2026
+mit einer geänderten Kopie des Python-Strahlengangs, je 40 Startwerte. Alle Varianten verfolgen gleich viele Wegstücke, ohne Aufteilen
+sind das 8000 Strahlen. Angegeben ist der Gewinn: Varianz ohne Aufteilen durch Varianz mit Aufteilen, über 1 ist besser.
+
+| Raum | T30, 1 Reflexion | T30, 3 Reflexionen | T30, 6 Reflexionen | C80, 1 Reflexion | C80, 3 Reflexionen | C80, 6 Reflexionen |
+| --- | --- | --- | --- | --- | --- | --- |
+| Beispielsaal | 0,93 | 0,34 | 0,23 | 0,63 | 0,63 | 0,42 |
+| Quader, nur Decke dämpft, s 0,1 | 0,48 | 0,79 | 0,41 | 0,80 | 0,50 | 0,41 |
+| Quader, nur Decke dämpft, s 0,3 | 0,87 | 1,03 | 0,59 | 0,94 | 1,57 | 0,90 |
+| Quader, nur Boden dämpft, s 0,1 | 1,05 | 1,16 | 0,76 | 0,74 | 0,49 | 0,40 |
+| Quader, alles α 0,25, s 0,1 | 0,65 | 0,28 | 0,34 | 0,82 | 0,68 | 0,46 |
+
+- **Kein Einbau.** Bei T30 ist kein Gewinn gesichert, bei C80 nur in einem von 15 Fällen. Meist streuen die Werte stärker. Mit drei statt einem
+  gestreuten Strahl je Reflexion wird es noch schlechter (C80 0,16 bis 0,94).
+- **Vermutlicher Grund:** Die Teilstrahlen tragen sehr verschiedene Energien, und bei gleichem Aufwand starten weniger Strahlen in
+  verschiedene Richtungen. Das wiegt schwerer als der eingesparte Zufall.
+- **Grenzen der Prüfung:** Die Varianzverhältnisse selbst sind unsicher, bei T30 oft um den Faktor 2. Gegen den Zufall hilft weiterhin nur eine
+  größere Strahlenzahl.
+
 ## Raummodelle
 
 BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):
