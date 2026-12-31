@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora import fortschritt
 from akufora.benutzerdatenbank import _ersetze
 from akufora.darstellung import Darstellung
 from akufora.diagramm import KURVEN_MAX, _hertz
@@ -55,6 +56,7 @@ from akufora.texte import uebersetze as _t
 BREITE_PT, HOEHE_PT = 595.3, 841.9  # A4
 RAND_PT = 45.0
 NUTZBREITE_PT = BREITE_PT - 2 * RAND_PT
+BILDERANTEIL = 0.85  # an der Rechenzeit; der Rest ist das Schreiben der Seiten
 BILD_DPI = 200  # bezogen auf die Originalgroesse; im Report rund 280
 MAX_FLATTERECHOS = 10  # im Report; alle liefert Projekt.flatterechos
 OKTAVEN = {125: 8, 250: 11, 500: 14, 1000: 17, 2000: 20, 4000: 23}  # Nummer der mittleren Terz
@@ -165,7 +167,7 @@ def erstelle_report(
     # Namen mit $ sind keine Formeln; Schrift als TrueType einbetten, damit der Text suchbar ist
     schrift = {"text.parse_math": False, "pdf.fonttype": 42, "savefig.dpi": BILD_DPI}
     with textsprache(sprache), rc_context(schrift):
-        seiten = _Seiten(titel)
+        seiten = _Ablauf()
         _deckblatt(seiten, projekt, titel, bearbeiter, wahl, dict(ansicht or {}))
         _lautsprecher(seiten, projekt)
         if projekt.raum:
@@ -181,13 +183,17 @@ def erstelle_report(
                 seiten.bild(datei, text)
         _materialeinfluss(seiten, projekt)
         _annahmen(seiten, projekt, wahl)
+        with fortschritt.anteilig(0.0, BILDERANTEIL):
+            fertige = seiten.fuehre_aus(_Seiten(titel)).fertige()
 
         def schreibe(ziel):
             angaben = {"Title": titel, "Creator": f"Akufora {_programmversion()}".strip()}
             if bearbeiter:
                 angaben["Author"] = bearbeiter
             with PdfPages(ziel, metadata=angaben) as pdf:
-                for bild in seiten.fertige():
+                for nr, bild in enumerate(fertige):
+                    with fortschritt.anteilig(BILDERANTEIL, 1.0):
+                        fortschritt.melde("Seiten", nr / len(fertige))
                     pdf.savefig(bild)
 
         _ersetze(Path(pfad), schreibe)
@@ -801,6 +807,29 @@ def _kurz(wert: float) -> str:
 
 
 # Seitenaufbau
+
+
+class _Ablauf:
+    """Nimmt Aufrufe fuer `_Seiten` entgegen und fuehrt sie spaeter aus.
+
+    So steht vor dem ersten Bild fest, wie viele es werden; sie brauchen die meiste Zeit.
+    """
+
+    def __init__(self):
+        self.aufrufe = []
+
+    def __getattr__(self, name: str):
+        return lambda *werte, **angaben: self.aufrufe.append((name, werte, angaben))
+
+    def fuehre_aus(self, seiten: "_Seiten") -> "_Seiten":
+        anzahl = sum(name == "zeichne" for name, _, _ in self.aufrufe)
+        fertig = 0
+        for name, werte, angaben in self.aufrufe:
+            if name == "zeichne":
+                fortschritt.melde("Bilder", fertig / anzahl)
+                fertig += 1
+            getattr(seiten, name)(*werte, **angaben)
+        return seiten
 
 
 class _Seiten:

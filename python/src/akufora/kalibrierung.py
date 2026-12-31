@@ -45,6 +45,8 @@ UNGENAU = 0.05  # Rest von ln(T), ab dem sich der Einfluss der Materialien auszu
 WIRKT = 0.7  # bleibt nach einem Schritt mehr vom Rest, stimmt die Ableitung nicht
 PROBEN_MAX = 2  # je Terz
 PROBE = np.log(1.35)  # so viel aendert sich dafuer jedes Material einzeln
+# So weit ist eine Quelle etwa nach dem Raumgitter und nach den Wellen, gemessen in einem Saal
+GITTERANTEIL, WELLENANTEIL = 0.2, 0.95
 ANZAHL_BAENDER = len(TERZ_MITTENFREQUENZEN)
 
 
@@ -152,16 +154,19 @@ def _je_platz(
     ergebnis = np.full((len(punkte_m), ANZAHL_BAENDER), np.nan)
     if tief:
         f_max = float(oben[max(tief)]) * 1.02
-        antwort = wellenantwort(
-            quelle.position_m, punkte_m, raum, dauer_s, f_max, luft=luft, kerne=kerne
-        )
+        fortschritt.melde("Raumgitter", 0.0)
+        with fortschritt.anteilig(GITTERANTEIL, WELLENANTEIL if hoch else 1.0):
+            antwort = wellenantwort(
+                quelle.position_m, punkte_m, raum, dauer_s, f_max, luft=luft, kerne=kerne
+            )
         kurve = kurve_aus_impulsantworten(antwort.druck, 1 / antwort.zeitschritt_s, rauschen=False)
         ergebnis[:, tief] = kennwerte(kurve).t20_s[:, tief]
     if hoch:
-        kurve = energie_zeit_kurve(
-            [quelle], punkte_m, raum, strahlen, radius_m=radius_m, dauer_s=dauer_s,
-            luft=luft, baender=hoch, kerne=kerne,
-        )  # fmt: skip
+        with fortschritt.anteilig(WELLENANTEIL if tief else 0.0, 1.0):
+            kurve = energie_zeit_kurve(
+                [quelle], punkte_m, raum, strahlen, radius_m=radius_m, dauer_s=dauer_s,
+                luft=luft, baender=hoch, kerne=kerne,
+            )  # fmt: skip
         ergebnis[:, hoch] = kennwerte(kurve).t20_s[:, hoch]
     return ergebnis
 

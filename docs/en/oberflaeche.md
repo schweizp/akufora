@@ -833,8 +833,10 @@ for feedback.
   reason appears at once in the *Map* panel, without a calculation.
 - **Accuracy:** T30 varies with the randomly chosen rays. In the example hall it varies per listening position by up to 0.4 s with 20,000 rays, by about 0.1 s with 100,000 and by
   about 0.06 s with 500,000.
-- **Progress:** The step is shown below the bar: *Rays*, *Waves*, *Impulse responses* and *Quantities* with a percentage, *Room grid* and *Reflections* without. Each step starts
-  again at 0 %. If the hall reverberates longer than estimated, Akufora calculates the rays once more with twice the duration.
+- **Progress:** The step is shown below the bar: *Direct sound*, *Reflections*, *Rays*, *Waves*, *Impulse responses* and *Quantities* with a
+  percentage, *Room grid* without. The percentage is the share of the computing work of the step, for direct sound and reflections the
+  finished positions. Each step starts again at 0 %. The bar runs through once for the report, for the influence of estimated material
+  values and in each pass of fitting the materials. If the hall reverberates longer than estimated, Akufora calculates the rays once more with twice the duration.
 - **IACC** appears in the table of listening positions only for impulse responses calculated with version 0.2.1 or later.
 - **A dash** in the table means: the value cannot be evaluated at this position.
 

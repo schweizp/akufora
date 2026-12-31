@@ -898,8 +898,10 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
   braucht eine Blickrichtung. Passt etwas nicht, steht der Grund sofort im Bereich *Karte*, ohne Rechnung.
 - **Genauigkeit:** T30 schwankt mit den gewürfelten Strahlen. Im Beispielsaal streut es je Hörplatz bei 20.000
   Strahlen um bis zu 0,4 s, bei 100.000 um rund 0,1 s, bei 500.000 um rund 0,06 s.
-- **Fortschritt:** Unter dem Balken steht der Schritt: *Strahlen*, *Wellen*, *Impulsantworten* und *Kenngrößen* mit Prozent, *Raumgitter* und
-  *Reflexionen* ohne. Jeder Schritt beginnt wieder bei 0 %. Klingt der Saal länger nach als geschätzt, rechnet Akufora
+- **Fortschritt:** Unter dem Balken steht der Schritt: *Direktschall*, *Reflexionen*, *Strahlen*, *Wellen*, *Impulsantworten* und
+  *Kenngrößen* mit Prozent, *Raumgitter* ohne. Die Prozente sind der Anteil am Rechenaufwand des Schritts, bei Direktschall und Reflexionen
+  die fertigen Plätze. Jeder Schritt beginnt wieder bei 0 %. Durchgehend läuft der Balken beim Report, beim Einfluss geschätzter
+  Materialwerte und in jedem Durchgang der Materialanpassung. Klingt der Saal länger nach als geschätzt, rechnet Akufora
   die Strahlen mit doppelter Dauer noch einmal.
 - **IACC** steht in der Tabelle der Hörplätze nur bei Impulsantworten, die ab Version 0.2.1 gerechnet sind.
 - **Ein Strich** in der Tabelle heißt: An diesem Platz ist der Wert nicht auswertbar.

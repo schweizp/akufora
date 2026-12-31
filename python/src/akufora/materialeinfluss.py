@@ -131,7 +131,10 @@ def materialeinfluss(
     laeufe += [(a, s, 0) for a in ABSORPTION for s in (STREUUNG[0], STREUUNG[-1])]
     t30_s = []
     for nr, (absorption, streuung, startwert) in enumerate(laeufe, 1):
-        with fortschritt.abschnitt(f"Lauf {nr} von {len(laeufe)}: "):
+        with (
+            fortschritt.abschnitt(f"Lauf {nr} von {len(laeufe)}: "),
+            fortschritt.anteilig((nr - 1) / len(laeufe), nr / len(laeufe)),
+        ):
             kurve = energie_zeit_kurve(
                 quellen, punkte_m, mit_faktoren(raum, absorption, streuung), strahlen, luft=luft,
                 seed=startwert, baender=_TERZEN, **angaben,

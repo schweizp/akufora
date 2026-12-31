@@ -56,6 +56,11 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Ergebnisse bleiben beim Wechsel des Rasters gültig:** Wer nur das Raster einer Fläche oder Schnittebene umstellt, behält die
   bisherige Karte in ihrem Raster, sie gilt nicht mehr als veraltet. Das neue Raster zählt ab der nächsten Rechnung. Der Direktschall rechnet weiter von selbst nach.
 - **Fortschritt beim Öffnen und Speichern:** Bei großen Projekten stehen jetzt die Größe und der Verlauf da, nicht nur ein laufender Balken.
+- **Fortschritt in Prozent beim Rechnen:** Direktschall und Reflexionen zeigen jetzt, welcher Anteil der Plätze fertig ist. Bisher lief dort
+  nur ein Balken hin und her, bei feinem Raster minutenlang. Bei der Anpassung der Materialien, beim Einfluss geschätzter Materialwerte und
+  beim Report läuft der Balken jetzt einmal durch, statt immer wieder von vorn zu beginnen oder gar nichts anzuzeigen.
+- **Feines Raster braucht viel weniger Arbeitsspeicher:** Direktschall mit Reflexionen auf 12.000 Plätzen kam im Test mit 0,2 statt 2,1 GB
+  aus. An den Ergebnissen und der Rechenzeit ändert sich nichts.
 - **Größe beim Öffnen und Speichern erklärt:** Neben der Zahl steht jetzt, was sie bedeutet: die Größe der Projektdatei oder der
   Rechenergebnisse in der Datei.
 - **Bis zu 16 Kurven je Diagramm:** Bisher waren es acht. Ab der neunten sind die Linien gestrichelt. Hat ein Projekt mehr Hörplätze, wählst

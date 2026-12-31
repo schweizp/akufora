@@ -15,7 +15,7 @@ import numpy as np
 
 from akufora.baender import exakte_mittenfrequenzen, terzwerte_bei
 from akufora.beugung import Beugung, gebeugter_schall
-from akufora.direktschall import P_BEZUG_PA, Quelle, _anteil, _bandpegel, _pruefe
+from akufora.direktschall import P_BEZUG_PA, Quelle, _anteil, _bandpegel, _in_teilen, _pruefe
 from akufora.filter import bandenergie, frequenzgang
 from akufora.geometrie import EBENHEIT_M, EPS_EBENE_M, Raum, gleiche_punkte
 from akufora.luft import Luft
@@ -288,12 +288,16 @@ def terzpegel_mit_reflexionen(
     """
     punkte = _pruefe(quellen, punkte_m)
     f = exakte_mittenfrequenzen()
-    anteile = [
-        (amplitude, zeit, quelle.filter)
-        for quelle in quellen
-        for _, amplitude, zeit in _anteile(quelle, punkte, raum, ordnung, f, luft or Luft())
-    ]
-    return _bandpegel(anteile, len(punkte))
+
+    def rechne(teil: np.ndarray) -> np.ndarray:
+        anteile = [
+            (amplitude, zeit, quelle.filter)
+            for quelle in quellen
+            for _, amplitude, zeit in _anteile(quelle, teil, raum, ordnung, f, luft or Luft())
+        ]
+        return _bandpegel(anteile, len(teil))
+
+    return _in_teilen("Reflexionen", punkte, rechne)
 
 
 def reflektogramm(

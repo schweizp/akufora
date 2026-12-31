@@ -281,6 +281,6 @@ def test_fortschritt_im_fenster(app, f):
     assert f.rechnung is None and f.projekt.ergebnisse
     assert f.sicherung.datei.is_file()  # gleich nach der Rechnung gesichert
     prozent = [(w, t) for m, w, t in gesehen if m == 100]
-    schritte = "Strahlen", "Kenngrößen"
+    schritte = "Strahlen", "Reflexionen", "Kenngrößen"
     assert any("Strahlen" in t for _, t in prozent)
     assert all(any(f"{s} {w} %, läuft seit" in t for s in schritte) for w, t in prozent)

@@ -197,6 +197,7 @@ class _Spiegelschall:
         self.gang = np.array([frequenzgang(q.filter, frequenz_hz) for q in quellen])
         druck, zeit, filter_ = [], [], []
         for nr, quelle in enumerate(quellen):
+            fortschritt.melde("Reflexionen", nr / len(quellen))
             for sq, amplitude, ankunft in _anteile(quelle, punkte, raum, ordnung, mitten, luft):
                 if np.any(sq.sichtbar):
                     druck.append(amplitude)
@@ -299,7 +300,6 @@ def breitband_impulsantwort(
         kurve, wellen = fortschritt.gleichzeitig("Strahlen und Wellen", nachhallkurve, bass)
     else:
         kurve, wellen = nachhallkurve(), bass()
-    fortschritt.melde("Reflexionen")
     spiegelschall = _Spiegelschall(quellen, punkte, raum, spiegelordnung, f[hoch], luft)
     nachhall = _Nachhall(kurve, baender.tolist(), laenge, abtastrate_hz)
     anteil_nachhall, hochpass_ = np.sqrt(1 - (1 - geometrie) ** 2), hochpass(f)

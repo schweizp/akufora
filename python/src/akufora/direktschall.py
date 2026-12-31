@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from akufora import kern
+from akufora import fortschritt, kern
 from akufora.baender import (
     TERZ_MITTENFREQUENZEN,
     bandgrenzen,
@@ -27,6 +27,7 @@ if TYPE_CHECKING:
 
 P_BEZUG_PA = 20e-6
 PLAETZE_JE_BLOCK = 100  # begrenzt den Speicherbedarf der phasenrichtigen Summe im C++-Kern
+PLAETZE_JE_MELDUNG = 500  # begrenzt den der Schallwege und taktet den gemeldeten Fortschritt
 
 #: Richtungsfaktor (komplex, auf Achse 1) aus Einheitsvektoren im Quellensystem, Form (P, 3),
 #: und Frequenzen in Hz, Form (F,). Ergebnis hat die Form (P, F).
@@ -157,8 +158,30 @@ def terzpegel(quellen: Sequence[Quelle], punkte_m, luft: Luft | None = None) -> 
     """
     punkte = _pruefe(quellen, punkte_m)
     mitten = exakte_mittenfrequenzen()
-    anteile = [(*_anteil(q, punkte, mitten, luft or Luft()), q.filter) for q in quellen]
-    return _bandpegel(anteile, len(punkte))
+
+    def rechne(teil: np.ndarray) -> np.ndarray:
+        anteile = [(*_anteil(q, teil, mitten, luft or Luft()), q.filter) for q in quellen]
+        return _bandpegel(anteile, len(teil))
+
+    return _in_teilen("Direktschall", punkte, rechne)
+
+
+def in_teilen(schritt: str, anzahl: int):
+    """Plaetze 0 bis anzahl als Folge von slices; meldet den Anteil der fertigen als schritt.
+
+    Jeder Platz macht gleich viel Arbeit, der Anteil entspricht also dem Rechenaufwand.
+    """
+    for ab in range(0, anzahl, PLAETZE_JE_MELDUNG):
+        fortschritt.melde(schritt, ab / anzahl)
+        yield slice(ab, ab + PLAETZE_JE_MELDUNG)
+
+
+def _in_teilen(schritt: str, punkte: np.ndarray, rechne) -> np.ndarray:
+    """Terzpegel (P, 28) aus rechne(Teil der punkte)."""
+    ergebnis = np.empty((len(punkte), len(TERZ_MITTENFREQUENZEN)))
+    for teil in in_teilen(schritt, len(punkte)):
+        ergebnis[teil] = rechne(punkte[teil])
+    return ergebnis
 
 
 def _bandpegel(

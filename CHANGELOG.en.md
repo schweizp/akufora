@@ -54,6 +54,11 @@ What already works overall and what is missing is listed in the
 - **Results stay valid when the grid changes:** If you only change the grid of an area or section plane, the existing map is kept in its own grid and
   no longer counts as out of date. The new grid applies from the next calculation. The direct sound still recalculates by itself.
 - **Progress when opening and saving:** For large projects, the size and the progress are now shown, not just a moving bar.
+- **Progress in percent while calculating:** Direct sound and reflections now show what share of the positions is finished. Until now a bar
+  only moved back and forth there, for minutes with a fine grid. When fitting materials, for the influence of estimated material values and
+  for the report, the bar now runs through once instead of starting again and again or showing nothing.
+- **A fine grid needs much less memory:** In a test, direct sound with reflections at 12,000 positions needed 0.2 instead of 2.1 GB.
+  The results and the computing time do not change.
 - **Size explained when opening and saving:** Next to the number it now says what it means: the size of the project file or of the
   calculation results in the file.
 - **Up to 16 curves per diagram:** Until now it was eight. From the ninth on, the lines are dashed. If a project has more listening positions, the

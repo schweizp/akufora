@@ -29,7 +29,7 @@ from scipy.spatial.transform import Rotation
 
 from akufora import fortschritt, gpu
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
-from akufora.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe
+from akufora.direktschall import P_BEZUG_PA, Quelle, _bandpegel, _pruefe, in_teilen
 from akufora.filter import bandenergie
 from akufora.geometrie import EPS_EBENE_M, Huellbaum, Raum
 from akufora.luft import Luft
@@ -121,9 +121,9 @@ class _Ablage:
     Reihe ist, sammelt er; wird das zu viel, wartet er.
     """
 
-    def __init__(self, nummer: int, reihe: threading.Condition, fertig: list[int], anzahl: int):
-        """fertig: ein Eintrag, Zahl der fertigen von anzahl Bloecken; geschuetzt durch reihe."""
-        self.anzahl = anzahl
+    def __init__(self, nummer: int, reihe: threading.Condition, fertig: list[int], melde):
+        """fertig: ein Eintrag, Zahl der fertigen Bloecke; geschuetzt durch reihe."""
+        self.melde = melde
         self.nummer, self.reihe, self.fertig = nummer, reihe, fertig
         self.puffer, self.werte = [], 0
 
@@ -136,7 +136,7 @@ class _Ablage:
         finally:  # sonst warteten die uebrigen Bloecke ewig
             with self.reihe:
                 self.fertig[0] += 1
-                fortschritt.melde("Strahlen", self.fertig[0] / self.anzahl)
+                self.melde(self.fertig[0])
                 self.reihe.notify_all()
 
     def addiere(self, ziel, punkt, schritt, baender, energie):
@@ -489,7 +489,11 @@ def energie_zeit_kurve(
     art = pendel.art if pendel else np.empty((0, len(raum.flaechen)), dtype=np.int16)
 
     def block(nummer, auftrag):
-        with _Ablage(nummer, reihe, fertig, len(einzeln)) as ablage:
+        # Der Pool hat eigene Threads, melde gehoert zur Aufgabe des Aufrufers
+        def fertige(zahl):
+            melde("Strahlen", zahl / len(einzeln))
+
+        with _Ablage(nummer, reihe, fertig, fertige) as ablage:
             return strahlen_block(ablage, *auftrag)
 
     def anfang(verbund, orte, verzoegerung, richtung, gruppe, zufall):
@@ -575,7 +579,7 @@ def energie_zeit_kurve(
         else:
             verloren = sum(pool.map(block, range(len(einzeln)), einzeln))
 
-    fortschritt.melde("Reflexionen")
+    fortschritt.melde("Reflexionen", 0.0)
     for verbund in verbuende if pendel else ():
         verzoegerung = float(np.mean([q.verzoegerung_s for q in verbund]))
         for q in verbund:
@@ -591,25 +595,29 @@ def energie_zeit_kurve(
                     quer = np.sum(her[ok] * querachse[punkt[ok]], axis=1) ** 2
                     np.add.at(seitlich, index, energie[ok] * quer[:, None])
 
-    for verbund in verbuende:
-        if spiegelordnung >= 0 and mit_spiegelquellen:
-            anteile = _spiegelenergie(verbund, punkte, raum, spiegelordnung, luft)
-            for energie, zeit, bild, direkt in anteile:
-                hoerbar = np.flatnonzero(np.any(energie > 0, axis=1))
-                if direkt:
-                    frei[hoerbar] = True
-                beginn[hoerbar] = np.minimum(beginn[hoerbar], zeit[hoerbar])
-                schritt = (zeit[hoerbar] / aufloesung_s).astype(int)
-                ok = schritt < schritte
-                teil = energie[np.ix_(hoerbar[ok], auswahl)]
-                kurve[hoerbar[ok, None], schritt[ok, None], auswahl] += teil
-                if seitlich is not None:
-                    her = (punkte - bild)[hoerbar[ok]]
-                    her /= np.linalg.norm(her, axis=1, keepdims=True)
-                    quer = np.sum(her * querachse[hoerbar[ok]], axis=1) ** 2
-                    seitlich[hoerbar[ok, None], schritt[ok, None], auswahl] += teil * quer[:, None]
-
     if spiegelordnung >= 0 and mit_spiegelquellen:
+        for plaetze in in_teilen("Reflexionen", len(punkte)):
+            orte = punkte[plaetze]
+            for energie, zeit, bild, direkt in (
+                anteil
+                for verbund in verbuende
+                for anteil in _spiegelenergie(verbund, orte, raum, spiegelordnung, luft)
+            ):
+                hier = np.flatnonzero(np.any(energie > 0, axis=1))
+                platz = hier + plaetze.start
+                if direkt:
+                    frei[platz] = True
+                beginn[platz] = np.minimum(beginn[platz], zeit[hier])
+                schritt = (zeit[hier] / aufloesung_s).astype(int)
+                ok = schritt < schritte
+                index = platz[ok, None], schritt[ok, None], auswahl
+                teil = energie[np.ix_(hier[ok], auswahl)]
+                kurve[index] += teil
+                if seitlich is not None:
+                    her = (orte - bild)[hier[ok]]
+                    her /= np.linalg.norm(her, axis=1, keepdims=True)
+                    quer = np.sum(her * querachse[platz[ok]], axis=1) ** 2
+                    seitlich[index] += teil * quer[:, None]
         for q in quellen:
             weg = np.linalg.norm(punkte - np.asarray(q.position_m, dtype=float), axis=1)
             luftlinie = np.minimum(luftlinie, q.verzoegerung_s + weg / c)

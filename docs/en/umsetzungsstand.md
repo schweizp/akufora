@@ -55,7 +55,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F21 | Automatic backup | Must | done | done | every 2 minutes and after each calculation |
 | F22 | Undo and redo | Must | done | done | *Edit*, up to 100 steps |
 | F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red. Note on uneven reverberation from 0.2.1, also *Output → Influence of estimated material values on T30* |
-| F24 | Progress and cancelling | Must | done | done | top right |
+| F24 | Progress and cancelling | Must | done | done | top right. From 0.2.1 also in percent for direct sound and reflections |
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
 | F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.2.0 also enclosure data, assigned to the loudspeakers |

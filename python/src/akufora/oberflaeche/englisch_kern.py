@@ -418,6 +418,9 @@ MELDUNGEN = {
     ),
     "Zeile {}: '{}' ist unbekannt und fehlt": "Line {0}: '{1}' is unknown and is left out",
     "Reflexionen": "Reflections",
+    "Direktschall": "Direct sound",
+    "Bilder": "Images",
+    "Seiten": "Pages",
     "Impulsantworten": "Impulse responses",
     "Es fehlt eine gemessene Nachhallzeit": "A measured reverberation time is missing",
     "Zielbereich braucht eine untere und eine größere obere Grenze": (
