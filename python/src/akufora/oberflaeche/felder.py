@@ -67,12 +67,17 @@ def reihe_ein(vorher: QWidget, inhalt: QWidget):
     """Tabulator geht nach `vorher` durch die Felder in inhalt.
 
     Nachtraeglich angelegte Felder stehen in der Reihenfolge sonst ganz am Ende des Fensters.
+    Nicht mit `nextInFocusChain`: PySide 6.11 (macOS) haelt das naechste Feld dann fuer ein Kind
+    des vorigen, gibt es mit ihm frei, und das Programm stuerzt ab.
     """
-    felder, feld = [], inhalt.nextInFocusChain()
-    while inhalt.isAncestorOf(feld):
-        if feld.focusPolicy() & Qt.FocusPolicy.TabFocus and feld.focusProxy() is None:
-            felder.append(feld)
-        feld = feld.nextInFocusChain()
+    fenster = inhalt.window()
+    felder = [
+        feld
+        for feld in inhalt.findChildren(QWidget)
+        if feld.focusPolicy() & Qt.FocusPolicy.TabFocus
+        and feld.focusProxy() is None
+        and feld.window() is fenster  # die Liste eines Auswahlfelds ist ein eigenes
+    ]
     for eines, naechstes in pairwise([vorher, *felder]):
         QWidget.setTabOrder(eines, naechstes)
 

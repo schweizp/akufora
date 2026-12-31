@@ -2,6 +2,7 @@
 """Bedienung ohne Maus, mit Bildschirmleser, dunklem Farbschema und grosser Schrift."""
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -288,3 +289,29 @@ def test_plaetze_behalten_ihre_leerzeichen(app):
     b.zeige_projekt(p, "d", [p])
     assert b.ort.itemText(0).startswith("Platz 0 (")
     assert "; " in b.ort.itemText(0) and b.ort.itemText(0).endswith(" m)")
+
+
+def test_tabulator_folgt_den_eigenschaften_ohne_aufklapplisten(app, monkeypatch):
+    folge = []
+    monkeypatch.setattr(QWidget, "setTabOrder", lambda a, b: folge.append((a, b)))
+    f = Fenster(beispielprojekt())
+    folge.clear()
+    f.eigenschaften.zeige(f.projekt, ("quelle", "Links"))
+    felder_ = [b for _, b in folge]
+    assert folge[0][0] is f.eigenschaften and [a for a, _ in folge[1:]] == felder_[:-1]
+    in_folge = [x for x in f.eigenschaften.felder.values() if x in felder_]
+    assert len(in_folge) > 5 and felder_[0] is f.eigenschaften.felder["name"]
+    assert not any(type(x).__name__ == "QListView" for x in felder_)
+
+
+def test_werkzeugleiste_ueberlebt_neue_eigenschaften(app):
+    """PySide 6.11 gab sonst mit dem alten Inhalt fremde Felder frei (Absturz unter macOS)."""
+    import shiboken6
+
+    f = Fenster(beispielprojekt())
+    for _ in range(3):
+        f.eigenschaften.zeige(f.projekt, ("quelle", "Links"))
+    aktionen = [a for schalter, teile in f.leiste.gruppen for a in (schalter, *teile)]
+    assert aktionen and all(shiboken6.isValid(a) for a in aktionen)
+    for datei in Path(felder.__file__).parent.glob("*.py"):
+        assert ".nextInFocusChain(" not in datei.read_text(encoding="utf-8"), datei.name

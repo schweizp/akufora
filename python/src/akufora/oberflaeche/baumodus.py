@@ -322,7 +322,8 @@ class Baumodus:
                 15_000,
             )
         if neu:  # erst danach hat das Bild seine neue Groesse
-            QTimer.singleShot(0, self, lambda: self._blicke("schraeg"))
+            # Wer das Fenster sofort schliesst, baut dann nicht mehr
+            QTimer.singleShot(0, self, lambda: self.baut and self._blicke("schraeg"))
 
     def _wechsle(self, modus: str):
         """Nur der Zustand des Fensters; danach gehoert `_zeige_projekt` aufgerufen."""

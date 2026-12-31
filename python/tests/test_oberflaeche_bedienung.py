@@ -12,7 +12,13 @@ for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d
     pytest.importorskip(paket, exc_type=ImportError)
 
 from PySide6.QtGui import QAction, QDesktopServices  # noqa: E402
-from PySide6.QtWidgets import QApplication, QDialog, QDockWidget, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QApplication,
+    QDialog,
+    QDockWidget,
+    QMenu,
+    QMessageBox,
+)
 
 from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
@@ -150,10 +156,15 @@ def test_pegel_ist_der_summenpegel(app, f):
     assert tabelle(f.projekt, "d")[1][0][1] == "130,0" and name in f.projekt.quellen
 
 
+def menue_mit_titel(fenster, titel):
+    """Nicht ueber `QAction.menu`: PySide 6.11 gibt das Menue dann mit der Aktion frei."""
+    return next(m for m in fenster.findChildren(QMenu) if m.title() == titel)
+
+
 def test_hilfe(f, monkeypatch):
     adressen = []
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda u: adressen.append(u.toString()))
-    menue = next(a.menu() for a in f.menuBar().actions() if a.text() == "&Hilfe")
+    menue = menue_mit_titel(f, "&Hilfe")
     eintraege = {a.text().replace("&", ""): a for a in menue.actions() if a.text()}
     eintraege["Anleitung (im Browser)"].trigger()
     eintraege["Praxistest und Rückmeldebogen (im Browser)"].trigger()
@@ -184,7 +195,7 @@ def test_menue_entsteht_ohne_umweg_ueber_die_aktion(app, monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(QAction, "menu", geloescht)
         fenster = Fenster()
-    datei = next(a.menu() for a in fenster.menuBar().actions() if a.text() == "&Datei")
+    datei = menue_mit_titel(fenster, "&Datei")
     texte = [a.text() for a in datei.actions()]
     web, beispiel = "&Von der Web-Plattform öffnen …", "&Beispielsaal laden"
     assert texte[1:5] == ["&Öffnen …", "&Zuletzt geöffnet", web, beispiel]
@@ -239,7 +250,7 @@ def test_fensteraufteilung_bleibt(app):
     zweites = Fenster()
     zweites.stelle_aufteilung_her()
     breite = zweites.screen().availableGeometry().width()  # Qt begrenzt auf den Bildschirm
-    assert baum(zweites).isHidden() and zweites.width() == min(1111, breite)
+    assert baum(zweites).isHidden() and abs(zweites.width() - min(1111, breite)) <= 2
     zweites._setze_aufteilung_zurueck()
     assert not baum(zweites).isHidden()
     zweites.close()

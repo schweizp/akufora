@@ -77,6 +77,7 @@ chosen.
   other files on your computer into the project, and passing the project on would have included them. Names in a file could also load
   images from the network or appear as links in messages. Neither is possible any more. Until you have this version, only open
   files from people you trust.
+- **Crash on the Mac:** Akufora could crash on start-up and while working.
 - **CSV export:** Texts are in quotation marks, so columns stay in place even if a name contains a comma or semicolon.
 
 ## 0.1.2, 30 December 2026

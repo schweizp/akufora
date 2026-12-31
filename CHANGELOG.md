@@ -77,6 +77,7 @@ gewählt ist.
   Dateien deines Rechners in das Projekt holen. Beim Weitergeben wären sie mitgegangen. Namen aus einer Datei konnten außerdem Bilder
   aus dem Netz laden oder als Link in Meldungen erscheinen. Beides geht nicht mehr. Bis zu dieser Version nur Dateien von Personen
   öffnen, denen du vertraust.
+- **Absturz auf dem Mac:** Akufora konnte beim Start und beim Arbeiten abstürzen.
 - **CSV-Export:** Texte stehen in Anführungszeichen. So verrutschen Spalten auch dann nicht, wenn ein Name Komma oder Strichpunkt enthält.
 
 ## 0.1.2, 30.12.2026
