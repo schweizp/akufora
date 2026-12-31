@@ -6,6 +6,12 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
 
+## 0.2.1 (in Arbeit)
+
+### Behoben
+
+- **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.
+
 ## 0.2.0, 31.12.2026
 
 **Auf dem Mac bitte aktualisieren:** Version 0.1.2 kann dort abstürzen.

@@ -881,27 +881,36 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         from akufora.oberflaeche import hochladen  # Netzwerk erst laden, wenn es jemand braucht
 
         self.eigenschaften.uebernimm_eingabe()
-        self.plattform, ziel, inhalt = hochladen.frage_ziel(
-            self, self.plattform, self.grund.name, self._frage_inhalt, self.grund.herkunft
+        self.plattform, ziel, schreibe = hochladen.frage_ziel(
+            self, self.plattform, self.grund.name, self._frage_webinhalt, self.grund.herkunft
         )
-        if inhalt is None:
+        if schreibe is None:
             return
         name = _dateinamen([self.grund.name])[0][:150] + ".akufora"
         try:
             projekt = hochladen.uebertrage(
-                self, self.plattform, ziel, name, inhalt[0], self.grund.herkunft
+                self, self.plattform, ziel, name, schreibe, self.grund.herkunft
             )
         except (OSError, ValueError, ImportError) as fehler:
             self._melde_datei(_t("Das Speichern ist fehlgeschlagen"), name, fehler)
             return
         if projekt is not None:
-            self.grund.herkunft = inhalt[0].herkunft()  # Weiter geht es auf dieser Fassung
+            self.grund.herkunft = schreibe.herkunft()  # Weiter geht es auf dieser Fassung
             hochladen.zeige_fertig(self, self.plattform.seite(projekt))
 
-    def _frage_inhalt(self, ziel: QWidget | None = None) -> tuple[Callable, bool, bool] | None:
+    def _frage_webinhalt(self, ziel: QWidget):
+        """Wie `_frage_inhalt`, aber schreibe(pfad) und die Wahl im Webziel; None = Abbruch."""
+        wahl = []
+        inhalt = self._frage_inhalt(ziel, lambda: wahl.append(ziel.wahl()))
+        return None if inhalt is None else (inhalt[0], wahl[0])
+
+    def _frage_inhalt(
+        self, ziel: QWidget | None = None, bestaetigt: Callable = lambda: None
+    ) -> tuple[Callable, bool, bool] | None:
         """Was in die Kopie kommt: schreibe(pfad), mit Ergebnissen, mit 3D-Ansicht; None = Abbruch.
 
         ziel: Feld fuer das Ziel auf der Web-Plattform, siehe `dialoge.Weitergabe`.
+        bestaetigt: laeuft nach dem Bestaetigen, solange es den Dialog und ziel noch gibt.
         """
         stand = sicherung.kopie(self.grund)
         ohne, daten = stand.ohne_ergebnisse(), self.grund.importierte_daten()
@@ -922,6 +931,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 return None
             mit = dialog.mit_ergebnissen or not hat_ergebnisse
             gewaehlt = dialog.gewaehlte_karten()
+            bestaetigt()
 
         def schreibe(pfad: Path):
             beilagen = {}

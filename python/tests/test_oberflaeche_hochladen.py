@@ -16,6 +16,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
+from PySide6.QtCore import QTimer  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QFileDialog,
@@ -173,15 +174,30 @@ def f(app, monkeypatch):
 
 
 def bediene(monkeypatch, tue=lambda dialog, ziel: True):
-    """Bestaetigt den Dialog zum Hochladen, nachdem tue(dialog, Webziel) ihn ausgefuellt hat."""
+    """Bestaetigt den Dialog zum Hochladen, nachdem tue(dialog, Webziel) ihn ausgefuellt hat.
+
+    Rueckgabe: je Aufruf, was darin gewaehlt war. Der Ersatz laesst den Dialog am
+    Leben, das echte exec gibt ihn danach frei: siehe `test_hochladen_mit_echtem_dialog`.
+    """
     gezeigt = []
 
     def exec_(dialog):
-        gezeigt.append(dialog)
-        return tue(dialog, dialog.findChild(hochladen.Webziel))
+        ziel = dialog.findChild(hochladen.Webziel)
+        ergebnis = tue(dialog, ziel)
+        texte = [ziel.ziel.itemText(i) for i in range(ziel.ziel.count())]
+        gezeigt.append({"projekt": ziel.projekt, "web": dialog.web.isChecked(), "texte": texte})
+        return ergebnis
 
     monkeypatch.setattr(Weitergabe, "exec", exec_)
     return gezeigt
+
+
+def warte_auf_dialog(f, tue):
+    """Ruft tue(), sobald der Dialog zum Hochladen offen ist."""
+    if isinstance(QApplication.activeModalWidget(), Weitergabe):
+        tue()
+    else:
+        QTimer.singleShot(20, f, lambda: warte_auf_dialog(f, tue))
 
 
 @pytest.mark.parametrize(
@@ -340,9 +356,7 @@ def test_neue_fassung_im_gleichnamigen_projekt(f, anna, server, monkeypatch, tmp
     f.plattform = anna
     gezeigt = bediene(monkeypatch)
     f._lade_hoch()
-    dialog = gezeigt[-1]
-    ziel = dialog.findChild(hochladen.Webziel)
-    assert ziel.projekt["id"] == "a" and dialog.web.isChecked()
+    assert gezeigt[-1]["projekt"]["id"] == "a" and gezeigt[-1]["web"]
     ((weg, _, inhalt),) = server.dateien
     assert weg == "POST /projekte/a/fassungen"
     assert f.fertig == [f"{server.adresse}/#/projekt/a"] and not f.meldungen
@@ -358,8 +372,7 @@ def test_fremdes_projekt_wird_nicht_vorgewaehlt(f, anna, server, monkeypatch):
     f.plattform = anna
     gezeigt = bediene(monkeypatch, lambda *_: False)
     f._lade_hoch()
-    ziel = gezeigt[-1].findChild(hochladen.Webziel)
-    assert ziel.projekt is None and "Mallory" in ziel.ziel.itemText(1)
+    assert gezeigt[-1]["projekt"] is None and "Mallory" in gezeigt[-1]["texte"][1]
 
 
 def test_neues_projekt(f, anna, server, monkeypatch):
@@ -371,13 +384,38 @@ def test_neues_projekt(f, anna, server, monkeypatch):
         ziel.name.setText(" ")
         assert not ok.isEnabled()
         ziel.name.setText("Neuer Saal")
+        ziel.kommentar.setText(" Erste Fassung ")
         assert ok.isEnabled()
         return True
 
     bediene(monkeypatch, tue)
     f._lade_hoch()
     assert server.projekte[-1]["name"] == "Neuer Saal"
-    assert server.dateien[0][0] == "POST /projekte/neu/fassungen"
+    ((weg, angaben, _),) = server.dateien
+    assert weg == "POST /projekte/neu/fassungen" and angaben["kommentar"] == ["Erste Fassung"]
+
+
+@pytest.mark.parametrize("neu", [False, True])
+def test_hochladen_mit_echtem_dialog(f, anna, server, neu):
+    """Ohne Ersatz fuer exec: Der Dialog ist beim Uebertragen schon zu und freigegeben."""
+    f.plattform = anna
+
+    def druecke():
+        dialog = QApplication.activeModalWidget()
+        ziel = dialog.findChild(hochladen.Webziel)
+        if neu:
+            ziel.ziel.setCurrentIndex(0)
+            ziel.name.setText("Neuer Saal")
+        ziel.kommentar.setText("Delays")
+        ziel.behalten.setChecked(True)
+        dialog.knoepfe.buttons()[0].click()
+
+    QTimer.singleShot(0, f, lambda: warte_auf_dialog(f, druecke))
+    f._lade_hoch()
+    ((weg, angaben, _),) = server.dateien
+    assert weg == f"POST /projekte/{'neu' if neu else 'a'}/fassungen"
+    assert angaben["kommentar"] == ["Delays"] and ("behalten" in angaben) != neu
+    assert f.fertig and not f.meldungen
 
 
 def test_kein_leeres_projekt_nach_fehlschlag(f, anna, server, monkeypatch):
@@ -464,7 +502,7 @@ def test_zum_bearbeiten_oeffnen_und_zurueck(
     assert f.speichere(ziel) and f.grund.herkunft[0] == auf_der_plattform
     gezeigt = bediene(monkeypatch, lambda _, z: z.behalten.setChecked(True) or True)
     f._lade_hoch()
-    assert gezeigt[-1].findChild(hochladen.Webziel).projekt["id"] == "a" and not f.meldungen
+    assert gezeigt[-1]["projekt"]["id"] == "a" and not f.meldungen
     ((_, angaben, inhalt),) = server.dateien
     assert angaben["behalten"] == ["true"]
     (tmp_path / "x.akufora").write_bytes(inhalt)

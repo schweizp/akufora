@@ -188,4 +188,4 @@ __all__ = [
     "lies_klang",
     "speichere_stereo",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"

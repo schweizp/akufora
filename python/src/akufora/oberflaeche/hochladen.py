@@ -5,6 +5,7 @@ import contextlib
 import shutil
 import tempfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QDateTime, QLocale, Qt, QUrl, Signal
@@ -114,6 +115,16 @@ class Anmeldung(_Dialog):
         super().accept()
 
 
+@dataclass(frozen=True)
+class Zielwahl:
+    """Was im Webziel gewaehlt war; bleibt gueltig, wenn dessen Dialog schon freigegeben ist."""
+
+    projekt: dict | None  # None fuer ein neues
+    name: str
+    kommentar: str
+    behalten: bool
+
+
 class Webziel(QWidget):
     """Wohin auf der Plattform: ein vorhandenes Projekt oder ein neues, dazu ein Kommentar."""
 
@@ -180,6 +191,15 @@ class Webziel(QWidget):
         """Das gewaehlte Projekt; None fuer ein neues."""
         i = self.ziel.currentIndex()
         return self.projekte[i - 1] if i > 0 else None
+
+    def wahl(self) -> Zielwahl:
+        """Abfragen, solange es den Dialog gibt: Nach exec() gibt PySide ihn samt Feldern frei."""
+        return Zielwahl(
+            self.projekt,
+            self.name.text().strip(),
+            self.kommentar.text().strip(),
+            self.projekt is not None and self.behalten.isChecked(),
+        )
 
     def zeige(self):
         neu = self.projekt is None
@@ -393,8 +413,9 @@ def frage_ziel(
 ):
     """Meldet bei Bedarf an und fragt nach Ziel und Inhalt.
 
-    frage_inhalt(webziel): zeigt den Dialog; Rueckgabe None bei Abbruch.
-    Rueckgabe: Plattform (auch nach einem Abbruch noch angemeldet), Webziel und Inhalt, beide None
+    frage_inhalt(webziel): zeigt den Dialog; Rueckgabe None bei Abbruch, sonst Inhalt und
+    `Webziel.wahl()`.
+    Rueckgabe: Plattform (auch nach einem Abbruch noch angemeldet), Zielwahl und Inhalt, beide None
     bei Abbruch.
     """
     while True:
@@ -402,9 +423,10 @@ def frage_ziel(
         if projekte is None:
             return plattform, None, None
         ziel = Webziel(plattform, projekte, name, herkunft)
-        inhalt = frage_inhalt(ziel)
-        if inhalt is not None:
-            return plattform, ziel, inhalt
+        antwort = frage_inhalt(ziel)
+        if antwort is not None:
+            inhalt, wahl = antwort
+            return plattform, wahl, inhalt
         if not ziel.wechseln:
             return plattform, None, None
         with contextlib.suppress(Plattformfehler), wartezeiger():
@@ -415,7 +437,7 @@ def frage_ziel(
 def uebertrage(
     fenster,
     plattform: Plattform,
-    ziel: Webziel,
+    ziel: Zielwahl,
     dateiname: str,
     schreibe: Callable[[Path], None],
     herkunft: list[str],
@@ -435,15 +457,13 @@ def uebertrage(
             with wartezeiger():
                 plattform.pruefe_platz(pfad.stat().st_size)
                 if ziel.projekt is None:
-                    neu = plattform.neues_projekt(ziel.name.text().strip())
+                    neu = plattform.neues_projekt(ziel.name)
             projekt = neu or ziel.projekt["id"]
             titel = _t("Auf die Web-Plattform hochladen")
             with _Fortschritt(
                 fenster, titel, _t("Alles übertragen, der Server prüft die Datei")
             ) as f:
-                kommentar = ziel.kommentar.text().strip()
-                behalten = ziel.projekt is not None and ziel.behalten.isChecked()
-                plattform.lade_hoch(projekt, pfad, kommentar, f.zeige, behalten)
+                plattform.lade_hoch(projekt, pfad, ziel.kommentar, f.zeige, ziel.behalten)
         return projekt
     except Plattformfehler as fehler:
         if neu is not None:  # kein leeres Projekt zuruecklassen

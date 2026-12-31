@@ -6,6 +6,12 @@ What changes for users in each version, newest first. The version you are runnin
 What already works overall and what is missing is listed in the
 [implementation status](https://github.com/schweizp/akufora/blob/main/docs/en/umsetzungsstand.md).
 
+## 0.2.1 (in progress)
+
+### Fixed
+
+- **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.
+
 ## 0.2.0, 31 December 2026
 
 **On the Mac, please update:** version 0.1.2 can crash there.
