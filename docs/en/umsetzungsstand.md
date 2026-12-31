@@ -54,7 +54,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F20 | Web platform for exchanging and viewing | Should | open | open | Programmed but not in operation yet; until then, pass projects on as files. The menu items under *File* are already there from 0.2.0 |
 | F21 | Automatic backup | Must | done | done | every 2 minutes and after each calculation |
 | F22 | Undo and redo | Must | done | done | *Edit*, up to 100 steps |
-| F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red |
+| F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red. Note on uneven reverberation from 0.2.1 |
 | F24 | Progress and cancelling | Must | done | done | top right |
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |

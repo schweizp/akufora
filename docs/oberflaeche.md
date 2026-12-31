@@ -379,6 +379,18 @@ Maße und Orte rasten auf 0,1 m ein. Genauer geht es unter *Eigenschaften*: Län
 jeder Eckpunkt. Gezogen wird immer in der Ebene der Fläche. Für eine andere Ebene, etwa einen Rang, dort eine neue Fläche
 einfügen. Ein gezeigter Direktschall rechnet beim Ziehen mit, andere Ergebnisse sind danach veraltet.
 
+### Ungleichmäßiger Nachhall
+
+Dämpfen in einem Saal vor allem Boden und Decke, läuft der Schall lange waagrecht zwischen den Wänden hin und her. T30 hängt dann stark
+vom Streugrad der Materialien ab, und der ist meist nur geschätzt. Akufora weist darauf hin und nennt den Grund:
+
+- **Vor dem Rechnen** im Bereich *Rechnen*, bei *Nachhall und Kennwerte*, *Breitband-Impulsantwort* und *Alle Verfahren*.
+- **Beim Ergebnis** unter *Karte* für T30, T20 und EDT sowie bei den Hörplätzen, dort mit dem Wert nach Eyring zum Vergleich.
+- **Im Report** unter *Annahmen und Grenzen*.
+
+Der Hinweis heißt nicht, dass etwas falsch eingegeben ist. T30 ist dort nur ein Anhaltspunkt. Wie viel der Streugrad ausmacht, zeigt eine
+[Variante](#varianten-vergleichen) mit anderem Streugrad. Woher die Grenze kommt, steht in der [Validierung](validierung.md#ungleichmäßiger-nachhall).
+
 ### Besetzung
 
 Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. In vielen Sälen entscheidet das über den Nachhall. Unter

@@ -21,7 +21,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # English version
 | Flutter echoes | parallel surfaces between which sound may audibly bounce back and forth (only with `flatterechos=True`, takes up to a minute) |
 | Maps | the level for each result; for results with reverberation also C80 and STI, plus an overview with T30 |
 | Listening positions | table with level, T30, EDT, C80, D50 and STI; frequency response and reverberation time |
-| Assumptions and limits | in general and for each method used |
+| Assumptions and limitations | in general and for each method used, plus a note on [uneven reverberation](oberflaeche.md#uneven-reverberation) |
 
 T30, EDT, C80 and D50 are means of the octaves 500 Hz and 1 kHz. The STI applies without background noise as long as the project contains no details on it, see
 [Speech intelligibility](publikum.md#speech-intelligibility-with-background-noise). The report states the conditions next to the value.

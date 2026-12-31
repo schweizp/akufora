@@ -117,7 +117,7 @@ Aus der Durchsicht eines Textes von B.-I. Dalenbäck (CATT-Acoustic) zu Sälen m
 
 | Verbesserung | Nutzen | Priorität |
 | --- | --- | --- |
-| **Warnung bei ungleichmäßigem Nachhall:** T30 der Simulation mit Eyring vergleichen und bei großem Unterschied den Grund nennen, etwa „nur die Decke dämpft“. Dazu die Absorption je Raumrichtung auswerten. Die Grenze wird vorher an den validierten Räumen festgelegt | Der Nutzer erkennt, dass T30 stark vom geschätzten Streugrad abhängt | Soll |
+| **Warnung bei ungleichmäßigem Nachhall (umgesetzt ab 0.2.1):** Hinweis mit Grund, etwa „es dämpft vor allem die Decke“, vor dem Rechnen, beim Ergebnis und im Report. Kennzeichen sind T30 im Vergleich zu Eyring und die Ebene, in der der Schall am langsamsten abklingt. Die Grenzen sind an den validierten Räumen festgelegt | Der Nutzer erkennt, dass T30 stark vom geschätzten Streugrad abhängt | Soll |
 | **Unsicherheit als Bereich:** T30 auf Wunsch mit mehreren Startwerten sowie mit niedrigem und hohem Streugrad rechnen, Ausgabe als Bereich in Tabelle und Report | Kein scheinbar genauer Einzelwert; braucht ein Vielfaches der Rechenzeit | Soll |
 | **Strahlen aufteilen:** bei den ersten Reflexionen einen gespiegelten und mehrere gestreute Strahlen verfolgen, statt zu würfeln | Weniger Zufall in solchen Sälen. Erst messen, ob es bei gleicher Rechenzeit mehr bringt als mehr Strahlen | Kann |
 | **Bauteile und Maße behalten:** Im Fenster gebaute Säle speichern sie bereits und bleiben änderbar. Offen ist das für Säle aus dem Baukasten in Python | Maße später ändern und Varianten vergleichen, ohne das Skript aufzuheben | Kann |

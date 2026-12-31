@@ -16,6 +16,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   Diagramm und im Saal.
 - **Verfahren in Bildern:** *Hilfe → Kenngrößen und Verfahren erklärt* zeigt, wie Akufora den Schall im Saal verfolgt und welche Töne
   und welcher Teil des Schalls in jedem Verfahren stecken.
+- **Hinweis auf ungleichmäßigen Nachhall:** Dämpfen zum Beispiel nur Boden und Decke, ist die Nachhallzeit T30 unsicher. Akufora sagt das
+  jetzt samt Grund, schon vor dem Rechnen, beim Ergebnis und im Report.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert

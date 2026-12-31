@@ -17,6 +17,7 @@ from PySide6.QtGui import QTextDocument  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import Publikumsflaeche, Quelle  # noqa: E402
+from akufora.geometrie import Material, Raum, quader  # noqa: E402
 from akufora.groessen import GROESSEN  # noqa: E402
 from akufora.oberflaeche import bearbeiten, erklaerungen, verfahrensbild  # noqa: E402
 from akufora.oberflaeche.fenster import VERFAHREN, Fenster  # noqa: E402
@@ -252,3 +253,41 @@ def test_import_eines_lautsprechers_meldet_was_er_liest(f, monkeypatch):
     f.importiere_box("ordner/Box 12.csv", "PA")
     f.importiere_modell("ordner/Saal.glb")
     assert "Lautsprecherdaten" in texte[0] and "Box 12.csv" in texte[0] and "Saal.glb" in texte[1]
+
+
+def test_hinweis_auf_ungleichmaessigen_nachhall(f):
+    p, hinweis = f.projekt, "Ungleichmäßiger Nachhall"
+
+    def verfahren(name):
+        f.verfahren.setCurrentIndex(f.verfahren.findData(name))
+        return f._erklaerung.text()
+
+    gleich = quader(12, 8, 5, Material("Putz", 0.2, streugrad=0.1))
+    decke = Material("Akustikdecke", 0.9, streugrad=0.1)
+    ungleich = Raum(
+        [
+            replace(x, material=decke)
+            if x.normale[2] < -0.5
+            else replace(x, material=Material("Beton", 0.05, streugrad=0.1))
+            for x in gleich.flaechen
+        ]
+    )
+    f._setze_raum(gleich)
+    assert hinweis not in verfahren("energie_zeit_kurve")
+    f._setze_raum(ungleich)
+    for name in ("energie_zeit_kurve", "impulsantwort", "alle"):
+        assert hinweis in verfahren(name) and "vor allem die Decke" in verfahren(name)
+    for name in ("direktschall", "reflexionen", "wellen"):
+        assert hinweis not in verfahren(name)
+
+    angaben = {"strahlen": 2000, "radius_m": 1.0, "mit_pendelwegen": False}
+    p.berechne("Karte", "energie_zeit_kurve", flaeche="Parkett", **angaben)
+    p.berechne("Plaetze", "energie_zeit_kurve", **angaben)
+    f._zeige_projekt()
+    f.zeige_ergebnis("Karte")
+    for groesse, erwartet in (("t30", True), ("edt", True), ("pegel", False)):
+        f.groesse.setCurrentIndex(f.groesse.findData(groesse))
+        f._zeichne_karte()
+        assert (hinweis in f.beschriftung.text()) == erwartet
+    f.zeige_ergebnis("Plaetze")
+    assert "nach Eyring" in f.beschriftung.text()

@@ -69,6 +69,7 @@ from akufora.gehaeuse import (
     speichere_gehaeuse,
 )
 from akufora.geometrie import Material, Polygon, Raum, Schwinger
+from akufora.gleichmaessigkeit import Nachhallhinweis, nachhallhinweis
 from akufora.groessen import (
     Frequenzwahl,
     beschrifte,
@@ -888,6 +889,23 @@ class Projekt:
         if self.raum is None:
             raise ValueError("Flatterechos brauchen einen Raum")
         return flatterechos(self.rechenraum, self.luft, ab_db)
+
+    def nachhallhinweis(self, ergebnis: str | None = None) -> Nachhallhinweis | None:
+        """Hinweis auf ungleichmaessigen Nachhall, siehe `gleichmaessigkeit`; None, wenn er passt.
+
+        ergebnis: auch dessen T30 mit Eyring vergleichen, dazu muss es Kurven enthalten und zum
+        Modell passen. None auch ohne Raum mit geschlossener Huelle.
+        """
+        raum = self.rechenraum
+        if raum is None or raum.pruefe():
+            return None
+        if ergebnis is None:
+            return nachhallhinweis(raum, self.luft)
+        if not self.ist_aktuell(ergebnis):
+            return None
+        t30_s = self.werte_aus(ergebnis).groesse("t30", None, ())
+        gueltig = t30_s[np.isfinite(t30_s)]
+        return nachhallhinweis(raum, self.luft, float(gueltig.mean()) if len(gueltig) else None)
 
     def _echos(self, e: Ergebnis, art: str) -> tuple[np.ndarray, np.ndarray]:
         if not isinstance(e.daten, EnergieZeitKurve | Impulsantwort):

@@ -67,6 +67,7 @@ from akufora.export_daten import _dateinamen
 from akufora.farbskala import STANDARD
 from akufora.gehaeuse import Gehaeuse
 from akufora.geometrie import Material, Raum
+from akufora.gleichmaessigkeit import nachhallhinweis
 from akufora.groessen import GROESSEN, beschrifte_sti
 from akufora.gruppe import LineArray
 from akufora.import_dxf import NurPlan, OhneEinheit
@@ -191,6 +192,7 @@ STRAHLEN = dict(zip((_t("Vorschau"), _t("Standard"), _t("Genau")), _STRAHLEN, st
 # "Alle Verfahren": das Schnelle zuerst, damit frueh etwas zu sehen ist
 ALLE_VERFAHREN = ("direktschall", "reflexionen", "energie_zeit_kurve", "wellen", "impulsantwort")
 MIT_STRAHLEN = {"energie_zeit_kurve", "impulsantwort"}
+NACHHALLZEITEN = {"t30", "t20", "edt"}  # Groessen mit dem Hinweis auf ungleichmaessigen Nachhall
 RASTER_M = (2.0, 1.0, 0.5, 0.25, 0.1)  # Stufen aus dem Pflichtenheft
 GROSS_BYTES = 2e9  # ab so grossen Ergebnissen fragt das Programm nach
 GESCHLOSSEN = {*MIT_STRAHLEN, "wellen"}  # Verfahren, die eine geschlossene Huelle brauchen
@@ -603,6 +605,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
         self.eigenschaften.gehaeuse_gewuenscht.connect(self._aendere_gehaeuse)
         self.eigenschaften.besetzung_gewuenscht.connect(self._setze_besetzung)
+        self._nachhalltext: tuple = (None, None, "")  # Raum und Luft, zu denen der Hinweis gehoert
         self._blank_bestaetigt: set[tuple[str, str]] = set()  # Projekt und Flaeche
         self.eigenschaften.filter_gewuenscht.connect(self._aendere_filter)
         self.eigenschaften.sichtbarkeit_gewuenscht.connect(self._setze_sichtbarkeit)
@@ -1294,6 +1297,25 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         fehler = [kerntext(t) for t in raum.pruefe()]
         self._geprueft = [*self._geprueft[-7:], (raum, fehler)]
         return fehler
+
+    def _nachhallhinweis(self) -> str:
+        """Ob der Nachhall ungleichmaessig sein wird, schon vor dem Rechnen; sonst leer."""
+        raum = self.projekt.raum
+        if raum is None or self._raumfehler(raum):
+            return ""
+        raum, luft = self.projekt.rechenraum, self.projekt.luft
+        if self._nachhalltext[0] is not raum or self._nachhalltext[1] != luft:
+            hinweis = nachhallhinweis(raum, luft)
+            self._nachhalltext = raum, luft, hinweis.text if hinweis else ""
+        return self._nachhalltext[2]
+
+    def _zum_nachhall(self, projekt: Projekt) -> str:
+        """Dasselbe zum gezeigten Ergebnis, mit dem Vergleich zu Eyring."""
+        e = projekt.ergebnisse[self._ergebnis]
+        if e.auswertung is None or self.gegen is not None or self._raumfehler(projekt.raum):
+            return ""
+        hinweis = projekt.nachhallhinweis(self._ergebnis)
+        return f"\n\n{hinweis.text}" if hinweis else ""
 
     def _ausserhalb(self, p: Projekt) -> dict[tuple[str, str], str]:
         """Art und Name von allem, was nicht ganz im Raum liegt, mit einer Beschreibung.
@@ -3009,6 +3031,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     projekt, self._ergebnis, groesse, band_hz, gegen, namen[1:], self._bewertung()
                 )
                 text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
+                if groesse in NACHHALLZEITEN:
+                    text += self._zum_nachhall(projekt)
                 if self._vorschau:
                     text += _t("\nVorschau in grobem Raster, wird verfeinert …")
             except ValueError as fehler:
@@ -3019,6 +3043,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             text = _t("Die Werte stehen in der Tabelle der Hörplätze.")
             if kurve:
                 text += f"\n{beschrifte_sti(projekt.sprache)}."
+                text += self._zum_nachhall(projekt)
             if self.gegen is not None:
                 text += _t("\nIn Klammern der Unterschied zu „{name}“.", name=self.gegen.name)
                 try:
@@ -3425,6 +3450,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                     "Ändern: Fläche anklicken, dann „Besetzung“.",
                     namen=_reihe(leer),
                 )
+        if self.verfahren.currentData() in {*MIT_STRAHLEN, "alle"} and (
+            nachhall := self._nachhallhinweis()
+        ):
+            text += f"\n\n{nachhall}"
         if aussen := self._ausserhalb(self.projekt):
             text += _t(
                 "\n\nAchtung, außerhalb des Raums: {values}.", values=_reihe(list(aussen.values()))

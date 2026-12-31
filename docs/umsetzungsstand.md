@@ -52,7 +52,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F20 | Web-Plattform zum Austauschen und Ansehen | Soll | offen | offen | Programmiert, aber noch nicht in Betrieb; Projekte bis dahin als Datei weitergeben. Die Menüpunkte unter *Datei* sind ab 0.2.0 schon da |
 | F21 | Automatische Sicherung | Muss | fertig | fertig | alle 2 Minuten und nach jeder Rechnung |
 | F22 | Rückgängig und Wiederholen | Muss | fertig | fertig | *Bearbeiten*, bis zu 100 Schritte |
-| F23 | Prüfung vor dem Rechnen | Muss | fertig | fertig | Hinweis über *Rechnen*, Objekte außerhalb des Raums sind rot |
+| F23 | Prüfung vor dem Rechnen | Muss | fertig | fertig | Hinweis über *Rechnen*, Objekte außerhalb des Raums sind rot. Hinweis auf ungleichmäßigen Nachhall ab 0.2.1 |
 | F24 | Fortschritt und Abbruch | Muss | fertig | fertig | rechts oben |
 | F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, Menü *Hilfe* |
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |

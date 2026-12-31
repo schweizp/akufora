@@ -385,4 +385,35 @@ ENGLISCH = {
     ),
     "Ankunftszeit des Direktschalls ({quellen})": "Arrival time of direct sound ({quellen})",
     "Direktschall von {quellen} nach {bezug}": "Direct sound of {quellen} after {bezug}",
+    # Hinweis auf ungleichmaessigen Nachhall
+    "Ungleichmäßiger Nachhall: {grund}": "Uneven reverberation: {grund}",
+    "T30 ist im Mittel {t30} s, nach Eyring wären es {eyring} s.": (
+        "T30 is {t30} s on average, Eyring would give {eyring} s."
+    ),
+    "T30 hängt hier stark vom Streugrad der Materialien ab und ist nur ein Anhaltspunkt.": (
+        "T30 depends strongly on the scattering coefficient of the materials here and is only a "
+        "rough guide."
+    ),
+    "Der Schall hält sich länger als bei gleichmäßiger Verteilung, etwa zwischen zwei harten "
+    "Wänden oder in einem halligen Nebenraum.": (
+        "Sound lingers longer than it would if evenly distributed, for example between two hard "
+        "walls or in a reverberant side room."
+    ),
+    "Der Raum ist für seine Fläche sehr niedrig.": "The room is very low for its floor area.",
+    "Der Raum ist für seine Länge und Höhe sehr schmal.": (
+        "The room is very narrow for its length and height."
+    ),
+    "Es dämpfen vor allem Wände an zwei gegenüberliegenden Seiten, längs davon klingt der Schall "
+    "lange nach.": (
+        "Mainly walls on two opposite sides absorb, along them the sound decays slowly."
+    ),
+    "Es dämpft vor allem der Boden, zwischen den Wänden klingt der Schall lange nach.": (
+        "Mainly the floor absorbs, between the walls the sound decays slowly."
+    ),
+    "Es dämpft vor allem die Decke, zwischen den Wänden klingt der Schall lange nach.": (
+        "Mainly the ceiling absorbs, between the walls the sound decays slowly."
+    ),
+    "Es dämpfen vor allem Boden und Decke, zwischen den Wänden klingt der Schall lange nach.": (
+        "Mainly floor and ceiling absorb, between the walls the sound decays slowly."
+    ),
 }

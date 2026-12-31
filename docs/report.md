@@ -22,7 +22,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Flatterechos | Parallele Flächen, zwischen denen der Schall hörbar hin und her laufen kann (nur mit `flatterechos=True`, rechnet bis zu einer Minute) |
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
 | Hörplätze | Tabelle mit Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
-| Annahmen und Grenzen | allgemein und je verwendetem Verfahren |
+| Annahmen und Grenzen | allgemein und je verwendetem Verfahren, dazu ein Hinweis bei [ungleichmäßigem Nachhall](oberflaeche.md#ungleichmäßiger-nachhall) |
 
 T30, EDT, C80 und D50 sind Mittel der Oktaven 500 Hz und 1 kHz. Der STI gilt ohne Störgeräusch,
 solange das Projekt keine Angaben dazu hat, siehe

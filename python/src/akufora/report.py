@@ -169,7 +169,7 @@ def erstelle_report(
             seiten.ueberschrift(_t("Weitere Bilder"))
             for text, datei in weitere_bilder.items():
                 seiten.bild(datei, text)
-        _annahmen(seiten, wahl)
+        _annahmen(seiten, projekt, wahl)
 
         def schreibe(ziel):
             angaben = {"Title": titel, "Creator": f"Akufora {_programmversion()}".strip()}
@@ -657,8 +657,12 @@ def _hoerplaetze(seiten, projekt, wahl):
                 seiten.zeichne(projekt.zeichne_diagramm, name, art="nachhallzeit", plaetze=plaetze)
 
 
-def _annahmen(seiten, wahl):
+def _annahmen(seiten, projekt, wahl):
     seiten.ueberschrift(_t("Annahmen und Grenzen"))
+    nachhall = {n: projekt.nachhallhinweis(n) for n, e in wahl.items() if _mit_nachhall(e)}
+    for name, hinweis in nachhall.items():
+        if hinweis is not None:
+            seiten.text(f"{name}: {hinweis.text}", einzug=10, zeichen="•", abstand=4)
     verfahren = dict.fromkeys(e.verfahren for e in wahl.values())
     for text in [*_ALLGEMEIN, *(t for v in verfahren for t in _GRENZEN[v])]:
         seiten.text(_t(text), einzug=10, zeichen="•", abstand=4)

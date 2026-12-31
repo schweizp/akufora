@@ -358,6 +358,18 @@ Dimensions and locations snap to 0.1 m. *Properties* allows more precise values:
 point. Dragging always stays in the plane of the area. For another plane, such as a balcony, insert a new area there. A direct sound map on display is
 recalculated while you drag, other results are out of date afterwards.
 
+### Uneven reverberation
+
+If mainly the floor and ceiling of a hall absorb, sound keeps running horizontally between the walls for a long time. T30 then depends strongly
+on the scattering coefficient of the materials, which is usually just an estimate. Akufora points this out and gives the reason:
+
+- **Before calculating** under *Calculate*, for *Reverberation and parameters*, *Broadband impulse response* and *All methods*.
+- **With the result** under *Map* for T30, T20 and EDT as well as for the listening positions, there with the Eyring value for comparison.
+- **In the report** under *Assumptions and limitations*.
+
+The note does not mean that something was entered incorrectly. T30 is only a rough guide there. A [variant](#comparing-variants) with a different
+scattering coefficient shows how much it matters. Where the limit comes from is explained in the [validation](../validierung.md#ungleichmäßiger-nachhall) (German).
+
 ### Occupancy
 
 Chairs and audience absorb much more sound than a bare floor. In many halls this decides the reverberation. *Properties → Occupancy*

@@ -28,6 +28,7 @@ from akufora.fdtd import (
 from akufora.filter import Glocke, Hochpass, TerzEQ, Tiefpass
 from akufora.flatterecho import Flatterecho, flatterechos
 from akufora.geometrie import Material, Polygon, Raum, extrusion, quader
+from akufora.gleichmaessigkeit import Nachhallhinweis, nachhallhinweis
 from akufora.groessen import staerkemass_db
 from akufora.gruppe import Gruppe, LineArray, fernfeld
 from akufora.import_dxf import Planzeichnung, dxf_grundrisse, lade_dxf, lies_plan
@@ -96,6 +97,7 @@ __all__ = [
     "Impulsantwort",
     "Kalibrierung",
     "Kennwerte",
+    "Nachhallhinweis",
     "Lautsprecher",
     "Luft",
     "Material",
@@ -147,6 +149,7 @@ __all__ = [
     "lade_skp",
     "lade_sofa",
     "mit_materialien",
+    "nachhallhinweis",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",

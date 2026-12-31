@@ -5,7 +5,6 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QImage, QTextDocument
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayout
 
-from akufora.oberflaeche import verfahrensbild
 from akufora.oberflaeche.erklaerungen import als_html
 from akufora.oberflaeche.felder import px
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -16,6 +15,8 @@ BILDBREITE = 480
 class Kenngroessenfenster(QDialog):
     def __init__(self, namen: dict[str, str], eltern=None):
         """namen: Verfahren -> Name in der Auswahl."""
+        from akufora.oberflaeche import verfahrensbild  # erst hier: matplotlib bremst den Start
+
         super().__init__(eltern)
         self.setWindowTitle(_t("Kenngrößen und Verfahren"))
         self.text = QTextBrowser()

@@ -905,6 +905,32 @@ Nachrechnen: `python validierung/echo_kriterium.py` (rund 1 Minute).
 
 Nachrechnen: `python validierung/flatterecho.py` (rund 15 s).
 
+### Ungleichmäßiger Nachhall
+
+Dämpfen nur einzelne Flächen, hängt T30 stark vom Streugrad ab. Vor welchen Räumen das Programm deshalb warnt, ist an 72 Fällen
+festgelegt: Quader mit verschieden verteilter Dämpfung, der Beispielsaal, die drei BRAS-Räume, 42 Zustände von Arni und die
+Nikolauskapelle. Maß für den Einfluss ist T30 mit halbem gegen T30 mit doppeltem Streugrad, Mittel der Oktaven 500 Hz und 1 kHz.
+Gewarnt wird, wenn eines von beiden zutrifft:
+
+- **Vor der Rechnung:** Nach Eyring klingt der Schall im ganzen Raum mindestens dreimal so schnell ab wie in der Ebene, in der er am
+  längsten bleibt. Ein Würfel mit gleichen Flächen hat den Wert 3π/8 = 1,18.
+- **Nach der Rechnung:** T30 ist mindestens das 1,5-Fache des Werts nach Eyring.
+
+| Räume | Anzahl | Streugrad ändert T30 mindestens um Faktor 1,5 | davon erkannt | Hinweise insgesamt | davon Faktor unter 1,3 |
+| --- | --- | --- | --- | --- | --- |
+| zum Festlegen | 72 | 24 | 21 | 27 | 2 |
+| Quader mit zufälligen Maßen, nicht zum Festlegen benutzt | 28 | 12 | 11 | 16 | 1 |
+
+- **Validierte Räume ohne Hinweis:** BRAS (Ebene höchstens 1,85, T30 höchstens das 1,27-Fache) und die Nikolauskapelle (1,22 und 1,02)
+  liegen deutlich unter beiden Grenzen.
+- **Eyring allein reicht nicht:** Bei Streugrad 0,3 und nur einer dämpfenden Fläche liegt T30 teils nur 30 bis 50 % über Eyring, der
+  Streugrad ändert es trotzdem um den Faktor 2 bis 3.
+- **Übersehen** werden vor allem Räume mit einem dämpfenden Wandpaar und Zustände von Arni mit Faktoren von 1,5 bis 1,7.
+- **Grenzen der Prüfung:** Je Fall und Streugrad ein Lauf mit 10.000 Strahlen, der Zufall ändert die Faktoren spürbar. Geprüft ist der
+  Einfluss des Streugrads in der Simulation, nicht die Abweichung von Messungen.
+
+Nachrechnen: `python validierung/ungleichmaessig.py` und `… zufall` (je rund 1 Minute).
+
 ## Raummodelle
 
 BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):

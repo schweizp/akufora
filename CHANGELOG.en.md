@@ -16,6 +16,8 @@ What already works overall and what is missing is listed in the
   loud ones, in the diagram and in the hall.
 - **Methods in pictures:** *Help → Quantities and methods explained* shows how Akufora follows the sound in the hall, and which
   frequencies and which part of the sound each method contains.
+- **Note on uneven reverberation:** If, for example, only the floor and ceiling absorb, the reverberation time T30 is uncertain. Akufora
+  now says so and why, before the calculation, with the result and in the report.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
