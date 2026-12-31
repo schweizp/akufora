@@ -45,7 +45,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F13 | Line-Arrays und Gruppen | Soll | fertig | fertig | *Einfügen → Line-Array* oder *Sub-Array* |
 | F14 | Bassbereich bis 250 Hz als Wellenrechnung | Muss | fertig | fertig | *Verfahren: Bassbereich bis 250 Hz*. Zur Genauigkeit siehe unten |
 | F15 | Report als PDF | Soll | fertig | fertig | *Ausgabe → Report erstellen*, deutsch oder englisch |
-| F16 | Varianten vergleichen | Soll | fertig | fertig | Menü *Varianten* |
+| F16 | Varianten vergleichen | Soll | fertig | fertig | Menü *Varianten*. Auswahl ab 0.2.1 in der Werkzeugleiste |
 | F17 | Anlagen aus EASE Focus (XLD) | Kann | fertig | fertig | *Datei → Anlage aus EASE Focus importieren*. Messdaten der Boxen getrennt importieren |
 | F18 | Anhören am Hörplatz (binaural) | Kann | offen | offen | Impulsantworten gibt es als WAV in Mono. Ab 0.1.2 fertig: *Ausgabe → Am Hörplatz anhören* mit Kopfhörer |
 | F19 | Ausrichtung und Delays automatisch optimieren | Kann | offen | offen | Ab 0.1.2 fertig: *Bearbeiten → Delays vorschlagen* und *Ausrichtung vorschlagen*. Line-Arrays bekommen nur Delays |
@@ -72,7 +72,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Raster der Karte: 2 bis 0,1 m | Muss | teilweise | fertig | Ab 0.1.1 *Raster* unter *Rechnen*. In 0.1.0 Fläche links anklicken, dann *Eigenschaften → Raster* |
 | Farbskalen, Isolinien, Zielbereich, Toleranzband | Muss | fertig | fertig | *Farben, Linien und Ziel* unter der Karte |
 | Anteil einzelner Lautsprecher zeigen (Stumm, Solo) | Muss | teilweise | fertig | Stumm über das Häkchen links. Solo unter *Bearbeiten* ab 0.1.1 |
-| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Ab 0.2.0 auch die Maße des Raums: links *Raum* anklicken, und das Dach ab einer Höhe durchsichtig: *Dach* in der Werkzeugleiste. Ab 0.2.0 Lautsprecher in echter Größe oder als 3D-Modell: *Eigenschaften → Gehäuse und 3D-Modell* |
+| 3D-Ansicht mit Karte, Abstrahlkegel, Abstände messen, Blick vom Hörplatz | Muss | fertig | fertig | Menü *Ansicht* und *Eigenschaften*. Das Mausrad zoomt erst ab 0.2.1, davor mit der rechten Taste ziehen. Ab 0.2.0 auch die Maße des Raums: links *Raum* anklicken, und das Dach ab einer Höhe durchsichtig: *Dach* in der Werkzeugleiste. Ab 0.2.0 Lautsprecher in echter Größe oder als 3D-Modell: *Eigenschaften → Gehäuse und 3D-Modell* |
 | Schnittebenen, waagrecht und senkrecht | Muss | teilweise | fertig | *Einfügen → Schnittebene*. Ab 0.1.1 im 3D-Bild sichtbar und verschiebbar, in 0.1.0 nur über Zahlen unter *Eigenschaften*. Ab 0.1.2 mit einstellbarem Abstand zu Wänden und Einbauten, damit auch Nachhall und Kennwerte gehen |
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch als *Detailauswertung* unter dem 3D-Bild. Auflösung bis 600 dpi ab 0.2.1 |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.2.0 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall. Filter nach Ordnung, Zeit und Pegel ab 0.2.1 |
@@ -91,7 +91,7 @@ fehlender Einheiten bei DXF und verständliche Fehlermeldungen. Offen oder unsic
 | --- | --- | --- | --- | --- |
 | Oberfläche auf Deutsch und Englisch | ohne Angabe | teilweise | teilweise | Bis 0.1.1 Oberfläche nur deutsch, Report auch englisch. Ab 0.1.2 auch die Oberfläche englisch, wählbar unter *Datei → Einstellungen*; ab 0.2.0 auch die Anleitungen |
 | Warnung vor dem Weitergeben von Herstellerdaten im Projekt | ohne Angabe | teilweise | fertig | Ab 0.1.1 *Datei → Kopie zum Weitergeben*. **In 0.1.0 selbst darauf achten:** Projektdateien enthalten die Daten der verwendeten Lautsprecher |
-| Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort |
+| Sofort sichtbar, dass gearbeitet wird | Muss | teilweise | fertig | 0.1.0 zeigt es nur beim Rechnen. Beim Wechsel der Karte und beim Import dort kurz warten. Ab 0.1.2 kommen alle Größen gleich mit der Rechnung, die Karte wechselt danach sofort. Startbild ab 0.2.1 |
 | Veraltete Ergebnisse direkt neu berechnen | Soll | offen | fertig | Ab 0.1.1 Rechtsklick auf das Ergebnis oder F5. In 0.1.0 noch einmal mit denselben Einstellungen rechnen |
 | Alle Orte und alle Verfahren auf einmal rechnen | Soll | teilweise | fertig | Ab 0.1.1 *Alle Orte* und *Alle Verfahren* unter *Rechnen*. In 0.1.0 nur alle Publikumsflächen und Varianten |
 | Einfügen per Rechtsklick im Projektbaum | Soll | offen | fertig | In 0.1.0 über das Menü *Einfügen* |

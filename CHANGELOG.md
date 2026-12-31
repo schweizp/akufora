@@ -18,18 +18,27 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   und welcher Teil des Schalls in jedem Verfahren stecken.
 - **Hinweis auf ungleichmäßigen Nachhall:** Dämpfen zum Beispiel nur Boden und Decke, ist die Nachhallzeit T30 unsicher. Akufora sagt das
   jetzt samt Grund, schon vor dem Rechnen, beim Ergebnis und im Report.
+- **Varianten in der Werkzeugleiste:** Hat ein Projekt Varianten, steht die Auswahl jetzt oben neben *Akustik rechnen* statt klein über
+  dem Projektbaum. So ist immer zu sehen, welcher Stand gezeigt und geändert wird. *Rückgängig* und *Wiederholen* zeigen dafür nur noch
+  ihr Symbol.
+- **Startbild:** Beim Start erscheint sofort ein Bild mit Name und Version, bis das Fenster da ist.
+- **Maus einstellen:** Unter *Datei → Einstellungen* lässt sich wählen, ob die mittlere Taste im 3D-Bild verschiebt oder dreht und in welche
+  Richtung das Mausrad heranholt.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
 
 - **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
   dort anklickt, sieht seine Zeile markiert.
+- **Verschieben ohne mittlere Taste:** Im 3D-Bild verschiebt jetzt auch Ziehen mit der rechten Maustaste, die bisher heranholte, oder mit
+  der linken bei gedrückter Umschalttaste.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
   Lautsprechers, sind jetzt gleich groß: 15 cm, und nur so viel mehr, dass sie von weitem sichtbar bleiben.
   Anklicken lassen sie sich so leicht wie bisher.
 
 ### Behoben
 
+- **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.
   Auch die Übertragung über eine echte Internetleitung geht jetzt, beim Hochladen und beim Öffnen von der Plattform.

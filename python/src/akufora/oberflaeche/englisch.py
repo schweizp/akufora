@@ -662,6 +662,22 @@ ENGLISCH = {
     "immer, auch eingebaute Grafik": "always, including integrated graphics",
     "nicht zum Rechnen nutzen": "do not use for calculations",
     "Einstellungen": "Settings",
+    "Maus": "Mouse",
+    "Fenster wird aufgebaut …": "Setting up the window …",
+    "Variante:": "Variant:",
+    "verschiebt": "moves",
+    "dreht": "rotates",
+    "nach vorn holt heran": "forward zooms in",
+    "nach vorn schiebt weg": "forward zooms out",
+    "Mittlere Taste im 3D-Bild": "Middle button in the 3D view",
+    "Mausrad": "Mouse wheel",
+    (
+        "Mit gedrückter Umschalttaste gilt das andere. Die linke Taste dreht immer, die "
+        "rechte verschiebt immer."
+    ): (
+        "Holding Shift does the other one. The left button always rotates, the right button "
+        "always moves."
+    ),
     "Report und Tabellen": "Report and tables",
     "Darstellung": "Appearance",
     "Farbschema": "Colour scheme",
@@ -1366,10 +1382,10 @@ ENGLISCH = {
     "Umbenennen": "Rename",
     (
         "„{name}“ ist die Grundlage des Projekts und lässt sich nicht löschen. Wähle "
-        "zuerst links oben die Variante, die weg soll."
+        "zuerst oben in der Leiste die Variante, die weg soll."
     ): (
         "“{name}” is the basis of the project and cannot be deleted. First choose the "
-        "variant to remove at the top left."
+        "variant to remove in the toolbar at the top."
     ),
     "Das Projekt hat noch keine Varianten.": "The project has no variants yet.",
     "Bitte warten, bis die laufende Rechnung fertig ist.": (

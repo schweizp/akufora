@@ -18,18 +18,26 @@ What already works overall and what is missing is listed in the
   frequencies and which part of the sound each method contains.
 - **Note on uneven reverberation:** If, for example, only the floor and ceiling absorb, the reverberation time T30 is uncertain. Akufora
   now says so and why, before the calculation, with the result and in the report.
+- **Variants in the toolbar:** If a project has variants, the selection is now at the top next to *Calculate acoustics* instead of small above
+  the project tree. You can always see which version is shown and changed. In return, *Undo* and *Redo* only show their icon.
+- **Start screen:** When starting, a picture with name and version appears at once until the window is ready.
+- **Mouse settings:** Under *File → Settings* you can choose whether the middle button moves or rotates in the 3D view, and in which
+  direction the mouse wheel zooms in.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
 
 - **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
   in the project. If you click it there, its row is marked.
+- **Moving without a middle button:** In the 3D view, dragging with the right mouse button, which used to zoom, now also moves the view, as
+  does the left button while holding Shift.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
   the target of a loudspeaker, now have the same size: 15 cm, and only as much more as it takes to stay visible
   from a distance. They are as easy to click as before.
 
 ### Fixed
 
+- **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.
   Transfers over a real internet connection now work too, both when uploading and when opening from the platform.

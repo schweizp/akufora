@@ -119,6 +119,27 @@ class Leiste(QToolBar):
 class Baumodus:
     """Erwartet, was `Fenster` hat; `modus` ist einer aus `MODI`."""
 
+    def _baue_variantenwahl(self):
+        """Neben den Modi: Alles, was man aendert, gilt fuer den hier gewaehlten Stand."""
+        self.variante = Auswahl()
+        self.variante.setAccessibleName(_t("Variante"))
+        self.variante.setToolTip(_t("Angezeigter und bearbeiteter Stand des Projekts"))
+        self.variante.setSizeAdjustPolicy(
+            Auswahl.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.variante.setMinimumContentsLength(18)
+        self.variante.currentIndexChanged.connect(
+            lambda nr: self.waehle_variante(self.staende()[nr])
+        )
+        schild = Beschriftung(_t("Variante:"))
+        schild.setContentsMargins(Leiste.LUFT, 0, Leiste.LUFT, 0)
+        #: Nur zu sehen, wenn das Projekt Varianten hat
+        self.variantenteile = [
+            self.leiste.addSeparator(),
+            self.leiste.addWidget(schild),
+            self.leiste.addWidget(self.variante),
+        ]
+
     def _baue_werkzeuge(self):
         """Werkzeugleiste mit den Modi und dem, was man in jedem oft braucht."""
         self.modus = "rechnen"
@@ -134,6 +155,9 @@ class Baumodus:
         self.leiste.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.addToolBar(self.leiste)
         self.leiste.addActions([self.oeffnen, self.speichern, self.zurueck, self.vor])
+        for aktion in (self.zurueck, self.vor):  # bekannte Symbole; der Platz ist knapp
+            knopf = self.leiste.widgetForAction(aktion)
+            knopf.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.leiste.addSeparator()
         gruppe, self.modi = QActionGroup(self), {}
         for name, (text, erklaerung, taste) in MODI.items():
@@ -149,6 +173,7 @@ class Baumodus:
         erste = self._ansichtsmenue.actions()[0]
         self._ansichtsmenue.insertActions(erste, list(self.modi.values()))
         self._ansichtsmenue.insertSeparator(erste)
+        self._baue_variantenwahl()
         self.leiste.addSeparator()
 
         self.teilmenue = QMenu(_t("&Teil des Saals"), self)

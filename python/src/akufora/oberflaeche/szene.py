@@ -48,6 +48,7 @@ BAUWAND = "#e58ba0"  # die ganze Wand, an der das gewaehlte Teil liegt
 NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
 WUERFEL_M = 0.15  # Kante aller Wuerfel: Hoerplaetze, Griffe, Ziele und Marken
+NAECHSTER_M = 1.0  # so nah holt das Mausrad den Blickpunkt hoechstens heran
 WUERFEL_BILD = 0.0055  # aus der Ferne mindestens so gross, im Verhaeltnis zur Bildhoehe
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
@@ -403,6 +404,21 @@ class Szene:
         kamera.SetFocalPoint(*(auge + 0.01 * richtung / np.linalg.norm(richtung)))
         kamera.SetViewUp(0, 0, 1)
         kamera.SetViewAngle(PLATZWINKEL_GRAD)
+        self.bild.ResetCameraClippingRange()
+
+    def hole_heran(self, faktor: float, x: float, y: float, seitenverhaeltnis: float):
+        """Bewegt die Kamera; was in der Tiefe des Blickpunkts unter (x, y) liegt, bleibt dort."""
+        kamera = self.bild.GetActiveCamera()
+        auge, blickpunkt = np.array(kamera.GetPosition()), np.array(kamera.GetFocalPoint())
+        abstand = np.linalg.norm(blickpunkt - auge)
+        neu = np.clip(
+            abstand / faktor, min(NAECHSTER_M, abstand), max(20 * self.groesse_m, abstand)
+        )
+        nah, richtung = self.strahl(x, y, seitenverhaeltnis)
+        achse = (blickpunkt - auge) / abstand
+        fest = nah + richtung * ((blickpunkt - nah) @ achse) / (richtung @ achse)
+        kamera.SetPosition(*(fest + (auge - fest) * neu / abstand))
+        kamera.SetFocalPoint(*(fest + (blickpunkt - fest) * neu / abstand))
         self.bild.ResetCameraClippingRange()
 
     def zoome(self, faktor: float):

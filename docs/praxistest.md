@@ -78,7 +78,8 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 **Karte und 3D-Bild**
 
 4. *Verfahren: Direktschall* und *Orte: Alle Publikumsflächen* rechnen. Der Pegel soll im Mittel 92,1 dB betragen.
-5. Den Saal mit der linken Maustaste drehen und mit dem Mausrad heranholen. **Läuft das flüssig?**
+5. Den Saal mit der linken Maustaste drehen und mit dem Mausrad heranholen (geht ab 0.2.1). Mit der rechten
+   Maustaste verschieben. **Läuft das flüssig?**
 6. Mit der Maus über die Karte fahren: Daneben erscheinen Wert und Ort.
 7. Einen Lautsprecher anklicken, dann ziehen. Die Karte soll sofort folgen. Danach *Bearbeiten → Rückgängig*.
 

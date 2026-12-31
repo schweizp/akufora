@@ -105,13 +105,14 @@ def test_differenz_ohne_fenster():
 
 def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
     f, saal = fenster, fenster.projekt
-    assert f.variante.isHidden()
+    assert not any(t.isVisible() for t in f.variantenteile)
     f.live.setChecked(False)
     rechne(app, f, "Parkett")
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Lauter", True))
     f._neue_variante()
     lauter_ = f.projekt
-    assert lauter_ is not saal and saal.varianten == [lauter_] and not f.variante.isHidden()
+    assert lauter_ is not saal and saal.varianten == [lauter_]
+    assert all(t.isVisible() for t in f.variantenteile)
     assert f.gegen is saal and "in „Lauter“ noch nicht gerechnet" in f.beschriftung.text()
     f._neue_variante()
     assert meldungen.pop() == "„Lauter“ gibt es schon." and len(saal.varianten) == 1

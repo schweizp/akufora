@@ -47,7 +47,7 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F13 | Line arrays and groups | Should | done | done | *Insert → Line array* or *Sub array* |
 | F14 | Bass range up to 250 Hz as wave calculation | Must | done | done | *Method: Bass range up to 250 Hz*. For accuracy see below |
 | F15 | Report as PDF | Should | done | done | *Output → Create report*, German or English |
-| F16 | Compare variants | Should | done | done | Menu *Variants* |
+| F16 | Compare variants | Should | done | done | Menu *Variants*. Selection in the toolbar from 0.2.1 |
 | F17 | Systems from EASE Focus (XLD) | Could | done | done | *File → Import system from EASE Focus*. Import the measured data of the loudspeakers separately |
 | F18 | Listening at a position (binaural) | Could | open | open | Impulse responses are available as mono WAV. From 0.1.2 done: *Output → Listen at a position* with headphones |
 | F19 | Optimise aiming and delays automatically | Could | open | open | From 0.1.2 done: *Edit → Suggest delays* and *Suggest aiming*. Line arrays get delays only |
@@ -74,7 +74,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid* |
 | Colour scales, contour lines, target range, tolerance band | Must | done | done | *Colours, lines and target* below the map |
 | Show the contribution of single loudspeakers (mute, solo) | Must | partly | done | Mute with the tick on the left. Solo under *Edit* from 0.1.1 |
-| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.2.0 also the room dimensions: click *Room* on the left, and the roof transparent from a given height: *Roof* in the toolbar. From 0.2.0 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |
+| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. The mouse wheel only zooms from 0.2.1; before that, drag with the right button. From 0.2.0 also the room dimensions: click *Room* on the left, and the roof transparent from a given height: *Roof* in the toolbar. From 0.2.0 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |
 | Section planes, horizontal and vertical | Must | partly | done | *Insert → Section plane*. From 0.1.1 visible and movable in the 3D view, in 0.1.0 only by numbers under *Properties*. From 0.1.2 with an adjustable distance to walls and fixtures so that reverberation and parameters also work |
 | Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.2.0 also as *Detailed analysis* below the 3D view. Resolution up to 600 dpi from 0.2.1 |
 | Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.2.0 directly in the 3D view, also for all listening positions, and levels relative to the direct sound. Filters by order, time and level from 0.2.1 |
@@ -93,7 +93,7 @@ and understandable error messages. Open or uncertain:
 | --- | --- | --- | --- | --- |
 | User interface in German and English | not stated | partly | partly | Up to 0.1.1 user interface only in German, report also in English. From 0.1.2 the user interface is also in English, selectable under *File → Settings*; from 0.2.0 the manuals too |
 | Warning before passing on manufacturer data in the project | not stated | partly | done | From 0.1.1 *File → Copy to pass on*. **In 0.1.0 take care yourself:** project files contain the data of the loudspeakers used |
-| Immediately visible that work is in progress | Must | partly | done | 0.1.0 shows it only when calculating. Wait briefly there when switching maps and importing. From 0.1.2 all quantities come with the calculation, after which the map switches at once |
+| Immediately visible that work is in progress | Must | partly | done | 0.1.0 shows it only when calculating. Wait briefly there when switching maps and importing. From 0.1.2 all quantities come with the calculation, after which the map switches at once. Start screen from 0.2.1 |
 | Recalculate out-of-date results directly | Should | open | done | From 0.1.1 right-click the result or F5. In 0.1.0 calculate again with the same settings |
 | Calculate all places and all methods at once | Should | partly | done | From 0.1.1 *All places* and *All methods* under *Calculate*. In 0.1.0 only all audience areas and variants |
 | Insert by right-click in the project tree | Should | open | done | In 0.1.0 through the menu *Insert* |

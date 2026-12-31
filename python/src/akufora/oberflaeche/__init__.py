@@ -1,15 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Desktop-Oberflaeche mit Qt 6 und VTK, Extra "desktop".
 
-Start: `akufora` oder `python -m akufora.oberflaeche`.
+Start: `akufora`, ohne Startbild auch `python -m akufora.oberflaeche`.
 """
 
 import os
 import sys
 
 
-def starte() -> int:
-    """Oeffnet das Hauptfenster, auf Wunsch mit der Projektdatei aus der Befehlszeile."""
+def starte(app=None, startbild=None) -> int:
+    """Oeffnet das Hauptfenster, auf Wunsch mit der Projektdatei aus der Befehlszeile.
+
+    app, startbild: Anwendung und Bild, falls es sie schon gibt (`akufora_start`).
+    """
     if sys.platform.startswith("linux"):
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # VTK zeichnet nicht direkt auf Wayland
     if sys.argv[1:2] == ["--selbsttest"]:
@@ -29,4 +32,4 @@ def starte() -> int:
         from akufora.oberflaeche.selbsttest import pruefe
 
         return pruefe(*sys.argv[2:])
-    return fuehre_aus(sys.argv)
+    return fuehre_aus(sys.argv, app, startbild)

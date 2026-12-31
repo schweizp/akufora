@@ -103,7 +103,7 @@ Stufen 2, 4 und 6, die ohne C++ und Oberfläche gehen. Anleitungen stehen in
 ## Aufbau des Repositories
 
 ```
-python/                 Prototyp, Paket "akufora" (src-Layout), Tests in python/tests
+python/                 Prototyp, Paket "akufora" (src-Layout), Startbild in "akufora_start", Tests in python/tests
 installation/           Installationspakete (PyInstaller, WiX)
 cpp/                    Eigener Rechenkern (Bibliothek akufora_kern), Tests in cpp/tests
 web/                    Web-Plattform: server/ (FastAPI, Paket "akufora_web"), seiten/ (React), betrieb/ (Docker)

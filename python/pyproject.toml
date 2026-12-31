@@ -55,7 +55,7 @@ dev = [
 ]
 
 [project.gui-scripts]
-akufora = "akufora.oberflaeche:starte"
+akufora = "akufora_start:starte"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -17,6 +17,7 @@ from vtkmodules.vtkRenderingCore import vtkRenderer, vtkRenderWindow
 from akufora.abstrahlung import BEREICH_DB, Ballonkoerper, ballonkoerper, richtpegel_db
 from akufora.farbskala import Farbskala
 from akufora.karte import STANDARD, Einfaerbung
+from akufora.oberflaeche import einstellungen
 from akufora.oberflaeche.felder import px
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.szene import _koerper, _netz
@@ -168,7 +169,7 @@ class Drehansicht(QWidget):
         self.stelle_zurueck()
 
     def wheelEvent(self, ereignis):
-        self.vergroessere(1.1 ** (ereignis.angleDelta().y() / 120))
+        self.vergroessere(1.1 ** einstellungen.radschritte(ereignis))
         ereignis.accept()
 
     def keyPressEvent(self, ereignis):

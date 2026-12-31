@@ -8,6 +8,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QTransform
 from PySide6.QtWidgets import QWidget
 
+from akufora.oberflaeche import einstellungen
 from akufora.oberflaeche.felder import nebenfarbe, px
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.saalplan import im_vieleck
@@ -222,7 +223,7 @@ class Planbild(QWidget):
         self.update()
 
     def wheelEvent(self, ereignis):
-        self.vergroessere(1.0015 ** ereignis.angleDelta().y(), ereignis.position())
+        self.vergroessere(1.2 ** einstellungen.radschritte(ereignis), ereignis.position())
         ereignis.accept()
 
     def vergroessere(self, faktor: float, um: QPointF | None = None):

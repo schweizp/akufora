@@ -281,7 +281,7 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 
 ### Bedienung der 3D-Ansicht
 
-- **Navigation:** Drehen, Verschieben und Zoomen; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
+- **Navigation:** Drehen, Verschieben und Zoomen zum Mauszeiger, auch ohne mittlere Maustaste; Belegung der mittleren Taste und Richtung des Mausrads einstellbar; Standardansichten (oben, vorne, seitlich); Blick von einem gewählten Hörplatz aus.
 - **Sichtbarkeit:** Materialschichten einzeln ausblenden oder transparent schalten, z. B. Decke und Seitenwände, um ins Innere zu sehen. Zusätzlich lässt sich der ganze Raum ab einer einstellbaren Höhe durchsichtig schalten, damit Dachkonstruktionen die Sicht nicht verdecken.
 - **Lautsprecher:** Abstrahlkegel (−6-dB-Grenze) und Zielpunkt einblendbar; Verschieben und Ausrichten direkt im Modell, das Direktschall-Mapping folgt in unter 1 s.
 - **Gehäuse:** Lautsprecher stehen mit ihren Außenmaßen oder als importiertes 3D-Modell (GLB, glTF, OBJ, DXF, SKP) maßstäblich im Bild; ohne Angaben steht ein Symbol. Das Gehäuse dient nur der Darstellung und ändert keine Ergebnisse.
@@ -309,7 +309,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Menü Hilfe mit Anleitung, Fehlerbericht und Versionsangabe | Soll |
 | Beim gewählten Verfahren steht, was sein Ergebnis aussagt und wann es sich eignet; bei der gewählten Kenngröße, was sie bedeutet und welche Werte üblich sind. Zielgruppe sind Techniker, die nicht täglich mit Raumakustik zu tun haben | Soll |
 | Kurzerklärungen gibt es auch an Tabellenköpfen und Auswahllisten per Maus, alle zusammen im Menü Hilfe, damit sie ohne Maus erreichbar sind. Dort zeigen Bilder, welche Töne und welcher Teil des Schalls in jedem Verfahren stecken | Soll |
-| Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich. Beim Rechnen sind die Maße des Raums einsehbar, mit Verweis auf den Baumodus | Soll |
+| Bauen und Rechnen sind getrennte Modi im Hauptfenster, umschaltbar in einer Werkzeugleiste. Dort steht auch, welche Variante gezeigt wird. Jeder zeigt nur seine Bereiche und Befehle; was zum anderen Modus gehört, bleibt im Projektbaum ausgegraut sichtbar. Weitere Modi sind möglich. Beim Rechnen sind die Maße des Raums einsehbar, mit Verweis auf den Baumodus | Soll |
 | Die Fensteraufteilung bleibt bis zum nächsten Start erhalten und lässt sich zurücksetzen | Soll |
 
 ### Eingaben und Import
@@ -335,7 +335,7 @@ Die Vorgaben gelten für die Desktop-Applikation, sinngemäß auch für die Web-
 | Lange Rechnungen laufen im Hintergrund, lassen sich abbrechen und zeigen den laufenden Schritt, bei Strahlen und Wellen mit Prozentangabe | Muss |
 | Alle Orte und alle Verfahren lassen sich auf einmal rechnen, etwa über Nacht. Fragen kommen vor dem Start, ein Fehler hält die übrigen Rechnungen nicht auf und steht am Ende, der Rechner bleibt solange wach | Soll |
 | Fehlermeldungen sagen in der Sprache des Nutzers, was los ist, welches Objekt betroffen ist und wie es weitergeht. Was eine Rechnung oder Karte unmöglich macht, etwa das Stärkemaß G bei mehreren Lautsprechern, melden sie vor deren Beginn | Muss |
-| Jede Eingabe zeigt sofort eine Wirkung. Dauert die Arbeit länger, etwa beim Wechsel der Karte, beim Import oder beim Öffnen, steht da, was gerade geschieht | Muss |
+| Jede Eingabe zeigt sofort eine Wirkung. Dauert die Arbeit länger, etwa beim Wechsel der Karte, beim Import, beim Öffnen oder beim Programmstart, steht da, was gerade geschieht | Muss |
 | Beim Wechsel zwischen Kenngrößen und Terzen einer schon gerechneten Karte bleibt das Warten kurz: unter 0,2 s, denn alle Kenngrößen entstehen gleich bei der Rechnung | Soll |
 | Bei veralteten Ergebnissen steht, wie sie sich erneuern lassen. Ein Ergebnis, alle veralteten oder alle lassen sich mit ihren bisherigen Einstellungen direkt neu berechnen | Soll |
 
@@ -375,7 +375,7 @@ Maßstab sind die Web Content Accessibility Guidelines (WCAG) 2.2, Stufe AA, sow
 | Hardware | Läuft ohne GPU; GPU-Beschleunigung optional und herstellerunabhängig (NVIDIA, AMD, Intel, Apple) |
 | Reproduzierbarkeit | Gleicher Startwert und gleiche Eingabe liefern auf demselben Rechenweg gleiche Ergebnisse; Prozessor, Grafikkarte und Python-Prototyp würfeln verschieden und stimmen im Rahmen der Streuung überein; Projektdatei enthält alle Eingaben inkl. Datenbank-Snapshot |
 | Datenformate | Projekt- und Datenbankformate offen dokumentiert (JSON/HDF5), versioniert, mit Migrationspfad |
-| Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
+| Bedienung | Deutsch und Englisch, auch für die Anleitungen; Einheiten metrisch; Sprache, Farbschema, Maus und Nutzung der Grafikkarte gesammelt in einem Dialog Einstellungen; Vorgaben siehe Bedienung und Zugänglichkeit |
 | Lizenz | Open-Source-Projekt; Lizenzwahl siehe Lizenz des Projekts |
 | Betrieb Web-Plattform | Eigener Server; Docker-Container, HTTPS, Benutzerkonten mit Rechten je Projekt, zweiter Faktor (Einmalcodes) als Pflicht für die Verwaltung, dazu Notfallcodes bei verlorenem Handy, Projekte anlegen nur mit eigenem Recht, regelmäßige Backups der Projektdateien und Datenbank |
 

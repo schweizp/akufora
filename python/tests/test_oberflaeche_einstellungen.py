@@ -36,7 +36,7 @@ def waehle(dialog, **werte):
 
 def test_merkt_und_wendet_an(app):
     assert [einstellungen.lies(n) for n in einstellungen.MOEGLICH] == [
-        "system", "de", "system", "boden", "70", "fest", "10", "auto",
+        "system", "de", "system", "boden", "70", "fest", "10", "verschiebt", "vor", "auto",
     ]  # fmt: skip
     dialog = einstellungen.Einstellungen()
     waehle(dialog, ausgabesprache="en", grafikkarte="aus", farbschema="dunkel")
@@ -46,7 +46,7 @@ def test_merkt_und_wendet_an(app):
     assert gpu.wahl() == "aus" and not gpu.lohnt_sich(10_000, 1_000_000)
     dialog = einstellungen.Einstellungen()
     assert [f.currentData() for f in dialog.felder.values()] == [
-        "system", "en", "dunkel", "boden", "70", "fest", "10", "aus",
+        "system", "en", "dunkel", "boden", "70", "fest", "10", "verschiebt", "vor", "aus",
     ]  # fmt: skip
     merkliste.merke("projekt.akufora")  # anderes in derselben Datei laesst sie stehen
     assert einstellungen.lies("grafikkarte") == "aus"

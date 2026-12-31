@@ -6,6 +6,6 @@ import sys
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()  # der Rechenprozess startet dieselbe Programmdatei
-    from akufora.oberflaeche import starte
+    from akufora_start import starte
 
     sys.exit(starte())

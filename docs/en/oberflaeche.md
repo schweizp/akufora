@@ -526,7 +526,7 @@ Axes, reference points and limits of the format are described in
 A variant is a second version of the same project, for example with a curtain, different seating or other loudspeakers. All versions are in the same project
 file.
 
-1. *Variants → New variant* copies the version on display without its results. A selection then appears at the top left; everything you change applies only to the
+1. *Variants → New variant* copies the version on display without its results. The selection *Variant* then appears at the top next to *Calculate acoustics*; everything you change applies only to the
    chosen version. *Undo* counts separately for each version.
 2. Tick *Calculate all variants* on the right and calculate. Anything already calculated with the same settings and up to date is kept.
 3. *Difference to* under *Map* shows the difference to another version: red more, blue less, grey hardly any difference. In the table of listening positions it is in
@@ -677,6 +677,18 @@ Which images are possible depends on the result. Reflectogram, reflection paths,
 **Resolution:** For PNG images and the clipboard you can choose 150, 300 or 600 dpi. 300 dpi is enough for printing in a report, 600 dpi is for large printouts. In SVG and
 PDF, lines and text stay sharp at any size.
 
+## Mouse in the 3D view
+
+| Mouse | Effect |
+| --- | --- |
+| Drag left | rotates |
+| Drag right, Shift and drag left | moves |
+| Drag middle | moves, with Shift it rotates. Can be swapped under [Settings](#settings) |
+| Mouse wheel | zooms towards or away from what is under the pointer |
+| Click | selects an object. Loudspeakers, listening positions and handles of the selected object can then be dragged with the left button |
+
+With *View from here* at a listening position, the place stays fixed: dragging turns the head, the mouse wheel zooms.
+
 ## Settings
 
 *File → Settings* (Ctrl+comma, in the application menu on the Mac). What is set there applies to all projects and remains for the next start:
@@ -688,6 +700,8 @@ PDF, lines and text stay sharp at any size.
 - **Colour scheme:** light, dark or as the operating system.
 - **Audience areas, Opacity of the map:** the same choice as *Ear height* in the toolbar. Calculations always use ear height.
 - **Roof in the 3D view, Transparent from, Opacity of the roof:** the same choice as *Roof* in the toolbar.
+- **Mouse:** whether the middle button moves or rotates in the 3D view and whether turning the mouse wheel forward zooms in or out, see
+  [Mouse in the 3D view](#mouse-in-the-3d-view). The direction of the wheel also applies to the plan and the directivity balloon.
 - **Graphics card:** *automatic* calculates reverberation and parameters on it from 300 positions on, if the computer has a dedicated card. *always* also uses it for few positions
   and with integrated graphics. *Test graphics card* shows which one was found and whether it calculates correctly. If the variable `AKUFORA_GPU` is set, it takes precedence.
 
@@ -708,8 +722,8 @@ for feedback.
 | --- | --- |
 | Project (left) | Room, materials, loudspeakers, listening positions, areas, results. The tick mutes a loudspeaker, a click on a result displays it |
 | Properties (bottom left) | Change values of the selected object or material |
-| Toolbar (top) | Open, save, undo, the switch between *Build hall* and *Calculate acoustics* and whatever is often needed in the current mode. The same icons are in the menus and project tree. There a triangle means: material not assigned or object outside the room; a circular arrow: result is out of date |
-| Centre | Hall in 3D: dragging with the left button rotates, the middle button moves, the mouse wheel zooms. *View* sets fixed viewing directions. The window layout is kept for the next start, *View → Reset window layout* restores the original one |
+| Toolbar (top) | Open, save, undo, the switch between *Build hall* and *Calculate acoustics*, the [variant](#comparing-variants) as soon as there is one, and whatever is often needed in the current mode. The same icons are in the menus and project tree. There a triangle means: material not assigned or object outside the room; a circular arrow: result is out of date |
+| Centre | Hall in 3D, see [Mouse in the 3D view](#mouse-in-the-3d-view). *View* sets fixed viewing directions. The window layout is kept for the next start, *View → Reset window layout* restores the original one |
 | Calculate (top right) | Choose method, places and accuracy. A running calculation can be cancelled at any time; the bar shows the share of the current step, see below |
 | Map (bottom right) | Quantity and third-octave band of the map, with *to band* also a range: as a sum for the level, otherwise as a mean. For the level also the [weighting](#level-with-or-without-a-weighting). Also legend, share of positions per step, mean, range and standard deviation. The mouse shows single values in the hall |
 | Detailed analysis (bottom) | Diagrams for the selected object, see [Detailed analysis](#detailed-analysis) |
@@ -738,7 +752,8 @@ cannot be changed, that remains a task for the 3D program.
 
 ## Structure
 
-Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clause):
+Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clause). The start screen is in its own package
+`akufora_start`, which only loads Qt and is therefore there at once:
 
 | File | Purpose |
 | --- | --- |

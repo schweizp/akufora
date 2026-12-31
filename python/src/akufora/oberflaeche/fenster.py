@@ -171,6 +171,7 @@ from akufora.publikum import HOEHE_SITZEND_M, Publikumsflaeche
 from akufora.saalplan import Saalplan
 from akufora.sprache import Sprachsituation
 from akufora.texte import grundsprache, zahlentext
+from akufora_start.programm import Programm, symboldatei
 
 PROGRAMM = hilfe.PROGRAMM
 KARTE_NACH_MS = 30  # so lange hat das Fenster, um die neue Auswahl erst einmal zu zeigen
@@ -580,18 +581,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.baum.customContextMenuRequested.connect(self._zeige_baummenue)
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
         self.baum.itemDoubleClicked.connect(self._bearbeite_im_baum)
-        self.variante = Auswahl()
-        self.variante.setAccessibleName(_t("Variante"))
-        self.variante.setToolTip(_t("Angezeigter und bearbeiteter Stand des Projekts"))
-        self.variante.currentIndexChanged.connect(
-            lambda nr: self.waehle_variante(self.staende()[nr])
-        )
-        inhalt = QWidget()
-        spalte = QVBoxLayout(inhalt)
-        spalte.setContentsMargins(0, 0, 0, 0)
-        spalte.addWidget(self.variante)
-        spalte.addWidget(self.baum)
-        self._dock("Projekt", _t("Projekt"), inhalt, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self._dock("Projekt", _t("Projekt"), self.baum, Qt.DockWidgetArea.LeftDockWidgetArea)
 
     def _baue_eigenschaften(self):
         self.eigenschaften = Eigenschaften()
@@ -1869,7 +1859,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for feld in (self.variante, self.vergleich):
             feld.blockSignals(False)
         mehrere = len(staende) > 1
-        self.variante.setVisible(mehrere)
+        for teil in self.variantenteile:
+            teil.setVisible(mehrere)
+        liste = self.variante.view()  # lange Namen ganz zeigen, auch wenn das Feld schmal ist
+        liste.setMinimumWidth(liste.sizeHintForColumn(0) + 2 * liste.verticalScrollBar().width())
         self._rechenform.setRowVisible(self.alle, mehrere)
         self._kartenform.setRowVisible(self.vergleich, mehrere)
 
@@ -1997,7 +1990,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._melde(
                 _t(
                     "„{name}“ ist die Grundlage des Projekts und lässt sich nicht löschen. Wähle "
-                    "zuerst links oben die Variante, die weg soll.",
+                    "zuerst oben in der Leiste die Variante, die weg soll.",
                     name=p.name,
                 )
                 if len(self.staende()) > 1
@@ -4014,52 +4007,23 @@ def _melde_fehler(art, fehler, verlauf):
     )
 
 
-class Dateiwunsch:
-    """Von aussen gewuenschte Projektdatei; wartet, falls es das Fenster noch nicht gibt."""
-
-    def __init__(self):
-        self.fenster: Fenster | None = None
-        self.pfad = ""
-
-    def oeffne(self):
-        if self.fenster is None or not self.pfad:
-            return
-        pfad, self.pfad = self.pfad, ""
-        offen = self.fenster.pfad  # nach einem Absturz womoeglich gerade wiederhergestellt
-        if self.fenster.geaendert and offen and offen == Path(pfad).absolute():
-            return
-        if self.fenster._darf_verwerfen():
-            self.fenster.lade(pfad)
-
-
-class Programm(QApplication):
-    """Oeffnet Projektdateien, die macOS bei einem Doppelklick als Ereignis meldet."""
-
-    def __init__(self, argumente: list[str]):
-        self.wunsch = Dateiwunsch()
-        super().__init__(argumente)
-
-    def event(self, ereignis: QEvent) -> bool:
-        if ereignis.type() != QEvent.Type.FileOpen:
-            return super().event(ereignis)
-        self.wunsch.pfad = ereignis.file()
-        QTimer.singleShot(0, self.wunsch.oeffne)
-        return True
-
-
-def fuehre_aus(argumente: list[str]) -> int:
-    app = Programm(argumente)
-    app.setApplicationName(PROGRAMM)
+def fuehre_aus(argumente: list[str], app: Programm | None = None, startbild=None) -> int:
+    """startbild: schon gezeigt, siehe `akufora_start`; verschwindet, sobald das Fenster da ist."""
+    app = app or Programm(argumente)
     uebersetze_qt(app)
     einstellungen.wende_an()
     sys.excepthook = _melde_fehler
-    if (symbol := Path(getattr(sys, "_MEIPASS", "")) / "akufora.ico").is_file():
+    if (symbol := symboldatei()) is not None:
         app.setWindowIcon(QIcon(str(symbol)))
+    if startbild is not None:
+        startbild.melde(_t("Fenster wird aufgebaut …"))
     from akufora.oberflaeche.ansicht3d import Ansicht3D
 
     fenster = Fenster(ansicht=Ansicht3D())
     fenster.stelle_aufteilung_her()
     fenster.show()
+    if startbild is not None:
+        startbild.close()  # vor der ersten Frage, sonst laege es darueber
     fenster.biete_sicherungen_an()
     if not app.wunsch.pfad and app.arguments()[1:]:
         app.wunsch.pfad = app.arguments()[1]

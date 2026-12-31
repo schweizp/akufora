@@ -9,20 +9,23 @@ import vtkmodules.qt
 vtkmodules.qt.PyQtImpl = "PySide6"
 
 from PySide6.QtCore import Qt, Signal  # noqa: E402
-from PySide6.QtGui import QImage, QPainter  # noqa: E402
+from PySide6.QtGui import QImage, QMouseEvent, QPainter  # noqa: E402
 from PySide6.QtWidgets import QWidget  # noqa: E402
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor  # noqa: E402
 from vtkmodules.util.numpy_support import vtk_to_numpy  # noqa: E402
 from vtkmodules.vtkCommonCore import vtkUnsignedCharArray  # noqa: E402
 from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTerrain  # noqa: E402
 
+from akufora.oberflaeche import einstellungen  # noqa: E402
 from akufora.oberflaeche.bearbeiten import NULLPUNKT  # noqa: E402
 from akufora.oberflaeche.sprache import uebersetze as _t  # noqa: E402
 from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 
 class Ansicht3D(QVTKRenderWindowInteractor):
-    """Drehen mit der linken Maustaste, verschieben mit der mittleren, Zoom mit dem Mausrad.
+    """Drehen mit der linken Maustaste, verschieben mit der rechten oder mittleren, Zoom zum
+    Zeiger mit dem Mausrad. Die Umschalttaste laesst links neben allem Gewaehlten verschieben und
+    vertauscht, was die mittlere Taste tut (`einstellungen`, "maustaste").
 
     Ein Klick waehlt ein Objekt. Lautsprecher, Gruppen und Hoerplaetze verschiebt Ziehen danach auf
     gleicher Hoehe, mit der Umschalttaste nur nach oben und unten, Schnittebenen am Griff nur
@@ -67,6 +70,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self.waehlt_flaechen = False  # Klicks melden einzelne Raumflaechen
         self.platziert: str | None = None  # Art des Teils, fuer das Klicks eine Flaeche waehlen
         self._bereit = False
+        self._taste = None  # womit der laufende Zug begann, andere Tasten gelten so lange nicht
         self._gedrueckt = None  # Bildschirmort beim Druecken der linken Taste
         self._zielt = False  # der Zielpunkt ist angefasst
         self._bauzug = None  # Name des Griffs, Griff und angefasster Punkt
@@ -123,7 +127,28 @@ class Ansicht3D(QVTKRenderWindowInteractor):
 
     keyReleaseEvent = keyPressEvent
 
+    def _blicktaste(self, ereignis) -> Qt.MouseButton:
+        """Taste, mit der VTK das Gewuenschte tut: links dreht, die mittlere verschiebt."""
+        taste, dreht = ereignis.button(), Qt.MouseButton.LeftButton
+        umschalt = bool(ereignis.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if taste == Qt.MouseButton.LeftButton:
+            soll_drehen = not umschalt
+        elif taste == Qt.MouseButton.MiddleButton:
+            soll_drehen = (einstellungen.lies("maustaste") == "dreht") != umschalt
+        elif taste == Qt.MouseButton.RightButton:
+            soll_drehen = False
+        else:
+            return Qt.MouseButton.NoButton
+        if soll_drehen:
+            return dreht
+        # Vom Hoerplatz aus bleibt das Auge am Platz
+        am_platz = self.szene.platzblick is not None
+        return Qt.MouseButton.NoButton if am_platz else Qt.MouseButton.MiddleButton
+
     def mousePressEvent(self, ereignis):
+        if self._taste not in (None, ereignis.button()) and ereignis.buttons() & self._taste:
+            return
+        self._taste = ereignis.button()
         if ereignis.button() == Qt.MouseButton.LeftButton:
             self._gedrueckt = ereignis.position()
         if ereignis.button() == Qt.MouseButton.LeftButton and not (
@@ -146,7 +171,12 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             ):
                 self._griff = self.szene.griff(*self._bildort(ereignis))
                 return  # Ziehen dreht dann nicht zugleich das Bild
-        super().mousePressEvent(ereignis)
+        super().mousePressEvent(
+            QMouseEvent(
+                ereignis.type(), ereignis.position(), ereignis.globalPosition(),
+                self._blicktaste(ereignis), ereignis.buttons(), ereignis.modifiers(),
+            )
+        )  # fmt: skip
 
     def _fasse_an(self, treffer, bildort) -> bool:
         """Beginnt einen Zug an einem Griff oder Teil; False, wenn hier nichts Gewaehltes ist."""
@@ -194,6 +224,9 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 self.gezogen.emit(*self.szene.auswahl, ort)
 
     def mouseReleaseEvent(self, ereignis):
+        if self._taste not in (None, ereignis.button()):
+            return
+        self._taste = None
         if self._griff is None and not self._zielt and not self._bauzug:
             super().mouseReleaseEvent(ereignis)
             if self._gedrueckt is None or self._weit_genug(ereignis):
@@ -214,11 +247,13 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self._gedrueckt = None
 
     def wheelEvent(self, ereignis):
+        schritte = einstellungen.radschritte(ereignis)
         if self.szene.platzblick is None:
-            super().wheelEvent(ereignis)
+            self.szene.hole_heran(1.2**schritte, *self._bildort(ereignis))
         else:  # vom Hoerplatz aus naeher heran, ohne den Platz zu verlassen
-            self.szene.zoome(1.1 ** (ereignis.angleDelta().y() / 120))
-            self.aktualisiere()
+            self.szene.zoome(1.1**schritte)
+        self.aktualisiere()
+        ereignis.accept()
 
     def _weit_genug(self, ereignis) -> bool:
         """Ob es ein Zug mit der Maus ist und kein Klick mit unruhiger Hand."""

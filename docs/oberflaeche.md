@@ -557,8 +557,8 @@ Achsen, Bezugspunkte und Grenzen des Formats stehen in
 Eine Variante ist ein zweiter Stand desselben Projekts, etwa mit Vorhang, anderer Bestuhlung oder anderen
 Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 
-1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse. Links oben steht danach eine
-   Auswahl; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
+1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse. Oben neben *Akustik rechnen*
+   steht danach die Auswahl *Variante*; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
 2. Rechts *Alle Varianten rechnen* ankreuzen und rechnen. Was schon mit denselben Einstellungen gerechnet und
    aktuell ist, bleibt stehen.
 3. *Differenz zu* unter *Karte* zeigt den Unterschied zu einem anderen Stand: rot mehr, blau weniger, grau kaum
@@ -734,6 +734,18 @@ Welche Bilder möglich sind, hängt vom Ergebnis ab. Reflektogramm, Reflexionswe
 **Auflösung:** Für PNG-Bilder und die Zwischenablage stehen 150, 300 und 600 dpi zur Wahl. 300 dpi reichen für den Druck in einem
 Bericht, 600 dpi für große Ausdrucke. SVG und PDF bleiben bei Linien und Text in jeder Größe scharf.
 
+## Maus im 3D-Bild
+
+| Maus | Wirkung |
+| --- | --- |
+| Links ziehen | dreht |
+| Rechts ziehen, Umschalt und links ziehen | verschiebt |
+| Mitte ziehen | verschiebt, mit Umschalt dreht es. Unter [Einstellungen](#einstellungen) umkehrbar |
+| Mausrad | holt heran, was unter dem Zeiger liegt, oder schiebt es weg |
+| Klick | wählt ein Objekt. Lautsprecher, Hörplätze und Griffe des gewählten Objekts lassen sich dann mit links ziehen |
+
+Beim *Blick von hier* an einem Hörplatz bleibt der Ort fest: Ziehen dreht den Kopf, das Mausrad holt das Bild heran.
+
 ## Einstellungen
 
 *Datei → Einstellungen* (Strg+Komma, auf dem Mac im Programmmenü). Was dort steht, gilt für alle Projekte und bleibt bis zum
@@ -747,6 +759,8 @@ nächsten Start:
 - **Farbschema:** hell, dunkel oder wie das Betriebssystem.
 - **Publikumsflächen, Deckkraft der Karte:** dieselbe Wahl wie *Ohrhöhe* in der Werkzeugleiste. Gerechnet wird immer in Ohrhöhe.
 - **Dach im 3D-Bild, Durchsichtig ab, Deckkraft des Dachs:** dieselbe Wahl wie *Dach* in der Werkzeugleiste.
+- **Maus:** ob die mittlere Taste im 3D-Bild verschiebt oder dreht und ob das Mausrad nach vorn heranholt oder wegschiebt, siehe
+  [Maus im 3D-Bild](#maus-im-3d-bild). Die Richtung des Mausrads gilt auch für den Plan und den Abstrahlballon.
 - **Grafikkarte:** *automatisch* rechnet sie Nachhall und Kennwerte ab 300 Plätzen, wenn der Rechner eine eigene Karte hat.
   *Immer* nutzt sie auch für wenige Plätze und mit eingebauter Grafik. *Grafikkarte prüfen* zeigt, welche gefunden wurde und
   ob sie richtig rechnet. Ist die Variable `AKUFORA_GPU` gesetzt, geht sie vor.
@@ -769,8 +783,8 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 | --- | --- |
 | Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
-| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen* und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
-| Mitte | Saal in 3D: links ziehen dreht, mittlere Taste verschiebt, Mausrad zoomt. *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
+| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen*, die [Variante](#varianten-vergleichen), sobald es eine gibt, und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
+| Mitte | Saal in 3D, siehe [Maus im 3D-Bild](#maus-im-3d-bild). *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
 | Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Beim Pegel auch die [Bewertung](#pegel-mit-oder-ohne-a-bewertung). Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Detailauswertung (unten) | Diagramme zum gewählten Objekt, siehe [Detailauswertung](#detailauswertung) |
@@ -801,7 +815,8 @@ In [Python](publikum.md) vorbereitete Projekte lassen sich hier öffnen, ändern
 
 ## Aufbau
 
-Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause):
+Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause). Das Startbild steht im eigenen Paket
+`akufora_start`, das nur Qt lädt und deshalb sofort da ist:
 
 | Datei | Aufgabe |
 | --- | --- |

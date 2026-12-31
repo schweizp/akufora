@@ -35,6 +35,8 @@ MOEGLICH = {
     "kartendeckkraft": {str(p): f"{p} %" for p in (70, 20, 30, 40, 50, 60, 80, 90, 100)},
     "dach": {"fest": _t("wie gebaut"), "durchsichtig": _t("durchsichtig")},
     "dachdeckkraft": {str(p): f"{p} %" if p else _t("ausgeblendet") for p in _DACHPROZENT},
+    "maustaste": {"verschiebt": _t("verschiebt"), "dreht": _t("dreht")},
+    "mausrad": {"vor": _t("nach vorn holt heran"), "zurueck": _t("nach vorn schiebt weg")},
     "grafikkarte": {
         "auto": _t("automatisch, wenn es sich lohnt"),
         "an": _t("immer, auch eingebaute Grafik"),
@@ -54,6 +56,12 @@ def lies(name: str) -> str:
     """Eigene Wahl; ohne sie oder nach einem Fehler in der Datei der erste moegliche Wert."""
     wert = merkliste.einstellungen().get(name)
     return wert if isinstance(wert, str) and wert in MOEGLICH[name] else next(iter(MOEGLICH[name]))
+
+
+def radschritte(ereignis) -> float:
+    """Rasten des Mausrads, positiv holt heran; Trackpads melden auch Bruchteile."""
+    schritte = ereignis.angleDelta().y() / 120
+    return -schritte if lies("mausrad") == "zurueck" else schritte
 
 
 def dachhilfe() -> str:
@@ -157,6 +165,15 @@ class Einstellungen(_Dialog):
 
         dach.currentIndexChanged.connect(schalte_dach)
         schalte_dach()
+        form = gruppe(_t("Maus"))
+        form.addRow(_t("Mittlere Taste im 3D-Bild"), self.felder["maustaste"])
+        form.addRow(_t("Mausrad"), self.felder["mausrad"])
+        self.felder["maustaste"].setToolTip(
+            _t(
+                "Mit gedrückter Umschalttaste gilt das andere. Die linke Taste dreht immer, die "
+                "rechte verschiebt immer."
+            )
+        )
         form = gruppe(_t("Grafikkarte"))
         form.addRow(_t("Beim Rechnen"), self.felder["grafikkarte"])
         self.pruefen, self.befund = (

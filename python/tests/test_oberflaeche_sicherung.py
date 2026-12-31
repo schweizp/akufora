@@ -17,7 +17,8 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from akufora import lade_projekt  # noqa: E402
 from akufora.oberflaeche import sicherung  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
-from akufora.oberflaeche.fenster import Dateiwunsch, Fenster  # noqa: E402
+from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora_start.programm import Dateiwunsch  # noqa: E402
 
 ABSTURZ = """
 import os, sys

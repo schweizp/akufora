@@ -79,7 +79,8 @@ If a different number is shown there, the package lacks the fast calculation cor
 **Map and 3D view**
 
 4. Calculate *Method: Direct sound* with *Places: All audience areas*. The mean level should be 92.1 dB.
-5. Rotate the hall with the left mouse button and zoom in with the mouse wheel. **Does it run smoothly?**
+5. Rotate the hall with the left mouse button and zoom in with the mouse wheel (works from 0.2.1). Move it with
+   the right mouse button. **Does it run smoothly?**
 6. Move the mouse over the map: value and location appear next to it.
 7. Click a loudspeaker, then drag it. The map should follow immediately. Then *Edit → Undo*.
 
