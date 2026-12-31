@@ -69,6 +69,17 @@ ENGLISCH = {
     "Polardiagramm": "Polar diagram",
     "Richtdiagramm": "Directivity plot",
     "Richtung": "Direction",
+    "Einfluss geschätzter Materialwerte": "Influence of estimated material values",
+    "&Einfluss geschätzter Materialwerte auf T30 …": (
+        "&Influence of estimated material values on T30 …"
+    ),
+    "T30 in s, nur Zufall": "T30 in s, random only",
+    "T30 in s, gesamt": "T30 in s, total",
+    "{von} bis {bis}": "{von} to {bis}",
+    "T30 je Hörplatz": "T30 per listening position",
+    "Alle Lautsprecher sind stumm, oder es gibt keine.": (
+        "All loudspeakers are muted, or there are none."
+    ),
     "Report als PDF dazulegen": "Add the report as a PDF",
     "Je Variante ein Report mit Karten, Kennwerten und Diagrammen aller aktuellen "
     "Ergebnisse. Bei großen Projekten dauert das Vorbereiten dadurch länger.": (

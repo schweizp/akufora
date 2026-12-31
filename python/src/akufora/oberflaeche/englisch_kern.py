@@ -676,6 +676,7 @@ MELDUNGEN = {
         "there"
     ),
     "Einfluss der Materialien: ": "Influence of the materials: ",
+    "Lauf {} von {}: ": "Run {0} of {1}: ",
     "Durchgang {} von höchstens {}: ": "Pass {0} of at most {1}: ",
     "Die Aufnahme ist länger als {} Sekunden": "The recording is longer than {0} seconds",
 }

@@ -419,6 +419,20 @@ vom Streugrad der Materialien ab, und der ist meist nur geschätzt. Akufora weis
 Der Hinweis heißt nicht, dass etwas falsch eingegeben ist. T30 ist dort nur ein Anhaltspunkt. Wie viel der Streugrad ausmacht, zeigt eine
 [Variante](#varianten-vergleichen) mit anderem Streugrad. Woher die Grenze kommt, steht in der [Validierung](validierung.md#ungleichmäßiger-nachhall).
 
+### Einfluss geschätzter Materialwerte
+
+Absorptions- und Streugrade kennt man selten genau. *Ausgabe → Einfluss geschätzter Materialwerte auf T30* zeigt, was das ausmacht. Akufora
+rechnet dafür 13-mal an den Hörplätzen, nur für die Oktaven 500 Hz und 1 kHz: mit dem halben und dem doppelten Streugrad, mit um 20 %
+kleineren und größeren Absorptionsgraden und mit anderen Zufallszahlen. Je Hörplatz stehen dann zwei Bereiche für T30 da:
+
+- **Nur Zufall:** gleiche Materialwerte, andere Strahlen. Ist schon dieser Bereich breit, lohnen mehr Strahlen.
+- **Gesamt:** alle Rechnungen zusammen, auch die mit abweichenden Materialwerten.
+
+Der Bereich steht danach auch beim Ergebnis und im Report, bis sich am Modell etwas ändert. **Er ist keine Genauigkeitsangabe.** Fehlen im Modell
+Flächen oder passt ein Material gar nicht, liegt die wirkliche Nachhallzeit auch außerhalb. In Vergleichen mit Messungen war das öfter so, siehe
+[Validierung](validierung.md#einfluss-geschätzter-materialwerte). Sicherer wird T30 nur mit einer Messung im Saal, siehe
+[Materialien anpassen](kalibrierung.md).
+
 ### Besetzung
 
 Stühle und Publikum schlucken viel mehr Schall als ein blanker Boden. In vielen Sälen entscheidet das über den Nachhall. Unter

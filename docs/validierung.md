@@ -931,6 +931,24 @@ Gewarnt wird, wenn eines von beiden zutrifft:
 
 Nachrechnen: `python validierung/ungleichmaessig.py` und `… zufall` (je rund 1 Minute).
 
+### Einfluss geschätzter Materialwerte
+
+Liegt die gemessene Nachhallzeit in dem Bereich, den *Einfluss geschätzter Materialwerte auf T30* nennt? Mittel der Oktaven 500 Hz und
+1 kHz und der Plätze, 13 Läufe mit je 10.000 Strahlen. Gemessen ist T30, bei Arni T20.
+
+| Räume | Fälle | nur Zufall und Streugrad (halb bis doppelt) | dazu Absorptionsgrad ±20 % |
+| --- | --- | --- | --- |
+| BRAS (3 Räume, je 2 Materialsätze) und Nikolauskapelle | 7 | 1 | 5 |
+| Arni, 11 Zustände, nicht angepasste Materialwerte | 11 | 1 | 2 |
+
+- **Der Streugrad allein reicht nicht.** Bei der Nikolauskapelle ergäbe er 4,28 bis 4,35 s, gemessen sind 4,55 s. Deshalb gehört der Absorptionsgrad
+  dazu (entschieden am 31.12.2026), mit ihm sind es 3,63 bis 5,32 s.
+- **Auch der ganze Bereich ist keine Genauigkeitsangabe.** Außerhalb liegen BRAS CR3 (1,31 s, Bereich ab 1,34 bzw. 1,40 s) und neun Zustände
+  von Arni, dort rechnet das Modell bis zu 2,2-mal so lang wie gemessen. Das Programm schreibt deshalb dazu, dass andere Fehler im Modell dazukommen.
+- **Die ±20 % sind eine Annahme** und nicht an diesen Räumen angepasst. Mit ±30 % kämen in einer Vorprüfung keine weiteren Fälle dazu.
+
+Nachrechnen: `python validierung/materialeinfluss.py` (rund 1 Minute).
+
 ## Raummodelle
 
 BRAS liefert die Räume nur als SketchUp-Dateien, sie wurden als OBJ exportiert. Geprüft (`test_bras.py`):

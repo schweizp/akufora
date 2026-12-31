@@ -13,6 +13,7 @@ import numpy as np
 
 from akufora import fortschritt, webansicht
 from akufora.kalibrierung import Kalibrierung
+from akufora.materialeinfluss import Materialeinfluss
 from akufora.oberflaeche.bearbeiten import KLEINSTER_RADIUS_M, RADIUS_M, sabine_s
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -107,6 +108,8 @@ def _berichte(projekt: Projekt, pfad: Path, angaben: dict) -> Path:
     # Die Kopie hat bei Boxdaten eine andere Pruefsumme; alle Ergebnisse hier sind aktuell
     for name, e in projekt.ergebnisse.items():
         projekt.ergebnisse[name] = replace(e, eingabe=projekt.eingabe_zu(e))
+    if (einfluss := projekt.materialeinfluss) is not None:
+        projekt.materialeinfluss = replace(einfluss, eingabe=projekt.pruefsumme())
     projekt.erstelle_report(pfad, list(projekt.ergebnisse), **angaben)
     return pfad
 
@@ -230,6 +233,7 @@ class Reportlauf(_Auftrag):
     def __init__(self, projekt: Projekt, pfad: Path, ergebnisse: list[str], **angaben):
         wahl = {name: projekt.ergebnisse[name] for name in ergebnisse}
         kopie = _kopie(projekt, wahl).ohne_rohdaten()
+        kopie.materialeinfluss = projekt.aktueller_materialeinfluss()
         super().__init__(_t("Report"), _berichte, kopie, pfad, angaben)
 
 
@@ -276,6 +280,27 @@ class Anpassungslauf(_Auftrag):
         super().__init__(
             _t("Anpassung an die Messung"), _passe_an, self.projekt, gemessen_s, angaben
         )
+
+
+def _rechne_einfluss(projekt: Projekt, angaben: dict) -> Materialeinfluss:
+    return projekt.berechne_materialeinfluss(**angaben)
+
+
+class Einflusslauf(_Auftrag):
+    """`Projekt.berechne_materialeinfluss`; das Ergebnis gilt fuer den Stand beim Start."""
+
+    def __init__(self, projekt: Projekt, **angaben):
+        self.projekt, self._eingabe = projekt, projekt.pruefsumme()
+        name = _t("Einfluss geschätzter Materialwerte")
+        super().__init__(name, _rechne_einfluss, _kopie(projekt, {}), angaben)
+
+    def abfrage(self) -> Materialeinfluss | None:
+        """Legt das fertige Ergebnis auch im Projekt ab."""
+        ergebnis = super().abfrage()
+        if ergebnis is not None:
+            ergebnis = replace(ergebnis, eingabe=self._eingabe)
+            self.projekt.materialeinfluss = ergebnis
+        return ergebnis
 
 
 class Importlauf(_Auftrag):

@@ -179,6 +179,7 @@ def erstelle_report(
             seiten.ueberschrift(_t("Weitere Bilder"))
             for text, datei in weitere_bilder.items():
                 seiten.bild(datei, text)
+        _materialeinfluss(seiten, projekt)
         _annahmen(seiten, projekt, wahl)
 
         def schreibe(ziel):
@@ -746,6 +747,27 @@ def _hoerplaetze(seiten, projekt, wahl):
             )
             if np.isfinite(kennwerte(teil).t30_s).any():
                 seiten.zeichne(projekt.zeichne_diagramm, name, art="nachhallzeit", plaetze=plaetze)
+
+
+def _materialeinfluss(seiten, projekt):
+    e = projekt.aktueller_materialeinfluss()
+    if e is None:
+        return
+    seiten.ueberschrift(_t("Einfluss geschätzter Materialwerte auf T30"))
+    nummern = projekt.platznummern()
+    zeilen = [
+        [kennung(nummern[platz], platz=True), platz, *(_zahl(w, 2) for w in werte)]
+        for platz, werte in zip(
+            e.punkte, np.concatenate([e.grenzen_s(nur_zufall=True), e.grenzen_s()]).T, strict=True
+        )
+    ]
+    kopf = [_t("Nr."), _t("Platz"), _t("Zufall von"), _t("bis"), _t("Gesamt von"), _t("bis")]
+    seiten.tabelle(kopf, zeilen, [24, 178, 65, 65, 65, 65], rechts={2, 3, 4, 5})
+    text = _t(
+        "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Zufall: gleiche Materialwerte, andere "
+        "Strahlen."
+    )
+    seiten.text(f"{text} {e.text}", groesse=7.5, farbe=_NEBENTEXT)
 
 
 def _annahmen(seiten, projekt, wahl):

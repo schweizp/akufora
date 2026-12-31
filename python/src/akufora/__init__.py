@@ -46,6 +46,7 @@ from akufora.kennwerte import Kennwerte, kennwerte, seitenschallgrad
 from akufora.laufzeit import ankunftszeiten_s
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
+from akufora.materialeinfluss import Materialeinfluss, materialeinfluss
 from akufora.materialien import (
     Eintrag,
     Materialdatenbank,
@@ -150,6 +151,8 @@ __all__ = [
     "lade_sofa",
     "mit_materialien",
     "nachhallhinweis",
+    "Materialeinfluss",
+    "materialeinfluss",
     "nachhallzeit_eyring",
     "nachhallzeit_sabine",
     "niere",

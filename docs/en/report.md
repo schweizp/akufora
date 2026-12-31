@@ -22,6 +22,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # English version
 | Maps | the level for each result; for results with reverberation also C80 and STI, plus an overview with T30 |
 | Audience areas compared | as soon as at least two areas are calculated in the same way: joint map of the level, frequency response, reverberation time and distribution per area, table also for all together, weighted by square metres |
 | Listening positions | table with the letter from the 3D image, level, T30, EDT, C80, D50 and STI; frequency response and reverberation time |
+| Influence of estimated material values on T30 | range per listening position, if it has been [calculated](oberflaeche.md#influence-of-estimated-material-values) and still matches the model |
 | Assumptions and limitations | in general and for each method used, plus a note on [uneven reverberation](oberflaeche.md#uneven-reverberation) |
 
 T30, EDT, C80 and D50 are means of the octaves 500 Hz and 1 kHz. The STI applies without background noise as long as the project contains no details on it, see

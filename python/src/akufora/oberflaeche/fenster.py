@@ -78,6 +78,7 @@ from akufora.kalibrierung import Kalibrierung, mit_materialien
 from akufora.kennung import kennung
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
+from akufora.materialeinfluss import Materialeinfluss
 from akufora.nullpunkt import raum_ab
 from akufora.oberflaeche import (
     aufraeumen,
@@ -95,7 +96,7 @@ from akufora.oberflaeche import (
     vorschlagdialog,
 )
 from akufora.oberflaeche.anlagendialog import Anlagenangaben
-from akufora.oberflaeche.anpassdialog import Anpassung, Messung
+from akufora.oberflaeche.anpassdialog import Anpassung, Einfluss, Messung
 from akufora.oberflaeche.ballonansicht import Ballonansicht
 from akufora.oberflaeche.baumodus import Baumodus
 from akufora.oberflaeche.beispiel import beispielprojekt
@@ -158,6 +159,7 @@ from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.publikumsmodus import Publikumsmodus
 from akufora.oberflaeche.rechnung import (
     Anpassungslauf,
+    Einflusslauf,
     Rechnung,
     Reportlauf,
     berichte,
@@ -241,7 +243,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.geaendert = False
         self._merkt_aufteilung = False
         self.flaechenwahl: Flaechenwahl | None = None  # offen, solange umgruppiert wird
-        self.rechnung: Rechnung | Reportlauf | Anpassungslauf | None = None  # was gerade laeuft
+        # Was gerade laeuft
+        self.rechnung: Rechnung | Reportlauf | Anpassungslauf | Einflusslauf | None = None
         # Art, Name und Objekt der letzten Kopie; gilt auch in anderen Varianten und Projekten
         self._kopie: tuple[str, str, object] | None = None
         self._warteschlange: list[tuple[Projekt, str, dict]] = []  # was danach zu rechnen ist
@@ -476,6 +479,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             _t("Aus&gabe"),
             (_t("Am &Hörplatz anhören …"), "Ctrl+H", self._hoere),
             (_t("&Diagramme und Bilder …"), "Ctrl+B", self._zeige_bilder),
+            (_t("&Einfluss geschätzter Materialwerte auf T30 …"), None, self._zeige_einfluss),
             (_t("&Report erstellen (PDF) …"), "Ctrl+R", self._erstelle_report),
             None,
             (_t("&Tabelle (CSV) …"), None, self._exportiere_csv),
@@ -1365,8 +1369,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         e = projekt.ergebnisse[self._ergebnis]
         if e.auswertung is None or self.gegen is not None or self._raumfehler(projekt.raum):
             return ""
-        hinweis = projekt.nachhallhinweis(self._ergebnis)
-        return f"\n\n{hinweis.text}" if hinweis else ""
+        hinweise = projekt.nachhallhinweis(self._ergebnis), projekt.aktueller_materialeinfluss()
+        return "".join(f"\n\n{h.text}" for h in hinweise if h is not None)
 
     def _ausserhalb(self, p: Projekt) -> dict[tuple[str, str], str]:
         """Art und Name von allem, was nicht ganz im Raum liegt, mit einer Beschreibung.
@@ -1991,7 +1995,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         self.eigenschaften.uebernimm_eingabe()
         p = self.projekt
-        if fehlt := self._fehlt_zum_anpassen(p):
+        ohne_box = _t(
+            "Für die Anpassung braucht es einen Lautsprecher dort, wo bei der Messung die "
+            "Schallquelle stand."
+        )
+        if fehlt := self._fehlt_zum_rechnen(p, bool(p.quellen or p.gruppen), ohne_box):
             self._melde(fehlt)
             return
         dialog = Messung(p, self)
@@ -2004,18 +2012,38 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.rechnung = Anpassungslauf(p, dialog.messwerte(), **angaben)
         self._beginne_lauf()
 
-    def _fehlt_zum_anpassen(self, p: Projekt) -> str:
+    def _zeige_einfluss(self):
+        """Rechnet, wie stark geschaetzte Materialwerte T30 aendern; Fertiges zeigt er gleich."""
+        if self.rechnung is not None:
+            self._melde(_t("Bitte warten, bis die laufende Rechnung fertig ist."))
+            return
+        self.eigenschaften.uebernimm_eingabe()
+        p = self.projekt
+        ohne_box = _t("Alle Lautsprecher sind stumm, oder es gibt keine.")
+        if fehlt := self._fehlt_zum_rechnen(p, bool(p.aktive_quellen()), ohne_box):
+            self._melde(fehlt)
+        elif (fertig := p.aktueller_materialeinfluss()) is not None:
+            Einfluss(fertig, self).exec()
+        else:
+            self.rechnung = Einflusslauf(p, radius_m=empfangsradius_m(p))
+            self._beginne_lauf()
+
+    def _zeige_fertigen_einfluss(self, einfluss: Materialeinfluss):
+        QApplication.alert(self)
+        self.geaendert = True
+        self._zeige_projekt()
+        Einfluss(einfluss, self).exec()
+
+    def _fehlt_zum_rechnen(self, p: Projekt, mit_box: bool, ohne_box: str) -> str:
+        """Was fuer eine Rechnung mit Strahlen an den Hoerplaetzen fehlt; sonst leer."""
         if p.raum is None:
             return _t("Diese Rechnung braucht einen Raum.")
         if fehler := self._raumfehler(p.raum):
             return _t("Dieses Verfahren braucht eine geschlossene Raumhülle:\n\n") + _kurz(fehler)
         if not p.punkte_m:
             return _t("Es gibt keine Hörplätze.")
-        if not p.quellen and not p.gruppen:
-            return _t(
-                "Für die Anpassung braucht es einen Lautsprecher dort, wo bei der Messung die "
-                "Schallquelle stand."
-            )
+        if not mit_box:
+            return ohne_box
         try:
             empfangsradius_m(p)
         except ValueError as fehler:
@@ -3874,7 +3902,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 rechnung.brich_ab()
                 fehler = _t("Der Arbeitsspeicher reicht für dieses Ergebnis nicht aus.")
             self._beende_rechnung()
-            if isinstance(rechnung, Reportlauf | Anpassungslauf):
+            if isinstance(rechnung, Reportlauf | Anpassungslauf | Einflusslauf):
                 self._melde(
                     _t("{was}: fehlgeschlagen\n\n{fehler}", was=was, fehler=fehlertext(fehler))
                 )
@@ -3913,6 +3941,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return
         if isinstance(rechnung, Anpassungslauf):
             self._zeige_anpassung(rechnung, ergebnis)
+            return
+        if isinstance(rechnung, Einflusslauf):
+            self._zeige_fertigen_einfluss(ergebnis)
             return
         try:
             self._zeige_fertiges(rechnung)

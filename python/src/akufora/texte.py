@@ -422,6 +422,26 @@ ENGLISCH = {
     "Ankunftszeit des Direktschalls ({quellen})": "Arrival time of direct sound ({quellen})",
     "Direktschall von {quellen} nach {bezug}": "Direct sound of {quellen} after {bezug}",
     # Hinweis auf ungleichmaessigen Nachhall
+    # Einfluss geschaetzter Materialwerte
+    "Einfluss geschätzter Materialwerte: T30 ist nicht auswertbar.": (
+        "Influence of estimated material values: T30 cannot be evaluated."
+    ),
+    "Einfluss geschätzter Materialwerte: T30 liegt im Mittel der Hörplätze zwischen {von} und "
+    "{bis} s, wenn der Absorptionsgrad um 20 % abweicht und der Streugrad halb oder doppelt so "
+    "groß ist. Andere Fehler im Modell kommen dazu.": (
+        "Influence of estimated material values: averaged over the listening positions, T30 lies "
+        "between {von} and {bis} s if the absorption coefficient is off by 20 % and the scattering "
+        "coefficient is half or twice as large. Other errors in the model come on top."
+    ),
+    "Einfluss geschätzter Materialwerte auf T30": "Influence of estimated material values on T30",
+    "Zufall von": "Random from",
+    "Gesamt von": "Total from",
+    "bis": "to",
+    "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Zufall: gleiche Materialwerte, andere "
+    "Strahlen.": (
+        "T30 in s, mean of the 500 Hz and 1 kHz octaves. Random: same material values, different "
+        "rays."
+    ),
     "Ungleichmäßiger Nachhall: {grund}": "Uneven reverberation: {grund}",
     "T30 ist im Mittel {t30} s, nach Eyring wären es {eyring} s.": (
         "T30 is {t30} s on average, Eyring would give {eyring} s."

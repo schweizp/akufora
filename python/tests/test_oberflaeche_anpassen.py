@@ -16,8 +16,9 @@ from akufora.geometrie import Material, quader
 from akufora.gruppe import LineArray
 from akufora.kalibrierung import Kalibrierung
 from akufora.oberflaeche import anpassdialog
-from akufora.oberflaeche.anpassdialog import Anpassung, Messung, befund, messorte
+from akufora.oberflaeche.anpassdialog import Anpassung, Einfluss, Messung, befund, messorte
 from akufora.oberflaeche.fenster import Fenster
+from akufora.oberflaeche.rechnung import Einflusslauf
 from akufora.projekt import Projekt, lade_projekt
 
 
@@ -130,6 +131,30 @@ def test_ablauf(app, monkeypatch, tmp_path):
     f.projekt.raum = None
     f._passe_an_messung_an()
     assert "braucht einen Raum" in meldungen.pop()
+    f.geaendert = False
+    f.close()
+
+
+def test_einfluss_der_materialwerte(app, monkeypatch):
+    f, meldungen, gezeigt = Fenster(projekt()), [], []
+    monkeypatch.setattr(f, "_melde", meldungen.append)
+    monkeypatch.setattr(Einfluss, "exec", lambda dialog: gezeigt.append(dialog))
+    f._zeige_einfluss()
+    assert isinstance(f.rechnung, Einflusslauf)
+    ende = time.monotonic() + 90
+    while f.rechnung is not None and time.monotonic() < ende:
+        app.processEvents()
+        time.sleep(0.02)
+    assert f.rechnung is None and not meldungen and f.geaendert
+    (dialog,) = gezeigt
+    assert dialog.werte.rowCount() == len(f.projekt.punkte_m)
+    von, bis = dialog.werte.item(0, 2).text().split(" bis ")
+    assert float(von.replace(",", ".")) < float(bis.replace(",", "."))
+    f._zeige_einfluss()  # fertig: zeigt ihn gleich noch einmal
+    assert len(gezeigt) == 2 and f.rechnung is None
+    f.projekt.stumm.update(f.projekt.alle_quellen())
+    f._zeige_einfluss()
+    assert "stumm" in meldungen.pop()
     f.geaendert = False
     f.close()
 

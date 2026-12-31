@@ -23,6 +23,7 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
 | Publikumsflächen im Vergleich | sobald mindestens zwei Flächen gleich gerechnet sind: gemeinsame Karte des Pegels, Frequenzgang, Nachhallzeit und Verteilung je Fläche, Tabelle auch für alle zusammen, nach Quadratmetern gewichtet |
 | Hörplätze | Tabelle mit Buchstabe aus dem 3D-Bild, Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
+| Einfluss geschätzter Materialwerte auf T30 | Bereich je Hörplatz, wenn er [gerechnet](oberflaeche.md#einfluss-geschätzter-materialwerte) ist und noch zum Modell passt |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren, dazu ein Hinweis bei [ungleichmäßigem Nachhall](oberflaeche.md#ungleichmäßiger-nachhall) |
 
 T30, EDT, C80 und D50 sind Mittel der Oktaven 500 Hz und 1 kHz. Der STI gilt ohne Störgeräusch,

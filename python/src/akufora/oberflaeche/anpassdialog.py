@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Materialien an gemessene Nachhallzeiten anpassen: Messwerte eingeben und Ergebnis zeigen."""
+"""Materialien an gemessene Nachhallzeiten anpassen; Einfluss geschaetzter Materialwerte."""
 
 import io
 import re
@@ -23,6 +23,7 @@ from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import zeichne_nachhallzeit
 from akufora.direktschall import Quelle
 from akufora.kalibrierung import ALPHA_GRENZEN, Kalibrierung, nachhallzeit_geschaetzt_s
+from akufora.materialeinfluss import Materialeinfluss
 from akufora.oberflaeche import bearbeiten
 from akufora.oberflaeche.bilder import Bildfeld
 from akufora.oberflaeche.dialoge import _Dialog
@@ -368,6 +369,34 @@ class Anpassung(_Dialog):
         aufbau.addLayout(form)
         aufbau.addWidget(self.knoepfe)
         setze_groesse(self, 720, 760)
+
+
+class Einfluss(_Dialog):
+    """Bereich von T30 je Hoerplatz, siehe `materialeinfluss`."""
+
+    def __init__(self, einfluss: Materialeinfluss, eltern=None):
+        super().__init__(_t("Einfluss geschätzter Materialwerte"), eltern)
+        koepfe = [
+            _t("Hörplatz"),
+            _t("T30 in s, nur Zufall"),
+            _t("T30 in s, gesamt"),
+        ]
+        self.werte = _tafel(koepfe, _t("T30 je Hörplatz"))
+        zufall, gesamt = einfluss.grenzen_s(nur_zufall=True), einfluss.grenzen_s()
+        for zeile, platz in enumerate(einfluss.punkte):
+            self.werte.insertRow(zeile)
+            self.werte.setItem(zeile, 0, _nur_lesen(platz))
+            for spalte, (von, bis) in enumerate((zufall[:, zeile], gesamt[:, zeile]), 1):
+                text = _t("{von} bis {bis}", von=_sekunden(von), bis=_sekunden(bis))
+                self.werte.setItem(zeile, spalte, _nur_lesen(text if np.isfinite(von) else "–"))
+        self.stand = Beschriftung(einfluss.text, wordWrap=True)
+        self.knoepfe.setStandardButtons(QDialogButtonBox.StandardButton.Close)
+        aufbau = QVBoxLayout(self)
+        aufbau.setSpacing(px(self, 8))
+        aufbau.addWidget(self.stand)
+        aufbau.addWidget(self.werte)
+        aufbau.addWidget(self.knoepfe)
+        setze_groesse(self, 640, 420)
 
 
 def befund(projekt: Projekt, stand: Kalibrierung) -> list[str]:

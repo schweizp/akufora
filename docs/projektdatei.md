@@ -97,6 +97,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `ergebnisse_ohne_rohdaten` | wie `ergebnisse`, für Ergebnisse, die ohne Kurven und Impulsantworten weitergegeben wurden; in `ergebnisse.h5` steht nur ihre Gruppe `auswertung <Nummer>`. Dieselben Namen stehen auch in `offene_rechnungen`, damit Version 0.2.0 sie nachrechnen kann; darf fehlen, ab 0.2.1 |
 | `rechenzeiten_s` | je Ergebnis die Dauer der Rechnung in s; darf fehlen, ab 0.2.1 |
 | `fertig_um` | je Ergebnis der Zeitpunkt, zu dem die Rechnung fertig war, nach ISO 8601 mit Zeitzone; darf fehlen, ab 0.2.1 |
+| `materialeinfluss` | T30 in s je Lauf und Hörplatz (`t30_s`), je Lauf Faktor auf Absorptions- und Streugrad und Startwert (`laeufe`), `punkte` und Prüfsumme `eingabe`, siehe [Einfluss geschätzter Materialwerte](oberflaeche.md#einfluss-geschätzter-materialwerte); darf fehlen, Versionen bis 0.2.0 übergehen es |
 | `nachhall_gemessen_s` | im Saal gemessene Nachhallzeit in s je Terzmittenfrequenz, etwa `{"125": 1.8}`, für die [Anpassung der Materialien](kalibrierung.md); darf fehlen, Versionen bis 0.1.2 übergehen sie |
 | `gehaeuse` | je Kennung aus Hersteller und Name die Nummer der Datei; nur für die Darstellung, nur im Hauptprojekt; darf fehlen, Versionen bis 0.1.2 übergehen es |
 | `ergebnisse` | je Name: `verfahren`, `angaben` (Parameter), `punkte` (Reihenfolge), `flaeche` (Publikumsfläche, sonst leer), `schnitt` (Schnittebene, sonst leer), `eingabe` (SHA-256 der Eingaben), `datum`, `programmversion`, `gruppe` |

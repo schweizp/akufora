@@ -397,6 +397,20 @@ on the scattering coefficient of the materials, which is usually just an estimat
 The note does not mean that something was entered incorrectly. T30 is only a rough guide there. A [variant](#comparing-variants) with a different
 scattering coefficient shows how much it matters. Where the limit comes from is explained in the [validation](../validierung.md#ungleichmäßiger-nachhall) (German).
 
+### Influence of estimated material values
+
+Absorption and scattering coefficients are rarely known exactly. *Output → Influence of estimated material values on T30* shows how much this
+matters. Akufora calculates 13 times at the listening positions, only for the 500 Hz and 1 kHz octaves: with half and twice the scattering
+coefficient, with absorption coefficients 20 % smaller and larger, and with other random numbers. Two ranges for T30 are then given per position:
+
+- **Random only:** same material values, different rays. If this range is already wide, more rays are worthwhile.
+- **Total:** all calculations together, including those with deviating material values.
+
+The range then also appears with the result and in the report until something in the model changes. **It is not a statement of accuracy.** If surfaces
+are missing in the model or a material does not fit at all, the real reverberation time can lie outside. This was often the case in comparisons with
+measurements, see [validation](../validierung.md#einfluss-geschätzter-materialwerte) (German). Only a measurement in the hall makes T30 more certain, see
+[fitting materials](kalibrierung.md).
+
 ### Occupancy
 
 Chairs and audience absorb much more sound than a bare floor. In many halls this decides the reverberation. *Properties → Occupancy*

@@ -96,6 +96,8 @@ from akufora.kennwerte import kennwerte
 from akufora.laufzeit import ankunftszeiten_s, erste_ankunft_s
 from akufora.lautsprecher import Lautsprecher, lade_lautsprecher, speichere_lautsprecher
 from akufora.luft import Luft
+from akufora.materialeinfluss import Materialeinfluss, materialeinfluss
+from akufora.materialeinfluss import aus_json as einfluss_aus_json
 from akufora.materialien import eintrag_als_json, eintrag_aus_json
 from akufora.nullpunkt import lage_ab
 from akufora.ohren import Kopf, ohrantworten
@@ -274,6 +276,7 @@ class Projekt:
         `ohne_ergebnisse` und `noch_zu_rechnen`.
     gehaeuse: Masse und 3D-Modell je Lautsprechertyp, nur zum Zeichnen; siehe `setze_gehaeuse` und
         `hole_gehaeuse`. Schluessel: `gehaeusekennungen`.
+    materialeinfluss: siehe `berechne_materialeinfluss`.
     nachhall_gemessen_s: im Saal gemessene Nachhallzeit je Terzmittenfrequenz, siehe `kalibriere`.
     herkunft: zufaellige Kennungen der Dateien, aus denen dieser Stand entstanden ist, die eigene
         zuletzt. Daran erkennt die Web-Plattform, ob Aenderungen anderer fehlen.
@@ -300,6 +303,7 @@ class Projekt:
     offen: dict[str, dict] = field(default_factory=dict)
     gehaeuse: dict[str, Gehaeuse] = field(default_factory=dict)
     nachhall_gemessen_s: dict[float, float] = field(default_factory=dict)
+    materialeinfluss: Materialeinfluss | None = None
     herkunft: list[str] = field(default_factory=list)
 
     def lautsprecher(self) -> list[Lautsprecher]:
@@ -472,7 +476,7 @@ class Projekt:
             for feld, wert in vars(self).items()
             if isinstance(wert, dict | set) and feld != "ergebnisse"
         }
-        leer = {"ergebnisse": {}, "varianten": [], "offen": {}}
+        leer = {"ergebnisse": {}, "varianten": [], "offen": {}, "materialeinfluss": None}
         return replace(self, **{**kopien, "name": name, **leer, **aenderungen})
 
     def kalibriert(
@@ -607,6 +611,29 @@ class Projekt:
         self.offen.pop(name, None)
         return self.ergebnisse[name]
 
+    def berechne_materialeinfluss(self, **angaben) -> Materialeinfluss:
+        """Bereich von T30 an den Hoerplaetzen durch Zufall und geschaetzte Materialwerte.
+
+        Bleibt im Projekt und steht im Report, solange er zum Modell passt.
+        angaben: weitere Parameter von `materialeinfluss.materialeinfluss`.
+        """
+        if self.raum is None:
+            raise ValueError("Diese Rechnung braucht einen Raum")
+        quellen, punkte = list(self.aktive_quellen().values()), list(self.punkte_m.values())
+        if not quellen or not punkte:
+            raise ValueError("Zum Rechnen braucht das Projekt aktive Quellen und Hörplätze")
+        eingabe = self.pruefsumme()
+        ergebnis = materialeinfluss(
+            quellen, punkte, self.rechenraum, self.luft, verbuende=self._verbuende(), **angaben
+        )
+        self.materialeinfluss = replace(ergebnis, punkte=tuple(self.punkte_m), eingabe=eingabe)
+        return self.materialeinfluss
+
+    def aktueller_materialeinfluss(self) -> Materialeinfluss | None:
+        """None, wenn er fehlt oder sich das Modell seitdem geaendert hat."""
+        e = self.materialeinfluss
+        return e if e is not None and e.eingabe == self.pruefsumme() else None
+
     def rechenangaben(self, ergebnis: str) -> dict:
         """Womit ein Ergebnis gerechnet ist: passende Angaben fuer `berechne`, auch verfahren.
 
@@ -668,8 +695,9 @@ class Projekt:
             ergebnisse[name] = e
         varianten = [v.ohne_rohdaten() for v in self.varianten]
         return self.variante(
-            self.name, ergebnisse=ergebnisse, varianten=varianten, offen=dict(self.offen)
-        )
+            self.name, ergebnisse=ergebnisse, varianten=varianten, offen=dict(self.offen),
+            materialeinfluss=self.materialeinfluss,
+        )  # fmt: skip
 
     def _ort(self, flaeche: str | None, schnitt: str | None) -> Publikumsflaeche | Schnittraster:
         if flaeche and schnitt:
@@ -1963,6 +1991,8 @@ class Projekt:
             kopf["fertig_um"] = fertig  # Versionen bis 0.2.0 uebergehen es
         if self.nachhall_gemessen_s:  # Versionen bis 0.1.2 uebergehen sie
             kopf["nachhall_gemessen_s"] = {f"{f:g}": t for f, t in self.nachhall_gemessen_s.items()}
+        if self.materialeinfluss is not None:  # Versionen bis 0.2.0 uebergehen ihn
+            kopf["materialeinfluss"] = self.materialeinfluss.als_json()
         if herkunft:  # Versionen bis 0.1.2 uebergehen sie
             kopf["herkunft"] = list(herkunft)
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
@@ -2247,6 +2277,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
             float(f): float(t) for f, t in daten.get("nachhall_gemessen_s", {}).items()
         },
         herkunft=[str(k) for k in daten.get("herkunft", ())],
+        materialeinfluss=(einfluss_aus_json(e) if (e := daten.get("materialeinfluss")) else None),
     )
     projekt._ergaenze_raster()
     return projekt
