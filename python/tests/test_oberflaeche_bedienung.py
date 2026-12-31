@@ -114,7 +114,7 @@ def test_ausserhalb_des_raums(f, monkeypatch):
     f._setze_raum(raum_ab(bearbeiten.rechtecksaal(20, 12, 6), (0, 8)))
     # Parkett: 14 x 12 Plaetze ab (7,5; 2,5), davon liegen 13 x 10 im Raum
     assert "Parkett (38 von 168 Plätzen)" in f._erklaerung.text()
-    assert {t.split(" (")[0] for t in rote(f)} == {"Rechts", "Parkett", "Rang"}
+    assert {t.split(" (")[0] for t in rote(f)} == {"2 · Rechts", "Parkett", "Rang"}
     fragen, gerechnet = [], []
     antwort = QMessageBox.StandardButton.No
     monkeypatch.setattr(QMessageBox, "question", lambda *a: fragen.append(a[2]) or antwort)

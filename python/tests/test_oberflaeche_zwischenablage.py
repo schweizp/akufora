@@ -49,7 +49,8 @@ def eintrag(f, titel, anfang=None):
     if anfang is None:
         return zweig
     kinder = (zweig.child(i) for i in range(zweig.childCount()))
-    return next(e for e in kinder if e.text(0).startswith(anfang))
+    # Lautsprecher und Plaetze tragen ihre Nummer vor dem Namen
+    return next(e for e in kinder if e.text(0).split(" · ")[-1].startswith(anfang))
 
 
 def befehle(f, titel, anfang=None):

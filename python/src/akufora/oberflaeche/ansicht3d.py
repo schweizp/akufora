@@ -34,7 +34,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
     Lautsprechers dreht Ziehen ihn dorthin. Im Baumodus (`Szene.bau`) verschiebt Ziehen das
     gewaehlte Teil des Saals und aendert an den Griffen seine Masse. Auch gewaehlte
     Publikumsflaechen haben Griffe. Ohne gedrueckte Taste meldet
-    `gezeigt`, ueber welcher Zelle der Karte die Maus steht.
+    `gezeigt`, ueber welcher Zelle der Karte die Maus steht, und Lautsprecher und Hoerplaetze unter
+    der Maus zeigen statt ihrer Nummer den vollen Namen.
 
     Unter Windows und Linux zeichnet VTK direkt in das Fenster. Unter macOS loest das endlos neues
     Zeichnen aus, und das Fenster erscheint nie; dort zeichnet VTK in ein Bild, das Qt anzeigt
@@ -208,6 +209,8 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                     ort = self._bildort(ereignis)
                     self.stelle_gezeigt.emit(self.szene.stelle(*ort, self.platziert))
             elif not ereignis.buttons():
+                if self.szene.unter_maus(*self._bildort(ereignis)):
+                    self.aktualisiere()
                 nr = self.szene.zelle(*self._bildort(ereignis))
                 self.gezeigt.emit(nr, ereignis.globalPosition().toPoint())
         elif self._weit_genug(ereignis):
@@ -223,6 +226,11 @@ class Ansicht3D(QVTKRenderWindowInteractor):
                 weg = ort - punkt
                 ort = np.where(np.abs(weg) > 1e-9, (anfang + weg).round(1), anfang)
                 self.gezogen.emit(*self.szene.auswahl, ort)
+
+    def leaveEvent(self, ereignis):
+        super().leaveEvent(ereignis)
+        if self.szene.nenne(None):
+            self.aktualisiere()
 
     def mouseReleaseEvent(self, ereignis):
         if self._taste not in (None, ereignis.button()):

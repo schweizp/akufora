@@ -479,6 +479,19 @@ Click an audience area in the 3D view. *Properties* then shows:
 A second click selects the layer below the audience so that you can change its material. The mean counts each grid cell equally; positions without an
 evaluable value are left out.
 
+## Numbers in the picture
+
+Loudspeakers and groups have a number, listening positions a letter. They stand before the name in the project tree and are the same in the 3D view,
+in maps, in *Diagrams and images* and in the report.
+
+- **3D view:** The full name appears when the mouse is over the loudspeaker or listening position or when it is selected. Numbers that would
+  cover each other share one label, such as *3–8*. They separate as you move closer.
+- **Maps and saved images:** A legend with the names is below the image. It is missing in the small map of the
+  [detailed analysis](#detailed-analysis); use the project tree there.
+- **Order:** First single loudspeakers, then line arrays and other groups, each in the order of the project tree. Muted ones
+  keep their number. After deleting, the following ones move up, so older printouts may show different numbers.
+- **Images with reflection paths:** There the paths are numbered; loudspeakers and listening positions are shown with their names.
+
 ## Reading values from the map
 
 Move the mouse over the map in the hall without pressing a button: value and location (x; y; z) appear next to it, in any viewing direction, on audience

@@ -290,6 +290,8 @@ matplotlib: `pip install "akufora[karte]"`.
   `haeufigkeit(pegel, [81, 84, 87, 90])`.
 - **Mehrere Flächen in einer Karte:** `projekt.zeichne_karte(["Parkett", "Rang"], "alle.png")` mit den Namen der Ergebnisse, alle gleich
   gerechnet. Die Farbskala gilt für alle, Mittel und Anteile zählen nach Quadratmetern. Liegen Flächen übereinander, ist die obere zu sehen.
+- **Nummern:** Lautsprecher stehen als Zahl in der Karte, die Namen in der Legende darunter. `namen=False` lässt die Legende weg,
+  `marken=1.5` vergrößert die Zahlen, etwa für kleine Bilder. `projekt.lautsprechernummern()` nennt die Nummern.
 - Graue Plätze mit Kreuzen haben keinen Wert, etwa weil T30 nicht auswertbar ist.
 - Für veraltete Ergebnisse zeichnet das Programm keine Karte, erst neu berechnen.
 - Ohne Projekt: `zeichne_karte(flaeche, werte, pfad, titel)`.

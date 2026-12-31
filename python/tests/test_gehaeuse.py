@@ -222,7 +222,7 @@ def test_symbole_der_gruppen():
     assert symbole["Array 1"].gehaeuse.bezug_m == (0, 0, 0)  # Ort: Mitte der Vorderseite
     assert symbole["Subs 1"].beschriftung == "Subs"
     p.setze_gehaeuse(b, None)
-    assert "L" not in p._symbole()
+    assert p._symbole()["L"].gehaeuse is None
 
 
 def test_unbenutztes_gehaeuse_kommt_nicht_in_die_datei(tmp_path):

@@ -19,7 +19,15 @@ from akufora.beschriftung import beschrifte
 from akufora.diagramm import FARBEN
 from akufora.direktschall import Quelle
 from akufora.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
-from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, Einfaerbung
+from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, BAND_PT, Einfaerbung
+from akufora.marken import (
+    RADIUS_PT,
+    Marke,
+    legendenspalten,
+    nummern,
+    zeichne_legende,
+    zeichne_marken,
+)
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import _naechste_flaeche
 from akufora.schnitt import Schnittraster
@@ -155,6 +163,7 @@ def zeichne_ansicht(
     wege: Sequence[Weg] = (),
     ballon_hz: float | None = None,
     symbole: Mapping[str, Symbol] | None = None,
+    platznummern: Mapping[str, int] | None = None,
     **farben,
 ):
     """Raum mit eingefaerbten Flaechen und Lautsprechern, als PNG, SVG oder PDF.
@@ -173,7 +182,9 @@ def zeichne_ansicht(
     wege: Schallwege mit Nummer, siehe `Projekt.reflexionswege`; auch verdeckte Teile sind zu sehen.
     ballon_hz: zeigt statt der Lautsprechersymbole die Abstrahlung in dieser Terz, siehe
         `abstrahlung.ballonkoerper`.
-    symbole: Beschriftung und Gehaeusehoehe fuer Quellen einer Gruppe, nach Namen der Quellen.
+    symbole: Nummer, Beschriftung und Gehaeusehoehe der Quellen, nach ihren Namen.
+    platznummern: 1 ist A usw., ohne Angabe der Reihe nach. Nummern und Buchstaben erklaert die
+        Legende unter dem Bild. Mit wegen stehen stattdessen die Namen da.
     farben: einheit, stufe, grenzen, farbskala, stufenlos, toleranzband, automatisch und
         stufenzahl wie bei `zeichne_karte`.
     """
@@ -254,18 +265,29 @@ def zeichne_ansicht(
         _zeichne_ziellinien(achse, kamera, quellen, raum)
     namen = _zeichne_quellen(achse, kamera, quellen, groesse_m, ballon_hz, symbole or {})
     _zeichne_wege(achse, kamera, wege, 8 if skala is None else 80)
+    plaetze = []
     for name, ort in plaetze_m.items():
         lage = kamera.bild(np.asarray(ort, dtype=float))[0]
         if np.isfinite(lage).all():
             achse.plot(*lage, "o", color="white", markeredgecolor=_TEXT, markersize=6, zorder=5)
-            namen.append((name, tuple(lage)))
+            plaetze.append((name, tuple(lage)))
     if auge_m is None:
         _zeichne_achsenkreuz(achse, kamera)
 
     achse.set_xlim(unten[0], oben[0])
     achse.set_ylim(unten[1], oben[1])
     achse.set_axis_off()
-    beschrifte(achse, namen, abstand_pt=5)
+    if wege:  # sie sind selbst nummeriert
+        texte = [(", ".join(gleiche), ort) for gleiche, ort in namen]
+        beschrifte(achse, [*texte, *plaetze], abstand_pt=5)
+    else:
+        nr = nummern(list(quellen), symbole or {})
+        platznr = platznummern or {name: i for i, name in enumerate(plaetze_m, 1)}
+        marken = [Marke(tuple((nr[n], n) for n in gleiche), ort) for gleiche, ort in namen]
+        marken += [Marke(((platznr[name], name),), ort, platz=True) for name, ort in plaetze]
+        gezeichnet = zeichne_marken(achse, marken, versatz_pt=RADIUS_PT + 1)
+        spalten = legendenspalten(gezeichnet, 72 * max(breite, 4))
+        zeichne_legende(achse, spalten, 14 + (BAND_PT if skala and skala.einfarbig else 0))
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(
         titel, (0, 1), (0, 24 if unterzeile else 8),
@@ -441,7 +463,7 @@ def _zeichne_quellen(
     groesse_m: float,
     ballon_hz: float | None = None,
     symbole: Mapping[str, Symbol] = MappingProxyType({}),
-) -> list[tuple[str, tuple]]:
+) -> list[tuple[list[str], tuple]]:
     """Lautsprecher als Box, Symbol oder Ballon, mit Pfeil, nie verdeckt.
 
     Rueckgabe: die Namen und wo sie im Bild stehen sollen.
@@ -506,9 +528,7 @@ def _zeichne_quellen(
     namen: dict[tuple, list[str]] = {}
     for name, lage in gemeinsame_namen(orte, symbole):
         namen.setdefault(lage, []).append(name)
-    return [
-        (", ".join(gleiche), lage) for lage, gleiche in namen.items() if np.isfinite(lage).all()
-    ]
+    return [(gleiche, lage) for lage, gleiche in namen.items() if np.isfinite(lage).all()]
 
 
 def _zeichne_ziellinien(achse, kamera: _Kamera, quellen: Mapping[str, Quelle], raum: Raum):

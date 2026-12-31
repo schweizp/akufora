@@ -503,6 +503,19 @@ Eine Publikumsfläche im 3D-Bild anklicken. Unter *Eigenschaften* stehen dann:
 Ein zweiter Klick wählt die Schicht unter dem Publikum, um ihr Material zu ändern. Das Mittel zählt jede Rasterzelle
 gleich; Plätze ohne auswertbaren Wert fehlen darin.
 
+## Nummern im Bild
+
+Lautsprecher und Gruppen haben eine Zahl, Hörplätze einen Buchstaben. Sie stehen im Projektbaum vor dem Namen und sind in 3D-Bild,
+Karten, *Diagramme und Bilder* und Report dieselben.
+
+- **3D-Bild:** Der volle Name erscheint, wenn die Maus auf dem Lautsprecher oder Hörplatz steht oder er gewählt ist. Nummern, die sich
+  überdecken würden, stehen zusammen auf einem Schild, etwa *3–8*. Näher heran trennen sie sich.
+- **Karten und gespeicherte Bilder:** Unter dem Bild steht eine Legende mit den Namen. In der kleinen Karte der
+  [Detailauswertung](#detailauswertung) fehlt sie, dort hilft der Projektbaum.
+- **Reihenfolge:** Erst einzelne Lautsprecher, dann Line-Arrays und andere Gruppen, jeweils in der Folge des Projektbaums. Stumme
+  behalten ihre Nummer. Nach dem Löschen rücken die folgenden nach, ältere Ausdrucke können also andere Nummern zeigen.
+- **Bilder mit Reflexionswegen:** Dort sind die Wege nummeriert, Lautsprecher und Hörplätze stehen mit Namen.
+
 ## Werte in der Karte ablesen
 
 Die Maus ohne gedrückte Taste über die Karte im Saal führen: Neben ihr stehen Wert und Ort (x; y; z), in jeder

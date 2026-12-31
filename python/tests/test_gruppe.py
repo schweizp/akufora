@@ -262,12 +262,13 @@ def test_auswahl_nach_gruppe(projekt):
 def test_zeichnen(projekt, tmp_path, monkeypatch):
     pytest.importorskip("matplotlib")
     from matplotlib.figure import Figure
+    from matplotlib.text import Text
 
     texte = []
     sichere = Figure.savefig
 
     def merke(self, *a, **k):
-        texte[:] = [t.get_text() for t in self.findobj(lambda x: hasattr(x, "get_text"))]
+        texte[:] = [t.get_text() for t in self.findobj(Text)]
         sichere(self, *a, **k)
 
     monkeypatch.setattr(Figure, "savefig", merke)
@@ -278,6 +279,7 @@ def test_zeichnen(projekt, tmp_path, monkeypatch):
     ):
         zeichne()
         assert [texte.count(n) for n in ("Center", "PA", "Subs", "PA 1")] == [1, 1, 1, 0]
+        assert {"1", "2", "3"} <= set(texte) and "4" not in texte  # je Gruppe eine Nummer
     projekt.zeichne_polar("PA", tmp_path / "p.png")
     projekt.zeichne_ballon("PA", tmp_path / "b.png", baender_hz=[band_hz := 500])
     assert band(band_hz) == 14

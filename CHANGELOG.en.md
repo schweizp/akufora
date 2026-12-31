@@ -45,8 +45,9 @@ What already works overall and what is missing is listed in the
 - **Up to 16 curves per diagram:** Until now it was eight. From the ninth on, the lines are dashed. If a project has more listening positions, the
   button above the diagram chooses which ones it shows, also under *Output → Diagrams and images*. In the report they are spread over several diagrams.
 - **Time of the calculation:** For new results, *Properties* shows to the second when they were finished.
-- **Labels no longer overlap:** Where loudspeakers or positions are close together, their names move aside in maps and images,
-  also in the report. If a name ends up further away, a thin line leads to the point.
+- **Numbers instead of names in the maps:** Loudspeakers appear as numbers and listening positions as letters, with the names in a legend
+  below. The map stays clear and nothing overlaps any more. The same numbers are in the project tree and in the lists of the report.
+  In the rotatable 3D view, numbers close together are combined, such as "3–8"; the full name appears on clicking or under the mouse.
 - **Listening position marked everywhere:** Clicking a row of the *Listening positions* table selects the position in the 3D view and
   in the project. If you click it there, its row is marked.
 - **Moving without a middle button:** In the 3D view, dragging with the right mouse button, which used to zoom, now also moves the view, as

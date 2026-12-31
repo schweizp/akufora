@@ -40,6 +40,7 @@ from akufora.texte import zahlentext
 from akufora.wege import Weg, beschreibe, gleiche_ankunft
 
 PX_JE_ZOLL = 96
+KLEIN_PX = 450  # bis zu dieser Hoehe waeren Nummern und Legende der Karten nicht zu lesen
 KLEINSTES_ZOLL, GROESSTES_ZOLL = (4.8, 1.9), (12.0, 6.0)
 TITEL_ZOLL = 0.4  # steht ueber der Zeichenflaeche
 #: Hoechstens dieser Anteil der Zeit geht beim Ziehen ins Zeichnen, der Rest gehoert der Maus
@@ -499,10 +500,11 @@ class Detailauswertung(QWidget):
         stand = (e, angaben, self.feld.size()) if bild in details.JE_PLATZ and e else None
         if stand and self._stand and stand[0] is self._stand[0] and stand[1:] == self._stand[1:]:
             return
+        klein = self.feld.height() < KLEIN_PX
         beginn = time.perf_counter()
         try:
             with bildgroesse(*self._zoll()):
-                marken = ausgabe.zeichne(self.projekt, ziel=puffer, **angaben)
+                marken = ausgabe.zeichne(self.projekt, ziel=puffer, klein=klein, **angaben)
             pixel.loadFromData(puffer.getvalue())
             self.feld.zeige(pixel)
             self.feld.setze_marken(marken)

@@ -47,8 +47,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Bis zu 16 Kurven je Diagramm:** Bisher waren es acht. Ab der neunten sind die Linien gestrichelt. Hat ein Projekt mehr Hörplätze, wählst
   du am Knopf über dem Diagramm, welche es zeigt, auch unter *Ausgabe → Diagramme und Bilder*. Im Report verteilen sie sich auf mehrere Diagramme.
 - **Zeitpunkt der Rechnung:** Unter *Eigenschaften* steht bei neuen Ergebnissen auf die Sekunde genau, wann sie fertig waren.
-- **Beschriftungen überlagern sich nicht mehr:** Stehen Lautsprecher oder Plätze eng beieinander, weichen ihre Namen in Karten und Bildern
-  aus, auch im Report. Bei größerem Abstand führt eine dünne Linie zum Punkt.
+- **Nummern statt Namen in den Karten:** Lautsprecher stehen als Zahl und Hörplätze als Buchstabe im Bild, die Namen in einer Legende
+  darunter. So bleibt die Karte frei, und nichts überlagert sich mehr. Dieselben Nummern stehen im Projektbaum und in den Listen des Reports.
+  Im 3D-Bild zum Drehen fassen sich dicht stehende Nummern zusammen, etwa „3–8“; den vollen Namen zeigt es beim Anklicken oder unter der Maus.
 - **Hörplatz überall markiert:** Ein Klick auf eine Zeile der Tabelle *Hörplätze* wählt den Platz im 3D-Bild und im Projekt. Wer ihn
   dort anklickt, sieht seine Zeile markiert.
 - **Verschieben ohne mittlere Taste:** Im 3D-Bild verschiebt jetzt auch Ziehen mit der rechten Maustaste, die bisher heranholte, oder mit

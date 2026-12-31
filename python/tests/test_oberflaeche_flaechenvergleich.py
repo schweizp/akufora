@@ -124,9 +124,9 @@ def test_bildarten_nur_mit_mehreren_flaechen(projekt):
 def test_karte_mehrerer_flaechen_zu_einem_ergebnis(f, monkeypatch):
     gezeichnet, echt = [], Projekt.zeichne_karte
 
-    def zeichne(p, namen, *a, **k):
-        gezeichnet.append(namen)
-        return echt(p, namen, *a, **k)
+    def zeichne(p, ergebnis, *a, **k):
+        gezeichnet.append(ergebnis)
+        return echt(p, ergebnis, *a, **k)
 
     monkeypatch.setattr(Projekt, "zeichne_karte", zeichne)
     d = f.details

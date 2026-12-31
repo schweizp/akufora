@@ -4,7 +4,7 @@
 import itertools
 import weakref
 from collections.abc import Collection, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from weakref import WeakKeyDictionary
 
 import numpy as np
@@ -29,6 +29,7 @@ from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from akufora.gehaeuse import Gehaeuse, Modell
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
+from akufora.kennung import bereich
 from akufora.oberflaeche import bauen, publikumsbau
 from akufora.oberflaeche.ausrichtung import achsen, kegel
 from akufora.oberflaeche.bearbeiten import BODEN_NAHE_M, DURCHSICHTIG, NULLPUNKT
@@ -61,6 +62,7 @@ KEGEL = "#b35c00"
 SCHNITT = "#6a3fb5"
 SCHNITTFELDER = 40  # so fein ist die gewaehlte Schnittebene gefuellt, je laengste Raumseite
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
+SCHILD_PX, ZEICHEN_PX = 20, 8.0  # Hoehe der Schilder mit Nummern und Breite je Zeichen
 SCHRAFFUR = 0.02  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
@@ -158,6 +160,20 @@ def _nach_vorn(koerper: vtkActor, versatz: float) -> vtkActor:
     return koerper
 
 
+@dataclass
+class _Nummer:
+    """Nummer eines Lautsprechers oder Buchstabe eines Hoerplatzes im Bild."""
+
+    ziel: tuple[str, str]  # Art und Name wie `Szene.auswahl`
+    nummer: int
+    ort_m: np.ndarray
+    schild: vtkBillboardTextActor3D
+
+    @property
+    def platz(self) -> bool:
+        return self.ziel[0] == "platz"
+
+
 class Szene:
     """Raum, Lautsprecher, Plaetze und eine Karte im vtkRenderer `bild`.
 
@@ -177,10 +193,14 @@ class Szene:
             "messung": [],
             "wahl": [],
             "wege": [],
+            "name": [],
         }
+        self._nummern: list[_Nummer] = []
+        self._unter_maus: tuple[str, str] | None = None  # sein voller Name steht da
+        self._namen: list[tuple[np.ndarray, str, vtkTextActor]] = []  # Ort, Text und Schild
         self._wuerfel: dict[str, list[vtkActor]] = {gruppe: [] for gruppe in self._teile}
         selbst = weakref.ref(self)  # sonst hielten Szene und Bild einander fest
-        self.bild.AddObserver("StartEvent", lambda *_: (s := selbst()) and s.passe_wuerfel_an())
+        self.bild.AddObserver("StartEvent", lambda *_: (s := selbst()) and s._vor_dem_zeichnen())
         self._unten, self._oben = np.zeros(3), np.full(3, 10.0)
         self._ziele: dict[tuple[str, str], np.ndarray] = {}  # (Art, Name) -> Ort
         self._gruppenort: dict[tuple[str, str], np.ndarray] = {}
@@ -257,7 +277,7 @@ class Szene:
         if not mit_karte:
             self.zeige_karte(None)
         self._ersetze("projekt", [])
-        self._ziele = {}
+        self._ziele, self._nummern = {}, []
         self._gruppenort = {
             ("gruppe", n): np.asarray(g.position_m, dtype=float) for n, g in projekt.gruppen.items()
         }
@@ -265,12 +285,13 @@ class Szene:
         self._zeichne_quellen(projekt)
         self._zeichne_achsen(projekt)
         self._zeichne_kegel(projekt)
+        nummern = projekt.platznummern()
         for name, ort in projekt.punkte_m.items():
             if name == self.platzblick:
                 continue  # sonst saehe die Kamera nur den Wuerfel von innen
             self._ziele["platz", name] = np.asarray(ort, dtype=float)
             self._lege_wuerfel("projekt", _wuerfel(ort, self._farbe("platz", name, PLATZ)))
-            self._beschrifte(name, np.add(ort, [0, 0, WUERFEL_M]))
+            self._nummeriere(("platz", name), nummern[name], np.add(ort, [0, 0, WUERFEL_M]))
             # Lot bis zur naechsten Flaeche darunter, sonst ist die Hoehe nicht zu erkennen
             _, (weite,) = _erste_dreiecke(self._dreiecke, ort, [[0.0, 0.0, -1.0]])
             if WUERFEL_M / 2 < weite < np.inf:
@@ -294,6 +315,7 @@ class Szene:
         self._zeichne_nullpunkt(projekt)
         self._zeichne_bauplatz(projekt)
         self._zeichne_messung()
+        self._zeige_namen()
 
     def verschiebe(self, weg_m):
         """Nullpunkt um weg_m verschoben: Kamera und Messpunkte gehen mit, das Bild bleibt."""
@@ -724,6 +746,10 @@ class Szene:
         self._wuerfel[gruppe].append(wuerfel)
         self._lege(gruppe, wuerfel)
 
+    def _vor_dem_zeichnen(self):
+        self.passe_wuerfel_an()
+        self.ordne_nummern()
+
     def passe_wuerfel_an(self):
         """Groesse der Wuerfel fuer die jetzige Kamera, geschieht vor jedem Zeichnen.
 
@@ -821,7 +847,7 @@ class Szene:
             text = symbol.beschriftung
             if text not in beschriftet:  # Elemente einer Gruppe teilen sich eine Beschriftung
                 beschriftet.add(text)
-                self._beschrifte(text, ort + [0, 0, masse[2]])
+                self._nummeriere((art, objekt), symbol.nummer, ort + [0, 0, masse[2]])
 
     def _zeichne_box(self, quelle, symbol: Symbol, ueblich, farbe: str, aktiv: bool):
         """Box, 3D-Modell oder Symbol mit Pfeil; farbe: des Gehaeuses, zeigt auch die Auswahl."""
@@ -1116,6 +1142,110 @@ class Szene:
             text = zahlentext(f"{np.linalg.norm(strecke):.2f}")
             self._beschrifte(f"{text} m", orte.mean(axis=0) + [0, 0, WUERFEL_M], "messung")
 
+    def _nummeriere(self, ziel: tuple[str, str], nummer: int, ort_m):
+        """Schild mit Nummer; Text und Sichtbarkeit setzt `ordne_nummern` je nach Blick."""
+        self._beschrifte("", ort_m)
+        schild = self._teile["projekt"][-1]
+        art, platz = schild.GetTextProperty(), ziel[0] == "platz"
+        art.SetBold(True)
+        art.SetColor(*_rgb(TEXT if platz else "#ffffff"))
+        art.SetBackgroundColor(*_rgb("#ffffff" if platz else TEXT))
+        art.SetBackgroundOpacity(0.9)
+        self._nummern.append(_Nummer(ziel, nummer, np.asarray(ort_m, dtype=float), schild))
+
+    def ordne_nummern(self):
+        """Fasst Nummern, die sich im Bild ueberdecken, zu einem Schild wie "3–8" zusammen.
+
+        Geschieht vor jedem Zeichnen. Was mit vollem Namen dasteht, braucht allein keine Nummer.
+        """
+        breite, hoehe = self.bild.GetSize()
+        if not self._nummern or not breite or not hoehe:
+            return
+        fenster = self.bild.GetRenderWindow()
+        px = (fenster.GetDPI() if fenster else 72) / 72
+        lage = self.bildlage([n.ort_m for n in self._nummern], breite / hoehe)
+        lage = lage * [breite / 2, hoehe / 2]
+        belegt: list[tuple[np.ndarray, float]] = []
+        plaetze: list[tuple[np.ndarray, float]] = []  # nur zusammengefasste
+        for platz in (False, True):
+            wer = [
+                i for i, n in enumerate(self._nummern)
+                if n.platz == platz and np.isfinite(lage[i]).all()
+            ]  # fmt: skip
+            for gruppe in _zusammen(lage, wer, self._schildtext, SCHILD_PX * px):
+                mitte = lage[gruppe].mean(axis=0)
+                vorn = gruppe[np.argmin(np.linalg.norm(lage[gruppe] - mitte, axis=1))]
+                text = self._schildtext(gruppe)
+                halb = _schildbreite(text, px) / 2
+                allein, benannt = len(gruppe) == 1, self._nummern[vorn].ziel in self._benannt()
+                versatz = 0
+                if platz and any(
+                    abs(lage[vorn][0] - ort[0]) < halb + weit
+                    and abs(lage[vorn][1] - ort[1]) < SCHILD_PX * px
+                    for ort, weit in belegt
+                ):
+                    versatz = -int(2 * SCHILD_PX * px)  # unter den Wuerfel, frei vom Lautsprecher
+                for i in gruppe:
+                    schild = self._nummern[i].schild
+                    schild.SetVisibility(i == vorn and not (allein and benannt))
+                    if i == vorn:
+                        schild.SetInput(text)
+                        schild.SetDisplayOffset(0, versatz)
+                if not (platz or (allein and benannt)):
+                    belegt.append((lage[vorn], halb))
+                elif not allein:
+                    plaetze.append((lage[vorn] + [0, versatz], halb))
+        for ort_m, text, schild in self._namen:  # rueckt ueber Nummern, die er sonst verdeckt
+            x, y = self.bildlage([ort_m], breite / hoehe)[0] * [breite / 2, hoehe / 2]
+            halb = _schildbreite(text, px) / 2
+            verdeckt = [
+                ort[1] - y for ort, weit in [*belegt, *plaetze]
+                if abs(ort[0] - x) < halb + weit and abs(ort[1] - y) < SCHILD_PX * px
+            ]  # fmt: skip
+            hoch = max(verdeckt) + 1.1 * SCHILD_PX * px if verdeckt else 0.0
+            schild.SetVisibility(bool(np.isfinite(x)))
+            if np.isfinite(x):
+                schild.SetPosition(x + breite / 2, y + hoehe / 2 + hoch)
+        for i, n in enumerate(self._nummern):
+            if not np.isfinite(lage[i]).all():
+                n.schild.SetVisibility(False)
+
+    def _schildtext(self, gruppe) -> str:
+        teile = [self._nummern[i] for i in gruppe]
+        return f" {bereich([t.nummer for t in teile], teile[0].platz, 2)} "
+
+    def _benannt(self) -> tuple:
+        return self.auswahl, self._unter_maus
+
+    def unter_maus(self, x: float, y: float, seitenverhaeltnis: float) -> bool:
+        """Zeigt den Namen des Lautsprechers oder Platzes dort; ob sich im Bild etwas aendert."""
+        alle = [z for z in self._ziele if z[0] in {"quelle", "gruppe", "platz"}]
+        nr = self._fang([self._ziele[z] for z in alle], x, y, seitenverhaeltnis)
+        return self.nenne(None if nr is None else (alle[nr][0], alle[nr][1].split("\0")[0]))
+
+    def nenne(self, ziel: tuple[str, str] | None) -> bool:
+        """Voller Name dieses Objekts zusaetzlich zu dem des gewaehlten; None: keiner."""
+        if ziel == self._unter_maus:
+            return False
+        self._unter_maus = ziel
+        self._zeige_namen()
+        return True
+
+    def _zeige_namen(self):
+        self._ersetze("name", [])
+        self._namen = []
+        for nummer in self._nummern:
+            if nummer.ziel not in self._benannt():
+                continue
+            text = f" {bereich([nummer.nummer], nummer.platz)} · {nummer.ziel[1]} "
+            schild = self._schild_vorn(text, nummer.ort_m, TEXT, "name")
+            schild.GetPositionCoordinate().SetCoordinateSystemToDisplay()
+            art = schild.GetTextProperty()
+            art.SetVerticalJustificationToBottom()
+            art.SetBackgroundColor(1, 1, 1)
+            art.SetBackgroundOpacity(0.9)
+            self._namen.append((nummer.ort_m, text, schild))
+
     def _beschrifte(self, text: str, ort_m, gruppe: str = "projekt"):
         schild = vtkBillboardTextActor3D()
         schild.SetInput(text)
@@ -1126,6 +1256,28 @@ class Szene:
         art.SetColor(*_rgb(TEXT))
         art.SetJustificationToCentered()
         self._lege(gruppe, schild)
+
+
+def _schildbreite(text: str, px: float) -> float:
+    return ZEICHEN_PX * px * len(text)
+
+
+def _zusammen(lage: np.ndarray, wer: list[int], schildtext, hoehe: float) -> list[list[int]]:
+    """Gruppen von Nummern, deren Schilder sich nicht mehr ueberdecken."""
+    gruppen, px = [[i] for i in wer], hoehe / SCHILD_PX
+    mitten = lage[wer].copy()
+    halb = np.array([_schildbreite(schildtext(g), px) / 2 for g in gruppen])
+    while len(gruppen) > 1:
+        dx, dy = np.abs(np.moveaxis(mitten[:, None] - mitten, 2, 0))
+        paare = np.argwhere(np.triu((dx < halb[:, None] + halb) & (dy < hoehe), 1))
+        if not len(paare):
+            break
+        a, b = paare[0]
+        gruppen[a] += gruppen.pop(b)
+        mitten, halb = np.delete(mitten, b, axis=0), np.delete(halb, b)
+        mitten[a] = lage[gruppen[a]].mean(axis=0)
+        halb[a] = _schildbreite(schildtext(gruppen[a]), px) / 2
+    return gruppen
 
 
 def _teile_in_hoehe(dreiecke_m: np.ndarray, z: float) -> tuple[np.ndarray, np.ndarray]:

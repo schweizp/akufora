@@ -1369,6 +1369,7 @@ class Projekt:
                 titel = uebersetze("{projekt}: Blick von {platz}", projekt=titel, platz=von_platz)
         angaben = {"unterzeile": _mit_ballon(unterzeile, angaben), **vorgaben, **angaben}
         angaben.setdefault("symbole", self._symbole())
+        angaben.setdefault("platznummern", self.platznummern())
         if ergebnisse:
             angaben["farbskala"] = self._farbskala(farbskala, groesse)
         zeichne_ansicht(
@@ -1663,23 +1664,33 @@ class Projekt:
         zu_gruppe = {e: g for g in self.gruppen for e in self._elemente(g)}
         return ", ".join(dict.fromkeys(zu_gruppe.get(n, n) for n in self.aktive_quellen()))
 
+    def lautsprechernummern(self) -> dict[str, int]:
+        """Nummern in Bildern und Listen: erst einzelne Quellen, dann Gruppen, auch stumme."""
+        return {name: nr for nr, name in enumerate([*self.quellen, *self.gruppen], 1)}
+
+    def platznummern(self) -> dict[str, int]:
+        """Nummern der Hoerplaetze; in Bildern stehen sie als Buchstaben, 1 ist A."""
+        return {name: nr for nr, name in enumerate(self.punkte_m, 1)}
+
     def _symbole(self) -> dict[str, Symbol]:
-        """Zeichenangaben fuer Elemente: Gruppen bekommen eine gemeinsame Beschriftung."""
+        """Zeichenangaben je Quelle: Elemente einer Gruppe teilen sich Beschriftung und Nummer."""
+        nummern = self.lautsprechernummern()
         symbole = {
-            name: Symbol(name, gehaeuse=g)
+            name: Symbol(name, gehaeuse=self.gehaeuse_von(q.lautsprecher), nummer=nummern[name])
             for name, q in self.quellen.items()
-            if (g := self.gehaeuse_von(q.lautsprecher)) is not None
         }
         for name, gruppe in self.gruppen.items():
             if isinstance(gruppe, LineArray):
                 g = self.gehaeuse_von(gruppe.element.lautsprecher)
                 if g is not None and any(g.bezug_m):  # der Ort ist hier die Mitte der Vorderseite
                     g = replace(g, bezug_m=(0.0, 0.0, 0.0))
-                symbole |= {e: Symbol(name, gruppe.hoehe_m, g) for e in self._elemente(name)}
+                symbol = Symbol(name, gruppe.hoehe_m, g, nummern[name])
+                symbole |= dict.fromkeys(self._elemente(name), symbol)
             else:
                 boxen = [q.lautsprecher for q in gruppe.quellen.values()]
                 for element, box in zip(self._elemente(name), boxen, strict=True):
-                    symbole[element] = Symbol(name, gehaeuse=self.gehaeuse_von(box))
+                    g = self.gehaeuse_von(box)
+                    symbole[element] = Symbol(name, gehaeuse=g, nummer=nummern[name])
         return symbole
 
     def zeichne_reflektogramm(

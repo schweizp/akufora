@@ -155,6 +155,9 @@ def flaechennamen(projekt: Projekt, ergebnis: str, ohne: Collection[str] = ()) -
     return [je_flaeche[f] for f in projekt.publikum if f in je_flaeche and f not in ohne]
 
 
+GROSSE_MARKEN = 1.8  # Faktor fuer Nummern in kleinen Karten
+
+
 def gezeigte_plaetze(namen: Sequence[str], ohne: Collection[str]) -> tuple[str, ...]:
     """Hoerplaetze, die sich ein Diagramm teilen: die nicht abgewaehlten, soweit sie passen."""
     return tuple([name for name in namen if name not in ohne][:KURVEN_MAX])
@@ -173,6 +176,7 @@ def zeichne(
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
     wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] | None = None,
+    klein: bool = False,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -186,6 +190,7 @@ def zeichne(
         `Projekt.reflexionswege`.
     ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER` und die Karte.
         Ohne Angabe zeigt die Karte nur die Flaeche des Ergebnisses.
+    klein: fuer ein Feld im Fenster, Karten dann mit grossen Nummern und ohne deren Legende.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -194,12 +199,13 @@ def zeichne(
         band_hz = None
     wahl = {"groesse": groesse, "band_hz": band_hz}
     wahl["bewertung"] = bewertung if groesse == "pegel" else None
+    form = {"marken": GROSSE_MARKEN, "namen": False} if klein else {}
     wegewahl = {"quellen": box, "band_hz": band_hz, "relativ": relativ, **(wegefilter or {})}
     # Namen mit $ sind keine Formeln, Schrift in SVG und PDF bleibt Text
     schrift = {"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}
     with rc_context(schrift | ({} if dpi is None else {"savefig.dpi": dpi})):
         if art == "karte" and (ohne_flaechen is None or not projekt.ergebnisse[ergebnis].flaeche):
-            projekt.zeichne_karte(ergebnis, ziel, **wahl)
+            projekt.zeichne_karte(ergebnis, ziel, **wahl, **form)
         elif art == "ansicht":
             namen = zugehoerige(projekt, ergebnis)
             projekt.zeichne_ansicht(ziel, namen, **wahl)
@@ -210,7 +216,7 @@ def zeichne(
                     _t("Keine Publikumsfläche ausgewählt. Hake unter „Flächen“ mindestens eine an.")
                 )
             if art == "karte":
-                projekt.zeichne_karte(namen, ziel, **wahl)
+                projekt.zeichne_karte(namen, ziel, **wahl, **form)
             elif art == "verteilung":
                 projekt.zeichne_flaechen(namen, ziel, FLAECHENBILDER[art], **wahl)
             else:  # mehr Kurven waeren nicht zu unterscheiden, unter dem Titel steht, wer fehlt
@@ -231,7 +237,7 @@ def zeichne(
             projekt.zeichne_ansicht(ziel, plaetze=[ort], wege=wege)
         elif art == "ankunftszeit":
             wo, _, name = ort.partition(":")
-            projekt.zeichne_ankunftszeit(ziel, **{wo: name}, quellen=box, bezug=bezug)
+            projekt.zeichne_ankunftszeit(ziel, **{wo: name}, quellen=box, bezug=bezug, **form)
         elif art == "polar":
             projekt.zeichne_polar(ort, ziel)
         elif art == "ballon":

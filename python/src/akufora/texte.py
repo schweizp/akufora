@@ -242,9 +242,11 @@ ENGLISCH = {
     "Hochpass {f}Hz, {bauart} {db} dB/Okt.": "High-pass {f}Hz, {bauart} {db} dB/oct.",
     "Tiefpass {f}Hz, {bauart} {db} dB/Okt.": "Low-pass {f}Hz, {bauart} {db} dB/oct.",
     "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel gilt "
-    "auf Achse im Freifeld einschließlich Gain und EQ.": (
+    "auf Achse im Freifeld einschließlich Gain und EQ. Mit Nr. stehen die Lautsprecher in den "
+    "Karten.": (
         "Azimuth counter-clockwise from the x axis, tilt positive upwards. The level applies "
-        "on axis in the free field, including gain and EQ."
+        "on axis in the free field, including gain and EQ. No. is the number of the loudspeaker "
+        "in the maps."
     ),
     " Stumme Lautsprecher sind in keinem Ergebnis enthalten.": (
         " Muted loudspeakers are not included in any result."
@@ -277,6 +279,7 @@ ENGLISCH = {
     " Pegel in dB(A).": " Level in dB(A).",
     "{mittel} ({unten} bis {oben})": "{mittel} ({unten} to {oben})",
     "Hörplätze": "Listening positions",
+    "Nr.": "No.",
     "Platz": "Position",
     " T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.": (
         " T30, EDT, C80 and D50: mean of the 500 Hz and 1 kHz octaves."

@@ -256,11 +256,12 @@ def test_karte_im_schnitt(tmp_path):
         for teil in ("z in m", "x in m", "Quer: Direkt, Summenpegel dB(A), 20 Hz bis 10 kHz"):
             assert teil in text
         assert "Nah" in text and "Nah, Fern" not in text
-        # Hintereinander liegende Quellen stehen in einer Beschriftung
+        # Hintereinander liegende Quellen: jede behaelt ihre Nummer
         paar = {"L": Quelle((3, 1, 2)), "R": Quelle((3, 7, 2))}
         s = projekt.schnitte["Quer"].raster(projekt.raum)
         zeichne_karte(s, s.punkte_m[:, 2], tmp_path / "p.svg", "Test", quellen=paar)
-        assert "L, R" in (tmp_path / "p.svg").read_text(encoding="utf-8")
+        text = (tmp_path / "p.svg").read_text(encoding="utf-8")
+        assert all(f">{t}</text>" in text for t in ("1", "2", "L", "R"))
         leiser.zeichne_differenz("Direkt", projekt, tmp_path / "d.svg")
         text = (tmp_path / "d.svg").read_text(encoding="utf-8")
         assert "Mittel −3,0 dB; Bereich −3,0 bis −3,0 dB" in text

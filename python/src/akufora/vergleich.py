@@ -3,6 +3,7 @@
 
 import warnings
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from textwrap import wrap
 
@@ -14,12 +15,14 @@ from akufora.groessen import groesse as finde_groesse
 from akufora.karte import (
     _NEBENTEXT,
     _TEXT,
+    ACHSE_PT,
     LEGENDE_INCH,
     Einfaerbung,
     _ausschnitt,
     _dezimal,
     _male_karte,
 )
+from akufora.marken import ZEILE_PT, legendenspalten, zeichne_legende
 from akufora.projekt import Projekt, _auswertung, _mit_stellen, _summenpegel
 from akufora.publikum import flaechenstatistik
 from akufora.schnitt import Schnittraster
@@ -195,23 +198,27 @@ def zeichne_vergleich(
     breite, hoehe = spanne * min(breite / spanne[0], 6 / spanne[1])
     feld = max(breite, 3.0)
     bilder = Figure(figsize=(1, 1), dpi=150, facecolor="white")
-    achsen, unterzeilen, beschriftungen, start = [], [], [], 0
+    symbole = _gemeinsame_nummern(projekte)
+    achsen, unterzeilen, nummerierungen, start = [], [], [], 0
     for nr, (p, flaeche) in enumerate(zip(projekte, flaechen, strict=True)):
         achse = bilder.add_axes((0, 0, 1, 1), label=str(nr))
         teil = skala.teil(slice(start, start + len(werte[nr])))
         start += len(werte[nr])
-        text, beschrifte = _male_karte(
+        text, nummeriere = _male_karte(
             achse, [(flaeche, werte[nr])], teil, mitte, spanne, stellen, quellen[nr], p.raum,
-            isolinien, ziel, p._symbole(),
+            isolinien, ziel, symbole[nr],
         )  # fmt: skip
         achsen.append(achse)
-        beschriftungen.append(beschrifte)
+        nummerierungen.append(nummeriere)
         unterzeilen.append(wrap(text, max(int(feld / 0.075), 20)))
     kopf = 0.45 + 0.16 * max(map(len, unterzeilen))
     abstand_x, abstand_y = 0.75, 0.6 + kopf
     gitter = (spalten * feld + (spalten - 1) * abstand_x, reihen * hoehe + (reihen - 1) * abstand_y)
     band = 0.35 if skala.einfarbig else 0.0
-    links, unten, oben = 0.8, 0.75 + band, kopf + 0.4
+    marken = [m for n in nummerierungen for m in n.args[1]]
+    namen = legendenspalten(marken, 72 * gitter[0])
+    fussraum = 0.75 + band + (len(namen[0]) * ZEILE_PT / 72 + 0.1 if namen else 0)
+    links, unten, oben = 0.8, fussraum, kopf + 0.4
     zeilen, fuss = _tabelle(projekte, alle) if tabelle else ([], [])
     unten += sum(h for _, h in zeilen) + 0.2 * len(fuss) + 0.3 if zeilen else 0
     gesamt = np.array([links + gitter[0] + 1.1, unten + gitter[1] + oben])
@@ -225,7 +232,7 @@ def zeichne_vergleich(
         reihe, spalte = divmod(nr, spalten)
         y = unten + (reihen - 1 - reihe) * (hoehe + abstand_y)
         lege(achse, links + spalte * (feld + abstand_x), y, feld, hoehe)
-        beschriftungen[nr]()
+        nummerierungen[nr]()
         achse.annotate(
             "\n".join(text), (0, 1), (0, 6), color=_NEBENTEXT, fontsize=8.5, va="bottom", **rand
         )
@@ -242,14 +249,27 @@ def zeichne_vergleich(
     lege(ganz, links, unten, *gitter)
     ganz.set_axis_off()
     skala.zeichne_legende(ganz, LEGENDE_INCH / gitter[0], -0.55 / gitter[1])
+    zeichne_legende(ganz, namen, ACHSE_PT + 72 * band)
     if titel is None:
         titel = f"{alle[0].flaeche or alle[0].schnitt}: {ergebnis}, {was}"
     ganz.annotate(
         titel, (0, 1), (0, 72 * kopf + 6), color=_TEXT, fontsize=13, fontweight="bold", **rand
     )
     if zeilen:
-        _zeichne_tabelle(ganz, zeilen, fuss, gitter, 0.75 + band)
+        _zeichne_tabelle(ganz, zeilen, fuss, gitter, fussraum)
     bilder.savefig(pfad, bbox_inches="tight")
+
+
+def _gemeinsame_nummern(projekte: Sequence[Projekt]) -> list[dict]:
+    """Symbole je Variante; gleiche Namen haben ueberall die Nummer aus der ersten."""
+    nummern = projekte[0].lautsprechernummern()
+    for p in projekte[1:]:
+        for name in p.lautsprechernummern():
+            nummern.setdefault(name, len(nummern) + 1)
+    return [
+        {q: replace(s, nummer=nummern[s.beschriftung]) for q, s in p._symbole().items()}
+        for p in projekte
+    ]
 
 
 def _tabelle(projekte, alle) -> tuple[list[tuple[list[str], float]], list[str]]:

@@ -12,7 +12,6 @@ from pathlib import Path
 
 import numpy as np
 
-from akufora.beschriftung import beschrifte
 from akufora.direktschall import Quelle
 from akufora.farbskala import (
     STANDARD,
@@ -22,11 +21,14 @@ from akufora.farbskala import (
     farbzuordnung,
 )
 from akufora.geometrie import Raum
+from akufora.marken import Marke, legendenspalten, nummern, zeichne_marken
+from akufora.marken import zeichne_legende as zeichne_namen
 from akufora.publikum import Publikumsflaeche, flaechenstatistik, gewichte_m2, haeufigkeit
 from akufora.schnitt import Schnittraster
 from akufora.symbol import Symbol, gemeinsame_namen
 from akufora.texte import uebersetze, zahlentext
 
+ACHSE_PT, BAND_PT = 44, 20  # Platz unter der Karte fuer x-Achse und Toleranzband
 MAX_STUFEN = 20  # Vorgabe, einstellbar bis `darstellung.MAX_FESTE_STUFEN`
 MAX_ISOLINIEN = 8  # an Stufengrenzen, mehr verdeckten die Karte
 FEINSTE_STUFE = 1 / 17  # der ueblichen Breite
@@ -386,12 +388,12 @@ def _male_werte(achse, flaeche, werte, farben: Einfaerbung, isolinien, ziel, ebe
 def _male_karte(
     achse, teile, farben: Einfaerbung, mitte, spanne, stellen, quellen, raum, isolinien,
     ziel, symbole,
-) -> tuple[str, Callable[[], None]]:  # fmt: skip
+) -> tuple[str, Callable[..., list[Marke]]]:  # fmt: skip
     """Karte ohne Titel und Legende.
 
     teile: Flaechen und ihre Werte; hoeher gelegene verdecken tiefere. farben: fuer alle Werte.
-    Rueckgabe: Statistik als Unterzeile und eine Funktion, die die Lautsprecher beschriftet. Sie
-    gehoert ans Ende, wenn die Lage der Achse im Bild feststeht.
+    Rueckgabe: Statistik als Unterzeile und eine Funktion, die die Lautsprecher nummeriert
+    (`zeichne_marken`). Sie gehoert ans Ende, wenn die Lage der Achse im Bild feststeht.
     """
     from matplotlib.collections import LineCollection
     from matplotlib.ticker import MaxNLocator, MultipleLocator
@@ -412,7 +414,7 @@ def _male_karte(
         teil = farben.teil(slice(enden[nr] - len(teile[nr][1]), enden[nr]))
         ebene = partial(_ebene, rang=rang, anzahl=len(teile))
         _male_werte(achse, *teile[nr], teil, isolinien, ziel, ebene)
-    orte, pfeile = [], []
+    orte, spitzen, offen = [], {}, set()
     for name, quelle in (quellen or {}).items():
         ort_m = np.asarray(quelle.position_m, dtype=float)
         ort = lage(ort_m)
@@ -420,20 +422,28 @@ def _male_karte(
         abseits = isinstance(flaeche, Schnittraster) and flaeche.abstand_m(ort_m) > ABSEITS_M
         farbe, rand = ("white", _TEXT) if abseits else (_TEXT, "white")
         achse.plot(
-            *ort, "o", color=farbe, markeredgecolor=rand, markersize=8, zorder=5 - 0.1 * abseits
-        )
-        orte.append((name, tuple(np.round(ort, 2) + 0.0)))
+            *ort, "o", color=farbe, markeredgecolor=rand, markersize=4, markeredgewidth=0.6,
+            zorder=5.9 - 0.1 * abseits,
+        )  # fmt: skip
+        runder_ort = tuple(np.round(ort, 2) + 0.0)
+        orte.append((name, runder_ort))
+        if abseits:
+            offen.add(runder_ort)
         if np.linalg.norm(vorne) > 0.1:
             spitze = ort + vorne / np.linalg.norm(vorne) * spanne.max() * 0.05
             achse.annotate(
                 "", spitze, ort, arrowprops=dict(arrowstyle="-|>", color=_TEXT), zorder=4
             )
-            pfeile.append((ort, spitze))
-    namen = {}  # Quellen am selben Ort im Bild teilen sich eine Beschriftung
+            spitzen[runder_ort] = tuple(spitze)
+    namen = {}  # Quellen am selben Ort im Bild teilen sich eine Marke
     for name, ort in gemeinsame_namen(orte, symbole or {}):
         namen.setdefault(ort, []).append(name)
     umrisse = [lage(f.ecken_m) for f, _ in teile if not isinstance(f, Schnittraster)]
-    beschriftung = [(", ".join(gleiche), ort) for ort, gleiche in namen.items()]
+    nr = nummern(list(quellen or {}), symbole or {})
+    marken = [
+        Marke(tuple((nr[n], n) for n in gleiche), ort, False, ort in offen, spitzen.get(ort))
+        for ort, gleiche in namen.items()
+    ]
 
     achse.set_aspect("equal")
     achse.set_xlim(mitte[0] - spanne[0] / 2, mitte[0] + spanne[0] / 2)
@@ -466,7 +476,7 @@ def _male_karte(
         unterzeile += uebersetze("; {anteil} % im Toleranzband", anteil=_dezimal(100 * anteil, 0))
     if zahlen.ohne_wert:
         unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
-    return unterzeile, partial(beschrifte, achse, beschriftung, pfeile=pfeile, karten=umrisse)
+    return unterzeile, partial(zeichne_marken, achse, marken, umrisse)
 
 
 def _ebene(zorder: float, rang: int, anzahl: int) -> float:
@@ -504,6 +514,8 @@ def zeichne_karten(
     automatisch: bool = False,
     stufenzahl: int = MAX_STUFEN,
     zusatz: str = "",
+    marken: float = 1.0,
+    namen: bool = True,
 ):
     """Eine Farbe je Rasterzelle, als PNG, SVG oder PDF (nach der Dateiendung).
 
@@ -529,7 +541,8 @@ def zeichne_karten(
     toleranzband: faerbt alle Werte im Band einheitlich, mit Grenzen in der Legende und Anteil unter
         dem Titel. Auch zusammen mit ziel moeglich.
     histogramm: Anteil der Flaeche je Farbstufe neben der Legende, dazu die Standardabweichung.
-    symbole: gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
+    symbole: Nummern und gemeinsame Beschriftung fuer Quellen einer Gruppe, nach Namen der Quellen.
+    marken: Faktor fuer die Groesse der Nummern. namen: Legende dazu unter der Karte.
     automatisch: Breite der Stufen nach den Werten waehlen (`passende_stufe`), ausgehend von stufe;
         ohne Wirkung mit grenzen.
     """
@@ -559,10 +572,14 @@ def zeichne_karten(
         [0.8 / bild.get_figwidth(), 0.65 / bild.get_figheight(),
          max(breite, 4) / bild.get_figwidth(), hoehe / bild.get_figheight()]
     )  # fmt: skip
-    unterzeile, beschrifte_quellen = _male_karte(
+    unterzeile, nummeriere = _male_karte(
         achse, teile, farben, mitte, spanne, stellen, quellen, raum, isolinien, ziel, symbole
     )
-    beschrifte_quellen()
+    gezeichnet = nummeriere(groesse=marken)
+    if namen:
+        breite_pt = 72 * max(breite, 4)
+        abstand_pt = ACHSE_PT + (BAND_PT if farben.einfarbig else 0)
+        zeichne_namen(achse, legendenspalten(gezeichnet, breite_pt), abstand_pt)
     links = dict(xycoords="axes fraction", textcoords="offset points", ha="left")
     achse.annotate(titel, (0, 1), (0, 24), color=_TEXT, fontsize=12, fontweight="bold", **links)
     achse.annotate(unterzeile + zusatz, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)

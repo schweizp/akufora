@@ -237,6 +237,8 @@ Top view with room edges and loudspeakers, as PNG, SVG or PDF depending on the f
 - `histogramm=True` shows next to the legend how much of the area falls into each colour step, with the standard deviation below. What lies above or below the scale is shown at the arrow. As numbers: `haeufigkeit(pegel, [81, 84, 87, 90])`.
 - **Several areas in one map:** `projekt.zeichne_karte(["Parkett", "Rang"], "alle.png")` with the names of the results, all calculated the same way.
   The colour scale applies to all, mean and shares count by square metres. Where areas lie above each other, the upper one is visible.
+- **Numbers:** Loudspeakers appear as numbers in the map, with the names in the legend below. `namen=False` leaves out the legend,
+  `marken=1.5` enlarges the numbers, for example for small images. `projekt.lautsprechernummern()` returns the numbers.
 - Grey positions with crosses have no value, for example because T30 cannot be evaluated.
 - The program does not draw a map for out-of-date results, recalculate first.
 - Without a project: `zeichne_karte(flaeche, werte, pfad, titel)`.

@@ -26,6 +26,8 @@ projekt.zeichne_ansicht("reihe12.png", ["Parkett", "Rang"], von_platz="Reihe 12"
 - **`ziellinien=True`** verlängert die Achse jeder Box bis zur ersten Raumfläche; das Kreuz ist der
   Zielpunkt.
 - **`plaetze=True`** zeichnet die Hörplätze ein, `plaetze=["Reihe 12"]` nur die genannten.
+- **Nummern:** Lautsprecher stehen als Zahl und Hörplätze als Buchstabe im Bild, die Namen in der Legende darunter, siehe
+  [Nummern im Bild](oberflaeche.md#nummern-im-bild). Mit `wege` stehen die Namen im Bild, weil dann die Wege nummeriert sind.
 
 - **`ballon_hz=4000`** zeigt statt der Boxen ihre Abstrahlung in dieser Terz, siehe
   [Richtcharakteristik](richtcharakteristik.md#im-raum).

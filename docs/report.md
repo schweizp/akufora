@@ -17,12 +17,12 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # englische Fassung
 | Abschnitt | Inhalt |
 | --- | --- |
 | Deckblatt | Titel, Datum, Beschreibung, [3D-Ansicht](ansicht.md) mit Karten, Raumdaten, Luft, Liste der Berechnungen |
-| Lautsprecher | [Line-Arrays](line-arrays.md) mit Splay-Winkeln und Unterkante; Typ, Ort, Ausrichtung, Pegel auf Achse, Gain, Delay, EQ; stumme sind gekennzeichnet |
+| Lautsprecher | [Line-Arrays](line-arrays.md) mit Splay-Winkeln und Unterkante; Typ, Ort, Ausrichtung, Pegel auf Achse, Gain, Delay, EQ; stumme sind gekennzeichnet. Die Nummer ist die aus den Karten |
 | Materialien | Fläche, Absorptionsgrad je Oktave, Quelle der Daten |
 | Flatterechos | Parallele Flächen, zwischen denen der Schall hörbar hin und her laufen kann (nur mit `flatterechos=True`, rechnet bis zu einer Minute) |
 | Karten | je Ergebnis der Pegel; bei Ergebnissen mit Nachhall auch C80 und STI, dazu eine Übersicht mit T30 |
 | Publikumsflächen im Vergleich | sobald mindestens zwei Flächen gleich gerechnet sind: gemeinsame Karte des Pegels, Frequenzgang, Nachhallzeit und Verteilung je Fläche, Tabelle auch für alle zusammen, nach Quadratmetern gewichtet |
-| Hörplätze | Tabelle mit Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
+| Hörplätze | Tabelle mit Buchstabe aus dem 3D-Bild, Pegel, T30, EDT, C80, D50 und STI; Frequenzgang und Nachhallzeit |
 | Annahmen und Grenzen | allgemein und je verwendetem Verfahren, dazu ein Hinweis bei [ungleichmäßigem Nachhall](oberflaeche.md#ungleichmäßiger-nachhall) |
 
 T30, EDT, C80 und D50 sind Mittel der Oktaven 500 Hz und 1 kHz. Der STI gilt ohne Störgeräusch,

@@ -161,7 +161,7 @@ def test_teile_stehen_im_projektbaum_der_rest_ist_grau(f):
         zweig, unten = zeilen(f, titel)
         assert zweig.isDisabled() and all(k.isDisabled() for k in unten)
         assert f._baummenue(zweig) == []
-    assert zeilen(f, "Lautsprecher")[1][0].text(0) == "PA"
+    assert zeilen(f, "Lautsprecher")[1][0].text(0) == "1 · PA"
 
     texte = [a.text() for gruppe in f._baummenue(raum) for a in gruppe]
     assert texte[: len(bauen.ARTEN)] == [text for text, _ in bauen.ARTEN.values()]

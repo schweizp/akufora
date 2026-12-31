@@ -16,12 +16,12 @@ projekt.erstelle_report("hall.pdf", sprache="en")          # English version
 | Section | Content |
 | --- | --- |
 | Cover page | title, date, description, [3D view](ansicht.md) with maps, room data, air, list of calculations |
-| Loudspeakers | [line arrays](line-arrays.md) with splay angles and bottom edge; type, location, aiming, level on axis, gain, delay, EQ; muted ones are marked |
+| Loudspeakers | [line arrays](line-arrays.md) with splay angles and bottom edge; type, location, aiming, level on axis, gain, delay, EQ; muted ones are marked. The number is the one from the maps |
 | Materials | area, absorption coefficient per octave, source of the data |
 | Flutter echoes | parallel surfaces between which sound may audibly bounce back and forth (only with `flatterechos=True`, takes up to a minute) |
 | Maps | the level for each result; for results with reverberation also C80 and STI, plus an overview with T30 |
 | Audience areas compared | as soon as at least two areas are calculated in the same way: joint map of the level, frequency response, reverberation time and distribution per area, table also for all together, weighted by square metres |
-| Listening positions | table with level, T30, EDT, C80, D50 and STI; frequency response and reverberation time |
+| Listening positions | table with the letter from the 3D image, level, T30, EDT, C80, D50 and STI; frequency response and reverberation time |
 | Assumptions and limitations | in general and for each method used, plus a note on [uneven reverberation](oberflaeche.md#uneven-reverberation) |
 
 T30, EDT, C80 and D50 are means of the octaves 500 Hz and 1 kHz. The STI applies without background noise as long as the project contains no details on it, see

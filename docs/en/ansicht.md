@@ -24,6 +24,8 @@ projekt.zeichne_ansicht("reihe12.png", ["Parkett", "Rang"], von_platz="Reihe 12"
   drawn larger than life. Muted ones are missing.
 - **`ziellinien=True`** extends the axis of each loudspeaker to the first room surface; the cross is the target point.
 - **`plaetze=True`** draws the listening positions, `plaetze=["Reihe 12"]` only those named.
+- **Numbers:** Loudspeakers appear as numbers and listening positions as letters, with the names in the legend below, see
+  [Numbers in the picture](oberflaeche.md#numbers-in-the-picture). With `wege` the names are in the image, because then the paths are numbered.
 
 - **`ballon_hz=4000`** shows the directivity of the loudspeakers in this third-octave band instead of the boxes, see
   [Directivity](richtcharakteristik.md#in-the-room).

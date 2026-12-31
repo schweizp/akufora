@@ -97,11 +97,11 @@ def test_stumm_macht_ergebnis_veraltet(app, fenster):
     fenster.projekt.berechne("Karte", "direktschall", flaeche="Parkett")
     fenster.setze_projekt(fenster.projekt)
     assert "Plätze" in fenster.beschriftung.text()
-    eintrag(fenster, "Links").setCheckState(0, Qt.CheckState.Unchecked)
+    eintrag(fenster, "1 · Links").setCheckState(0, Qt.CheckState.Unchecked)
     app.processEvents()
     assert fenster.projekt.stumm == {"Links"}
     assert "veraltet" in fenster.beschriftung.text() and eintrag(fenster, "Karte (veraltet)")
-    eintrag(fenster, "Links").setCheckState(0, Qt.CheckState.Checked)
+    eintrag(fenster, "1 · Links").setCheckState(0, Qt.CheckState.Checked)
     app.processEvents()
     assert not fenster.projekt.stumm and "Plätze" in fenster.beschriftung.text()
 

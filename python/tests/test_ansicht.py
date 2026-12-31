@@ -123,6 +123,12 @@ def saal():
     return projekt
 
 
+def legende(bild):
+    from matplotlib.text import Text
+
+    return {t.get_text() for t in bild.axes[0].findobj(Text)} - set(texte(bild))
+
+
 def test_projekt(bilder, tmp_path):
     projekt = saal()
     for name in ("Parkett", "Rang"):
@@ -131,7 +137,8 @@ def test_projekt(bilder, tmp_path):
     projekt.berechne("Quer", "wellen", schnitt="Quer", f_max_hz=40, dauer_s=0.2)
     ziel = tmp_path / "a.png"
     projekt.zeichne_ansicht(ziel, ["Parkett", "Rang"], plaetze=True, ziellinien=True)
-    assert {"Links", "Rechts", "Mitte", "Saal"} < set(texte(bilder[-1]))
+    assert {"1", "2", "A", "Saal"} < set(texte(bilder[-1]))
+    assert {"Links", "Rechts", "Mitte"} < legende(bilder[-1])
     assert "Parkett, Rang: Summenpegel dB(A), 20 Hz bis 10 kHz" in texte(bilder[-1])
     # Gemeinsame Skala: oberste Grenze ueber dem hoechsten Wert beider Flaechen
     farbbalken = bilder[-1].axes[0].child_axes[0]
@@ -143,7 +150,8 @@ def test_projekt(bilder, tmp_path):
 
     projekt.solo("Rechts")
     projekt.zeichne_ansicht(ziel, von_platz="Mitte", plaetze=True)
-    assert "Links" not in texte(bilder[-1]) and "Mitte" not in texte(bilder[-1])
+    assert "2" in texte(bilder[-1]) and "Rechts" in legende(bilder[-1])  # behaelt die Nummer
+    assert not {"Links", "Mitte"} & legende(bilder[-1])
     assert "Saal: Blick von Mitte" in texte(bilder[-1])
     assert not bilder[-1].axes[0].child_axes  # ohne Ergebnis keine Legende
     projekt.solo()
@@ -197,4 +205,4 @@ def test_offener_raum(bilder, tmp_path):
         Raum([platte]), tmp_path / "a.png", "T", quellen={"Q": Quelle((2, 1, 2), 90)},
         ziellinien=True,
     )  # fmt: skip
-    assert "Q" in texte(bilder[0])
+    assert "1" in texte(bilder[0]) and "Q" in legende(bilder[0])

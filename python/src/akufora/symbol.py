@@ -14,11 +14,13 @@ class Symbol:
     """beschriftung: gemeinsamer Name, steht nur einmal.
 
     hoehe_m: Hoehe eines Array-Elements. gehaeuse: echte Masse, None zeichnet ein Symbol.
+    nummer: steht im Bild statt der Beschriftung, None: der Reihe nach.
     """
 
     beschriftung: str
     hoehe_m: float | None = None
     gehaeuse: Gehaeuse | None = None
+    nummer: int | None = None
 
     def masse_m(self, ueblich) -> np.ndarray:
         """Tiefe, Breite und Hoehe in m; ueblich: die Masse einzelner Lautsprecher im Bild."""

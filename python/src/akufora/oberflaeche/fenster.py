@@ -75,6 +75,7 @@ from akufora.import_ifc import ifc_raeume
 from akufora.import_xld import lies_xld
 from akufora.impulsantwort import Impulsantwort
 from akufora.kalibrierung import Kalibrierung, mit_materialien
+from akufora.kennung import kennung
 from akufora.lautsprecher import Lautsprecher
 from akufora.luft import Luft
 from akufora.nullpunkt import raum_ab
@@ -1565,8 +1566,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if self.sichtbarkeit.get(name) == 0:
                 eintrag.setText(0, _t("{wert} (ausgeblendet)", wert=eintrag.text(0)))
         zweig = self._zweig(_t("Lautsprecher"))
-        for name in [*p.quellen, *p.gruppen]:
+        for name, nr in p.lautsprechernummern().items():
             eintrag = self._eintrag(zweig, name, "quelle" if name in p.quellen else "gruppe")
+            eintrag.setText(0, f"{nr} · {name}")
             eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             an = Qt.CheckState.Unchecked if name in p.stumm else Qt.CheckState.Checked
             eintrag.setCheckState(0, an)
@@ -1580,11 +1582,14 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             zweig = self._zweig(titel)
             for name in namen:
                 eintrag = self._eintrag(zweig, name, art)
+                if art == "platz":
+                    nr = kennung(p.platznummern()[name], platz=True)
+                    eintrag.setText(0, f"{nr} · {name}")
                 if art == "schnitt" and p.schnitte[name].von_m is not None:
                     eintrag.setIcon(0, symbol("schnitt-senkrecht"))
         for art, name in self._ausserhalb(p):
             eintrag = self._suche_eintrag(art, name)
-            eintrag.setText(0, _t("{name} (außerhalb des Raums)", name=name))
+            eintrag.setText(0, _t("{name} (außerhalb des Raums)", name=eintrag.text(0)))
             eintrag.setIcon(0, symbol("warnung"))
             eintrag.setForeground(0, warnfarbe(self.palette()))
         zweig = self._zweig(_t("Ergebnisse"))
@@ -3002,6 +3007,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                         Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
                     )
                 self.tafel.setItem(i, j, feld)
+        plaetze = self.projekt.platznummern()
+        self.tafel.setVerticalHeaderLabels(
+            [kennung(plaetze.get(zeile[0], 0), platz=True) for zeile in zeilen]
+        )
+        self.tafel.verticalHeader().setVisible(bool(zeilen))
         sperre.unblock()
         self._markiere_in_tabelle()
         self._zeige_details()

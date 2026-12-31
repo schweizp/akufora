@@ -37,6 +37,7 @@ from akufora.karte import (
     _grenzen,
     automatische_grenzen,
 )
+from akufora.kennung import kennung
 from akufora.kennwerte import kennwerte
 from akufora.materialien import aus_oktaven
 from akufora.projekt import (
@@ -364,6 +365,7 @@ def _lautsprecher(seiten, projekt):
     if arrays:
         _line_arrays(seiten, projekt, arrays, aktive)
     in_arrays = {e for name in arrays for e in projekt._elemente(name)}
+    symbole = projekt._symbole()
     zeilen = []
     for name, q in alle.items():
         if name in in_arrays:
@@ -376,6 +378,7 @@ def _lautsprecher(seiten, projekt):
         )
         zeilen.append(
             (
+                str(symbole[name].nummer),
                 _t("{name} (stumm)", name=name) if name not in aktive else name,
                 _typ(q),
                 " / ".join(_dezimal(x, 2) for x in q.position_m),
@@ -388,14 +391,15 @@ def _lautsprecher(seiten, projekt):
         )
     if zeilen:
         seiten.tabelle(
-            [_t("Name"), _t("Typ"), _t("x / y / z in m"), _t("Azimut / Neigung"),
+            [_t("Nr."), _t("Name"), _t("Typ"), _t("x / y / z in m"), _t("Azimut / Neigung"),
              _t("dB(A) in 1 m"), _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
-            zeilen, [68, 72, 88, 62, 40, 35, 38, 102], rechts={4, 5, 6},
+            zeilen, [20, 68, 68, 86, 60, 38, 35, 38, 92], rechts={5, 6, 7},
         )  # fmt: skip
     seiten.text(
         _t(
             "Azimut ab der x-Achse gegen den Uhrzeigersinn, Neigung positiv nach oben. Der Pegel "
-            "gilt auf Achse im Freifeld einschließlich Gain und EQ."
+            "gilt auf Achse im Freifeld einschließlich Gain und EQ. Mit Nr. stehen die "
+            "Lautsprecher in den Karten."
         )
         + (_t(" Stumme Lautsprecher sind in keinem Ergebnis enthalten.") if projekt.stumm else ""),
         groesse=7.5, farbe=_NEBENTEXT,
@@ -403,7 +407,7 @@ def _lautsprecher(seiten, projekt):
 
 
 def _line_arrays(seiten, projekt, arrays, aktive):
-    zeilen = []
+    zeilen, nummern = [], projekt.lautsprechernummern()
     for name, a in arrays.items():
         elemente = projekt._elemente(name)
         stumme = [e.removeprefix(f"{name} ") for e in elemente if e not in aktive]
@@ -419,6 +423,7 @@ def _line_arrays(seiten, projekt, arrays, aktive):
             eq += [_t("Element {nr}: {filter}", nr=nr, filter=_filtertext(f)) for f in kette]
         zeilen.append(
             (
+                str(nummern[name]),
                 text,
                 _t("{anzahl} × {typ}", anzahl=a.anzahl, typ=_typ(a.element)),
                 " / ".join(_dezimal(x, 2) for x in a.position_m)
@@ -431,9 +436,9 @@ def _line_arrays(seiten, projekt, arrays, aktive):
             )
         )  # fmt: skip
     seiten.tabelle(
-        [_t("Line-Array"), _t("Elemente"), _t("x / y / z in m"), _t("Azimut / Neigung"),
+        [_t("Nr."), _t("Line-Array"), _t("Elemente"), _t("x / y / z in m"), _t("Azimut / Neigung"),
          _t("Splay in °"), _t("Gain in dB"), _t("Delay in ms"), _t("EQ und Weichen")],
-        zeilen, [68, 72, 88, 52, 72, 35, 38, 80], rechts={5, 6},
+        zeilen, [20, 68, 68, 86, 50, 70, 35, 38, 70], rechts={6, 7},
     )  # fmt: skip
     seiten.text(
         _t(
@@ -698,6 +703,7 @@ def _hoerplaetze(seiten, projekt, wahl):
     if not wahl:
         return
     seiten.ueberschrift(_t("Hörplätze"))
+    nummern = projekt.platznummern()
     for name, e in wahl.items():
         seiten.ueberschrift(name, ebene=2)
         kurve = _kurve(e)
@@ -706,6 +712,7 @@ def _hoerplaetze(seiten, projekt, wahl):
         pegel, was = _summenpegel(e)
         zeilen = [
             [
+                kennung(nummern[platz], platz=True),
                 platz,
                 " / ".join(_dezimal(x, 2) for x in projekt.punkte_m[platz]),
                 _zahl(pegel[i], 1),
@@ -713,19 +720,19 @@ def _hoerplaetze(seiten, projekt, wahl):
             ]
             for i, platz in enumerate(e.punkte)
         ]
-        kopf = [_t("Platz"), _t("x / y / z in m"), _t("Pegel in dB")]
-        breiten = [140, 100, 45]
+        kopf = [_t("Nr."), _t("Platz"), _t("x / y / z in m"), _t("Pegel in dB")]
+        breiten = [24, 118, 98, 45]
         if werte:
             kopf += [_t("T30 in s"), _t("EDT in s"), _t("C80 in dB"), "D50", "STI"]
             breiten += [44] * 5
-        seiten.tabelle(kopf, zeilen, breiten, rechts=set(range(2, len(kopf))))
+        seiten.tabelle(kopf, zeilen, breiten, rechts=set(range(3, len(kopf))))
         text = f"{was}."
         if werte:
             text += _t(" T30, EDT, C80 und D50: Mittel der Oktaven 500 Hz und 1 kHz.")
             text += f" {beschrifte_sti(projekt.sprache)}."
         seiten.text(text, groesse=7.5, farbe=_NEBENTEXT)
-        nummern = range(len(e.punkte))
-        gruppen = [nummern[i : i + KURVEN_MAX] for i in range(0, len(nummern), KURVEN_MAX)]
+        alle = range(len(e.punkte))
+        gruppen = [alle[i : i + KURVEN_MAX] for i in range(0, len(alle), KURVEN_MAX)]
         for gruppe in gruppen:
             plaetze = [e.punkte[i] for i in gruppe]
             if np.isfinite(e.daten.terzpegel_db()[list(gruppe)]).any():
