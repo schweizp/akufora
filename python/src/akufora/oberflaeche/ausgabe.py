@@ -47,6 +47,7 @@ BILDARTEN = {
     "wege": Bildart(_t("Reflexionswege im Saal"), "hoerplatz", True, True, "A-bewertet", box=True),
     "ankunftszeit": Bildart(_t("Ankunftszeit (Delays)"), "flaeche", box=True, bezug=True),
     "polar": Bildart(_t("Polardiagramm"), "quelle"),
+    "richtdiagramm": Bildart(_t("Richtdiagramm"), "quelle"),
     "ballon": Bildart(_t("Abstrahlballon"), "quelle"),
 }
 KARTEN = {"karte", "ansicht", "vergleich", "differenz", "verteilung"}  # mit waehlbarer Groesse
@@ -58,7 +59,14 @@ FLAECHENBILDER = {
 }
 #: Diagramme mit einer Kurve je Hoerplatz, bis zu `KURVEN_MAX`
 MEHRERE_PLAETZE = {"frequenzgang", "nachhallzeit"}
-OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "ballon"}
+OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "richtdiagramm", "ballon"}
+#: Bilder der Abstrahlung mit waehlbarem Schnitt
+MIT_RICHTUNG = {"polar", "richtdiagramm"}
+RICHTUNGSNAMEN = {
+    _t("Horizontal und vertikal"): "beide",
+    _t("Horizontal"): "horizontal",
+    _t("Vertikal"): "vertikal",
+}
 
 
 def aktuelle(projekt: Projekt) -> list[str]:
@@ -107,7 +115,7 @@ def bildarten(projekt: Projekt, ergebnis: str | None, staende: Sequence[Projekt]
     if (projekt.publikum or projekt.schnitte) and projekt.aktive_quellen():
         arten.append("ankunftszeit")
     if projekt.alle_quellen():
-        arten += ["polar", "ballon"]
+        arten += ["polar", "richtdiagramm", "ballon"]
     return arten
 
 
@@ -176,7 +184,7 @@ def zeichne(
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
     wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] | None = None,
-    klein: bool = False,
+    klein: bool = False, richtung: str = "beide",
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -191,6 +199,7 @@ def zeichne(
     ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER` und die Karte.
         Ohne Angabe zeigt die Karte nur die Flaeche des Ergebnisses.
     klein: fuer ein Feld im Fenster, Karten dann mit grossen Nummern und ohne deren Legende.
+    richtung: Schnitt der Bilder in `MIT_RICHTUNG`, wie bei `richtbild.zeichne_polar`.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
     from matplotlib import rc_context
@@ -239,7 +248,9 @@ def zeichne(
             wo, _, name = ort.partition(":")
             projekt.zeichne_ankunftszeit(ziel, **{wo: name}, quellen=box, bezug=bezug, **form)
         elif art == "polar":
-            projekt.zeichne_polar(ort, ziel)
+            projekt.zeichne_polar(ort, ziel, richtung=richtung)
+        elif art == "richtdiagramm":
+            projekt.zeichne_richtdiagramm(ort, ziel, richtung=richtung)
         elif art == "ballon":
             projekt.zeichne_ballon(ort, ziel)
         else:

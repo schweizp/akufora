@@ -201,10 +201,30 @@ def test_vorschau_beim_ziehen(f, monkeypatch):
     np.testing.assert_array_equal(p.kartenwerte("K"), neu_gerechnet(p, "K", "Parkett"))
 
 
-def test_neue_variante_rechnet_mit(f, monkeypatch):
+def test_variante_ohne_ergebnis_bleibt_leer(f):
+    a, vorher = f.projekt, f.beschriftung.text()
+    assert farben(f) and f.tafel.rowCount()
+    f.lege_variante_an("B")
+    b = f.projekt
+    # Nichts vom anderen Stand uebernehmen und nichts ungefragt rechnen, auch nicht beim Aendern
+    f._setze_objekt("quelle", "PA", replace(b.quellen["PA"], verstaerkung_db=3), "gain")
+    assert not b.ergebnisse and not f.tafel.rowCount() and f._bild is None
+    assert "in „B“ noch nicht gerechnet" in f.beschriftung.text()
+    # Zurueck: die eigene Karte, auch wenn es zum Vergleich noch nichts gibt
+    f.waehle_variante(a)
+    assert f._bild is not None and f.tafel.rowCount() and f.gegen is b
+    assert vorher in f.beschriftung.text() and "Ohne Differenz: In „B“" in f.beschriftung.text()
+    f.waehle_variante(b)
+    assert f._bild is None and not f.tafel.rowCount() and not f.meldungen
+
+
+def test_variante_folgt_nach_der_ersten_rechnung(f, monkeypatch):
     a = f.projekt
     f.lege_variante_an("B")
     b = f.projekt
+    for name, e in a.ergebnisse.items():
+        b.berechne(name, e.verfahren, flaeche=e.flaeche or None)
+    f.zeige_ergebnis("K")
     assert b.ist_aktuell("K") and "Mittel ±0,0 dB" in f.beschriftung.text()
     f._setze_objekt("quelle", "PA", replace(b.quellen["PA"], verstaerkung_db=3), "gain")
     assert "Mittel +3,0 dB" in f.beschriftung.text()

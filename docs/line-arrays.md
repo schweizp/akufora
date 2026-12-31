@@ -61,7 +61,7 @@ Orte und Richtungen gelten im System der Gruppe, x zeigt nach vorne. `position_m
   `quellen=` nehmen den Namen der Gruppe oder einzelner Elemente.
 - Karten und 3D-Ansicht beschriften die Gruppe einmal. Der [Report](report.md) nennt Aufhängung,
   Unterkante und Splay-Winkel.
-- `zeichne_ballon` und `zeichne_polar` zeigen die Gruppe in großer Entfernung, gemittelt über die Terz. Im Nahfeld sieht es anders aus, dafür sind Karten und [Schnittebenen](schnittebene.md) da.
+- `zeichne_ballon`, `zeichne_polar` und `zeichne_richtdiagramm` zeigen die Gruppe in großer Entfernung, gemittelt über die Terz. Im Nahfeld sieht es anders aus, dafür sind Karten und [Schnittebenen](schnittebene.md) da.
 
 ## Wie gerechnet wird
 

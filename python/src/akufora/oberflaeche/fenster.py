@@ -2845,12 +2845,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     # Ergebnisse
 
     def _direktschall(self, name: str | None) -> Ergebnis | None:
-        """Das Ergebnis, wenn es Direktschall ist; fehlt es im Stand, das eines anderen Stands."""
-        for p in (self.projekt, *self.staende()):
-            if name in p.ergebnisse:
-                e = p.ergebnisse[name]
-                return e if e.verfahren == nachfuehrung.VERFAHREN else None
-        return None
+        """Das Ergebnis des gewaehlten Stands, wenn es Direktschall ist."""
+        e = self.projekt.ergebnisse.get(name)
+        return e if e is not None and e.verfahren == nachfuehrung.VERFAHREN else None
 
     def _fuer_details(self) -> list[str]:
         """Direktschall an Hoerplaetzen, damit die Detailauswertung immer mitlaufen kann."""
@@ -2860,27 +2857,26 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         return [n for n, e in ergebnisse if e.punkte and e.verfahren == nachfuehrung.VERFAHREN]
 
     def _fuehre_nach(self):
-        """Rechnet angezeigten Direktschall neu, wenn er fehlt oder veraltet ist.
+        """Rechnet angezeigten Direktschall neu, wenn er veraltet ist.
 
-        Reicht die Zeit nicht fuer alle Plaetze, entsteht eine Vorschau in grobem Raster, und
-        `_rechne_nach` holt den Rest nach.
+        Was im gewaehlten Stand noch nie gerechnet wurde, fehlt auch weiterhin: Eine Variante
+        zeigt keine Ergebnisse, die niemand dort verlangt hat. Reicht die Zeit nicht fuer alle
+        Plaetze, entsteht eine Vorschau in grobem Raster, und `_rechne_nach` holt den Rest nach.
         """
         self._lauftakt.stop()
         self._laeufe, self._vorschau = {}, None
         if self.baut or not self.live.isChecked():
             return
         p, laeufe, karten = self.projekt, {}, {}
-        namen = [self._ergebnis]
-        for stand in (p, *self.staende()):
-            if self._ergebnis in stand.ergebnisse:
-                namen = zugehoerige(stand, self._ergebnis, auch_veraltete=True)
-                break
+        namen = []
+        if self._ergebnis in p.ergebnisse:
+            namen = zugehoerige(p, self._ergebnis, auch_veraltete=True)
         for name in dict.fromkeys((*namen, self._tafelergebnis, *self._fuer_details())):
             vorlage = self._direktschall(name)
             if vorlage is None:
                 continue
             # Hier folgt auch das Raster sofort, Direktschall kostet kaum Zeit
-            if name in p.ergebnisse and p.ist_aktuell(name) and p.im_jetzigen_raster(name):
+            if p.ist_aktuell(name) and p.im_jetzigen_raster(name):
                 karten |= {} if vorlage.punkte else {name: vorlage}
                 continue
             try:
@@ -3029,7 +3025,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         Mehrere Schritte rasch hintereinander (Mausrad, Pfeiltasten) ergeben nur eine Karte.
         """
         if self.groesse.isEnabled():
-            projekt, gegen = self._vorschau or (self.projekt, self.gegen)
+            projekt, gegen, _ = self._kartenstaende()
             try:
                 wahl = self.groesse.currentData(), self._band_hz()
                 pruefe_karte(projekt, self._ergebnis, *wahl, gegen)
@@ -3062,11 +3058,22 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if self.statusBar().currentMessage().endswith(_t(" wird berechnet …")):
                 self.statusBar().clearMessage()
 
+    def _kartenstaende(self) -> tuple[Projekt, Projekt | None, str]:
+        """Stand der Karte, der zum Vergleich und ein Hinweis, falls dieser nicht geht.
+
+        Fehlt das Ergebnis nur im anderen Stand, bleibt die eigene Karte ohne Differenz zu sehen.
+        """
+        projekt, gegen = self._vorschau or (self.projekt, self.gegen)
+        if gegen is None or self._ergebnis in gegen.ergebnisse:
+            return projekt, gegen, ""
+        hinweis = _t("\nOhne Differenz: In „{name}“ ist das noch nicht gerechnet.", name=gegen.name)
+        return projekt, None, hinweis
+
     def _zeichne_karte_neu(self):
         while (teil := self._legende.takeAt(0)) is not None:
             teil.widget().hide()
             teil.widget().deleteLater()
-        projekt, gegen = self._vorschau or (self.projekt, self.gegen)
+        projekt, gegen, hinweis = self._kartenstaende()
         e = projekt.ergebnisse.get(self._ergebnis)
         direkt = self._direktschall(self._ergebnis) is not None
         self._kartenform.setRowVisible(self.live, direkt)
@@ -3098,6 +3105,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 text = f"{', '.join([namen[0], *flaechen])}\n{bild.beschriftung}\n{bild.statistik}"
                 if groesse in NACHHALLZEITEN:
                     text += self._zum_nachhall(projekt)
+                text += hinweis
                 if self._vorschau:
                     text += _t("\nVorschau in grobem Raster, wird verfeinert …")
             except ValueError as fehler:
@@ -3109,10 +3117,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if kurve:
                 text += f"\n{beschrifte_sti(projekt.sprache)}."
                 text += self._zum_nachhall(projekt)
-            if self.gegen is not None:
-                text += _t("\nIn Klammern der Unterschied zu „{name}“.", name=self.gegen.name)
+            text += hinweis
+            if gegen is not None:
+                text += _t("\nIn Klammern der Unterschied zu „{name}“.", name=gegen.name)
                 try:
-                    pruefe_vergleich(self.projekt, self.gegen, self._ergebnis)
+                    pruefe_vergleich(projekt, gegen, self._ergebnis)
                 except ValueError as fehler:
                     text = fehlertext(fehler)
         elif self._ergebnis is not None:

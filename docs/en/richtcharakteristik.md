@@ -7,6 +7,7 @@ How a loudspeaker radiates in which third-octave band, for choosing, aiming and 
 ```python
 projekt.zeichne_ballon("Links", "ballon.png")                                # 125, 500, 2000, 8000 Hz
 projekt.zeichne_polar("Links", "polar.png", baender_hz=[500, 1000, 2000, 4000])
+projekt.zeichne_richtdiagramm("Links", "richtdiagramm.png", richtung="horizontal")
 
 box = lade_sofa("lautsprecher.sofa")                                         # without a project
 zeichne_ballon(box, "ballon.png", box.name)
@@ -16,8 +17,10 @@ print(oeffnungswinkel_grad(box, [1000, 4000]))                               # h
 - **Levels** are always relative to the axis of the loudspeaker. Gain and EQ therefore do not change the image. The centre is 30 dB below, with `bereich_db=40` lower.
 - **Balloon:** Length and colour show the same value, in steps of 6 dB. `ansicht=(60, 25)` turns the view as in the [3D view](ansicht.md#viewing-direction); front is x, left is y.
 - **Polar diagrams:** horizontal seen from above, front is at the top of the image; vertical seen from the right, front is on the right. Positive angles point to the left and upwards, as for `azimut_grad` and `elevation_grad`.
+- **Directivity plot:** all bands at once, frequency horizontally, angle vertically, level as colour in steps of 6 dB. The line shows where the level first falls 6 dB below the axis, starting from the axis. If the area between the lines gets narrower towards the right, the loudspeaker is more directional at high frequencies.
+- **Direction:** `richtung="horizontal"` or `"vertikal"` shows only this section in polar diagram and directivity plot, otherwise both are side by side.
 - **Coverage angle:** full angle between the points at which the level first falls 6 dB below the level on the axis, left plus right and up plus down. 360° means that it never falls that far.
-- Up to eight third-octave bands per image.
+- Up to eight third-octave bands per image for balloon and polar diagram.
 
 ## Recognising faulty data
 

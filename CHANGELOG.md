@@ -35,6 +35,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   Farbskala. Der Knopf über der Karte wählt sie aus, zuerst steht dort *Nur diese Fläche*. Das geht auch unter *Ausgabe → Diagramme und
   Bilder*, und der Report enthält die gemeinsame Karte von selbst.
 - **Feiner zoomen:** Mit gedrückter Umschalttaste holt das Mausrad in kleinen Schritten heran, im 3D-Bild, im Plan und beim Abstrahlballon.
+- **Richtdiagramm für Lautsprecher:** Die Detailauswertung zeigt in einem farbigen Bild, wie breit eine Box je Terz abstrahlt, horizontal und
+  vertikal, mit einer Linie bei −6 dB. *Horizontal*, *Vertikal* oder beides ist wählbar, auch beim Polardiagramm und unter
+  *Ausgabe → Diagramme und Bilder*. Das geht auch für Line-Arrays und Sub-Arrays.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
@@ -60,6 +63,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   der linken bei gedrückter Umschalttaste.
 - **Projektdateien etwa halb so groß:** Bei großen Sälen mit Nachhall oder Impulsantworten halbiert sich die Datei ungefähr, beim Speichern,
   Weitergeben und Hochladen. Karten und Kennwerte bleiben gleich. Vorhandene Projekte werden kleiner, sobald man sie einmal speichert.
+- **Schraffur besser zu sehen:** Plätze außerhalb des Zielbereichs und mit hörbarem Echo sind enger schraffiert, mit schwarzen, hell
+  gesäumten Linien. So heben sie sich von jeder Farbe ab, im 3D-Bild und in der Karte von oben.
 - **Farben, Linien und Ziel:** Die Pfeile an den dB-Feldern gehen jetzt in Schritten von 0,5 dB statt bis zu 3 dB.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
   Lautsprechers, sind jetzt gleich groß: 15 cm, und nur so viel mehr, dass sie von weitem sichtbar bleiben.
@@ -67,6 +72,9 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 
 ### Behoben
 
+- **Varianten wechseln:** Eine neue Variante hat jetzt wirklich keine Ergebnisse, bis du sie rechnest. Bisher erschien dort von selbst der
+  Direktschall des anderen Stands. Beim Zurückwechseln verschwindet auch die eigene Karte nicht mehr, wenn der andere Stand noch nicht
+  gerechnet ist; darunter steht dann *Ohne Differenz*.
 - **Mittelwert über mehrere Flächen:** Hatten die Flächen verschiedene Raster, zählte die feiner gerechnete zu viel. Jetzt zählen
   Quadratmeter. Die Werte je Fläche waren richtig.
 - **Report bei großen Projekten:** Mit Ergebnissen von mehreren GB konnte er gleich am Anfang mit einem Fehlerbericht abbrechen. Er

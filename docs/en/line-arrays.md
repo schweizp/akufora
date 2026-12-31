@@ -57,7 +57,7 @@ Locations and directions apply in the system of the group, x points to the front
 
 - Elements are called “PA links 1” (top), “PA links 2” and so on. `solo`, `schalte_stumm` and the selection `quellen=` accept the name of the group or of single elements.
 - Maps and 3D view label the group once. The [report](report.md) states suspension, bottom edge and splay angles.
-- `zeichne_ballon` and `zeichne_polar` show the group at a great distance, averaged over the third-octave band. In the near field it looks different; use maps and [section planes](schnittebene.md) for that.
+- `zeichne_ballon`, `zeichne_polar` and `zeichne_richtdiagramm` show the group at a great distance, averaged over the third-octave band. In the near field it looks different; use maps and [section planes](schnittebene.md) for that.
 
 ## How it is calculated
 

@@ -100,7 +100,7 @@ from akufora.nullpunkt import lage_ab
 from akufora.ohren import Kopf, ohrantworten
 from akufora.publikum import Publikumsflaeche
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from akufora.richtbild import zeichne_ballon, zeichne_polar
+from akufora.richtbild import zeichne_ballon, zeichne_polar, zeichne_richtdiagramm
 from akufora.saalplan import Saalplan, saalplan_aus_json
 from akufora.schnitt import Schnittebene, Schnittraster
 from akufora.spiegelquellen import Ankunft, reflektogramm, terzpegel_mit_reflexionen
@@ -1734,6 +1734,17 @@ class Projekt:
         """Polardiagramme, auch einer Gruppe; angaben wie bei `richtbild.zeichne_polar`."""
         q, titel = self._richtquelle(quelle, titel)
         zeichne_polar(q, pfad, titel, **angaben)
+
+    def zeichne_richtdiagramm(
+        self, quelle: str, pfad: str | Path, titel: str | None = None,
+        farbskala: Farbskala | str | None = None, **angaben,
+    ):  # fmt: skip
+        """Pegel ueber Terz und Winkel, auch einer Gruppe.
+
+        angaben: richtung und bereich_db wie bei `richtbild.zeichne_richtdiagramm`.
+        """
+        q, titel = self._richtquelle(quelle, titel)
+        zeichne_richtdiagramm(q, pfad, titel, farbskala=self._farbskala(farbskala), **angaben)
 
     def _richtquelle(self, name: str, titel: str | None) -> tuple[Quelle, str]:
         self._pruefe_namen([name])

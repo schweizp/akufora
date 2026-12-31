@@ -12,6 +12,7 @@ from akufora import (
     quader,
     zeichne_ballon,
     zeichne_polar,
+    zeichne_richtdiagramm,
 )
 from akufora.abstrahlung import ballonkoerper, richtpegel_db, staerkste_richtung
 
@@ -134,6 +135,39 @@ def test_bild_polar(bilder):
     assert legende == ["1 kHz: 180° × 180°"]
 
 
+def test_bild_richtdiagramm(bilder):
+    box = Quelle((0, 0, 0), richtcharakteristik=keule)
+    zeichne_richtdiagramm(box, "r.png", "X")
+    zeichne_richtdiagramm(box, "r.png", "X", richtung="vertikal")
+    zeichne_richtdiagramm(Quelle((0, 0, 0), richtcharakteristik=nach_links), "r.png", "X")
+    waagrecht, senkrecht = bilder[0].axes[:2]
+    assert waagrecht.get_title(loc="left") == "Horizontal: + links, − rechts"
+    assert [a.get_title(loc="left") for a in bilder[1].axes[:1]] == ["Vertikal: + oben, − unten"]
+    # Pegel der Keule: cos^2 waagrecht, cos^8 senkrecht, hinten still
+    for achse, hoch in ((waagrecht, 2), (senkrecht, 8), (bilder[1].axes[0], 8)):
+        (feld,) = achse.collections
+        werte = feld.get_array().reshape(181, 28)
+        winkel = np.arange(-180, 181, 2)
+        vorne = np.abs(winkel) < 80
+        soll = 20 * hoch * np.log10(np.cos(np.radians(winkel[vorne])))
+        np.testing.assert_allclose(werte[vorne, 9], soll, atol=1e-6)
+        assert werte[np.abs(winkel) > 90].max() < -100
+        grenze = np.degrees(np.arccos(10 ** (-6 / 20 / hoch)))
+        linien = [t.get_data().values for t in achse.patches]
+        np.testing.assert_allclose(np.max(linien, axis=0), grenze, atol=0.05)
+        np.testing.assert_allclose(np.min(linien, axis=0), -grenze, atol=0.05)
+    links = bilder[2].axes[0].collections[0].get_array().reshape(181, 28)
+    assert np.arange(-180, 181, 2)[links[:, 9] == links[:, 9].max()].mean() > 0  # positiv = links
+    with pytest.raises(ValueError, match="richtung"):
+        zeichne_richtdiagramm(box, "r.png", "X", richtung="oben")
+
+
+def test_polar_mit_einer_richtung(bilder):
+    zeichne_polar(NIERE, "p.png", "X", [1000], richtung="vertikal")
+    (achse,) = bilder[0].axes
+    assert achse.get_title() == "Vertikal, von rechts gesehen" and achse.get_legend()
+
+
 def test_ballon_im_raum(bilder):
     p = Projekt("Saal", raum=quader(20, 10, 6, Material("Putz", 0.1)))
     p.quellen["Links"] = Quelle((5, 5, 3), richtcharakteristik=niere, azimut_grad=90)
@@ -150,6 +184,8 @@ def test_ballon_im_raum(bilder):
     assert any("Abstrahlung bei 1 kHz" in t for t in alle_texte(bilder[0]))
     p.zeichne_ballon("Links", "b.png")
     p.zeichne_polar("Links", "b.png")
+    p.zeichne_richtdiagramm("Links", "b.png")
+    assert "Richtcharakteristik: Links" in alle_texte(bilder[3])
     assert "Richtcharakteristik: Links" in alle_texte(bilder[2])
     with pytest.raises(ValueError, match="Quellen gibt es nicht"):
         p.zeichne_polar("X", "b.png")

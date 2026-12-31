@@ -108,6 +108,7 @@ def test_im_fenster(monkeypatch):
     f._setze_objekt("quelle", "PA", Quelle((0, 4, 4), 106), "pegel")
     assert zahl(mittel + 6, 1) in texte()
     f.lege_variante_an("B")
+    f.projekt.berechne("K", "direktschall", "Parkett")
     f._setze_objekt("quelle", "PA", Quelle((0, 4, 4), 104), "pegel")
     assert f"{zahl(mittel + 4, 1)} (−2,0)" in texte()
     f.vergleich.setCurrentIndex(f.vergleich.findData(None))

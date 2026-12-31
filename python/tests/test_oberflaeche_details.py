@@ -349,8 +349,9 @@ def test_ballon_in_der_detailauswertung(ballon, projekt):
     d = Detailauswertung(ballon)
     d.offen = True
     d.zeige(projekt, ("quelle", "Box"))
-    d.reiter.setCurrentIndex(1)
+    d.reiter.setCurrentIndex(2)
     d.zeichne()
+    assert d.richtung.isHidden()
     assert not ballon.isHidden() and d.feld.isHidden() and not d.ballonband.isHidden()
     ballon.drehe(30, 0)
     blick = ballon.azimut_grad
@@ -360,6 +361,13 @@ def test_ballon_in_der_detailauswertung(ballon, projekt):
     d.reiter.setCurrentIndex(0)
     d.zeichne()
     assert ballon.isHidden() and not d.feld.bild.isNull() and d.ballonband.isHidden()
+    d.reiter.setCurrentIndex(1)
+    d.zeichne()
+    beide = d.feld.bild.toImage()
+    assert d.bild() == "richtdiagramm" and not d.richtung.isHidden()
+    d.richtung.setCurrentIndex(d.richtung.findData("vertikal"))
+    d.zeichne()
+    assert d.angaben()["richtung"] == "vertikal" and d.feld.bild.toImage() != beide
     ballon.setParent(None)  # gehoert der Fixture
     d.close()
 

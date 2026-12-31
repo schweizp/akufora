@@ -36,6 +36,8 @@ BESCHRIFTUNG_INCH = 0.17  # Abstand der Zahlen am Farbbalken
 _ZIFFERN = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8)  # der automatischen Stufen, mal Zehnerpotenz
 ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
+_SCHRAFFUR = "#000000"
+SCHRAFFUR = 0.014  # Abstand der Linien im Verhaeltnis zur Bildbreite
 _BALKEN = "#8c8c8c"
 LEGENDE_INCH = 0.18  # Breite des Farbbalkens
 
@@ -325,7 +327,36 @@ def _zieltext(ziel: Sequence[float]) -> str:
     return uebersetze("bis {oben}", oben=oben)
 
 
-def _male_werte(achse, flaeche, werte, farben: Einfaerbung, isolinien, ziel, ebene):
+def schraffurlinien(ecken: np.ndarray, auswahl: np.ndarray, abstand_m: float) -> np.ndarray:
+    """Schraege Linien durch die gewaehlten Zellen, als Strecken (K, 2, D).
+
+    ecken (P, 4, D): Zellen eines Rasters oder mehrerer. abstand_m: laengs der Zellkante. Er wird
+    so gerundet, dass die Linien ueber die Zellgrenzen hinweg durchlaufen.
+    """
+    # Jede Zelle mit ihren eigenen Kanten: Die Karte kann mehrere Flaechen haben
+    ab = ecken[:, 0] - ecken[0, 0]
+    a, b = ecken[:, 1] - ecken[:, 0], ecken[:, 3] - ecken[:, 0]
+    spalte, zeile = (
+        np.floor(np.sum(ab * k, axis=1) / np.sum(k * k, axis=1) + 0.5 + 1e-6) for k in (a, b)
+    )
+    je_linie = abstand_m / np.linalg.norm(a, axis=1)
+    weit = np.maximum(1, np.round(je_linie))  # so viele Zellen je Linie
+    eng = np.maximum(1, np.round(1 / je_linie)).astype(int)  # so viele Linien je Zelle
+    auswahl = auswahl & ((spalte - zeile) % weit == 0)
+    strecken = [np.empty((0, 2, ecken.shape[2]))]
+    for anzahl in np.unique(eng[auswahl]):
+        zellen = np.flatnonzero(auswahl & (eng == anzahl))
+        for versatz in np.arange(1 - anzahl, anzahl) / anzahl:
+            u, v = max(versatz, 0.0), max(-versatz, 0.0)
+            von = ecken[zellen, 0] + u * a[zellen] + v * b[zellen]
+            bis = von + (1 - abs(versatz)) * (a[zellen] + b[zellen])
+            strecken.append(np.stack([von, bis], axis=1))
+    return np.concatenate(strecken)
+
+
+def _male_werte(
+    achse, flaeche, werte, farben: Einfaerbung, isolinien, ziel, ebene, linienabstand_m
+):  # fmt: skip
     """Zellen, Schraffuren, Isolinien und Umriss einer Flaeche.
 
     ebene: bildet die zorder 2 bis 3 innerhalb der Flaeche auf die im ganzen Bild ab.
@@ -350,17 +381,23 @@ def _male_werte(achse, flaeche, werte, farben: Einfaerbung, isolinien, ziel, ebe
         )
         for auswahl, farbe, _ in einfarbig
     ]  # fmt: skip
-    muster = [(np.isnan(werte), _NEBENTEXT, "xxx")]
-    if ziel is not None:
-        muster.append(((werte < ziel[0]) | (werte > ziel[1]), _TEXT, "////"))
     schraffuren = [
         PolyCollection(
-            zellecken[auswahl],
-            facecolors="none", edgecolors=farbe, linewidths=0, hatch=strich,
+            zellecken[np.isnan(werte)],
+            facecolors="none", edgecolors=_NEBENTEXT, linewidths=0, hatch="xxx",
             zorder=ebene(2.5),
         )
-        for auswahl, farbe, strich in muster
     ]  # fmt: skip
+    if ziel is not None:
+        verfehlt = (werte < ziel[0]) | (werte > ziel[1])
+        strecken = schraffurlinien(zellecken, verfehlt, linienabstand_m)
+        # Dunkel mit hellem Saum, damit sie auf jeder Farbe zu sehen sind
+        schraffuren += [
+            LineCollection(
+                strecken, colors=farbe, linewidths=breite, capstyle="butt", zorder=ebene(hoehe)
+            )
+            for farbe, breite, hoehe in (("white", 1.9, 2.5), (_SCHRAFFUR, 0.9, 2.55))
+        ]
     for sammlung in (*flaechig, *schraffuren):
         achse.add_collection(sammlung)
     if isolinien is not False:
@@ -413,7 +450,7 @@ def _male_karte(
     for rang, nr in enumerate(np.argsort(hoehen, kind="stable")):
         teil = farben.teil(slice(enden[nr] - len(teile[nr][1]), enden[nr]))
         ebene = partial(_ebene, rang=rang, anzahl=len(teile))
-        _male_werte(achse, *teile[nr], teil, isolinien, ziel, ebene)
+        _male_werte(achse, *teile[nr], teil, isolinien, ziel, ebene, SCHRAFFUR * spanne.max())
     orte, spitzen, offen = [], {}, set()
     for name, quelle in (quellen or {}).items():
         ort_m = np.asarray(quelle.position_m, dtype=float)

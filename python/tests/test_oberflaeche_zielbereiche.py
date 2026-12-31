@@ -25,11 +25,11 @@ from akufora import (  # noqa: E402
     quader,
 )
 from akufora import karte as modul  # noqa: E402
-from akufora.karte import isolinien_m  # noqa: E402
+from akufora.karte import isolinien_m, schraffurlinien  # noqa: E402
 from akufora.oberflaeche import fenster  # noqa: E402
 from akufora.oberflaeche.farbdialog import Farbdialog  # noqa: E402
 from akufora.oberflaeche.karte import karte  # noqa: E402
-from akufora.oberflaeche.szene import SCHRAFFUR, Szene  # noqa: E402
+from akufora.oberflaeche.szene import Szene  # noqa: E402
 
 # Steigt nach hinten von 0 auf 2 m
 RAMPE = [(4, 0, 0), (12, 0, 2), (12, 8, 2), (4, 8, 0)]
@@ -117,6 +117,23 @@ def test_differenzkarte_ohne_ziel_und_linien():
     assert k.verfehlt is None and k.linien == [] and "im Ziel" not in k.statistik
 
 
+@pytest.mark.parametrize("abstand_m", [0.15, 0.5, 1.0, 2.3])
+def test_schraffur_gleich_dicht_in_jedem_raster(abstand_m):
+    """Laenge aller Linien = Flaeche / Abstand quer dazu, bei feinem wie bei grobem Raster."""
+    for kante in (0.25, 1.0):
+        x, y = np.meshgrid(*2 * [np.arange(0, 20, kante)], indexing="ij")
+        unten = np.column_stack([x.ravel(), y.ravel()])
+        ecken = unten[:, None] + kante * np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
+        strecken = schraffurlinien(ecken, np.ones(len(ecken), bool), abstand_m)
+        richtung = strecken[:, 1] - strecken[:, 0]
+        np.testing.assert_allclose(richtung[:, 0], richtung[:, 1])  # alle unter 45 Grad
+        dicht = np.linalg.norm(richtung, axis=1).sum() * abstand_m / np.sqrt(2) / 400
+        # Bei grobem Raster gilt die naechste Teilung, die ueber die Zellgrenze durchlaeuft
+        assert dicht == pytest.approx(1, abs=0.08 if 4 * kante <= abstand_m else 0.35)
+        halb = strecken[:, :, 0].max() > 10 and schraffurlinien(ecken, x.ravel() > 10, abstand_m)
+        assert halb[..., 0].min() >= 10
+
+
 def test_schraffur_und_linien_in_der_szene():
     p, s = saal(), Szene()
     s.zeige(p)
@@ -128,10 +145,8 @@ def test_schraffur_und_linien_in_der_szene():
     assert len(s._teile["karte"]) == ohne
     verfehlt = zellen[..., 0].mean(axis=1) > 8
     strecken = s._schraffur(verfehlt)
-    # Nur Zellen ausserhalb des Ziels, jede Strecke ist eine Zelldiagonale
-    assert 0 < len(strecken) <= verfehlt.sum() and np.all(strecken.mean(axis=1)[:, 0] > 8)
-    if SCHRAFFUR * s.groesse_m < np.linalg.norm(zellen[0, 1] - zellen[0, 0]):
-        assert len(strecken) == verfehlt.sum()
+    # Nur Zellen ausserhalb des Ziels
+    assert len(strecken) and np.all(strecken.mean(axis=1)[:, 0] > 8)
     linie = np.array([[[8.0, 0, 1], [8, 8, 1]]])
     s.zeige_karte(zellen, farben, verfehlt, [("85", linie)])
     assert len(s._teile["karte"]) >= ohne + 3  # Schraffur, Linie, Beschriftung

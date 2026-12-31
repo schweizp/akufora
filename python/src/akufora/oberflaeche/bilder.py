@@ -25,7 +25,9 @@ from akufora.oberflaeche.ausgabe import (
     FLAECHENBILDER,
     KARTEN,
     MEHRERE_PLAETZE,
+    MIT_RICHTUNG,
     OHNE_ERGEBNIS,
+    RICHTUNGSNAMEN,
     Bildart,
     aktuelle,
     bildarten,
@@ -120,11 +122,14 @@ class Bilder(QDialog):
         self.art, self.ergebnis, self.ort = Auswahl(), Auswahl(), Auswahl()
         self.groesse, self.band = Auswahl(), Terzwahl()
         self.box, self.bezug, self.bewertung = Auswahl(), Auswahl(), Bewertungswahl()
+        self.richtung = Auswahl()
+        for text, richtung in RICHTUNGSNAMEN.items():
+            self.richtung.addItem(text, richtung)
         self.ergebnis.currentIndexChanged.connect(self._fuelle_arten)
         self.art.currentIndexChanged.connect(self._fuelle_orte)
         for auswahl in (
             self.ort, self.groesse, self.band, self.band.bis, self.box, self.bezug,
-            self.bewertung,
+            self.bewertung, self.richtung,
         ):  # fmt: skip
             auswahl.currentIndexChanged.connect(self._zeichne)
         self.relativ = QCheckBox(_t("Relative Pegel"))
@@ -160,6 +165,7 @@ class Bilder(QDialog):
             (_t("Ergebnis"), self.ergebnis), (_t("Bild"), self.art), (_t("Ort"), self.ort),
             (_t("Größe"), self.groesse), (_t("Terz"), self.band), (_t("bis Terz"), self.band.bis),
             (_t("Bewertung"), self.bewertung),
+            (_t("Richtung"), self.richtung),
             (_t("Lautsprecher"), self.box), (_t("Verglichen mit"), self.bezug),
         ):  # fmt: skip
             auswahl.setSizeAdjustPolicy(
@@ -210,6 +216,7 @@ class Bilder(QDialog):
             "relativ": art in {"reflektogramm", "wege"} and self.relativ.isChecked(),
             "ohne_flaechen": self._ohne_flaechen(art),
             "bezug": self.bezug.currentData() if was.bezug else None,
+            "richtung": self.richtung.currentData(),
             "bewertung": self.bewertung.currentData() if art in KARTEN else None,
             "wegefilter": self.wegefilter.angaben() if art in {"reflektogramm", "wege"} else None,
         }  # fmt: skip
@@ -287,6 +294,7 @@ class Bilder(QDialog):
         for auswahl, ohne in ((self.box, _t("Alle eingeschalteten")), (self.bezug, "–")):
             _fuelle(auswahl, {ohne: None, **namen}, auswahl.currentData())
         self._form.setRowVisible(self.box, was.box)
+        self._form.setRowVisible(self.richtung, art in MIT_RICHTUNG)
         self._form.setRowVisible(self.bezug, was.bezug)
         self._form.setRowVisible(self.flaechen, art in FLAECHENBILDER)
         self._zeige_platzknopf()

@@ -122,7 +122,7 @@ def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
     assert saal.quellen["PA"].verstaerkung_db == 0
     f.variante.setCurrentText("Saal")
     assert f.projekt is saal and f.gegen is lauter_ and not f.zurueck.isEnabled()
-    assert "in „Lauter“ noch nicht gerechnet" in f.beschriftung.text()
+    assert "Ohne Differenz: In „Lauter“" in f.beschriftung.text()
     f.variante.setCurrentText("Lauter")
     assert f.gegen is saal and f.zurueck.isEnabled()
     f._zurueck()

@@ -29,6 +29,7 @@ from akufora.export_gltf import _WUERFEL, _quader, boxmasse_m, dreiecke
 from akufora.gehaeuse import Gehaeuse, Modell
 from akufora.geometrie import Material, Polygon, Raum
 from akufora.gruppe import Gruppe
+from akufora.karte import schraffurlinien
 from akufora.kennung import bereich
 from akufora.oberflaeche import bauen, publikumsbau
 from akufora.oberflaeche.ausrichtung import achsen, kegel
@@ -63,7 +64,7 @@ SCHNITT = "#6a3fb5"
 SCHNITTFELDER = 40  # so fein ist die gewaehlte Schnittebene gefuellt, je laengste Raumseite
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
 SCHILD_PX, ZEICHEN_PX = 20, 8.0  # Hoehe der Schilder mit Nummern und Breite je Zeichen
-SCHRAFFUR = 0.02  # Abstand der Linien im Verhaeltnis zur Raumgroesse
+SCHRAFFUR = 0.014  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
 PFEIL = 0.05  # Laenge des Pfeils vor der Box im Verhaeltnis zur Raumgroesse
 
@@ -358,7 +359,7 @@ class Szene:
         koerper.GetMapper().ScalarVisibilityOn()
         self._lege("karte", koerper)
         if verfehlt is not None and verfehlt.any():
-            self._zeichne_auf_karte(self._schraffur(verfehlt), 1)
+            self._zeichne_auf_karte(self._schraffur(verfehlt), 1, saum=1)
         for (text, strecken), hoehe in zip(linien, linienhoehen, strict=True):
             strecken = strecken + [0, 0, hoehe]
             self._zeichne_auf_karte(strecken + [0, 0, ANHEBEN_M], 2)
@@ -373,24 +374,13 @@ class Szene:
                 self.bild.AddActor(schild)
 
     def _schraffur(self, auswahl: np.ndarray) -> np.ndarray:
-        """Diagonalen durch die gewaehlten Zellen, bei feinem Raster nur durch einen Teil."""
-        ecken = self._zellen
-        # Jede Zelle mit ihren eigenen Kanten: Die Karte kann mehrere Flaechen haben
-        ab = ecken[:, 0] - ecken[0, 0]
-        spalte, zeile = (
-            np.floor(np.sum(ab * k, axis=1) / np.sum(k * k, axis=1) + 0.5 + 1e-6)
-            for k in (ecken[:, 1] - ecken[:, 0], ecken[:, 3] - ecken[:, 0])
-        )
-        diagonale = spalte - zeile
-        laenge = np.linalg.norm(ecken[:, 1] - ecken[:, 0], axis=1)
-        abstand = np.maximum(1, np.round(SCHRAFFUR * self.groesse_m / laenge))
-        return ecken[auswahl & (diagonale % abstand == 0)][:, [0, 2]]
+        return schraffurlinien(self._zellen, auswahl, SCHRAFFUR * self.groesse_m)
 
-    def _zeichne_auf_karte(self, strecken: np.ndarray, breite: float):
+    def _zeichne_auf_karte(self, strecken: np.ndarray, breite: float, saum: float = 2):
         """Dunkle Linien mit hellem Saum, damit sie auf jeder Farbe zu sehen sind."""
         if len(strecken) == 0:
             return
-        for farbe, dicke, vorne in (("#ffffff", breite + 2, -4), (TEXT, breite, -8)):
+        for farbe, dicke, vorne in (("#ffffff", breite + saum, -4), (TEXT, breite, -8)):
             koerper = _koerper(_netz(strecken, 2), farbe, dicke)
             abbildung = koerper.GetMapper()  # vor der Karte, nicht in ihr
             abbildung.SetResolveCoincidentTopologyToPolygonOffset()

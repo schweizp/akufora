@@ -77,7 +77,7 @@ Einzelheiten der Karten haben im Pflichtenheft keine eigene Priorität. Hier gil
 | Diagramme je Hörplatz | Muss | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch als *Detailauswertung* unter dem 3D-Bild. Auflösung bis 600 dpi und bis zu 16 wählbare Hörplätze je Diagramm ab 0.2.1 |
 | Publikumsflächen gemeinsam auswerten | Soll | offen | offen | Ab 0.2.1 fertig: links die Überschrift *Publikumsflächen* anklicken, dazu *Ausgabe → Diagramme und Bilder* und der Report. Dazu eine gemeinsame Karte mehrerer Flächen: Knopf *Nur diese Fläche* über der Karte |
 | Reflexionswege | Soll | teilweise | fertig | *Ausgabe → Diagramme und Bilder*: Reflektogramm, ab 0.1.1 auch Wege im Saal. Ab 0.2.0 direkt im 3D-Bild, auch für alle Hörplätze, und Pegel relativ zum Direktschall. Filter nach Ordnung, Zeit und Pegel ab 0.2.1 |
-| Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch beim Anklicken des Lautsprechers, der Ballon drehbar |
+| Polardiagramm und Abstrahlballon | Soll | fertig | fertig | *Ausgabe → Diagramme und Bilder*. Ab 0.2.0 auch beim Anklicken des Lautsprechers, der Ballon drehbar. Ab 0.2.1 dazu das Richtdiagramm, horizontal, vertikal oder beides |
 | Stärkemaß G, Schwerpunktzeit Ts, Echo-Kriterium | Soll | fertig | fertig | als Größe der Karte. G nur, wenn beim Rechnen genau ein Lautsprecher aktiv ist; ab 0.1.2 steht das sofort da, nicht erst nach langer Rechnung |
 | Seitenschallgrad LF und IACC | Kann | teilweise | teilweise | LF als Karte, IACC fehlt |
 | Animation der Wellenausbreitung | Kann | offen | offen | |

@@ -8,6 +8,7 @@ Benötigt matplotlib: `pip install "akufora[karte]"`.
 ```python
 projekt.zeichne_ballon("Links", "ballon.png")                                # 125, 500, 2000, 8000 Hz
 projekt.zeichne_polar("Links", "polar.png", baender_hz=[500, 1000, 2000, 4000])
+projekt.zeichne_richtdiagramm("Links", "richtdiagramm.png", richtung="horizontal")
 
 box = lade_sofa("lautsprecher.sofa")                                         # ohne Projekt
 zeichne_ballon(box, "ballon.png", box.name)
@@ -21,9 +22,14 @@ print(oeffnungswinkel_grad(box, [1000, 4000]))                               # h
 - **Polardiagramme:** horizontal von oben gesehen, vorne ist oben im Bild; vertikal von rechts gesehen,
   vorne ist rechts. Positive Winkel zeigen nach links und nach oben, wie bei `azimut_grad` und
   `elevation_grad`.
+- **Richtdiagramm:** alle Terzen auf einmal, die Frequenz waagrecht, der Winkel senkrecht, der Pegel als Farbe in Stufen von
+  6 dB. Die Linie zeigt, wo der Pegel von der Achse aus zum ersten Mal 6 dB tiefer liegt. Wird der Bereich zwischen den
+  Linien nach rechts schmaler, bündelt die Box zu hohen Frequenzen hin stärker.
+- **Richtung:** `richtung="horizontal"` oder `"vertikal"` zeigt bei Polar- und Richtdiagramm nur diesen Schnitt, sonst stehen
+  beide nebeneinander.
 - **Öffnungswinkel:** voller Winkel zwischen den Stellen, an denen der Pegel zum ersten Mal 6 dB unter
   dem Achspegel liegt, links plus rechts und oben plus unten. 360° heißt, dass er nie so weit abfällt.
-- Bis zu acht Terzen je Bild.
+- Bis zu acht Terzen je Bild bei Ballon und Polardiagramm.
 
 ## Fehlerhafte Daten erkennen
 

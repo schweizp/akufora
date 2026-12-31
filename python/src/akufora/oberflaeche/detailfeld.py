@@ -196,6 +196,13 @@ class Detailauswertung(QWidget):
         self.ballonband.setCurrentIndex(TERZ_MITTENFREQUENZEN.index(1000))
         self.ballonband.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         self.ballonband.currentIndexChanged.connect(self._zeichne_gleich)
+        self.richtung = Auswahl()
+        self.richtung.setAccessibleName(_t("Richtung"))
+        self.richtung.setToolTip(_t("Welcher Schnitt durch die Achse der Box zu sehen ist"))
+        for text, richtung in ausgabe.RICHTUNGSNAMEN.items():
+            self.richtung.addItem(text, richtung)
+        self.richtung.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.richtung.currentIndexChanged.connect(self._zeichne_gleich)
         self.platz = Auswahl()  # zu einem Lautsprecher gehoert keiner von selbst
         self.platz.setAccessibleName(_t("Hörplatz"))
         self.platz.setToolTip(_t("Für welchen Hörplatz das Reflektogramm gilt"))
@@ -246,6 +253,7 @@ class Detailauswertung(QWidget):
         kopf.addWidget(self.ergebnis)
         kopf.addWidget(self.band)
         kopf.addWidget(self.ballonband)
+        kopf.addWidget(self.richtung)
         spalte = QVBoxLayout(self)
         spalte.setContentsMargins(4, 0, 4, 4)
         spalte.addLayout(kopf)
@@ -337,6 +345,7 @@ class Detailauswertung(QWidget):
         if mit_band:
             self.band.setItemText(0, ausgabe.BILDARTEN[bild].ohne)
         self.ballonband.setVisible(bild == "ballon" and self.ballon is not None)
+        self.richtung.setVisible(bild in ausgabe.MIT_RICHTUNG)
         self.wege.setVisible(wege)
         self.wegefilter.setVisible(wege)
         self.relativ.setVisible(bild == "reflektogramm" and not self._wege.hindernis(bild))
@@ -478,6 +487,7 @@ class Detailauswertung(QWidget):
             "wegefilter": self.wegefilter.angaben() if bild == "reflektogramm" else None,
             "relativ": bild == "reflektogramm" and self.relativ.isChecked(),
             "ohne_flaechen": self._ohne_flaechen(),
+            "richtung": self.richtung.currentData(),
             "gewaehlt": self.feld.schluessel if bild == "reflektogramm" else (),
         }  # fmt: skip
 

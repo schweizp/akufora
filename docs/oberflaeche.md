@@ -315,8 +315,8 @@ Stand als neues Projekt hoch.
 1. Einmal *Direktschall* für eine Publikumsfläche oder Schnittebene rechnen, sodass die Karte zu sehen ist.
 2. Lautsprecher ziehen, drehen, stumm schalten, Pegel, Delay oder EQ ändern: Karte und Werte rechnen sofort neu,
    ebenso der Direktschall in der Tabelle der Hörplätze. Das gilt auch nach *Rückgängig*.
-3. In einer neuen Variante entsteht dieselbe Karte von selbst. Mit *Differenz zu* ist beim Ziehen direkt zu sehen,
-   was sich gegenüber dem anderen Stand ändert.
+3. In einer neuen Variante den Direktschall zuerst einmal rechnen, danach folgt er auch dort. Mit *Differenz zu* ist
+   beim Ziehen direkt zu sehen, was sich gegenüber dem anderen Stand ändert.
 
 - **Feines Raster:** Dauert die Rechnung zu lange, zeigt die Karte beim Ziehen eine Vorschau in gröberem Raster.
   Steht die Maus still, folgt das volle Raster; bis dahin steht *Vorschau* unter der Karte.
@@ -604,6 +604,7 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 
 1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse. Oben neben *Akustik rechnen*
    steht danach die Auswahl *Variante*; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
+   Karte und Tabelle bleiben leer, bis die Variante gerechnet ist.
 2. Rechts *Alle Varianten rechnen* ankreuzen und rechnen. Was schon mit denselben Einstellungen gerechnet und
    aktuell ist, bleibt stehen.
 3. *Differenz zu* unter *Karte* zeigt den Unterschied zu einem anderen Stand: rot mehr, blau weniger, grau kaum
@@ -614,6 +615,7 @@ Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 - **An eine Messung anpassen:** *Varianten → An gemessene Nachhallzeit anpassen* ändert die Absorptionsgrade so, dass die
   Rechnung die gemessene Nachhallzeit trifft, und legt das Ergebnis als Variante an, siehe
   [Materialien anpassen](kalibrierung.md#im-programm).
+- **Ohne Differenz:** Fehlt das Ergebnis im anderen Stand noch, zeigt die Karte die eigenen Werte und sagt das darunter.
 - **Gleiche Plätze:** Differenzen gibt es nur, wenn die Plätze in beiden Ständen am selben Ort liegen. Karten
   nebeneinander gehen auch mit anderer Bestuhlung.
 - **Kleine Unterschiede:** T30 streut je Platz (siehe *Genauigkeit* unten). Bei einzelnen Plätzen ist ein
@@ -727,7 +729,7 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 | --- | --- |
 | Hörplatz | Frequenzgang, Nachhallzeit je Terz, Energie-Zeit-Kurve, Impulsantwort, Reflektogramm |
 | Überschrift *Hörplätze* | Dieselben Diagramme für alle Plätze, dazu die Reflexionswege aller Hörplätze im Saal |
-| Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Abstrahlballon, Reflektogramm nur dieses Lautsprechers |
+| Lautsprecher, Line-Array, Sub-Array | Polardiagramm, Richtdiagramm, Abstrahlballon, Reflektogramm nur dieses Lautsprechers. Rechts oben ist die Richtung wählbar: *Horizontal*, *Vertikal* oder beides. Was die Bilder zeigen: [Richtcharakteristik ansehen](richtcharakteristik.md) |
 | Überschrift *Lautsprecher* | Reflektogramm aller eingeschalteten Lautsprecher |
 | Publikumsfläche, Schnittebene | Karte von oben in Größe und Terz aus dem Bereich *Karte*, Ankunftszeit |
 | Überschrift *Publikumsflächen* | Gemeinsame Karte, Frequenzgang, Nachhallzeit je Terz und Verteilung aller Flächen, auch für alle zusammen |
@@ -779,7 +781,7 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 | Eintrag | Inhalt |
 | --- | --- |
-| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Richtdiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
 | Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, Vergleich der Publikumsflächen, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
 | Impulsantworten als WAV, SOFA | Braucht ein Ergebnis mit dem Verfahren *Breitband-Impulsantwort* |

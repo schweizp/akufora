@@ -365,6 +365,12 @@ ENGLISCH = {
     "Pegel in dB relativ zur Achse; gepunktet: −6 dB": (
         "Level in dB relative to on-axis; dotted: −6 dB"
     ),
+    "Pegel in dB relativ zur Achse; Linie: −6 dB": ("Level in dB relative to on-axis; line: −6 dB"),
+    "Horizontal": "Horizontal",
+    "Vertikal": "Vertical",
+    "{name}: + {plus}, − {minus}": "{name}: + {plus}, − {minus}",
+    "rechts": "right",
+    "unten": "down",
     "Horizontal, von oben gesehen": "Horizontal, seen from above",
     "Vertikal, von rechts gesehen": "Vertical, seen from the right",
     "Öffnungswinkel bis −6 dB\nhorizontal × vertikal": (

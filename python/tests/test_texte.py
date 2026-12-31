@@ -190,6 +190,7 @@ def test_diagramme_und_ansicht_auf_englisch(projekt, geschrieben, tmp_path):
         projekt.quellen["Turned"] = Quelle((1, 4, 3), richtcharakteristik=nach_oben)
         projekt.zeichne_ballon("Turned", ziel)
         projekt.zeichne_polar("Turned", ziel)
+        projekt.zeichne_richtdiagramm("Turned", ziel)
     pruefe_englisch(geschrieben)
     for text in ("Hall: view from Row 2", "Direct sound", "Time after first arrival in ms",
                  "Stalls, position 3", "Decay curve"):  # fmt: skip

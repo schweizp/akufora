@@ -62,7 +62,7 @@ from akufora.publikum import (
     haeufigkeit,
 )
 from akufora.raytracing import EnergieZeitKurve, energie_zeit_kurve
-from akufora.richtbild import zeichne_ballon, zeichne_polar
+from akufora.richtbild import zeichne_ballon, zeichne_polar, zeichne_richtdiagramm
 from akufora.schnitt import Schnittebene
 from akufora.spiegelquellen import (
     reflektogramm,
@@ -184,6 +184,7 @@ __all__ = [
     "zeichne_nachhallzeit",
     "zeichne_polar",
     "zeichne_reflektogramm",
+    "zeichne_richtdiagramm",
     "falte",
     "gezupft",
     "klatschen",

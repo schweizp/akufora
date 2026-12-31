@@ -79,7 +79,7 @@ Details of the maps have no priority of their own in the specification. The prio
 | Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.2.0 also as *Detailed analysis* below the 3D view. Resolution up to 600 dpi and up to 16 selectable positions per diagram from 0.2.1 |
 | Analysing audience areas together | Should | open | open | Done from 0.2.1: click the heading *Audience areas* on the left, also *Output → Diagrams and images* and the report. Plus a joint map of several areas: *Only this area* button above the map |
 | Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.2.0 directly in the 3D view, also for all listening positions, and levels relative to the direct sound. Filters by order, time and level from 0.2.1 |
-| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.2.0 also by clicking the loudspeaker, with a balloon you can rotate |
+| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.2.0 also by clicking the loudspeaker, with a balloon you can rotate. From 0.2.1 also the directivity plot, horizontal, vertical or both |
 | Strength G, centre time Ts, echo criterion | Should | done | done | as a map quantity. G only if exactly one loudspeaker is active when calculating; from 0.1.2 this is shown at once, not only after a long calculation |
 | Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map, IACC is missing |
 | Animation of wave propagation | Could | open | open | |

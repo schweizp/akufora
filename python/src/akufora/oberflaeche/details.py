@@ -19,8 +19,8 @@ BILDER = {
     "flaeche": ("karte", "ankunftszeit"),
     "flaechen": ("karte", *FLAECHENBILDER),
     "schnitt": ("karte", "ankunftszeit"),
-    "quelle": ("polar", "ballon", "reflektogramm"),
-    "gruppe": ("polar", "ballon", "reflektogramm"),
+    "quelle": ("polar", "richtdiagramm", "ballon", "reflektogramm"),
+    "gruppe": ("polar", "richtdiagramm", "ballon", "reflektogramm"),
     "quellen": ("reflektogramm",),
 }
 #: Kuerzer als in `ausgabe.BILDARTEN`, die Flaechen stehen schon davor
@@ -140,7 +140,7 @@ class Auswertungen:
     def hindernis(self, bild: str) -> str:
         """Warum es das Bild gerade nicht gibt und was hilft; leer, wenn es geht."""
         p, art = self.projekt, self.was.art
-        if bild not in {"polar", "ballon"}:
+        if bild not in {"polar", "richtdiagramm", "ballon"}:
             if not p.alle_quellen():
                 return _t("Es gibt noch keinen Lautsprecher: „Einfügen → Lautsprecher“.")
             if not p.aktive_quellen():

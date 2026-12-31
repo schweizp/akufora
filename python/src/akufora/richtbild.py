@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Bilder der Richtcharakteristik: Ballon und Polardiagramme (Pflichtenheft, "Darstellungsformen").
+"""Bilder der Richtcharakteristik, siehe "Darstellungsformen" im Pflichtenheft.
 
 Braucht matplotlib, Extra "karte".
 """
@@ -12,12 +12,14 @@ import numpy as np
 from akufora.abstrahlung import (
     BEREICH_DB,
     ballonkoerper,
+    grenzwinkel_grad,
     oeffnungswinkel_grad,
     richtpegel_db,
     staerkste_richtung,
 )
 from akufora.ansicht import _kamera, schattierung
-from akufora.diagramm import _STRICHE, FARBEN, _hertz
+from akufora.baender import TERZ_MITTENFREQUENZEN
+from akufora.diagramm import _FREQUENZEN, _GROESSE_ZOLL, _STRICHE, FARBEN, _hertz
 from akufora.direktschall import Quelle
 from akufora.farbskala import Farbskala
 from akufora.karte import _NEBENTEXT, _TEXT, STANDARD, Einfaerbung, _dezimal
@@ -26,6 +28,8 @@ from akufora.texte import uebersetze
 
 BAENDER_HZ = (125, 500, 2000, 8000)
 JE_ZEILE = 4
+FLACH_ZOLL = 2.8  # niedrigere Bilder, etwa im Fenster, kommen mit weniger Rand aus
+RICHTUNGEN = ("beide", "horizontal", "vertikal")
 STUFE_DB = 6.0  # die erste Farbgrenze ist zugleich der Rand des Oeffnungswinkels
 AUFFAELLIG_DB = 1.0  # so viel lauter als die Achse, dass die Richtung im Bild steht
 
@@ -101,11 +105,14 @@ def zeichne_polar(
     titel: str,
     baender_hz: float | Sequence[float] = BAENDER_HZ,
     bereich_db: float = BEREICH_DB,
+    richtung: str = "beide",
 ):
     """Polardiagramme waagrecht und senkrecht durch die Achse, bis zu acht Terzen.
 
-    Pegel relativ zur Achse; die Mitte liegt bereich_db darunter.
+    Pegel relativ zur Achse; die Mitte liegt bereich_db darunter. richtung: "beide" oder nur
+    "horizontal" oder "vertikal".
     """
+    wahl = _schnitte(richtung)
     baender = _baender(baender_hz)
     if bereich_db <= 0:
         raise ValueError("bereich_db muss größer 0 sein")
@@ -114,6 +121,7 @@ def zeichne_polar(
         (uebersetze("Horizontal, von oben gesehen"), "N", (winkel, 0)),
         (uebersetze("Vertikal, von rechts gesehen"), "E", (0, winkel)),
     )
+    schnitte = [schnitte[nr] for nr in wahl]
     pegel = [richtpegel_db(quelle, *lage, baender) for _, _, lage in schnitte]
     hoechster = max(p.max() for p in pegel)
     oben = 1.0 if hoechster <= 1 else np.ceil(hoechster / 5) * 5
@@ -122,9 +130,9 @@ def zeichne_polar(
         ringe = np.append(ringe, np.arange(10, oben + 1, 10))
     ringe = np.sort(ringe)
 
-    bild = _figur((8.6, 4.2))
+    bild = _figur((4.0 * len(wahl) + 0.6, 4.2))
     for nr, ((name, norden, _), werte) in enumerate(zip(schnitte, pegel, strict=True)):
-        achse = bild.add_subplot(1, 2, nr + 1, projection="polar")
+        achse = bild.add_subplot(1, len(wahl), nr + 1, projection="polar")
         achse.set_theta_zero_location(norden)
         achse.set_axisbelow(True)
         for i, b in enumerate(baender):
@@ -144,8 +152,8 @@ def zeichne_polar(
         achse.set_title(name, fontsize=9, color=_NEBENTEXT, pad=10)
     bild.subplots_adjust(0, 0, 1, 0.92, wspace=0.18)
     weiten = oeffnungswinkel_grad(quelle, baender)
-    linien = bild.axes[1].lines[: len(baender)]
-    bild.axes[1].legend(
+    linien = bild.axes[-1].lines[: len(baender)]
+    bild.axes[-1].legend(
         linien, [f"{_hertz(b)}Hz: {_weite(w)}" for b, w in zip(baender, weiten, strict=True)],
         title=uebersetze("Öffnungswinkel bis −6 dB\nhorizontal × vertikal"), alignment="left",
         loc="upper left", bbox_to_anchor=(1.12, 1), frameon=False, fontsize=9, title_fontsize=8.5,
@@ -154,6 +162,89 @@ def zeichne_polar(
     unterzeile = uebersetze("Pegel in dB relativ zur Achse; gepunktet: −6 dB")
     _ueberschrift(bild.axes[0], titel, unterzeile, 46)
     bild.savefig(pfad, bbox_inches="tight")
+
+
+def zeichne_richtdiagramm(
+    quelle: Quelle | Lautsprecher,
+    pfad: str | Path,
+    titel: str,
+    richtung: str = "beide",
+    bereich_db: float = BEREICH_DB,
+    farbskala: Farbskala | str = STANDARD,
+):
+    """Pegel relativ zur Achse als Farbe ueber Terz (waagrecht) und Winkel (senkrecht).
+
+    richtung: "horizontal" (positive Winkel nach links), "vertikal" (nach oben) oder "beide". Die
+    Linie zeigt, wo der Pegel von der Achse aus zum ersten Mal 6 dB tiefer liegt.
+    """
+    wahl = _schnitte(richtung)
+    if bereich_db <= 0:
+        raise ValueError("bereich_db muss größer 0 sein")
+    baender = list(TERZ_MITTENFREQUENZEN)
+    winkel = np.arange(-180, 181, 2.0)
+    pegel = [richtpegel_db(quelle, *((0, winkel) if nr else (winkel, 0)), baender) for nr in wahl]
+    skala = ballonskala(np.stack(pegel), bereich_db, farbskala)
+    # Links, rechts, oben, unten; beide Schnitte fangen mit den positiven Winkeln an
+    grenzen = grenzwinkel_grad(quelle, baender, [0, 180, 90, 270], STUFE_DB)
+    namen = (
+        (uebersetze("Horizontal"), uebersetze("links"), uebersetze("rechts")),
+        (uebersetze("Vertikal"), uebersetze("oben"), uebersetze("unten")),
+    )
+    kanten = np.arange(len(baender) + 1) - 0.5
+    zeilen = np.concatenate([[-180], winkel[:-1] + 1, [180]])
+
+    bild = _figur(_GROESSE_ZOLL.get() or (4.4 * len(wahl) + 1.0, 4.2))
+    breite, hoehe = bild.get_size_inches()
+    achsen = bild.subplots(1, len(wahl), sharey=True, squeeze=False)[0]
+    flach = hoehe < FLACH_ZOLL  # dann zaehlt jede Zeile neben dem Diagramm
+    unten, oben = (0.25, 0.55) if flach else (0.55, 1.0)
+    bild.subplots_adjust(
+        0.75 / breite, unten / hoehe, 1 - 0.85 / breite, 1 - oben / hoehe, wspace=0.08
+    )
+    for achse, nr, werte in zip(achsen, wahl, pegel, strict=True):
+        name, plus, minus = namen[nr]
+        achse.pcolormesh(
+            kanten, zeilen, np.minimum(werte, skala.grenzen[-1]),
+            cmap=skala.tabelle, norm=skala.norm, rasterized=True,
+        )  # fmt: skip
+        for werte_grad in (grenzen[2 * nr], -grenzen[2 * nr + 1]):
+            # Wo der Pegel nie so weit abfaellt, gibt es keine Grenze
+            grenze = np.where(np.abs(werte_grad) < 180, werte_grad, np.nan)
+            for farbe, dicke in (("white", 3.2), ("black", 1.5)):
+                achse.stairs(grenze, kanten, baseline=None, color=farbe, linewidth=dicke)
+        achse.axhline(0, color="black", linewidth=0.7, linestyle=":")
+        achse.set(xlim=(kanten[0], kanten[-1]), ylim=(-180, 180))
+        stellen = [f for f in _FREQUENZEN if f in baender]
+        achse.set_xticks([baender.index(f) for f in stellen], [_hertz(f).strip() for f in stellen])
+        achse.set_yticks(np.arange(-180, 181, 90 if flach else 30))
+        achse.yaxis.set_major_formatter(lambda w, _: _dezimal(w, 0) + "°")
+        achse.tick_params(colors=_NEBENTEXT, labelsize=8, length=2)
+        achse.spines[:].set_visible(False)
+        if not flach:
+            achse.set_xlabel(uebersetze("Frequenz in Hz"), color=_NEBENTEXT, fontsize=8.5)
+        achse.set_title(
+            uebersetze("{name}: + {plus}, − {minus}", name=name, plus=plus, minus=minus),
+            fontsize=9, color=_NEBENTEXT, loc="left", pad=5,
+        )  # fmt: skip
+    skala.einheit = "dB"
+    skala.zeichne_legende(achsen[-1], 0.12 / achsen[-1].get_position().width / breite, 0)
+    unterzeile = uebersetze("Pegel in dB relativ zur Achse; Linie: −6 dB")
+    if flach:
+        _ueberschrift(achsen[0], titel, "", 3)
+        achsen[-1].annotate(
+            unterzeile, (1, 1), (0, 19), xycoords="axes fraction", textcoords="offset points",
+            ha="right", color=_NEBENTEXT, fontsize=9,
+        )  # fmt: skip
+    else:
+        _ueberschrift(achsen[0], titel, unterzeile, 22)
+    bild.savefig(pfad, bbox_inches="tight")
+
+
+def _schnitte(richtung: str) -> tuple[int, ...]:
+    """0 fuer den waagrechten, 1 fuer den senkrechten Schnitt."""
+    if richtung not in RICHTUNGEN:
+        raise ValueError(f"richtung muss {', '.join(RICHTUNGEN[:-1])} oder vertikal sein")
+    return {"beide": (0, 1), "horizontal": (0,), "vertikal": (1,)}[richtung]
 
 
 def _figur(groesse):

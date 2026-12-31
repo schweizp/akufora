@@ -299,8 +299,8 @@ stops with a message. Then transfer your changes to the newest version, or uploa
 1. Calculate *Direct sound* once for an audience area or section plane so that the map is visible.
 2. Drag, rotate or mute loudspeakers, change level, delay or EQ: map and values are recalculated at once, as is the direct sound in the table of
    listening positions. This also applies after *Undo*.
-3. In a new variant the same map is created automatically. With *Difference to* you see while dragging what changes compared with the other
-   version.
+3. In a new variant, calculate the direct sound once first; after that it follows there too. With *Difference to* you see while dragging what
+   changes compared with the other version.
 
 - **Fine grid:** If the calculation takes too long, the map shows a preview in a coarser grid while you drag. When the mouse stops, the full grid
   follows; until then *Preview* is shown below the map.
@@ -571,7 +571,7 @@ A variant is a second version of the same project, for example with a curtain, d
 file.
 
 1. *Variants → New variant* copies the version on display without its results. The selection *Variant* then appears at the top next to *Calculate acoustics*; everything you change applies only to the
-   chosen version. *Undo* counts separately for each version.
+   chosen version. *Undo* counts separately for each version. Map and table stay empty until the variant has been calculated.
 2. Tick *Calculate all variants* on the right and calculate. Anything already calculated with the same settings and up to date is kept.
 3. *Difference to* under *Map* shows the difference to another version: red more, blue less, grey hardly any difference. In the table of listening positions it is in
    brackets.
@@ -579,6 +579,7 @@ file.
 
 - **Fitting to a measurement:** *Variants → Fit to measured reverberation time* changes the absorption coefficients so that the calculation matches the
   measured reverberation time, and creates the result as a variant, see [Fitting materials](kalibrierung.md#in-the-program).
+- **No difference:** If the other version does not have the result yet, the map shows its own values and says so below.
 - **Same positions:** Differences exist only if the positions are in the same place in both versions. Maps side by side also work with different seating.
 - **Small differences:** T30 varies per position (see *Accuracy* below). At single positions a difference of this size does not mean anything yet, the mean over the
   area is more reliable.
@@ -675,7 +676,7 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
 | --- | --- |
 | Listening position | Frequency response, reverberation time per band, energy-time curve, impulse response, reflectogram |
 | Heading *Listening positions* | The same diagrams for all positions, plus the reflection paths of all listening positions in the hall |
-| Loudspeaker, line array, sub array | Polar diagram, directivity balloon, reflectogram of this loudspeaker only |
+| Loudspeaker, line array, sub array | Polar diagram, directivity plot, directivity balloon, reflectogram of this loudspeaker only. The direction can be chosen at the top right: *Horizontal*, *Vertical* or both. What the images show: [Viewing directivity](richtcharakteristik.md) |
 | Heading *Loudspeakers* | Reflectogram of all loudspeakers that are switched on |
 | Audience area, section plane | Map from above in the quantity and band from the *Map* panel, arrival time |
 | Heading *Audience areas* | Joint map, frequency response, reverberation time per band and distribution of all areas, also for all together |
@@ -721,7 +722,7 @@ Everything is in the *Output* menu. Out-of-date results cannot be output, they h
 
 | Entry | Content |
 | --- | --- |
-| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
+| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity plot, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
 | Create report (PDF) | Room, loudspeakers, materials, maps and parameters, comparison of the audience areas, in German or English. Created in the background and can be cancelled |
 | Table (CSV) | Overview, all values per third-octave band or the frequency response of an impulse response |
 | Impulse responses as WAV, SOFA | Needs a result with the method *Broadband impulse response* |

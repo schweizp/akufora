@@ -85,7 +85,7 @@ def f(app, meldungen, projekt):
 
 def test_moegliche_bilder(projekt):
     je_platz = ["frequenzgang", "nachhallzeit", "energie_zeit_kurve"]
-    immer = ["reflektogramm", "wege", "ankunftszeit", "polar", "ballon"]
+    immer = ["reflektogramm", "wege", "ankunftszeit", "polar", "richtdiagramm", "ballon"]
     assert ausgabe.bildarten(projekt, "Kurve") == [*je_platz, *immer]
     assert ausgabe.bildarten(projekt, "Antwort") == [*je_platz, "impulsantwort", *immer]
     assert ausgabe.bildarten(projekt, "Flaeche") == ["frequenzgang", "karte", "ansicht", *immer]
@@ -104,7 +104,7 @@ def test_moegliche_bilder(projekt):
         ("Kurve", ["frequenzgang", "nachhallzeit", "energie_zeit_kurve"]),
         ("Antwort", ["frequenzgang", "impulsantwort"]),
         ("Flaeche", ["karte", "ansicht"]),
-        (None, ["reflektogramm", "wege", "ankunftszeit", "polar", "ballon"]),
+        (None, ["reflektogramm", "wege", "ankunftszeit", "polar", "richtdiagramm", "ballon"]),
     ],
 )
 def test_jedes_bild_laesst_sich_zeichnen(projekt, ergebnis, arten):
@@ -159,7 +159,7 @@ def test_bilderfenster(app, projekt, meldungen, tmp_path):
     b.zeige_projekt(projekt)
     assert b.angaben() == {
         "art": "energie_zeit_kurve", "ergebnis": "Kurve", "ort": "B", "groesse": "pegel",
-        "band_hz": 500, "box": None, "bezug": None, "relativ": False,
+        "band_hz": 500, "box": None, "bezug": None, "relativ": False, "richtung": "beide",
         "bewertung": None, "wegefilter": None, "ohne_flaechen": None,
     }  # fmt: skip
     for endung, anfang in {"png": b"\x89PNG", "svg": b"<?xml", "pdf": b"%PDF"}.items():

@@ -335,7 +335,7 @@ def test_karte_eines_bereichs(f):
 def test_bilder_ohne_ergebnis(f, monkeypatch):
     p = f.projekt
     assert ausgabe.bildarten(p, None) == [
-        "reflektogramm", "wege", "ankunftszeit", "polar", "ballon",
+        "reflektogramm", "wege", "ankunftszeit", "polar", "richtdiagramm", "ballon",
     ]  # fmt: skip
     b = Bilder()
     b.zeige_projekt(p)
@@ -355,6 +355,13 @@ def test_bilder_ohne_ergebnis(f, monkeypatch):
     assert b.angaben()["bezug"] is None
     b.waehle_art("polar")
     assert b.box.isHidden()
+    for art in ("polar", "richtdiagramm"):
+        b.waehle_art(art)
+        assert not b.richtung.isHidden() and not b.feld.bild.isNull()
+    b.richtung.setCurrentIndex(b.richtung.findData("vertikal"))
+    assert b.angaben()["richtung"] == "vertikal" and not b.feld.bild.isNull()
+    b.waehle_art("ballon")
+    assert b.richtung.isHidden()
     b.close()
 
 

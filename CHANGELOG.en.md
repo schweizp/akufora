@@ -33,6 +33,9 @@ What already works overall and what is missing is listed in the
 - **One map for several audience areas:** The top view in the detailed analysis can show several areas together, with one colour scale. The button
   above the map chooses them; it starts with *Only this area*. This also works under *Output → Diagrams and images*, and the report contains the joint map automatically.
 - **Finer zoom:** With the Shift key held, the mouse wheel zooms in small steps, in the 3D view, in the plan and for the directivity balloon.
+- **Directivity plot for loudspeakers:** The detailed analysis shows in one coloured image how widely a loudspeaker radiates per third-octave
+  band, horizontally and vertically, with a line at −6 dB. You can choose *Horizontal*, *Vertical* or both, also for the polar diagram and
+  under *Output → Diagrams and images*. This also works for line arrays and sub arrays.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
@@ -58,6 +61,8 @@ What already works overall and what is missing is listed in the
   does the left button while holding Shift.
 - **Project files about half the size:** For large halls with reverberation or impulse responses, the file is roughly halved when saving,
   passing on and uploading. Maps and parameters stay the same. Existing projects shrink as soon as you save them once.
+- **Hatching easier to see:** Positions outside the target range and with an audible echo are hatched more densely, with black lines that have
+  a light edge. They stand out from any colour, in the 3D view and in the map from above.
 - **Colours, lines and target:** The arrows on the dB fields now move in steps of 0.5 dB instead of up to 3 dB.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
   the target of a loudspeaker, now have the same size: 15 cm, and only as much more as it takes to stay visible
@@ -65,6 +70,9 @@ What already works overall and what is missing is listed in the
 
 ### Fixed
 
+- **Switching variants:** A new variant now really has no results until you calculate it. Previously the direct sound of the other version
+  appeared there by itself. When you switch back, your own map no longer disappears if the other version has not been calculated yet;
+  *No difference* is then shown below it.
 - **Mean over several areas:** If the areas had different grids, the more finely calculated one counted too much. Now square
   metres count. The values per area were correct.
 - **Report for large projects:** With results of several GB it could stop with an error report right at the start. It now also starts

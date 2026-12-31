@@ -67,6 +67,14 @@ ENGLISCH = {
     "Reflexionswege im Saal": "Reflection paths in the hall",
     "Ankunftszeit (Delays)": "Arrival time (delays)",
     "Polardiagramm": "Polar diagram",
+    "Richtdiagramm": "Directivity plot",
+    "Richtung": "Direction",
+    "Horizontal und vertikal": "Horizontal and vertical",
+    "Horizontal": "Horizontal",
+    "Vertikal": "Vertical",
+    "Welcher Schnitt durch die Achse der Box zu sehen ist": (
+        "Which section through the axis of the box is shown"
+    ),
     "Abstrahlballon": "Directivity balloon",
     "Schnittebene {name}": "Section plane {name}",
     "Platz {i} ({x:.1f}; {y:.1f}; {z:.1f} m)": "Position {i} ({x:.1f}; {y:.1f}; {z:.1f} m)",
@@ -1876,6 +1884,9 @@ ENGLISCH = {
     "Erste Reflexionen": "First reflections",
     "Nachhall aus Strahlen": "Reverberation from rays",
     "Wellen": "Waves",
+    "\nOhne Differenz: In „{name}“ ist das noch nicht gerechnet.": (
+        "\nNo difference: this has not been calculated in “{name}” yet."
+    ),
     "Übergang": "Transition",
     "hier ungenau": "inaccurate here",
     "Erklärungen": "Explanations",
