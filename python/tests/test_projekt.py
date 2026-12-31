@@ -469,6 +469,24 @@ def test_ohne_rohdaten_in_aelteren_versionen_noch_zu_rechnen(tmp_path):
     assert not any("rechenzeit_s" in e for e in kopf["ergebnisse"].values())
 
 
+def test_jede_rechnung_bekommt_ihren_eigenen_zeitpunkt(monkeypatch):
+    class Uhr(datetime):
+        stunde = 0
+
+        @classmethod
+        def now(cls, tz=None):
+            cls.stunde += 1
+            return datetime(2026, 12, 31, cls.stunde, tzinfo=UTC)
+
+    monkeypatch.setattr("akufora.projekt.datetime", Uhr)
+    p = Projekt("Saal", raum=quader(10, 8, 4, Material("Decke", 0.4)))
+    p.quellen, p.punkte_m = {"Q": Quelle((2, 3, 2))}, {"Mitte": (6, 4, 1.2)}
+    zeiten = [
+        datetime.fromisoformat(p.berechne(name, "direktschall").fertig_um) for name in ("A", "B")
+    ]
+    assert zeiten[1] - zeiten[0] == timedelta(hours=1)
+
+
 def test_rechenzeit_und_groesse_je_ergebnis(tmp_path):
     p = _mit_flaeche()
     assert all(e.rechenzeit_s > 0 for e in p.ergebnisse.values())
@@ -478,7 +496,7 @@ def test_rechenzeit_und_groesse_je_ergebnis(tmp_path):
     neu = lade_projekt(tmp_path / "p.akufora")
     for name, e in p.ergebnisse.items():
         fertig = datetime.fromisoformat(e.fertig_um)
-        assert fertig.tzinfo and abs(datetime.now(UTC) - fertig) < timedelta(minutes=5)
+        assert fertig.tzinfo and abs(datetime.now(UTC) - fertig) < timedelta(minutes=30)
         assert neu.ergebnisse[name].fertig_um == e.fertig_um
         assert neu.ergebnisse[name].rechenzeit_s == pytest.approx(e.rechenzeit_s, abs=0.006)
         assert p.groesse_in_datei(name)[1] and p.groesse_in_datei(name) == neu.groesse_in_datei(

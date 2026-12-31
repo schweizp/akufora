@@ -2230,7 +2230,6 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
     return projekt
 
 
-@lru_cache(maxsize=32)
 def jetzt_iso() -> str:
     """Jetzt, auf die Sekunde und mit Zeitzone."""
     return datetime.now().astimezone().isoformat(timespec="seconds")
@@ -2240,6 +2239,7 @@ def _zeitpunkt(text: str | None) -> str:
     return datetime.fromisoformat(text).isoformat(timespec="seconds") if text else ""
 
 
+@lru_cache(maxsize=32)
 def _im_raster(ort: Publikumsflaeche | Schnittebene, raster_m: float):
     return ort if ort.raster_m == raster_m else replace(ort, raster_m=raster_m)
 
