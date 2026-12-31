@@ -7,7 +7,7 @@ that, alterations and other loudspeakers can be assessed on this basis.
 
 ## In the program
 
-From version 0.1.3: *Variants → Fit to measured reverberation time*.
+From version 0.2.0: *Variants → Fit to measured reverberation time*.
 
 1. **Hall as during the measurement:** Set seating, curtains and people in the model the way they were then. Place a loudspeaker and the
    listening positions roughly where the sound source and the microphones stood.

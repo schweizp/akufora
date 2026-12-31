@@ -6,12 +6,14 @@ Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr 
 Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.
 
-**Schon eine frühere Version getestet?** Dann reichen aus Teil 2 die Schritte 22 bis 28, die sind neu in 0.1.2. Wer 0.1.1
-ausgelassen hat, nimmt 17 bis 21 dazu. Vorher 0.1.2 einfach darüber installieren. Projekte und importierte Daten bleiben
-erhalten. Was sich sonst geändert hat, steht im [Änderungsprotokoll](../CHANGELOG.md).
+**Schon eine frühere Version getestet?** Dann reichen aus Teil 2 die Schritte 29 bis 35, die sind neu in 0.2.0. Wer 0.1.2
+ausgelassen hat, nimmt 22 bis 28 dazu, wer 0.1.1 ausgelassen hat, auch 17 bis 21. Vorher 0.2.0 einfach darüber installieren.
+Projekte und importierte Daten bleiben erhalten. Was sich sonst geändert hat, steht im [Änderungsprotokoll](../CHANGELOG.md).
 
-**Projekte nicht zwischen den Versionen hin und her geben:** 0.1.2 öffnet Projekte aus 0.1.0 und 0.1.1. Umgekehrt geht es
-nicht immer. Testet ihr zu mehreren, sollten alle 0.1.2 haben.
+**Auf dem Mac 0.1.2 bitte nicht mehr verwenden:** Diese Version kann dort abstürzen, 0.2.0 behebt das.
+
+**Projekte nicht zwischen den Versionen hin und her geben:** 0.2.0 öffnet Projekte aus allen früheren Versionen. Umgekehrt geht es
+nicht immer. Testet ihr zu mehreren, sollten alle 0.2.0 haben.
 
 **Das Programm erscheint auf Englisch?** Es richtet sich nach der Sprache des Rechners. Umstellen: *File → Settings*, bei *User
 interface* *Deutsch* wählen, Akufora neu starten. Diese Anleitung nennt die deutschen Bezeichnungen.
@@ -23,20 +25,20 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 
 | Rechner | Paket |
 | --- | --- |
-| Windows | `Akufora-0.1.2-Windows.msi` |
-| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.1.2-macOS-Apple-Silicon.dmg` |
-| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.1.2-macOS-Intel.dmg` |
-| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.1.2-Linux.deb` |
-| Anderes Linux | `Akufora-0.1.2-Linux.tar.gz` |
+| Windows | `Akufora-0.2.0-Windows.msi` |
+| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.2.0-macOS-Apple-Silicon.dmg` |
+| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.2.0-macOS-Intel.dmg` |
+| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.2.0-Linux.deb` |
+| Anderes Linux | `Akufora-0.2.0-Linux.tar.gz` |
 
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.1.2) stehen auf GitHub. Welche Version läuft, zeigt
+Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.2.0) stehen auf GitHub. Welche Version läuft, zeigt
 *Hilfe → Über Akufora*.
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr drei ZIP-Dateien, nicht über GitHub, sondern direkt. Wer sie schon importiert hat, muss nichts
-tun; in der Lautsprechersammlung sind nur vier Boxen dazugekommen (LX-11, LX-61, LX-501, LX-601). Für den Beispielsaal braucht
+**Zusätzliche Daten:** Zum Paket bekommt ihr vier ZIP-Dateien, nicht über GitHub, sondern direkt. Neu ist nur
+`Akufora-Lautsprechergehaeuse.zip`; wer die anderen schon importiert hat, braucht sie nicht noch einmal. Für den Beispielsaal braucht
 ihr sie nicht, erst für Teil 3. **Entpacken ist nicht mehr nötig:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien
 importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
 
@@ -45,13 +47,14 @@ importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
 | `Akufora-Herstellermaterialien.zip` | Absorptionsgrade von 1.798 Produkten, Stand bis 2012 |
 | `Akufora-Lautsprecherdaten.zip` | Messdaten eines Studiomonitors und mehrerer PA-Lautsprecher |
 | `Akufora-Lautsprechersammlung.zip` | PA-Lautsprecher nach Herstellern geordnet, rund 1.500 Dateien. Der Import dauert einige Minuten und braucht rund 2 GB |
+| `Akufora-Lautsprechergehaeuse.zip` | Maße und 3D-Modelle von rund 1.680 Boxen für das 3D-Bild. Erst nach den Lautsprechern importieren |
 
 - **Welche der beiden Lautsprecherdateien?** Die kleine reicht zum Ausprobieren. Die Sammlung lohnt sich, wenn ihr in
   Teil 3 mit euren eigenen Boxen rechnen wollt.
 - **Vor dem Rechnen** `Zuerst lesen.txt` in der ZIP-Datei ansehen: Der Pegel gilt für 2,83 V und nicht für den Maximalpegel, und die
   Filter des Herstellers sind meist schon enthalten.
 
-Die Herstellermaterialien und die Daten der PA-Lautsprecher sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
+Die Herstellermaterialien, die Daten der PA-Lautsprecher und die Gehäuse sind nur für diesen Test gedacht. Bitte nicht weitergeben oder veröffentlichen.
 
 ## 2. Beispielsaal
 
@@ -135,6 +138,26 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 28. *Verfahren: Breitband-Impulsantwort* für die *Hörplätze* rechnen, dann *Ausgabe → Am Hörplatz anhören*. Kopfhörer aufsetzen und
     **leise beginnen**. Klingt es nach so einem Saal?
 
+**Neu in 0.2.0**
+
+29. Im Beispielsaal *Verfahren: Breitband-Impulsantwort* für die *Hörplätze* rechnen, falls noch nicht geschehen, dann einen
+    Hörplatz anklicken. Unter dem 3D-Bild erscheint die *Detailauswertung*. Dort *Reflektogramm* wählen, *Wege im Saal* einschalten
+    und im Diagramm einen Punkt anklicken. **Ist zu erkennen, über welche Wand der Schall kommt?**
+30. Einen Lautsprecher anklicken, in der Detailauswertung *Abstrahlballon* wählen und ihn mit der Maus drehen.
+31. In der Werkzeugleiste *Ohrhöhe* und *Dach* einschalten und die Felder daneben verstellen. **Was gefällt euch besser: Karten am
+    Boden oder in Ohrhöhe?** Danach richten wir die Vorgabe.
+32. Eine Publikumsfläche anklicken und unter *Eigenschaften* die *Besetzung* auf *Leere Stuhlreihen* stellen. *Nachhall und Kennwerte* neu
+    rechnen und mit der Tabelle oben vergleichen. Danach *Bearbeiten → Rückgängig*.
+33. *Varianten → An gemessene Nachhallzeit anpassen*. Zum Ausprobieren von 125 Hz bis 4 kHz überall 1,8 s eintragen. Das dauert rund
+    eine Minute. Es entsteht eine neue Variante, der bisherige Stand bleibt. Wer eine Aufnahme aus einem Saal hat, etwa von einem
+    platzenden Luftballon, probiert *Aus Aufnahme (WAV)*.
+34. *Datei → Kopie zum Weitergeben*, dabei *Ohne Rechenergebnisse* wählen. Die Kopie öffnen und im Projektbaum *Offene Rechnungen
+    starten*.
+35. Wer Lautsprecher und Gehäuse importiert hat: *Einfügen → Lautsprecher*, unter *Eigenschaften* eine eurer Boxen *Aus der Datenbank
+    wählen*. **Steht sie in richtiger Größe und Richtung im Saal?**
+
+Die Menüpunkte zur Web-Plattform unter *Datei* noch nicht testen, der Server dafür ist noch nicht in Betrieb.
+
 ## 3. Ein Saal, den ihr kennt
 
 Am meisten bringt ein Saal, zu dem es Messwerte gibt, etwa eine Nachhallzeit oder Pegel vom letzten Einmessen. Sonst
@@ -193,6 +216,16 @@ Grafikkarte prüfen meldet:
 Dauer Parkett 0,5 m                       mit Karte:        ohne Karte:
 Anhören am Hörplatz                       plausibel / nein, weil:
 Sprache der Oberfläche                    deutsch / englisch, unklare Wörter:
+
+NEU IN 0.2.0
+Detailauswertung und Wege im Saal         hilfreich / unklar, weil:
+Abstrahlballon drehen                     flüssig / ruckelt / geht nicht
+Karten lieber                             am Boden / in Ohrhöhe
+Dach durchsichtig                         hilfreich / nein, weil:
+Besetzung verständlich?                   ja / nein, unklar bei:
+Anpassen an Messwerte                     ging / Fehler, Werte aus:
+Kopie ohne Ergebnisse, Nachrechnen        ging / Fehler:
+Boxen in echter Größe                     richtig / falsch bei:
 
 EIGENER SAAL
 Saal, ungefähres Volumen:

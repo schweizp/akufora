@@ -6,10 +6,13 @@ What changes for users in each version, newest first. The version you are runnin
 What already works overall and what is missing is listed in the
 [implementation status](https://github.com/schweizp/akufora/blob/main/docs/en/umsetzungsstand.md).
 
-## 0.1.3 (in progress)
+## 0.2.0, 31 December 2026
+
+**On the Mac, please update:** version 0.1.2 can crash there.
 
 Project files from 0.1.0 to 0.1.2 can still be opened. The other way round, 0.1.2 cannot open projects in which an occupancy is
-chosen.
+chosen. The web platform is not
+in operation yet; the menu items for it are already built in.
 
 ### New
 

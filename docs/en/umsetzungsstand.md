@@ -2,21 +2,22 @@
 
 [Deutsche Fassung](../umsetzungsstand.md)
 
-As of 30 December 2026 · **For testing: version 0.1.2** · Claude Doc (German): https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+As of 31 December 2026 · **For testing: version 0.2.0** · Claude Doc (German): https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Setting up a hall, placing loudspeakers, calculating, comparing and producing a report: this works and can be tested. Of the 29
 requirements in the [specification](../pflichtenheft.md) (German), 21 are done in version 0.1.0, 3 partly done and 5 open; in version
-0.1.1 it is 24, 2 and 3, in version 0.1.2 26, 2 and 1. The main gap is the web platform. The intended accuracy has
+0.1.1 it is 24, 2 and 3, in version 0.1.2 26, 2 and 1, in version 0.2.0 27, 1 and 1. The main gap is the web platform. The intended accuracy has
 not been reached everywhere yet.
 
 ## Which version applies to me?
 
 Your version is shown under *Help → About Akufora* and in the name of the package. In the tables, the column with that number applies. For
-0.1.2, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”. “From 0.1.3” means: comes with the next version.
+0.1.2 and 0.2.0, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”, for 0.2.0 also “From 0.2.0”.
 
 | Version | Date | Package | New |
 | --- | --- | --- | --- |
-| **0.1.2** | 30 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.2) | Building halls without a 3D model, with a free floor plan or from a DXF drawing, audience areas as rectangles, user interface in English, settings, toolbar, suggestions for delays and aiming, listening at a position, reverberation on the graphics card, faster impulse response, maps switch at once |
+| **0.2.0** | 31 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.2.0) | Crash on the Mac fixed, detailed analysis below the 3D view, reflection paths in the hall for all listening positions, levels relative to the direct sound, directivity balloon you can rotate, maps at ear height, transparent roof, loudspeakers at their real size or as a 3D model, occupancy of audience areas, fitting materials to a measured reverberation time, copy without calculation results, documents in English, safe opening of project files from others |
+| 0.1.2 | 30 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.2) | Building halls without a 3D model, with a free floor plan or from a DXF drawing, audience areas as rectangles, user interface in English, settings, toolbar, suggestions for delays and aiming, listening at a position, reverberation on the graphics card, faster impulse response, maps switch at once |
 | 0.1.1 | 28 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Copy to pass on with a warning about manufacturer data, solo, temperature and humidity, Eyring reverberation time, ranges of several third-octave bands, arrival time map, reflection paths in the hall, regrouping surfaces, bulk import from ZIP or folder with database, explanations of quantities and methods, faster map switching, recalculating results by right-click, inserting by right-click in the project tree, display during an import, grid selection when calculating, calculating all places and methods at once, section planes in the 3D view, copy and paste, editing by right-click in the project tree |
 | 0.1.0 | 28 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | first version for the field test |
 
@@ -36,12 +37,12 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F04 | Material database in third-octave bands | Must | done | done | Click a layer, *Assign material*. Your own materials as CSV or JSON |
 | F05 | Loudspeaker database, SOFA and CSV | Must | done | done | *Properties → Choose from database* or *File …*. CLF is now only optional: it will come if the format description becomes available |
 | F06 | Place loudspeakers, level, delay, polarity, EQ | Must | done | done | *Insert → Loudspeaker*, then drag or use *Properties* |
-| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.1.3 optionally at ear height in the 3D view and with occupancy (occupied or empty rows of chairs, other material) |
+| F07 | Audience areas and listening positions | Must | done | done | *Insert*. From 0.1.2 audience areas can also be drawn as rectangles and changed with the mouse. From 0.2.0 optionally at ear height in the 3D view and with occupancy (occupied or empty rows of chairs, other material) |
 | F08 | Direct sound map | Must | done | done | *Method: Direct sound*, follows while dragging |
 | F09 | Impulse responses and energy-time curves | Must | done | done | *Method: Broadband impulse response* |
 | F10 | T20, T30, EDT, C50, C80, D50, STI | Must | done | done | *Method: Reverberation and parameters* |
 | F11 | Sabine and Eyring reverberation time | Must | done | done | On the left below the room. 0.1.0 shows only the Sabine value |
-| F12 | Save and load project file | Must | done | done | *File*. From 0.1.3 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again |
+| F12 | Save and load project file | Must | done | done | *File*. From 0.2.0 the copy to pass on can leave out calculation results and keeps a list of the calculations to run again |
 | F13 | Line arrays and groups | Should | done | done | *Insert → Line array* or *Sub array* |
 | F14 | Bass range up to 250 Hz as wave calculation | Must | done | done | *Method: Bass range up to 250 Hz*. For accuracy see below |
 | F15 | Report as PDF | Should | done | done | *Output → Create report*, German or English |
@@ -49,16 +50,16 @@ Must = required for version 1, Should = wanted for version 1, Could = later.
 | F17 | Systems from EASE Focus (XLD) | Could | done | done | *File → Import system from EASE Focus*. Import the measured data of the loudspeakers separately |
 | F18 | Listening at a position (binaural) | Could | open | open | Impulse responses are available as mono WAV. From 0.1.2 done: *Output → Listen at a position* with headphones |
 | F19 | Optimise aiming and delays automatically | Could | open | open | From 0.1.2 done: *Edit → Suggest delays* and *Suggest aiming*. Line arrays get delays only |
-| F20 | Web platform for exchanging and viewing | Should | open | open | Server started, not usable yet; until then, pass projects on as files |
+| F20 | Web platform for exchanging and viewing | Should | open | open | Programmed but not in operation yet; until then, pass projects on as files. The menu items under *File* are already there from 0.2.0 |
 | F21 | Automatic backup | Must | done | done | every 2 minutes and after each calculation |
 | F22 | Undo and redo | Must | done | done | *Edit*, up to 100 steps |
 | F23 | Check before calculating | Must | done | done | Note above *Calculate*, objects outside the room are red |
 | F24 | Progress and cancelling | Must | done | done | top right |
 | F25 | Start page and help | Should | done | done | Start page for an empty project, menu *Help* |
 | F26 | Keyboard, screen reader, dark colour scheme, large text | Should | partly | partly | Built in, but not yet tested with a real screen reader. Ticks in checkboxes may be hard to see in the dark scheme |
-| F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.1.3 also enclosure data, assigned to the loudspeakers |
+| F27 | Import and manage loudspeakers and materials in bulk | Should | open | done | From 0.1.1 menu *Database*. In 0.1.0 import each file individually. From 0.2.0 also enclosure data, assigned to the loudspeakers |
 | F28 | Quantities and methods explained in the program | Should | open | done | From 0.1.1 under *Method* and *Quantity*, all together under *Help → Quantities and methods explained* |
-| F29 | Fit materials to measured reverberation times | Should | partly | partly | Up to 0.1.2 only with Python. Done from 0.1.3: *Variants → Fit to measured reverberation time*, with typed values or from recordings. Not yet tried in one of our halls because measured values are missing |
+| F29 | Fit materials to measured reverberation times | Should | partly | partly | Up to 0.1.2 only with Python. Done from 0.2.0: *Variants → Fit to measured reverberation time*, with typed values or from recordings. Not yet tried in one of our halls because measured values are missing |
 
 ## Results and presentation
 
@@ -72,11 +73,11 @@ Details of the maps have no priority of their own in the specification. The prio
 | Map grid: 2 to 0.1 m | Must | partly | done | From 0.1.1 *Grid* under *Calculate*. In 0.1.0 click the area on the left, then *Properties → Grid* |
 | Colour scales, contour lines, target range, tolerance band | Must | done | done | *Colours, lines and target* below the map |
 | Show the contribution of single loudspeakers (mute, solo) | Must | partly | done | Mute with the tick on the left. Solo under *Edit* from 0.1.1 |
-| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.1.3 also the room dimensions: click *Room* on the left, and the roof transparent from a given height: *Roof* in the toolbar. From 0.1.3 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |
+| 3D view with map, coverage cones, measuring distances, view from the listening position | Must | done | done | Menu *View* and *Properties*. From 0.2.0 also the room dimensions: click *Room* on the left, and the roof transparent from a given height: *Roof* in the toolbar. From 0.2.0 loudspeakers at their real size or as a 3D model: *Properties → Enclosure and 3D model* |
 | Section planes, horizontal and vertical | Must | partly | done | *Insert → Section plane*. From 0.1.1 visible and movable in the 3D view, in 0.1.0 only by numbers under *Properties*. From 0.1.2 with an adjustable distance to walls and fixtures so that reverberation and parameters also work |
-| Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.1.3 also as *Detailed analysis* below the 3D view |
-| Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.1.3 directly in the 3D view, also for all listening positions, and levels relative to the direct sound |
-| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.1.3 also by clicking the loudspeaker, with a balloon you can rotate |
+| Diagrams per listening position | Must | done | done | *Output → Diagrams and images*. From 0.2.0 also as *Detailed analysis* below the 3D view |
+| Reflection paths | Should | partly | done | *Output → Diagrams and images*: reflectogram, from 0.1.1 also paths in the hall. From 0.2.0 directly in the 3D view, also for all listening positions, and levels relative to the direct sound |
+| Polar diagram and directivity balloon | Should | done | done | *Output → Diagrams and images*. From 0.2.0 also by clicking the loudspeaker, with a balloon you can rotate |
 | Strength G, centre time Ts, echo criterion | Should | done | done | as a map quantity. G only if exactly one loudspeaker is active when calculating; from 0.1.2 this is shown at once, not only after a long calculation |
 | Lateral energy fraction LF and IACC | Could | partly | partly | LF as a map, IACC is missing |
 | Animation of wave propagation | Could | open | open | |
@@ -89,7 +90,7 @@ and understandable error messages. Open or uncertain:
 
 | Requirement | Priority | 0.1.0 | 0.1.1 | Note |
 | --- | --- | --- | --- | --- |
-| User interface in German and English | not stated | partly | partly | Up to 0.1.1 user interface only in German, report also in English. From 0.1.2 the user interface is also in English, selectable under *File → Settings*; from 0.1.3 the manuals too |
+| User interface in German and English | not stated | partly | partly | Up to 0.1.1 user interface only in German, report also in English. From 0.1.2 the user interface is also in English, selectable under *File → Settings*; from 0.2.0 the manuals too |
 | Warning before passing on manufacturer data in the project | not stated | partly | done | From 0.1.1 *File → Copy to pass on*. **In 0.1.0 take care yourself:** project files contain the data of the loudspeakers used |
 | Immediately visible that work is in progress | Must | partly | done | 0.1.0 shows it only when calculating. Wait briefly there when switching maps and importing. From 0.1.2 all quantities come with the calculation, after which the map switches at once |
 | Recalculate out-of-date results directly | Should | open | done | From 0.1.1 right-click the result or F5. In 0.1.0 calculate again with the same settings |

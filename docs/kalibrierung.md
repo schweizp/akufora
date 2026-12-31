@@ -8,7 +8,7 @@ Danach lassen sich Umbauten und andere Lautsprecher auf dieser Grundlage beurtei
 
 ## Im Programm
 
-Ab Version 0.1.3: *Varianten → An gemessene Nachhallzeit anpassen*.
+Ab Version 0.2.0: *Varianten → An gemessene Nachhallzeit anpassen*.
 
 1. **Saal wie bei der Messung:** Bestuhlung, Vorhänge und Personen im Modell so einstellen, wie es damals war. Je einen
    Lautsprecher und die Hörplätze etwa dorthin setzen, wo Schallquelle und Mikrofone standen.

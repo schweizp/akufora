@@ -39,7 +39,7 @@ def code(versatz=0, geheimnis=GEHEIMNIS) -> str:
 def projektdatei(name="Stadtsaal", dateien=None, **mehr) -> bytes:
     puffer = io.BytesIO()
     with zipfile.ZipFile(puffer, "w", zipfile.ZIP_DEFLATED) as archiv:
-        kopf = {"format": "akufora-projekt", "version": 1, "name": name, "programmversion": "0.1.3"}
+        kopf = {"format": "akufora-projekt", "version": 1, "name": name, "programmversion": "0.2.0"}
         archiv.writestr("projekt.json", json.dumps(kopf | mehr))
         for datei, inhalt in (dateien or {}).items():
             archiv.writestr(datei, inhalt)
@@ -337,7 +337,7 @@ def test_fassungen_bleiben_unveraendert(haus):
     eins, zwei = projektdatei("Eins"), projektdatei("Zwei")
     a = lade_hoch(anna, p, eins, dateiname="Größe ä.akufora", kommentar="erster Stand").json()
     b = lade_hoch(anna, p, zwei).json()
-    assert (a["nummer"], b["nummer"], a["programmversion"]) == (1, 2, "0.1.3")
+    assert (a["nummer"], b["nummer"], a["programmversion"]) == (1, 2, "0.2.0")
     assert [f["nummer"] for f in anna.get(p).json()["fassungen"]] == [2, 1]
     antwort = anna.get(f"{p}/fassungen/{a['id']}/datei")
     assert antwort.content == eins

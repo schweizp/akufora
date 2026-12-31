@@ -6,10 +6,12 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
 
-## 0.1.3 (in Arbeit)
+## 0.2.0, 31.12.2026
+
+**Auf dem Mac bitte aktualisieren:** Version 0.1.2 kann dort abstürzen.
 
 Projektdateien aus 0.1.0 bis 0.1.2 lassen sich weiter öffnen. Umgekehrt öffnet 0.1.2 Projekte nicht, in denen eine Besetzung
-gewählt ist.
+gewählt ist. Die Web-Plattform ist noch nicht in Betrieb, die Menüpunkte dafür sind schon eingebaut.
 
 ### Neu
 

@@ -6,12 +6,14 @@ You check whether Akufora is fit for everyday use: does it run on your computers
 match halls you know? Parts 1 and 2 together take about three quarters of an hour, part 3 longer depending on the hall. Even an
 abandoned test helps if you tell us what stopped you.
 
-**Already tested an earlier version?** Then steps 22 to 28 of part 2 are enough, they are new in 0.1.2. If you skipped 0.1.1, add 17
-to 21. First simply install 0.1.2 over the old version. Projects and imported data are kept. Everything else that has changed is in
-the [list of changes](../../CHANGELOG.en.md).
+**Already tested an earlier version?** Then steps 29 to 35 of part 2 are enough, they are new in 0.2.0. If you skipped 0.1.2, add 22
+to 28; if you skipped 0.1.1, also 17 to 21. First simply install 0.2.0 over the old version. Projects and imported data are kept.
+Everything else that has changed is in the [list of changes](../../CHANGELOG.en.md).
 
-**Do not pass projects back and forth between versions:** 0.1.2 opens projects from 0.1.0 and 0.1.1. The reverse does not always work.
-If several of you are testing, everyone should have 0.1.2.
+**On the Mac, please stop using 0.1.2:** that version can crash there, 0.2.0 fixes it.
+
+**Do not pass projects back and forth between versions:** 0.2.0 opens projects from all earlier versions. The reverse does not
+always work. If several of you are testing, everyone should have 0.2.0.
 
 **The program appears in the wrong language?** It follows the language of the computer. To change it: *File → Settings*, choose
 *English* under *User interface* and restart Akufora. If it appears in German, the menu is called *Datei → Einstellungen* and the
@@ -24,20 +26,20 @@ The program does not calculate loads and statics.
 
 | Computer | Package |
 | --- | --- |
-| Windows | `Akufora-0.1.2-Windows.msi` |
-| Mac with M1 or newer, from macOS 15 | `Akufora-0.1.2-macOS-Apple-Silicon.dmg` |
-| Mac with Intel processor, from macOS 15 | `Akufora-0.1.2-macOS-Intel.dmg` |
-| Ubuntu from 22.04, Debian from 12, Linux Mint | `Akufora-0.1.2-Linux.deb` |
-| Other Linux | `Akufora-0.1.2-Linux.tar.gz` |
+| Windows | `Akufora-0.2.0-Windows.msi` |
+| Mac with M1 or newer, from macOS 15 | `Akufora-0.2.0-macOS-Apple-Silicon.dmg` |
+| Mac with Intel processor, from macOS 15 | `Akufora-0.2.0-macOS-Intel.dmg` |
+| Ubuntu from 22.04, Debian from 12, Linux Mint | `Akufora-0.2.0-Linux.deb` |
+| Other Linux | `Akufora-0.2.0-Linux.tar.gz` |
 
 Windows and macOS show a warning at the first start because the packages are not signed. What to do then is described under
 [Installation](installation.md).
 
-The [packages](https://github.com/schweizp/akufora/releases/tag/v0.1.2) are on GitHub. *Help → About Akufora* shows which version is
+The [packages](https://github.com/schweizp/akufora/releases/tag/v0.2.0) are on GitHub. *Help → About Akufora* shows which version is
 running.
 
-**Additional data:** With the package you receive three ZIP files, not through GitHub but directly. If you have already imported them,
-there is nothing to do; the loudspeaker collection has only four new models (LX-11, LX-61, LX-501, LX-601). You do not need them for the
+**Additional data:** With the package you receive four ZIP files, not through GitHub but directly. Only
+`Akufora-Lautsprechergehaeuse.zip` is new; if you have already imported the others, you do not need them again. You do not need them for the
 example hall, only for part 3. **Unpacking is no longer necessary:** *Database → Import loudspeakers and/or materials from ZIP files*,
 once per computer. After that they are available in every project.
 
@@ -46,13 +48,14 @@ once per computer. After that they are available in every project.
 | `Akufora-Herstellermaterialien.zip` | Absorption coefficients of 1,798 products, as of 2012 at the latest |
 | `Akufora-Lautsprecherdaten.zip` | Measured data of one studio monitor and several PA loudspeakers |
 | `Akufora-Lautsprechersammlung.zip` | PA loudspeakers sorted by manufacturer, about 1,500 files. The import takes a few minutes and needs about 2 GB |
+| `Akufora-Lautsprechergehaeuse.zip` | Dimensions and 3D models of about 1,680 loudspeakers for the 3D view. Import them after the loudspeakers |
 
 - **Which of the two loudspeaker files?** The small one is enough for trying things out. The collection is worthwhile if you want to
   calculate with your own loudspeakers in part 3.
 - **Before calculating,** read `Zuerst lesen.txt` in the ZIP file (German): the level applies to 2.83 V and not to the maximum level, and
   the manufacturer's filters are usually already included.
 
-The manufacturer materials and the PA loudspeaker data are intended for this test only. Please do not pass them on or publish them.
+The manufacturer materials, the PA loudspeaker data and the enclosures are intended for this test only. Please do not pass them on or publish them.
 
 ## 2. Example hall
 
@@ -135,6 +138,26 @@ If a different number is shown there, the package lacks the fast calculation cor
 28. Calculate *Method: Broadband impulse response* for the *Listening positions*, then *Output → Listen at a position*. Put on headphones and
     **start quietly**. Does it sound like such a hall?
 
+**New in 0.2.0**
+
+29. In the example hall, calculate *Method: Broadband impulse response* for the *Listening positions* if you have not done so yet,
+    then click a listening position. *Detailed analysis* appears below the 3D view. Choose *Reflectogram* there, switch on *Paths in
+    the hall* and click a point in the diagram. **Can you tell which wall the sound comes from?**
+30. Click a loudspeaker, choose *Directivity balloon* in the detailed analysis and rotate it with the mouse.
+31. Switch on *Ear height* and *Roof* in the toolbar and change the fields next to them. **Which do you prefer: maps on the floor or at
+    ear height?** We will set the default accordingly.
+32. Click an audience area and set *Occupancy* under *Properties* to *Empty rows of chairs*. Calculate *Reverberation and parameters*
+    again and compare with the table above. Then *Edit → Undo*.
+33. *Variants → Fit to measured reverberation time*. To try it out, enter 1.8 s for each band from 125 Hz to 4 kHz. This takes about
+    a minute. It creates a new variant, the previous state is kept. If you have a recording from a hall, for example of a bursting
+    balloon, try *From recording (WAV)*.
+34. *File → Copy to pass on*, choosing *Without calculation results*. Open the copy and select *Start outstanding calculations* in the
+    project tree.
+35. If you have imported loudspeakers and enclosures: *Insert → Loudspeaker*, then under *Properties* choose one of your models with
+    *Choose from database*. **Does it stand in the hall at the right size and in the right direction?**
+
+Do not test the menu items for the web platform under *File* yet, its server is not in operation.
+
 ## 3. A hall you know
 
 The most useful hall is one with measured values, such as a reverberation time or levels from the last system tuning. Otherwise your
@@ -193,6 +216,16 @@ Test graphics card reports:
 Duration Parquet 0.5 m                    with card:        without card:
 Listening at a position                   plausible / no, because:
 Language of the user interface            German / English, unclear words:
+
+NEW IN 0.2.0
+Detailed analysis and paths in the hall   helpful / unclear, because:
+Rotating the directivity balloon          smooth / jerky / does not work
+Maps preferably                           on the floor / at ear height
+Transparent roof                          helpful / no, because:
+Occupancy understandable?                 yes / no, unclear:
+Fitting to measured values                worked / error, values from:
+Copy without results, recalculating       worked / error:
+Loudspeakers at real size                 correct / wrong for:
 
 YOUR OWN HALL
 Hall, approximate volume:
