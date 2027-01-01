@@ -6,14 +6,14 @@ Ihr prüft, ob Akufora im Alltag taugt: Läuft es auf euren Rechnern, kommt ihr 
 Ergebnisse zu Sälen, die ihr kennt? Teil 1 und 2 brauchen zusammen etwa eine Dreiviertelstunde, Teil 3 je nach Saal
 mehr. Auch ein abgebrochener Test hilft, wenn wir erfahren, woran es lag.
 
-**Schon eine frühere Version getestet?** Dann reichen aus Teil 2 die Schritte 29 bis 35, die sind neu in 0.2.0. Wer 0.1.2
-ausgelassen hat, nimmt 22 bis 28 dazu, wer 0.1.1 ausgelassen hat, auch 17 bis 21. Vorher 0.2.0 einfach darüber installieren.
+**Schon eine frühere Version getestet?** Dann reichen aus Teil 2 die Schritte 36 bis 43, die sind neu in 0.2.1. Wer 0.2.0
+ausgelassen hat, nimmt 29 bis 35 dazu, für 0.1.2 auch 22 bis 28 und für 0.1.1 auch 17 bis 21. Vorher 0.2.1 einfach darüber installieren.
 Projekte und importierte Daten bleiben erhalten. Was sich sonst geändert hat, steht im [Änderungsprotokoll](../CHANGELOG.md).
 
-**Auf dem Mac 0.1.2 bitte nicht mehr verwenden:** Diese Version kann dort abstürzen, 0.2.0 behebt das.
+**Auf dem Mac 0.1.2 bitte nicht mehr verwenden:** Diese Version kann dort abstürzen, neuere nicht mehr.
 
-**Projekte nicht zwischen den Versionen hin und her geben:** 0.2.0 öffnet Projekte aus allen früheren Versionen. Umgekehrt geht es
-nicht immer. Testet ihr zu mehreren, sollten alle 0.2.0 haben.
+**Projekte nicht zwischen den Versionen hin und her geben:** 0.2.1 öffnet Projekte aus allen früheren Versionen. Umgekehrt geht es
+nicht immer. Testet ihr zu mehreren, sollten alle 0.2.1 haben.
 
 **Das Programm erscheint auf Englisch?** Es richtet sich nach der Sprache des Rechners. Umstellen: *File → Settings*, bei *User
 interface* *Deutsch* wählen, Akufora neu starten. Diese Anleitung nennt die deutschen Bezeichnungen.
@@ -25,20 +25,20 @@ anders zu prüfen. Lasten und Statik rechnet das Programm nicht.
 
 | Rechner | Paket |
 | --- | --- |
-| Windows | `Akufora-0.2.0-Windows.msi` |
-| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.2.0-macOS-Apple-Silicon.dmg` |
-| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.2.0-macOS-Intel.dmg` |
-| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.2.0-Linux.deb` |
-| Anderes Linux | `Akufora-0.2.0-Linux.tar.gz` |
+| Windows | `Akufora-0.2.1-Windows.msi` |
+| Mac mit M1 oder neuer, ab macOS 15 | `Akufora-0.2.1-macOS-Apple-Silicon.dmg` |
+| Mac mit Intel-Prozessor, ab macOS 15 | `Akufora-0.2.1-macOS-Intel.dmg` |
+| Ubuntu ab 22.04, Debian ab 12, Linux Mint | `Akufora-0.2.1-Linux.deb` |
+| Anderes Linux | `Akufora-0.2.1-Linux.tar.gz` |
 
 Windows und macOS warnen beim ersten Start, weil die Pakete nicht signiert sind. Was dann zu tun ist, steht unter
 [Installation](installation.md).
 
-Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.2.0) stehen auf GitHub. Welche Version läuft, zeigt
+Die [Pakete](https://github.com/schweizp/akufora/releases/tag/v0.2.1) stehen auf GitHub. Welche Version läuft, zeigt
 *Hilfe → Über Akufora*.
 
-**Zusätzliche Daten:** Zum Paket bekommt ihr vier ZIP-Dateien, nicht über GitHub, sondern direkt. Neu ist nur
-`Akufora-Lautsprechergehaeuse.zip`; wer die anderen schon importiert hat, braucht sie nicht noch einmal. Für den Beispielsaal braucht
+**Zusätzliche Daten:** Zum Paket bekommt ihr vier ZIP-Dateien, nicht über GitHub, sondern direkt. Wer sie für 0.2.0 schon
+importiert hat, braucht sie nicht noch einmal. Für den Beispielsaal braucht
 ihr sie nicht, erst für Teil 3. **Entpacken ist nicht mehr nötig:** *Datenbank → Lautsprecher und/oder Materialien aus ZIP-Dateien
 importieren*, einmal je Rechner. Danach stehen sie in jedem Projekt zur Wahl.
 
@@ -157,6 +157,23 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 35. Wer Lautsprecher und Gehäuse importiert hat: *Einfügen → Lautsprecher*, unter *Eigenschaften* eine eurer Boxen *Aus der Datenbank
     wählen*. **Steht sie in richtiger Größe und Richtung im Saal?**
 
+**Neu in 0.2.1**
+
+36. Im 3D-Bild mit dem Mausrad nah an einen Lautsprecher heranholen, mit der rechten Maustaste verschieben, dann nah an eine Wand
+    gehen. Mit gedrückter Umschalttaste geht es feiner. **Kommt ihr überall hin, auch mit einem Trackpad?**
+37. Die Grenze zwischen *Projekt* und dem 3D-Bild mit der Maus verschieben, auch die unter *Projekt*. **Auf dem Mac besonders wichtig:** Das
+    ging in früheren Versionen schlecht.
+38. Einen Hörplatz anklicken und mit der Maus über das Diagramm der Detailauswertung fahren: Daneben stehen die Werte. Mit dem Mausrad
+    heranholen, ein Doppelklick zeigt wieder alles.
+39. Unter *Einfügen → Neuer Ordner für Lautsprecher* einen Ordner anlegen und ihn mit
+    dem Häkchen aus- und einschalten.
+40. Oben in der Werkzeugleiste *Varianten*: die aktuelle Variante mit Ergebnissen kopieren und zwischen beiden wechseln.
+    **Ist immer klar, welche Variante ihr gerade seht?**
+41. Die Überschrift *Publikumsflächen* links anklicken. Sind die Flächen direkt berechnet, stehen sie unten gemeinsam im Diagramm und in
+    einer Karte.
+42. *Ausgabe → Wellenausbreitung als Animation* für eine Ebene rechnen und abspielen.
+43. Einen Lautsprecher anklicken und in der Detailauswertung das *Richtdiagramm* wählen. **Ist es verständlich?**
+
 Die Menüpunkte zur Web-Plattform unter *Datei* noch nicht testen, der Server dafür ist noch nicht in Betrieb.
 
 ## 3. Ein Saal, den ihr kennt
@@ -227,6 +244,16 @@ Besetzung verständlich?                   ja / nein, unklar bei:
 Anpassen an Messwerte                     ging / Fehler, Werte aus:
 Kopie ohne Ergebnisse, Nachrechnen        ging / Fehler:
 Boxen in echter Größe                     richtig / falsch bei:
+
+NEU IN 0.2.1
+Heranholen und Verschieben                gut / hakt bei:
+Bereiche des Fensters verbreitern         geht / geht nicht
+Installationsfenster auf dem Mac          Bild mit Pfeil zu sehen / nicht
+Werte unter der Maus                      hilfreich / stören bei:
+Ordner für Lautsprecher                   hilfreich / unklar bei:
+Varianten in der Werkzeugleiste           klar / verwechselt bei:
+Animation der Wellen                      flüssig / ruckelt / Fehler
+Richtdiagramm verständlich?               ja / nein, unklar bei:
 
 EIGENER SAAL
 Saal, ungefähres Volumen:

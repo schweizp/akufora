@@ -6,14 +6,14 @@ You check whether Akufora is fit for everyday use: does it run on your computers
 match halls you know? Parts 1 and 2 together take about three quarters of an hour, part 3 longer depending on the hall. Even an
 abandoned test helps if you tell us what stopped you.
 
-**Already tested an earlier version?** Then steps 29 to 35 of part 2 are enough, they are new in 0.2.0. If you skipped 0.1.2, add 22
-to 28; if you skipped 0.1.1, also 17 to 21. First simply install 0.2.0 over the old version. Projects and imported data are kept.
+**Already tested an earlier version?** Then steps 36 to 43 of part 2 are enough, they are new in 0.2.1. If you skipped 0.2.0, add 29
+to 35, for 0.1.2 also 22 to 28 and for 0.1.1 also 17 to 21. First simply install 0.2.1 over the old version. Projects and imported data are kept.
 Everything else that has changed is in the [list of changes](../../CHANGELOG.en.md).
 
-**On the Mac, please stop using 0.1.2:** that version can crash there, 0.2.0 fixes it.
+**On the Mac, please stop using 0.1.2:** that version can crash there, newer ones do not.
 
-**Do not pass projects back and forth between versions:** 0.2.0 opens projects from all earlier versions. The reverse does not
-always work. If several of you are testing, everyone should have 0.2.0.
+**Do not pass projects back and forth between versions:** 0.2.1 opens projects from all earlier versions. The reverse does not
+always work. If several of you are testing, everyone should have 0.2.1.
 
 **The program appears in the wrong language?** It follows the language of the computer. To change it: *File → Settings*, choose
 *English* under *User interface* and restart Akufora. If it appears in German, the menu is called *Datei → Einstellungen* and the
@@ -26,20 +26,20 @@ The program does not calculate loads and statics.
 
 | Computer | Package |
 | --- | --- |
-| Windows | `Akufora-0.2.0-Windows.msi` |
-| Mac with M1 or newer, from macOS 15 | `Akufora-0.2.0-macOS-Apple-Silicon.dmg` |
-| Mac with Intel processor, from macOS 15 | `Akufora-0.2.0-macOS-Intel.dmg` |
-| Ubuntu from 22.04, Debian from 12, Linux Mint | `Akufora-0.2.0-Linux.deb` |
-| Other Linux | `Akufora-0.2.0-Linux.tar.gz` |
+| Windows | `Akufora-0.2.1-Windows.msi` |
+| Mac with M1 or newer, from macOS 15 | `Akufora-0.2.1-macOS-Apple-Silicon.dmg` |
+| Mac with Intel processor, from macOS 15 | `Akufora-0.2.1-macOS-Intel.dmg` |
+| Ubuntu from 22.04, Debian from 12, Linux Mint | `Akufora-0.2.1-Linux.deb` |
+| Other Linux | `Akufora-0.2.1-Linux.tar.gz` |
 
 Windows and macOS show a warning at the first start because the packages are not signed. What to do then is described under
 [Installation](installation.md).
 
-The [packages](https://github.com/schweizp/akufora/releases/tag/v0.2.0) are on GitHub. *Help → About Akufora* shows which version is
+The [packages](https://github.com/schweizp/akufora/releases/tag/v0.2.1) are on GitHub. *Help → About Akufora* shows which version is
 running.
 
-**Additional data:** With the package you receive four ZIP files, not through GitHub but directly. Only
-`Akufora-Lautsprechergehaeuse.zip` is new; if you have already imported the others, you do not need them again. You do not need them for the
+**Additional data:** With the package you receive four ZIP files, not through GitHub but directly. If you have
+already imported them for 0.2.0, you do not need them again. You do not need them for the
 example hall, only for part 3. **Unpacking is no longer necessary:** *Database → Import loudspeakers and/or materials from ZIP files*,
 once per computer. After that they are available in every project.
 
@@ -157,6 +157,23 @@ If a different number is shown there, the package lacks the fast calculation cor
 35. If you have imported loudspeakers and enclosures: *Insert → Loudspeaker*, then under *Properties* choose one of your models with
     *Choose from database*. **Does it stand in the hall at the right size and in the right direction?**
 
+**New in 0.2.1**
+
+36. In the 3D view, zoom in close to a loudspeaker with the mouse wheel, move with the right mouse button, then go close to a wall.
+    With the Shift key held it goes in finer steps. **Can you get everywhere, also with a trackpad?**
+37. Move the border between *Project* and the 3D view with the mouse, also the one below *Project*. **Especially important on the Mac:**
+    this did not work well in earlier versions.
+38. Click a listening position and move the mouse over the diagram of the detailed analysis: the values appear next to it. Zoom in with the
+    mouse wheel, a double click shows everything again.
+39. Use *Insert → New folder for loudspeakers* to create a folder, and switch it off and on with
+    its tick.
+40. *Variants* in the toolbar at the top: copy the current variant with results and switch between the two.
+    **Is it always clear which variant you are looking at?**
+41. Click the heading *Audience areas* on the left. If the areas have been calculated, they appear together below, in a diagram and in
+    one map.
+42. Calculate and play *Output → Wave propagation as an animation* for one plane.
+43. Click a loudspeaker and choose the *Directivity plot* in the detailed analysis. **Is it understandable?**
+
 Do not test the menu items for the web platform under *File* yet, its server is not in operation.
 
 ## 3. A hall you know
@@ -227,6 +244,16 @@ Occupancy understandable?                 yes / no, unclear:
 Fitting to measured values                worked / error, values from:
 Copy without results, recalculating       worked / error:
 Loudspeakers at real size                 correct / wrong for:
+
+NEW IN 0.2.1
+Zooming and moving                        good / gets stuck at:
+Resizing the panels of the window         works / does not work
+Installation window on the Mac            picture with arrow visible / not
+Values under the mouse                    helpful / in the way at:
+Folders for loudspeakers                  helpful / unclear at:
+Variants in the toolbar                   clear / mixed up at:
+Animation of the waves                    smooth / jerky / error
+Directivity plot understandable?          yes / no, unclear:
 
 YOUR OWN HALL
 Hall, approximate volume:

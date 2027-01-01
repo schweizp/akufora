@@ -2,20 +2,21 @@
 
 [English version](en/umsetzungsstand.md)
 
-Stand: 31.12.2026 · **Zum Testen: Version 0.2.0** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+Stand: 01.01.2027 · **Zum Testen: Version 0.2.1** · Claude Doc: https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Einen Saal aufbauen, Lautsprecher setzen, rechnen, vergleichen und als Report ausgeben: Das geht und lässt sich testen.
 Von den 29 Anforderungen aus dem [Pflichtenheft](pflichtenheft.md) sind in Version 0.1.0 21 fertig, 3 teilweise
-fertig und 5 offen; in Version 0.1.1 sind es 24, 2 und 3, in Version 0.1.2 26, 2 und 1, in Version 0.2.0 27, 1 und 1. Es fehlt vor allem die Web-Plattform. Die angestrebte Genauigkeit ist noch
+fertig und 5 offen; in Version 0.1.1 sind es 24, 2 und 3, in Version 0.1.2 26, 2 und 1, in den Versionen 0.2.0 und 0.2.1 27, 1 und 1. Es fehlt vor allem die Web-Plattform. Die angestrebte Genauigkeit ist noch
 nicht überall erreicht.
 
 ## Welche Version gilt für mich?
 
-Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2 und 0.2.0 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt, für 0.2.0 auch „Ab 0.2.0“. Was „ab 0.2.1“ dabeisteht, ist fertig programmiert, aber noch in keinem veröffentlichten Paket.
+Eure Version steht unter *Hilfe → Über Akufora* und im Namen des Pakets. In den Tabellen gilt die Spalte mit dieser Nummer. Für 0.1.2, 0.2.0 und 0.2.1 gilt die Spalte 0.1.1 und dazu, was in der letzten Spalte mit „Ab 0.1.2“ beginnt, ab 0.2.0 auch „Ab 0.2.0“, für 0.2.1 auch „Ab 0.2.1“.
 
 | Version | Datum | Paket | Neu |
 | --- | --- | --- | --- |
-| **0.2.0** | 31.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.2.0) | Absturz auf dem Mac behoben, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal für alle Hörplätze, Pegel relativ zum Direktschall, drehbarer Abstrahlballon, Karten in Ohrhöhe, durchsichtiges Dach, Lautsprecher in echter Größe oder als 3D-Modell, Besetzung der Publikumsflächen, Materialien an gemessene Nachhallzeit anpassen, Kopie ohne Rechenergebnisse, Dokumente auf Englisch, sicheres Öffnen fremder Projektdateien |
+| **0.2.1** | 01.01.2027 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.2.1) | Mausrad im 3D-Bild, Varianten in der Werkzeugleiste, Ordner für Lautsprecher, Publikumsflächen gemeinsam auswerten, Werte unter der Maus, Diagramme heranholen, Richtdiagramm, Wellenausbreitung als Animation, IACC, Unsicherheit von T30, kleinere Projektdateien, Fortschritt in Prozent, schnellere Impulsantworten, Installationsfenster auf dem Mac, Fehler beim Report großer Projekte und im 3D-Bild behoben |
+| 0.2.0 | 31.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.2.0) | Absturz auf dem Mac behoben, Detailauswertung unter dem 3D-Bild, Reflexionswege im Saal für alle Hörplätze, Pegel relativ zum Direktschall, drehbarer Abstrahlballon, Karten in Ohrhöhe, durchsichtiges Dach, Lautsprecher in echter Größe oder als 3D-Modell, Besetzung der Publikumsflächen, Materialien an gemessene Nachhallzeit anpassen, Kopie ohne Rechenergebnisse, Dokumente auf Englisch, sicheres Öffnen fremder Projektdateien |
 | 0.1.2 | 30.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.2) | Säle ohne 3D-Modell bauen, mit freiem Grundriss oder aus einem DXF-Plan, Publikumsflächen als Rechteck, Oberfläche auf Englisch, Einstellungen, Werkzeugleiste, Vorschläge für Delays und Ausrichtung, Anhören am Hörplatz, Nachhall auf der Grafikkarte, schnellere Impulsantwort, Karten wechseln sofort |
 | 0.1.1 | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Kopie zum Weitergeben mit Warnung vor Herstellerdaten, Solo, Temperatur und Feuchte, Nachhallzeit nach Eyring, Bereiche aus mehreren Terzen, Karte der Ankunftszeit, Reflexionswege im Saal, Flächen umgruppieren, Sammelimport aus ZIP oder Ordner mit Datenbank, Erklärungen zu Kenngrößen und Verfahren, schnellerer Wechsel der Karte, Ergebnisse per Rechtsklick neu berechnen, Einfügen per Rechtsklick im Projektbaum, Anzeige während eines Imports, Rasterauswahl beim Rechnen, alle Orte und Verfahren auf einmal rechnen, Schnittebenen im 3D-Bild, Kopieren und Einfügen, Bearbeiten per Rechtsklick im Projektbaum |
 | 0.1.0 | 28.12.2026 | [Testpakete](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | erste Fassung für den Praxistest |

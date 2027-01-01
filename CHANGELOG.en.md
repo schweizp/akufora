@@ -6,7 +6,11 @@ What changes for users in each version, newest first. The version you are runnin
 What already works overall and what is missing is listed in the
 [implementation status](https://github.com/schweizp/akufora/blob/main/docs/en/umsetzungsstand.md).
 
-## 0.2.1 (in progress)
+## 0.2.1, 1 January 2027
+
+Project files from 0.1.0 to 0.2.0 can still be opened. The other way round, 0.2.0 cannot open projects in which the tolerance band
+follows the mean or median, and it does not know folders for loudspeakers or results without raw data. If several of you work on one
+project, it is best to switch together.
 
 ### New
 

@@ -2,22 +2,23 @@
 
 [Deutsche Fassung](../umsetzungsstand.md)
 
-As of 31 December 2026 · **For testing: version 0.2.0** · Claude Doc (German): https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
+As of 1 January 2027 · **For testing: version 0.2.1** · Claude Doc (German): https://claude.ai/artifact/5eckEu4DQo5u3vSHRTtQgg
 
 Setting up a hall, placing loudspeakers, calculating, comparing and producing a report: this works and can be tested. Of the 29
 requirements in the [specification](../pflichtenheft.md) (German), 21 are done in version 0.1.0, 3 partly done and 5 open; in version
-0.1.1 it is 24, 2 and 3, in version 0.1.2 26, 2 and 1, in version 0.2.0 27, 1 and 1. The main gap is the web platform. The intended accuracy has
+0.1.1 it is 24, 2 and 3, in version 0.1.2 26, 2 and 1, in versions 0.2.0 and 0.2.1 27, 1 and 1. The main gap is the web platform. The intended accuracy has
 not been reached everywhere yet.
 
 ## Which version applies to me?
 
 Your version is shown under *Help → About Akufora* and in the name of the package. In the tables, the column with that number applies. For
-0.1.2 and 0.2.0, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”, for 0.2.0 also “From 0.2.0”.
-What is marked “from 0.2.1” has been programmed but is not in any published package yet.
+0.1.2, 0.2.0 and 0.2.1, use the column 0.1.1 plus everything in the last column that starts with “From 0.1.2”, from 0.2.0 on also
+“From 0.2.0”, for 0.2.1 also “From 0.2.1”.
 
 | Version | Date | Package | New |
 | --- | --- | --- | --- |
-| **0.2.0** | 31 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.2.0) | Crash on the Mac fixed, detailed analysis below the 3D view, reflection paths in the hall for all listening positions, levels relative to the direct sound, directivity balloon you can rotate, maps at ear height, transparent roof, loudspeakers at their real size or as a 3D model, occupancy of audience areas, fitting materials to a measured reverberation time, copy without calculation results, documents in English, safe opening of project files from others |
+| **0.2.1** | 1 Jan 2027 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.2.1) | Mouse wheel in the 3D view, variants in the toolbar, folders for loudspeakers, evaluating audience areas together, values under the mouse, zooming diagrams, directivity plot, wave propagation as an animation, IACC, uncertainty of T30, smaller project files, progress in percent, faster impulse responses, installation window on the Mac, errors with the report of large projects and in the 3D view fixed |
+| 0.2.0 | 31 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.2.0) | Crash on the Mac fixed, detailed analysis below the 3D view, reflection paths in the hall for all listening positions, levels relative to the direct sound, directivity balloon you can rotate, maps at ear height, transparent roof, loudspeakers at their real size or as a 3D model, occupancy of audience areas, fitting materials to a measured reverberation time, copy without calculation results, documents in English, safe opening of project files from others |
 | 0.1.2 | 30 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.2) | Building halls without a 3D model, with a free floor plan or from a DXF drawing, audience areas as rectangles, user interface in English, settings, toolbar, suggestions for delays and aiming, listening at a position, reverberation on the graphics card, faster impulse response, maps switch at once |
 | 0.1.1 | 28 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.1) | Copy to pass on with a warning about manufacturer data, solo, temperature and humidity, Eyring reverberation time, ranges of several third-octave bands, arrival time map, reflection paths in the hall, regrouping surfaces, bulk import from ZIP or folder with database, explanations of quantities and methods, faster map switching, recalculating results by right-click, inserting by right-click in the project tree, display during an import, grid selection when calculating, calculating all places and methods at once, section planes in the 3D view, copy and paste, editing by right-click in the project tree |
 | 0.1.0 | 28 Dec 2026 | [Test packages](https://github.com/schweizp/akufora/releases/tag/v0.1.0) | first version for the field test |

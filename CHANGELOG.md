@@ -6,7 +6,11 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 *Hilfe → Über Akufora*. Was insgesamt schon geht und was fehlt, steht im
 [Umsetzungsstand](https://github.com/schweizp/akufora/blob/main/docs/umsetzungsstand.md).
 
-## 0.2.1 (in Arbeit)
+## 0.2.1, 01.01.2027
+
+Projektdateien aus 0.1.0 bis 0.2.0 lassen sich weiter öffnen. Umgekehrt öffnet 0.2.0 Projekte nicht, in denen das Toleranzband dem
+Mittel oder Median folgt, und kennt Ordner für Lautsprecher und Ergebnisse ohne Rohdaten nicht. Arbeitet ihr zu mehreren an einem
+Projekt, wechselt am besten gemeinsam.
 
 ### Neu
 
