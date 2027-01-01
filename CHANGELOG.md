@@ -105,6 +105,7 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Lautsprecher schneller ein- und ausschalten:** *Nur diesen* und *Alle* stehen jetzt auch unter *Eigenschaften*, und das Häkchen an der
   Überschrift *Lautsprecher* schaltet alle auf einmal.
 - **Hersteller des Lautsprechers:** Er steht jetzt unter *Eigenschaften* beim Typ.
+- **Installieren auf dem Mac:** Beim Öffnen des Pakets zeigt ein Bild mit Pfeil, wohin Akufora gehört und was beim ersten Öffnen zu tun ist.
 - **Reihenfolge der Verfahren:** *Nachhall und Kennwerte* steht jetzt an dritter Stelle, beim Rechnen und in der Hilfe.
 - **Ruhigere Nummern im 3D-Bild:** Beim Drehen flackerten dicht stehende Nummern, weil sie sich ständig neu zusammenfassten. Jetzt bleiben
   sie beim Ziehen beisammen und ordnen sich erst neu, wenn genug Platz ist oder du die Maus loslässt.

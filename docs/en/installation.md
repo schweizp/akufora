@@ -43,10 +43,11 @@ inside it. `./menueeintrag.sh` adds the program to the start menu, `./menueeintr
 From macOS 15, with separate packages for Apple silicon (M1 and newer) and Intel. *Apple menu → About This Mac* shows which
 processor you have.
 
-1. Open `Akufora-<version>-macOS-….dmg` and drag *Akufora* into the *Applications* folder.
+1. Open `Akufora-<version>-macOS-….dmg` and drag *Akufora* into the *Applications* folder. An arrow in the window shows
+   where to.
 2. Open Akufora there. macOS reports that it could not verify the program. Close the message with *Done*.
-3. Open *System Settings → Privacy & Security*, scroll down and choose *Open Anyway* for Akufora. This is needed only once per
-   version.
+3. Open *System Settings → Privacy & Security*, scroll down and choose *Open Anyway* for Akufora, then enter your login password.
+   This is needed only once per version. If the button is missing, open Akufora again: it stays for only about an hour.
 
 **Why this message appears:** The package is not registered with Apple. Only confirm this for packages that come directly from
 the project.
@@ -105,7 +106,7 @@ file. By hand, use the same commands as on Linux, after `export MACOSX_DEPLOYMEN
 | `bauen.py`, `akufora.spec`, `start.py` | build script, contents and entry point of the program |
 | `windows/akufora.wxs` | description of the MSI |
 | `anforderungen.txt` | pinned versions of all libraries |
-| `mac_paket.py`, `macos/` | `.dmg`, minimum macOS version, signature, note on the first start |
+| `mac_paket.py`, `macos/` | `.dmg` with installation window, minimum macOS version, signature, note on the first start |
 | `linux_paket.py`, `linux/` | `.deb` and `.tar.gz`, start menu, file type |
 | `lizenzen/`, `lizenzhinweis.txt` | licence texts missing from the Python packages |
 

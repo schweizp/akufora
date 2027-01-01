@@ -102,6 +102,7 @@ What already works overall and what is missing is listed in the
 - **Switching loudspeakers on and off faster:** *Only this* and *All* are now also under *Properties*, and the tick on the heading
   *Loudspeakers* switches all of them at once.
 - **Manufacturer of the loudspeaker:** It is now shown under *Properties* next to the type.
+- **Installing on the Mac:** When you open the package, a picture with an arrow shows where Akufora belongs and what to do when it is first opened.
 - **Order of the methods:** *Reverberation and parameters* is now in third place, when calculating and in the help.
 - **Calmer numbers in the 3D view:** While turning the view, numbers close together flickered because they kept regrouping. Now they stay
   together while you drag and only rearrange when there is enough space or you release the mouse.

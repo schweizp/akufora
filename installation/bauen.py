@@ -24,7 +24,8 @@ import mac_paket
 
 HIER = Path(__file__).resolve().parent
 WURZEL = HIER.parent
-NUR_BAU = {"altgraph", "cmake", "macholib", "ninja", "pefile", "pip", "pyinstaller",
+NUR_BAU = {"altgraph", "cmake", "dmgbuild", "ds_store", "ds-store", "mac_alias", "mac-alias",
+           "macholib", "ninja", "pefile", "pip", "pyinstaller",
            "pyinstaller-hooks-contrib", "pywin32-ctypes", "akufora", "setuptools"}  # fmt: skip
 LIZENZNAMEN = ("licen", "copying", "notice", "copyright", "authors")
 

@@ -5,6 +5,7 @@ import plistlib
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -12,6 +13,10 @@ HIER = Path(__file__).resolve().parent
 MACOS_MAX = (15, 0)  # hoechste Fassung, die das Programm verlangen darf; netCDF4 braucht sie
 # Anfaenge erlaubter Bibliothekspfade; alles andere fehlt auf fremden Rechnern
 VORHANDEN = ("@", "/System/", "/usr/lib/")
+# Installationsfenster: Flaeche wie das Hintergrundbild, Mitte jedes Symbols
+FENSTER = (660, 480)
+TITELLEISTE = 28
+SYMBOLE = {"Akufora.app": (170, 165), "Applications": (490, 165), "Zuerst lesen.txt": (560, 345)}
 MAGIE = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}  # Mach-O mit 64 Bit, mehrere Architekturen
 
 
@@ -83,7 +88,53 @@ def signiere(app: Path):
 
 
 def baue_dmg(app: Path, ziel: Path):
-    """Abbild mit Programm, Verweis auf den Ordner Programme und Hinweis zum ersten Start."""
+    """Abbild mit Programm, Verweis auf den Ordner Programme und Hinweis zum ersten Start.
+
+    Beim Oeffnen zeigt es ein Bild, wohin das Programm gehoert. Geht das nicht, kommt dasselbe ohne
+    Bild heraus; `pruefe_dmg` faellt dann in der CI auf.
+    """
+    try:
+        _baue_mit_bild(app, ziel)
+    except Exception as fehler:  # noqa: BLE001  dmgbuild meldet je nach Schritt Verschiedenes
+        print(f"::warning::DMG ohne Hintergrundbild: {fehler!r}", flush=True)
+        ziel.unlink(missing_ok=True)
+        _baue_ohne_bild(app, ziel)
+
+
+def _baue_mit_bild(app: Path, ziel: Path):
+    import dmgbuild  # schreibt die Anordnung selbst, ohne den Finder fernzusteuern
+
+    angaben = {
+        "format": "UDZO",
+        "filesystem": "HFS+",
+        "files": [str(app), str(HIER / "macos/Zuerst lesen.txt")],
+        "symlinks": {"Applications": "/Applications"},
+        # nimmt hintergrund@2x.png fuer scharfe Bildschirme von selbst dazu
+        "background": str(HIER / "macos/hintergrund.png"),
+        "window_rect": ((120, 120), (FENSTER[0], FENSTER[1] + TITELLEISTE)),
+        "default_view": "icon-view",
+        "icon_size": 112,
+        "text_size": 13,
+        "icon_locations": SYMBOLE,
+    }
+    dmgbuild.build_dmg(str(ziel), "Akufora", settings=angaben)
+
+
+def pruefe_dmg(ordner: Path):
+    """Ob im eingehaengten Abbild alles fuer das Installationsfenster da ist."""
+    from ds_store import DSStore
+
+    assert (ordner / "Akufora.app/Contents/MacOS/Akufora").is_file(), "Programm fehlt"
+    assert (ordner / "Applications").readlink() == Path("/Applications"), "Verweis fehlt"
+    assert (ordner / ".background.tiff").stat().st_size > 0, "Hintergrundbild fehlt"
+    with DSStore.open(str(ordner / ".DS_Store"), "r") as anordnung:
+        assert anordnung["."]["icvp"]["backgroundType"] == 2, "Hintergrundbild nicht eingetragen"
+        for name, ort in SYMBOLE.items():
+            assert tuple(anordnung[name]["Iloc"][:2]) == ort, f"{name} liegt falsch"
+    print("Installationsfenster vollstaendig")
+
+
+def _baue_ohne_bild(app: Path, ziel: Path):
     inhalt = ziel.parent / "zwischenstand" / "dmg"
     shutil.rmtree(inhalt, ignore_errors=True)
     inhalt.mkdir(parents=True)
@@ -99,3 +150,7 @@ def baue_dmg(app: Path, ziel: Path):
             raise SystemExit("hdiutil konnte das DMG nicht anlegen")
         time.sleep(5)
     shutil.rmtree(inhalt)
+
+
+if __name__ == "__main__":  # python installation/mac_paket.py EINGEHAENGTES_ABBILD
+    pruefe_dmg(Path(sys.argv[1]))

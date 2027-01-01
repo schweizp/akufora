@@ -9,6 +9,8 @@ charset-normalizer==3.5.3
 contourpy==1.4.0
 cycler==0.12.1
 defusedxml==0.7.1
+dmgbuild==2.0.0; sys_platform == "darwin"  # nur zum Bauen, MIT
+ds_store==1.3.4; sys_platform == "darwin"
 ezdxf==1.4.5
 fonttools==4.69.1
 h5py==3.16.0
@@ -17,6 +19,7 @@ ifcopenshell==0.9.0.post1
 isodate==0.7.2
 kiwisolver==1.5.1
 lark==1.3.1
+mac_alias==2.2.4; sys_platform == "darwin"
 macholib==1.16.4; sys_platform == "darwin"
 manifold3d==4.0.0
 mapbox_earcut==2.1.0

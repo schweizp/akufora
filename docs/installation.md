@@ -47,10 +47,12 @@ wieder aus.
 Ab macOS 15, je ein Paket für Apple Silicon (M1 und neuer) und Intel. Welcher Prozessor eingebaut ist, steht unter
 *Apfelmenü → Über diesen Mac*.
 
-1. `Akufora-<Fassung>-macOS-….dmg` öffnen und *Akufora* in den Ordner *Applications* (Programme) ziehen.
+1. `Akufora-<Fassung>-macOS-….dmg` öffnen und *Akufora* in den Ordner *Applications* (Programme) ziehen. Ein Pfeil im Fenster
+   zeigt, wohin.
 2. Akufora dort öffnen. macOS meldet, dass es das Programm nicht überprüfen konnte. Mit *Fertig* schließen.
 3. *Systemeinstellungen → Datenschutz & Sicherheit* öffnen, nach unten blättern und bei Akufora *Dennoch öffnen*
-   wählen. Das ist nur einmal je Fassung nötig.
+   wählen, dann das Anmeldepasswort eingeben. Das ist nur einmal je Fassung nötig. Fehlt der Knopf, Akufora noch einmal öffnen:
+   Er bleibt nur etwa eine Stunde.
 
 **Warum die Meldung kommt:** Das Paket ist nicht bei Apple registriert. Nur bei Paketen bestätigen, die direkt aus
 dem Projekt kommen.
@@ -110,7 +112,7 @@ Linux, vorher `export MACOSX_DEPLOYMENT_TARGET=15.0`.
 | `bauen.py`, `akufora.spec`, `start.py` | Bauskript, Inhalt und Einstieg des Programms |
 | `windows/akufora.wxs` | Beschreibung des MSI |
 | `anforderungen.txt` | feste Versionen aller Bibliotheken |
-| `mac_paket.py`, `macos/` | `.dmg`, Mindestfassung von macOS, Signatur, Hinweis zum ersten Start |
+| `mac_paket.py`, `macos/` | `.dmg` mit Installationsfenster, Mindestfassung von macOS, Signatur, Hinweis zum ersten Start |
 | `linux_paket.py`, `linux/` | `.deb` und `.tar.gz`, Startmenü, Dateityp |
 | `lizenzen/`, `lizenzhinweis.txt` | Lizenztexte, die in den Python-Paketen fehlen |
 

@@ -47,6 +47,12 @@ jobs:
             paket/bau/*.dmg
             paket/bau/probe.akufora
           if-no-files-found: error
+      - name: Installationsfenster pruefen  # nach dem Hochladen: Das Paket taugt auch ohne Bild
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint /tmp/abbild paket/bau/*.dmg
+          ls -la /tmp/abbild
+          python installation/mac_paket.py /tmp/abbild
+          hdiutil detach /tmp/abbild
 
   probe:
     needs: bauen
@@ -63,6 +69,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Akufora-macOS-${{ matrix.art }}
+      - name: Installationsfenster zeigen  # zum Ansehen, bricht nichts ab
+        continue-on-error: true
+        run: |
+          hdiutil attach *.dmg
+          open /Volumes/Akufora
+          sleep 10
+          screencapture -x installation.png
+          osascript -e 'tell application "Finder" to close windows' & sleep 5
+          hdiutil detach /Volumes/Akufora -force
       - name: Installieren und Selbsttest
         run: |
           sw_vers
@@ -100,4 +115,5 @@ jobs:
           path: |
             bericht.txt
             fenster.png
+            installation.png
           if-no-files-found: ignore
