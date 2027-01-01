@@ -180,6 +180,33 @@ def test_im_fenster():
     warte()
 
 
+def test_blick_ins_leere_bleibt_bedienbar():
+    """Liegt alles hinter der Kamera, war der Sichtbereich fast null: Jede Bewegung schlug fehl."""
+    szene = Szene()
+    szene.zeige(Projekt("Saal", quader(20, 12, 6, Material("Putz", 0.2))))
+    szene.blicke("schraeg")
+    kamera, seite = szene.bild.GetActiveCamera(), 4 / 3
+    kamera.SetPosition(40, 6, 3)
+    kamera.SetFocalPoint(50, 6, 3)  # vom Saal weg
+    szene.bild.ResetCameraClippingRange()
+    _, richtung = szene.strahl(0.0, 0.0, seite)
+    assert richtung == pytest.approx((1, 0, 0), abs=1e-6)
+    assert szene.zelle(0.0, 0.0, seite) is None
+    szene.bild.ResetCameraClippingRange()
+    szene.hole_heran(1.2, 0.0, 0.0, seite)
+    assert kamera.GetPosition() == pytest.approx((40, 6, 3))  # noch weiter weg geht es nicht
+    for _ in range(30):
+        szene.hole_heran(1 / 1.2, 0.0, 0.0, seite)
+    assert kamera.GetPosition()[0] < 0  # zurueck geht es, bis der Saal wieder im Bild ist
+
+    # Am Saal vorbei ins Leere gezoomt: Er bleibt vor der Kamera
+    kamera.SetPosition(-30, 30, 3)
+    kamera.SetFocalPoint(-29, 30, 3)
+    for _ in range(400):
+        szene.hole_heran(1.2, 0.0, 0.0, seite)
+    assert -25 < kamera.GetPosition()[0] < 20
+
+
 def test_zoomen_endet_erst_an_der_wand():
     """Frueher blieb die Kamera 1 m vor dem Blickpunkt stehen, auch mitten im Raum."""
     szene = Szene()

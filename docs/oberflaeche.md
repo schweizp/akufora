@@ -193,6 +193,7 @@ Vorderseite am Ort des Elements. Der Report zeigt statt eines Modells eine Box m
 *Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. Bei großen Projekten zeigt ein Fenster,
 dass gespeichert wird und wie lange schon. *Datei → Zuletzt geöffnet* nennt die
 letzten acht Projekte, die Startseite links bis zu fünf mit Name und Ordner, in kleinen Fenstern weniger.
+Was gelöscht, verschoben oder gerade nicht erreichbar ist, fehlt dort.
 
 Hat jemand anders die geöffnete Projektdatei inzwischen geändert, etwa auf einem Netzlaufwerk, fragt das Speichern nach:
 *Speichern unter* behält beide Fassungen, *Überschreiben* verwirft die fremde.
@@ -894,7 +895,7 @@ dasselbe, wenn die Maus darauf steht. Alles zusammen: *Hilfe → Kenngrößen un
 bleiben. Richtwerte sind Anhaltspunkte, keine Grenzwerte.
 
 *Hilfe* öffnet diese Anleitung (F1) und den Praxistest im Browser. *Fehlerbericht zeigen* öffnet die Datei mit
-unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für Rückmeldungen.
+unerwarteten Fehlern; wiederholt sich einer, steht das nur unten in der Statuszeile. *Über Akufora* nennt Version, Rechenkern und System für Rückmeldungen.
 
 ## Was geht
 

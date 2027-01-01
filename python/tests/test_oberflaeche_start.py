@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from akufora import kern, oberflaeche  # noqa: E402
 from akufora.benutzerdatenbank import benutzerordner  # noqa: E402
-from akufora.oberflaeche import merkliste, selbsttest  # noqa: E402
+from akufora.oberflaeche import fenster, merkliste, selbsttest  # noqa: E402
 from akufora.oberflaeche.fenster import _melde_fehler, uebersetze_qt  # noqa: E402
 from akufora_start.programm import Dateiwunsch  # noqa: E402
 from akufora_start.startbild import DUNKEL, HELL, LAEDT, Startbild  # noqa: E402
@@ -41,6 +41,7 @@ def test_ausgaben_und_importe():
 
 
 def test_fehlerbericht(monkeypatch):
+    monkeypatch.setattr(fenster, "_gemeldet", {})
     app = QApplication.instance() or QApplication([])
     assert uebersetze_qt(app)
     texte = []
@@ -49,7 +50,23 @@ def test_fehlerbericht(monkeypatch):
     _melde_fehler(type(fehler), fehler, None)
     _melde_fehler(type(fehler), fehler, None)
     inhalt = (benutzerordner() / "fehlerbericht.txt").read_text(encoding="utf-8")
-    assert inhalt.count("ZeroDivisionError: Probe") == 2 and "fehlerbericht.txt" in texte[0]
+    assert inhalt.count("ZeroDivisionError: Probe") == 1 and "fehlerbericht.txt" in texte[0]
+    assert len(texte) == 1  # derselbe Fehler bei jeder Mausbewegung: eine Meldung genuegt
+    anderer = ValueError("Probe")
+
+    def waehrend_der_meldung(*a):
+        texte.append(a[2])
+        _melde_fehler(KeyError, KeyError("darunter"), None)
+
+    monkeypatch.setattr(QMessageBox, "critical", waehrend_der_meldung)
+    _melde_fehler(ValueError, anderer, None)
+    assert len(texte) == 2  # keine zweite Meldung ueber der ersten, aber im Bericht steht beides
+    inhalt = (benutzerordner() / "fehlerbericht.txt").read_text(encoding="utf-8")
+    assert "ValueError: Probe" in inhalt and "darunter" in inhalt
+    monkeypatch.setattr(fenster, "MELDEPAUSE_S", 0)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a: texte.append(a[2]))
+    _melde_fehler(ValueError, anderer, None)
+    assert len(texte) == 3
 
 
 def test_gewuenschte_datei_wartet_auf_das_fenster():

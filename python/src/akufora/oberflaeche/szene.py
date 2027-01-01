@@ -51,6 +51,7 @@ NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
 WUERFEL_M = 0.15  # Kante aller Wuerfel: Hoerplaetze, Griffe, Ziele und Marken
 NAECHSTER_M = 0.3  # so nah an eine Flaeche holt das Mausrad hoechstens heran
+KLEINSTE_WEITE_M = 1e-3  # was weniger weit reicht, ist kein Sichtbereich, siehe `_abbildung`
 LUFTSCHRITT = 0.05  # Tiefe ohne Flaeche unter dem Zeiger, im Verhaeltnis zur Raumgroesse
 WUERFEL_BILD = 0.0055  # aus der Ferne mindestens so gross, im Verhaeltnis zur Bildhoehe
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
@@ -445,9 +446,17 @@ class Szene:
         nah, richtung = self.strahl(x, y, seitenverhaeltnis)
         achse = (blickpunkt - auge) / abstand
         fest = nah + richtung * ((blickpunkt - nah) @ achse) / (richtung @ achse)
-        kamera.SetPosition(*(fest + (auge - fest) * neu / abstand))
+        neues_auge = fest + (auge - fest) * neu / abstand
+        if faktor > 1 and not self._noch_davor(neues_auge, achse):
+            return  # am Saal vorbei: Dahinter waere das Bild leer
+        kamera.SetPosition(*neues_auge)
         kamera.SetFocalPoint(*(fest + (blickpunkt - fest) * neu / abstand))
         self.bild.ResetCameraClippingRange()
+
+    def _noch_davor(self, auge, achse) -> bool:
+        """Ob von dort aus noch etwas vom Raum vor der Kamera liegt."""
+        fernste = np.where(achse > 0, self._oben, self._unten)
+        return (fernste - auge) @ achse > NAECHSTER_M
 
     def _tiefe(self, x, y, seitenverhaeltnis: float, auge, achse) -> float | None:
         """Abstand laengs der Blickachse zu dem, was unter (x, y) liegt; None, wo nichts ist."""
@@ -724,9 +733,12 @@ class Szene:
         return self._gruppenort.get(self.auswahl, punkt), punkt
 
     def _abbildung(self, seitenverhaeltnis: float) -> np.ndarray:
-        matrix = self.bild.GetActiveCamera().GetCompositeProjectionTransformMatrix(
-            seitenverhaeltnis, -1, 1
-        )
+        kamera = self.bild.GetActiveCamera()
+        # Liegt alles hinter der Kamera, schrumpft VTK den Sichtbereich auf fast nichts. Die Matrix
+        # liesse sich dann nicht mehr umkehren.
+        if not kamera.GetClippingRange()[1] > KLEINSTE_WEITE_M:
+            kamera.SetClippingRange(0.01 * self.groesse_m, 10 * self.groesse_m)
+        matrix = kamera.GetCompositeProjectionTransformMatrix(seitenverhaeltnis, -1, 1)
         return np.array([[matrix.GetElement(i, j) for j in range(4)] for i in range(4)])
 
     def _farbe(self, art: str, name: str, sonst: str) -> str:

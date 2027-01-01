@@ -9,11 +9,15 @@ die Liste leer an.
 import contextlib
 import json
 import os
+import threading
+import time
 from pathlib import Path
 
 from akufora.benutzerdatenbank import _ersetze, benutzerordner
 
 HOECHSTENS = 8
+GEMERKT = 24  # mehr als gezeigt: Was gerade fehlt, soll nichts anderes verdraengen
+WARTEZEIT_S = 0.5  # ein Netzlaufwerk, das nicht antwortet, darf den Start nicht aufhalten
 
 
 def _lies() -> dict:
@@ -33,19 +37,44 @@ def _schreibe(**neu):
 
 
 def zuletzt() -> list[Path]:
-    """Zuletzt geoeffnete oder gespeicherte Projektdateien, die neueste zuerst."""
+    """Zuletzt geoeffnete oder gespeicherte Projektdateien, die neueste zuerst.
+
+    Ohne solche, die es nicht gibt. Gemerkt bleiben sie: Der USB-Stick kann wieder kommen.
+    """
+    return _vorhandene(_gemerkte())[:HOECHSTENS]
+
+
+def _vorhandene(pfade: list[Path]) -> list[Path]:
+    gefunden: set[Path] = set()
+
+    def pruefe(pfad: Path):
+        with contextlib.suppress(OSError, ValueError):
+            if pfad.is_file():
+                gefunden.add(pfad)
+
+    faeden = [threading.Thread(target=pruefe, args=(p,), daemon=True) for p in pfade]
+    ende = time.monotonic() + WARTEZEIT_S
+    for faden in faeden:
+        faden.start()
+    for faden in faeden:
+        faden.join(max(0.0, ende - time.monotonic()))
+    fertig = gefunden.copy()
+    return [p for p in pfade if p in fertig]
+
+
+def _gemerkte() -> list[Path]:
     liste = _lies().get("zuletzt", [])
     return [Path(p) for p in liste if isinstance(p, str)] if isinstance(liste, list) else []
 
 
 def _ohne(pfad: Path) -> list[Path]:
     # normcase: Unter Windows unterscheiden sich Pfade nicht durch Gross- und Kleinschreibung
-    return [p for p in zuletzt() if os.path.normcase(p) != os.path.normcase(pfad)]
+    return [p for p in _gemerkte() if os.path.normcase(p) != os.path.normcase(pfad)]
 
 
 def merke(pfad: str | Path):
     pfad = Path(pfad).absolute()
-    _schreibe(zuletzt=[str(p) for p in [pfad, *_ohne(pfad)][:HOECHSTENS]])
+    _schreibe(zuletzt=[str(p) for p in [pfad, *_ohne(pfad)][:GEMERKT]])
 
 
 def vergiss(pfad: str | Path | None = None):

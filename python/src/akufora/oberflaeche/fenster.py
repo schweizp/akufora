@@ -46,9 +46,11 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMenu,
     QProgressBar,
+    QProxyStyle,
     QPushButton,
     QScrollArea,
     QStackedWidget,
+    QStyle,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -210,6 +212,8 @@ KEGEL_HZ = (500, 1000, 2000, 4000, 8000)  # Terzen zur Auswahl fuer den Abstrahl
 # ruht die Maus, bis nach der groben Vorschau das volle Raster an der Reihe ist
 SCHRITT_S, RUHE_MS = 0.08, 150
 BALKEN_PX = 60
+TRENNER_PX = 6  # Breite der Grenze zwischen zwei Bereichen, wo das System sie zu schmal macht
+MELDEPAUSE_S = 60  # so lange meldet sich derselbe unerwartete Fehler nur in der Statuszeile
 AUFTEILUNG = 3  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
@@ -292,6 +296,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._mitte.addWidget(ansicht or Beschriftung(_t("Ohne 3D-Ansicht")))
         self.setCentralWidget(self._mitte)
         self._docks: dict[str, QDockWidget] = {}
+        self._trennstil = verbreitere_trenner(self)
         self._baue_menue()
         self._baue_werkzeuge()
         self._baue_projektbaum()
@@ -4322,8 +4327,49 @@ def uebersetze_qt(app: QApplication) -> bool:
     return uebersetzer.load("qtbase_de", ordner) and app.installTranslator(uebersetzer)
 
 
+class _Trennstil(QProxyStyle):
+    def pixelMetric(self, mass, option=None, teil=None):
+        if mass == QStyle.PixelMetric.PM_DockWidgetSeparatorExtent:
+            return TRENNER_PX
+        return super().pixelMetric(mass, option, teil)
+
+
+def verbreitere_trenner(fenster: QMainWindow) -> QProxyStyle | None:
+    """Macht die Grenzen zwischen den Bereichen breit genug zum Anfassen.
+
+    Unter macOS sind sie 1 px breit. Qt legt dort einen breiteren Streifen ueber die Nachbarn, der
+    den Doppelpfeil zeigt, aber die 3D-Ansicht ist ein eigenes Fenster des Systems und liegt
+    darueber: Der Klick landet bei ihr. Den Stil muss der Aufrufer behalten, Qt tut es nicht.
+    """
+    if fenster.style().pixelMetric(QStyle.PixelMetric.PM_DockWidgetSeparatorExtent) >= 4:
+        return None
+    stil = _Trennstil()
+    fenster.setStyle(stil)  # gilt nur fuer das Fenster selbst, nicht fuer seinen Inhalt
+    return stil
+
+
+_gemeldet: dict[tuple, float] = {}  # Art und Stelle des Fehlers, wann zuletzt gemeldet
+_meldung_offen = False
+
+
 def _melde_fehler(art, fehler, verlauf):
-    """Unerwartete Fehler: Das installierte Programm hat keine Konsole, also Datei und Meldung."""
+    """Unerwartete Fehler: Das installierte Programm hat keine Konsole, also Datei und Meldung.
+
+    Derselbe Fehler meldet sich nicht gleich noch einmal. Kommt er mit jeder Mausbewegung, liesse
+    sich das Programm vor lauter Meldungen sonst nicht mehr bedienen, auch nicht zum Speichern.
+    """
+    global _meldung_offen
+    stelle = traceback.extract_tb(verlauf)[-1:]
+    kennzeichen = art, *((s.filename, s.lineno) for s in stelle)
+    fenster = next((w for w in QApplication.topLevelWidgets() if isinstance(w, Fenster)), None)
+    if time.monotonic() - _gemeldet.get(kennzeichen, -np.inf) < MELDEPAUSE_S:
+        if fenster is not None:
+            fenster.statusBar().showMessage(
+                _t("Derselbe Fehler noch einmal. Einzelheiten: Hilfe → Fehlerbericht zeigen"),
+                10_000,
+            )
+        return
+    _gemeldet[kennzeichen] = time.monotonic()
     pfad = hilfe.fehlerbericht()
     text = "".join(traceback.format_exception(art, fehler, verlauf))
     hinweis = _t("Einzelheiten stehen in\n{pfad}", pfad=pfad)
@@ -4335,13 +4381,22 @@ def _melde_fehler(art, fehler, verlauf):
         hinweis = text
     if sys.stderr is not None:
         sys.stderr.write(text)
-    Meldung.critical(
-        QApplication.activeWindow(),
-        PROGRAMM,
-        _t(
-            "Unerwarteter Fehler: {fehler}\n\n{hinweis}", fehler=fehlertext(fehler), hinweis=hinweis
-        ),
-    )
+    if _meldung_offen:
+        return
+    _meldung_offen = True
+    try:
+        Meldung.critical(
+            QApplication.activeWindow() or fenster,  # ohne Fenster laege sie vielleicht dahinter
+            PROGRAMM,
+            _t(
+                "Unerwarteter Fehler: {fehler}\n\n{hinweis}",
+                fehler=fehlertext(fehler),
+                hinweis=hinweis,
+            ),
+        )
+    finally:
+        _meldung_offen = False
+        _gemeldet[kennzeichen] = time.monotonic()
 
 
 def fuehre_aus(argumente: list[str], app: Programm | None = None, startbild=None) -> int:

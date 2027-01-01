@@ -1782,6 +1782,9 @@ ENGLISCH = {
     "… und {texte} weitere": "… and {texte} more",
     "Anteil der Plätze mit dieser Farbe": "Share of positions with this colour",
     "Einzelheiten stehen in\n{pfad}": "Details are in\n{pfad}",
+    "Derselbe Fehler noch einmal. Einzelheiten: Hilfe → Fehlerbericht zeigen": (
+        "The same error again. Details: Help → Show error report"
+    ),
     "Unerwarteter Fehler: {fehler}\n\n{hinweis}": "Unexpected error: {fehler}\n\n{hinweis}",
     "Hochpass": "High-pass",
     "Tiefpass": "Low-pass",

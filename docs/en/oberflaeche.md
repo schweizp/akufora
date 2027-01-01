@@ -182,6 +182,7 @@ element. Instead of a model, the report shows a box with its dimensions.
 *File → Save* confirms in the status bar where the project was saved. For large projects a window shows that saving is in progress and for how
 long. *File → Recently opened* lists the last eight projects, the start page up to
 five on the left with name and folder, fewer in small windows.
+Anything deleted, moved or currently out of reach is not listed.
 
 If someone else has changed the open project file in the meantime, for example on a network drive, saving asks: *Save as* keeps both versions,
 *Overwrite* discards the other one.
@@ -831,7 +832,7 @@ Settings that belong to a view stay there, for example the editing grid under *B
 the entries of the selection and the parameters of an area show the same when the mouse rests on them. All together:
 *Help → Quantities and methods explained* (Shift+F1), there also with pictures of the methods; the window can stay open. Guide values are indications, not limits.
 
-*Help* opens this manual (F1) and the field test in the browser. *Show error report* opens the file with unexpected errors, *About Akufora* gives version, calculation core and system
+*Help* opens this manual (F1) and the field test in the browser. *Show error report* opens the file with unexpected errors; if one repeats, only the status bar says so. *About Akufora* gives version, calculation core and system
 for feedback.
 
 ## What works

@@ -11,13 +11,19 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtGui import QAction, QDesktopServices  # noqa: E402
+from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QDialog,
     QDockWidget,
+    QMainWindow,
     QMenu,
     QMessageBox,
+    QProxyStyle,
+    QStyle,
+    QTextEdit,
 )
 
 from akufora import Projekt, Publikumsflaeche, Quelle, __version__  # noqa: E402
@@ -26,7 +32,7 @@ from akufora.nullpunkt import raum_ab  # noqa: E402
 from akufora.oberflaeche import bearbeiten, hilfe, merkliste  # noqa: E402
 from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.dialoge import Materialwahl  # noqa: E402
-from akufora.oberflaeche.fenster import Fenster  # noqa: E402
+from akufora.oberflaeche.fenster import TRENNER_PX, Fenster, verbreitere_trenner  # noqa: E402
 from akufora.oberflaeche.karte import tabelle  # noqa: E402
 
 
@@ -216,15 +222,69 @@ def test_zuletzt_geoeffnet(f, monkeypatch, tmp_path):
     assert erster.text().startswith("Saal && 5") and zweiter.text().startswith("Saal && 9")
     zweiter.trigger()
     assert f.pfad.name == "Saal & 9.akufora"
-    (tmp_path / "Saal & 5.akufora").unlink()
     meldungen = []
     monkeypatch.setattr(f, "_melde", meldungen.append)
-    eintraege()[1].trigger()
+    fuenfter = eintraege()[1]
+    (tmp_path / "Saal & 5.akufora").unlink()  # erst bei schon offenem Menue
+    fuenfter.trigger()
     assert "gibt es nicht mehr" in meldungen[0] and f.pfad.name == "Saal & 9.akufora"
     assert not any("5" in a.text().split("  ")[0] for a in eintraege())
     f._fuelle_zuletzt()
     f.zuletzt.actions()[-1].trigger()
     assert eintraege() == []
+
+
+def test_fehlende_dateien_stehen_nicht_unter_zuletzt(monkeypatch, tmp_path):
+    pfade = [tmp_path / f"{nr}.akufora" for nr in range(merkliste.HOECHSTENS + 2)]
+    for pfad in pfade:
+        pfad.touch()
+        merkliste.merke(pfad)
+    for pfad in pfade[3:]:
+        pfad.unlink()
+    assert merkliste.zuletzt() == pfade[2::-1]
+    pfade[5].touch()  # der Datentraeger ist wieder da
+    assert merkliste.zuletzt() == [pfade[5], *pfade[2::-1]]
+
+    def langsam(pfad):  # ein Netzlaufwerk, das nicht antwortet
+        time.sleep(0.5 if pfad.name == "5.akufora" else 0)
+        return True
+
+    monkeypatch.setattr(merkliste, "WARTEZEIT_S", 0.1)
+    monkeypatch.setattr(type(pfade[0]), "is_file", langsam)
+    anfang = time.monotonic()
+    assert pfade[5] not in merkliste.zuletzt() and time.monotonic() - anfang < 0.4
+
+
+def test_grenzen_der_bereiche_sind_breit_genug_zum_anfassen(app):
+    """Unter macOS sind sie 1 px breit, der Klick daneben drehte die 3D-Ansicht."""
+
+    class Schmal(QProxyStyle):
+        def pixelMetric(self, mass, option=None, teil=None):
+            if mass == QStyle.PixelMetric.PM_DockWidgetSeparatorExtent:
+                return 1
+            return super().pixelMetric(mass, option, teil)
+
+    fenster, schmal = QMainWindow(), Schmal()
+    fenster.setStyle(schmal)
+    stil = verbreitere_trenner(fenster)
+    fenster.setCentralWidget(QTextEdit())
+    dock = QDockWidget("Projekt")
+    dock.setWidget(QTextEdit())
+    fenster.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, dock)
+    fenster.resize(800, 500)
+    fenster.show()
+    app.processEvents()
+    for versatz in range(TRENNER_PX):
+        ort, breite = QPoint(dock.geometry().right() + 1 + versatz, 200), dock.width()
+        assert fenster.childAt(ort) is None  # nichts liegt darueber
+        griff, weg = fenster.windowHandle(), QPoint(30, 0)
+        QTest.mousePress(griff, Qt.MouseButton.LeftButton, pos=ort)
+        QTest.mouseMove(griff, ort + weg)
+        QTest.mouseRelease(griff, Qt.MouseButton.LeftButton, pos=ort + weg)
+        QTest.qWait(30)
+        assert dock.width() == breite + 30
+    assert verbreitere_trenner(fenster) is None and stil is not None  # jetzt breit genug
+    fenster.close()
 
 
 def test_merkliste_vertraegt_kaputte_datei():

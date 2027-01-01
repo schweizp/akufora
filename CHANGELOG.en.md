@@ -127,6 +127,13 @@ What already works overall and what is missing is listed in the
   applies, including a separate choice for Akufora there.
 - **Zooming ended in the middle of the room:** After moving the 3D view it sometimes would not go any closer, as if there were an invisible wall.
   Now it always goes right up to what is under the mouse pointer.
+- **3D view stopped responding:** If the whole hall was behind the camera, for example after zooming in strongly with the trackpad, every
+  mouse movement brought up another error message and Akufora could no longer be used. Zooming in now no longer goes past the hall, and
+  the same unexpected error is reported at most once per minute.
+- **Resizing panels on the Mac:** The borders between *Project*, *Properties* and the 3D view were hard to grab, and the hall rotated
+  instead. They are now wider.
+- **Recently opened:** Files that no longer exist are not listed any more. Those on a USB stick or network drive appear again as soon as
+  it can be reached.
 - **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.

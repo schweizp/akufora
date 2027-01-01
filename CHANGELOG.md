@@ -130,6 +130,13 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   den Systemeinstellungen, auch eine eigene Wahl für Akufora dort.
 - **Heranholen endete mitten im Raum:** Nach dem Verschieben im 3D-Bild ging es manchmal nicht näher heran, wie an einer unsichtbaren Wand.
   Jetzt geht es immer bis dicht an das, was unter dem Mauszeiger liegt.
+- **3D-Bild reagierte nicht mehr:** Lag der ganze Saal hinter der Kamera, etwa nach starkem Heranholen mit dem Trackpad, brachte jede
+  Mausbewegung eine neue Fehlermeldung, und Akufora war nicht mehr zu bedienen. Jetzt geht das Heranholen nicht mehr am Saal vorbei, und
+  derselbe unerwartete Fehler meldet sich höchstens einmal pro Minute.
+- **Bereiche auf dem Mac verbreitern:** Die Grenzen zwischen *Projekt*, *Eigenschaften* und dem 3D-Bild waren kaum zu fassen, stattdessen
+  drehte sich der Saal. Sie sind jetzt breiter.
+- **Zuletzt geöffnet:** Dateien, die es nicht mehr gibt, stehen nicht mehr in der Liste. Solche auf einem USB-Stick oder Netzlaufwerk
+  erscheinen wieder, sobald es erreichbar ist.
 - **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.
