@@ -131,14 +131,14 @@ class Baumodus:
         self.variante.currentIndexChanged.connect(
             lambda nr: self.waehle_variante(self.staende()[nr])
         )
-        schild = Beschriftung(_t("Variante:"))
-        schild.setContentsMargins(Leiste.LUFT, 0, Leiste.LUFT, 0)
+        self.leiste.addSeparator()
+        self.variantenknopf = _menueknopf(_t("Varianten"), self._menues[_t("&Varianten")])
+        self.variantenknopf.setToolTip(
+            _t("Varianten anlegen, kopieren, umbenennen, löschen und vergleichen")
+        )
+        self.leiste.addWidget(self.variantenknopf)
         #: Nur zu sehen, wenn das Projekt Varianten hat
-        self.variantenteile = [
-            self.leiste.addSeparator(),
-            self.leiste.addWidget(schild),
-            self.leiste.addWidget(self.variante),
-        ]
+        self.variantenteile = [self.leiste.addWidget(self.variante)]
 
     def _baue_werkzeuge(self):
         """Werkzeugleiste mit den Modi und dem, was man in jedem oft braucht."""
@@ -254,6 +254,7 @@ class Baumodus:
         self._bebildert = [  # was ein Symbol traegt; beim Wechsel des Farbschemas neu gesetzt
             (teil, "teil-hinzufuegen"),
             (objekt, "hinzufuegen"),
+            (self.variantenknopf, "varianten"),
             (blick, "blick"),
             (self.teilmenue.menuAction(), "teil-hinzufuegen"),
             (self.kegelmenue.menuAction(), "abstrahlkegel"),
@@ -742,7 +743,9 @@ class Baumodus:
         """Was sich im Baumodus nicht bearbeiten laesst, bleibt sichtbar, aber ausgegraut."""
         for i in range(self.baum.topLevelItemCount()):
             zweig = self.baum.topLevelItem(i)
-            kinder = [zweig.child(j) for j in range(zweig.childCount())]
+            kinder = [
+                e for e in self._eintraege() if self._zweig_von(e) is zweig and e is not zweig
+            ]
             if zweig.text(0) == _t("Raum"):
                 grau = [
                     k for k in kinder if k.data(0, self.GRUPPE) not in {"saal", "teil", "nullpunkt"}
@@ -756,7 +759,7 @@ class Baumodus:
 
     def _bauplatzmenue(self, eintrag: QTreeWidgetItem) -> list[list[QAction]]:
         """Rechtsklick im Projektbaum, solange gebaut wird."""
-        zweig = eintrag.parent() or eintrag
+        zweig = self._zweig_von(eintrag)
         if eintrag.isDisabled() or zweig.text(0) != _t("Raum"):
             return []
         self._schalte_bearbeiten()

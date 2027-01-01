@@ -158,3 +158,19 @@ def test_tasten(b):
     assert feld.sicht.y[1] < oben
     QTest.keyClick(feld, Qt.Key.Key_0)
     assert feld.sicht.ganz
+
+
+def test_werte_unter_dem_zeiger(b):
+    feld = b.feld
+    mitte = feld._felder()[0].center().toPoint()
+    QTest.mouseRelease(feld, LINKS)  # QTest merkt sich die Taste aus frueheren Tests
+    QTest.mouseMove(feld, mitte)
+    assert feld.stelle is not None and "Hz" in feld.stelle.text and "dB" in feld.stelle.text
+    drehe(feld, QPointF(mitte))  # die Vorschau ist noch nicht gezeichnet
+    assert feld.stelle is None and feld.lies(QPointF(mitte)) is None
+    fertig(feld)
+    assert feld.lies(QPointF(mitte)) is not None
+    b.waehle_art("polar")
+    assert "°" in feld.lies(QPointF(feld.width() * 0.25, feld.height() * 0.4)).text
+    QTest.mouseMove(feld, QPoint(1, 1))
+    assert feld.stelle is None

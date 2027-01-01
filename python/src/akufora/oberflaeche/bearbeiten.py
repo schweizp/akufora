@@ -373,6 +373,8 @@ def benenne_um(projekt: Projekt, art: str, alt: str, neu: str):
     setattr(projekt, FELDER[art], {neu if n == alt else n: w for n, w in feld.items()})
     if alt in projekt.stumm:
         projekt.stumm = projekt.stumm - {alt} | {neu}
+    if art in {"quelle", "gruppe"}:
+        projekt.ordner = {neu if n == alt else n: o for n, o in projekt.ordner.items()}
     if art in {"flaeche", "schnitt"}:  # offene Rechnungen heissen "Verfahren: Ort"
         betroffen = [n for n, a in projekt.offen.items() if a.get(art) == alt]
         projekt.offen = {
@@ -388,7 +390,19 @@ def loesche(projekt: Projekt, art: str, name: str):
     setattr(projekt, FELDER[art], {n: w for n, w in feld.items() if n != name})
     if art in {"quelle", "gruppe"}:
         projekt.stumm = projekt.stumm - {name}
+        projekt.ordner = {n: o for n, o in projekt.ordner.items() if n != name}
     projekt.offen = {n: a for n, a in projekt.offen.items() if a.get(art) != name}
+
+
+def setze_ordner(projekt: Projekt, alt: str | None, neu: str, namen: Iterable[str]):
+    """Legt einen Ordner an oder aendert ihn; namen: alle Lautsprecher, die darin liegen sollen."""
+    neu = neu.strip()
+    if not neu:
+        raise ValueError(_t("Der Name darf nicht leer sein."))
+    if neu != alt and neu in projekt.lautsprecherordner():
+        raise ValueError(_t("Den Namen „{neu}“ gibt es schon.", neu=neu))
+    rest = {n: o for n, o in projekt.ordner.items() if alt is None or o != alt}
+    projekt.ordner = rest | dict.fromkeys(namen, neu)
 
 
 def lage_m(art: str, objekt) -> tuple[float, ...]:
@@ -671,7 +685,7 @@ class Verlauf:
 
     FELDER = (
         "name", "raum", "quellen", "gruppen", "punkte_m", "publikum", "schnitte", "stumm", "luft",
-        "saalplan", "nullpunkt_m", "offen",
+        "saalplan", "nullpunkt_m", "offen", "ordner",
     )  # fmt: skip
     LAENGE = 100
 

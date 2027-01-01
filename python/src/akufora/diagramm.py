@@ -6,14 +6,15 @@ SVG oder PDF (nach der Dateiendung). Zeiten zaehlen ab der ersten Ankunft am Pla
 Braucht matplotlib, Extra "karte".
 """
 
-from collections.abc import Collection, Mapping, Sequence
+import math
+from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
 import numpy as np
 
-from akufora.ausschnitt import beschneide, speichere
+from akufora.ausschnitt import Leser, Stelle, beschneide, lesbar, speichere
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.geometrie import Raum
 from akufora.impulsantwort import Impulsantwort
@@ -29,6 +30,7 @@ from akufora.wege import (
     band,
     beschreibe,
     beschrifte_wege,
+    gleiche_ankunft,
     pegelbereich,
     waehle_wege,
 )
@@ -88,7 +90,7 @@ def zeichne_frequenzgang(
         grenzen_db = min(unten, oben - 30), oben
     _zeichne_ueber_frequenz(
         kurven, pfad, titel, unterzeile, uebersetze("Pegel in dB re 20 µPa"), grenzen_db,
-        streuung,
+        _dezibel, streuung,
     )  # fmt: skip
 
 
@@ -107,8 +109,9 @@ def zeichne_nachhallzeit(
     werte = _alle_werte(kurven, streuung)
     oben = werte[np.isfinite(werte)].max() * 1.1
     _zeichne_ueber_frequenz(
-        kurven, pfad, titel, unterzeile, uebersetze("Nachhallzeit in s"), (0, oben), streuung
-    )
+        kurven, pfad, titel, unterzeile, uebersetze("Nachhallzeit in s"), (0, oben),
+        lambda t: f"{_dezimal(t, 2)} s", streuung,
+    )  # fmt: skip
 
 
 def zeichne_impulsantwort(
@@ -135,6 +138,7 @@ def zeichne_impulsantwort(
     achse.plot(zeit[wahl], h[wahl], color=FARBEN[0], linewidth=0.9)
     achse.set_xlim(zeit[wahl][0], zeit[wahl][-1])
     beschneide(achse)
+    lesbar(achse, lies_kurven({"": (zeit[wahl], h[wahl])}, _ms, _pascal, spitzen=True))
     _beschrifte(
         achse, uebersetze("Zeit nach der ersten Ankunft in ms"), uebersetze("Schalldruck in Pa")
     )
@@ -195,6 +199,12 @@ def zeichne_energie_zeit_kurve(
     achse.set_xlim(-VORLAUF_MS, bis_ms)
     achse.set_ylim(-bereich_db, 3)
     beschneide(achse)
+    mitten = (raender[:-1] + raender[1:]) / 2
+    kurven = {
+        uebersetze("Energie je Zeitschritt"): (mitten, pegel),
+        uebersetze("Abklingkurve"): (raender, abklingen),
+    }
+    lesbar(achse, lies_kurven(kurven, _ms, _dezibel))
     _beschrifte(
         achse,
         uebersetze("Zeit nach der ersten Ankunft in ms"),
@@ -275,6 +285,7 @@ def zeichne_reflektogramm(
     achse.set_xlim(-0.03 * bis_ms, bis_ms)
     achse.set_ylim(unten, oben)
     beschneide(achse)
+    lesbar(achse, _lies_wege(auswahl.wege))
     if bezug:
         achse.axhline(0, color=_NEBENTEXT, linewidth=1, zorder=2)
         was = achse_text
@@ -345,7 +356,81 @@ def _alle_werte(kurven, streuung) -> np.ndarray:
     return np.concatenate([*(w for _, w in kurven.values()), *baender])
 
 
-def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen, streuung=None):
+def lies_kurven(
+    kurven: Mapping[str, tuple[np.ndarray, np.ndarray]],
+    x_text: Callable[[float], str],
+    y_text: Callable[[float], str],
+    spitzen: bool = False,
+) -> Leser:
+    """Werte aller Kurven dort, wo die naechstgelegene einen Punkt hat.
+
+    spitzen: vom Groesseren aus dem, was im Bild auf einen Fleck faellt, statt vom Naechsten.
+    """
+
+    def naechster(x, y, wo_x, je_x):
+        if spitzen and len(dicht := np.flatnonzero(np.abs(x - wo_x) <= 1.5 * je_x)):
+            return int(dicht[np.argmax(np.abs(y[dicht]))])
+        return int(np.argmin(np.abs(x - wo_x)))
+
+    def lies(wo_x, wo_y, je_x, je_y):
+        nah = None
+        for name, (x, y) in kurven.items():
+            i = naechster(x, y, wo_x, je_x)
+            if np.isfinite(y[i]):
+                weite = math.hypot((x[i] - wo_x) / je_x, (y[i] - wo_y) / je_y)
+                nah = min(nah or (np.inf,), (weite, name, float(x[i]), float(y[i])))
+        if nah is None:
+            return None
+        _, gemeint, hier, hoehe = nah
+        zeilen = [x_text(hier)]
+        for name, (x, y) in kurven.items():
+            wert = y[naechster(x, y, hier, 0)]
+            text = y_text(wert) if np.isfinite(wert) else uebersetze("ohne Wert")
+            marke = "▸ " if name == gemeint and len(kurven) > 1 else ""
+            zeilen.append(f"{marke}{name}: {text}" if name else text)
+        return Stelle("\n".join(zeilen), (hier, hoehe))
+
+    return lies
+
+
+def _lies_wege(wege: Sequence[Weg]) -> Leser:
+    """Schallweg, dessen Marke oder Linie unter dem Zeiger liegt."""
+
+    def lies(x, y, je_x, je_y):
+        marken = [(math.hypot((w.zeit_ms - x) / je_x, (w.pegel_db - y) / je_y), w) for w in wege]
+        linien = [(abs(w.zeit_ms - x) / je_x, w) for w in wege if w.pegel_db >= y]
+        for orte, fang in ((marken, 12), (linien, 5)):
+            weite, weg = min(orte, key=lambda m: m[0], default=(np.inf, None))
+            if weite <= fang:
+                gleiche = {w.schluessel for w in gleiche_ankunft(wege, weg)}
+                return Stelle(beschreibe(wege, gleiche), (weg.zeit_ms, weg.pegel_db))
+        return None
+
+    return lies
+
+
+def _ms(zeit: float) -> str:
+    return f"{_dezimal(zeit, 1)} ms"
+
+
+def _dezibel(pegel: float) -> str:
+    return f"{_dezimal(pegel, 1)} dB"
+
+
+def _pascal(druck: float) -> str:
+    return zahlentext(f"{druck:.3g}") + " Pa"
+
+
+def _frequenztext(f: float) -> str:
+    """Nennfrequenz der Terz, wenn f ihre genaue Mitte ist."""
+    nenn = TERZ_MITTENFREQUENZEN[int(np.argmin(np.abs(exakte_mittenfrequenzen() / f - 1)))]
+    passt = np.isclose(exakte_mittenfrequenzen(), f, rtol=1e-6).any()
+    return (_hertz(nenn) if passt else _hertz(float(f"{f:.3g}"))) + "Hz"
+
+
+def _zeichne_ueber_frequenz(
+    kurven, pfad, titel, unterzeile, achsenname, grenzen, werttext, streuung=None
+):
     bild, achse = _bild(titel, unterzeile)
     achse.set_xscale("log")
     for nr, (name, (f, werte)) in enumerate(kurven.items()):
@@ -367,6 +452,7 @@ def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen
     achse.set_xlim(18, 11500)
     achse.set_ylim(grenzen)
     beschneide(achse)
+    lesbar(achse, lies_kurven(kurven, _frequenztext, werttext))
     von, bis = achse.get_xlim()
     # Nah herangeholt ist Platz fuer alle Terzen; Striche daneben erweiterten die Achse wieder
     stellen = TERZ_MITTENFREQUENZEN if bis / von < ALLE_TERZEN_BIS else _FREQUENZEN

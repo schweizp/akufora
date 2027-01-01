@@ -34,6 +34,7 @@ from akufora.oberflaeche.ausgabe import (
     flaechennamen,
     gleiche_achsen,
     orte,
+    vergleichbare,
     zeichne,
 )
 from akufora.oberflaeche.bildfeld import Sichtknoepfe, Zoomfeld
@@ -51,6 +52,7 @@ from akufora.oberflaeche.flaechenknopf import (
     Kartenauswahl,
     Kartenknopf,
     Platzknopf,
+    Variantenknopf,
 )
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
 from akufora.oberflaeche.klartext import Meldung
@@ -113,6 +115,8 @@ class Bilder(QDialog):
         self.plaetze = Platzknopf(platzauswahl or Flaechenauswahl())
         self.plaetze.auswahl.geaendert.connect(self._waehle_plaetze)
         self.ort.currentIndexChanged.connect(self._zeige_platzknopf)
+        self.varianten = Variantenknopf(Flaechenauswahl())
+        self.varianten.auswahl.geaendert.connect(self._waehle_varianten)
         self.aufloesung = Auswahl()
         for text, dpi in AUFLOESUNGEN.items():
             self.aufloesung.addItem(text, dpi)
@@ -147,6 +151,7 @@ class Bilder(QDialog):
         self._form.addRow(self.plaetze)
         self._form.addRow(self.flaechen)
         self._form.addRow(self.kartenflaechen)
+        self._form.addRow(self.varianten)
         self._form.addRow(self.relativ)
         self._form.addRow(self.wegefilter)
         self._form.addRow(self.sichtknoepfe)
@@ -187,6 +192,7 @@ class Bilder(QDialog):
             "box": self.box.currentData() if was.box else None,
             "relativ": art in {"reflektogramm", "wege"} and self.relativ.isChecked(),
             "ohne_flaechen": self._ohne_flaechen(art),
+            "ohne_varianten": self.varianten.auswahl.ohne if art == "vergleich" else (),
             "bezug": self.bezug.currentData() if was.bezug else None,
             "richtung": self.richtung.currentData(),
             "bewertung": self.bewertung.currentData() if art in KARTEN else None,
@@ -286,6 +292,10 @@ class Bilder(QDialog):
                 self.kartenflaechen.zeige_zu(self._flaeche(), flaechen, gerechnet)
             else:
                 self.flaechen.zeige(flaechen, gerechnet)
+        self._form.setRowVisible(self.varianten, art == "vergleich")
+        if art == "vergleich":
+            da = [self.projekt, *vergleichbare(self.projekt, ergebnis, self.staende)]
+            self.varianten.zeige([p.name for p in self.staende], {p.name for p in da})
         for teil in (self.relativ, self.wegefilter):
             self._form.setRowVisible(teil, art in {"reflektogramm", "wege"})
         self.band.setItemText(0, was.ohne)
@@ -294,6 +304,10 @@ class Bilder(QDialog):
     def _waehle_flaechen(self):
         """Auch die Detailauswertung aendert die Wahl; verdeckt oder ohne Flaechen ist nichts da."""
         if self.isVisible() and self.art.currentData() in FLAECHENBILDER:
+            self._zeichne()
+
+    def _waehle_varianten(self):
+        if self.isVisible() and self.art.currentData() == "vergleich":
             self._zeichne()
 
     def _mehrere_plaetze(self) -> bool:

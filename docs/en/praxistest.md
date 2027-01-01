@@ -87,7 +87,7 @@ If a different number is shown there, the package lacks the fast calculation cor
 **Comparing and output**
 
 8. *Variants → New variant*. Click the *Curtain* on the left under *Materials* and assign a different material to it.
-9. Calculate *Reverberation and parameters* for the *Listening positions* with *Calculate all variants* ticked. Under *Map*, choose the
+9. Calculate *Reverberation and parameters* for the *Listening positions* with *All variants* chosen under *Variant*. Under *Map*, choose the
    other version at *Difference to*: the table shows the difference in brackets.
 10. *Output → Create report (PDF)*. Could you hand this report to a customer as it is?
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Dialoge: Material waehlen, Angaben zu Importen und zum Report."""
 
+from collections.abc import Collection
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -398,6 +399,52 @@ class Subangaben(_Dialog):
         form.addRow(_t("Anzahl"), self.anzahl)
         form.addRow(_t("Abstand der Mitten"), self.abstand)
         form.addRow(self.knoepfe)
+
+
+class Ordnerangaben(_Dialog):
+    """Name eines Ordners im Projektbaum und welche Lautsprecher darin liegen."""
+
+    def __init__(
+        self, titel: str, name: str, lautsprecher: dict[str, str], darin: Collection[str],
+        eltern=None,
+    ):  # fmt: skip
+        """lautsprecher: Name -> Beschriftung."""
+        super().__init__(titel, eltern)
+        form = Formular(self)
+        self.name = QLineEdit(name)
+        self.liste = QListWidget()
+        self.liste.setAccessibleName(_t("Lautsprecher"))
+        for wer, text in lautsprecher.items():
+            eintrag = QListWidgetItem(text, self.liste)
+            eintrag.setData(Qt.ItemDataRole.UserRole, wer)
+            eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            an = Qt.CheckState.Checked if wer in darin else Qt.CheckState.Unchecked
+            eintrag.setCheckState(an)
+        form.addRow(_t("Name"), self.name)
+        form.addRow(_t("Lautsprecher"), self.liste)
+        hinweis = _t(
+            "Ordner dienen der Übersicht im Projektbaum und schalten ihre Lautsprecher gemeinsam "
+            "ein und aus. An der Rechnung ändern sie nichts."
+        )
+        form.addRow(Beschriftung(hinweis, wordWrap=True))
+        form.addRow(self.knoepfe)
+        self.name.textChanged.connect(self._pruefe)
+        self.liste.itemChanged.connect(self._pruefe)
+        self._pruefe()
+        self.name.selectAll()
+
+    def namen(self) -> list[str]:
+        """Die angehakten Lautsprecher."""
+        alle = (self.liste.item(i) for i in range(self.liste.count()))
+        return [
+            e.data(Qt.ItemDataRole.UserRole)
+            for e in alle
+            if e.checkState() == Qt.CheckState.Checked
+        ]
+
+    def _pruefe(self, *_):
+        ok = self.knoepfe.button(QDialogButtonBox.StandardButton.Ok)
+        ok.setEnabled(bool(self.name.text().strip() and self.namen()))
 
 
 class Typwahl(Auswahl):

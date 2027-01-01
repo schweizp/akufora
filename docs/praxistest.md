@@ -86,7 +86,7 @@ für *Standard (100.000 Strahlen)*. Steht dort eine andere Zahl, fehlt dem Paket
 **Vergleichen und ausgeben**
 
 8. *Varianten → Neue Variante*. Links unter *Materialien* den *Vorhang* anklicken und ihm ein anderes Material zuweisen.
-9. *Nachhall und Kennwerte* für die *Hörplätze* rechnen, dabei *Alle Varianten rechnen* ankreuzen. Unter *Karte* bei
+9. *Nachhall und Kennwerte* für die *Hörplätze* rechnen, dabei unter *Variante* den Eintrag *Alle Varianten* wählen. Unter *Karte* bei
    *Differenz zu* den anderen Stand wählen: In der Tabelle steht der Unterschied in Klammern.
 10. *Ausgabe → Report erstellen (PDF)*. Könntet ihr den Report so einem Kunden geben?
 

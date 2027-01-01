@@ -5,22 +5,23 @@ import math
 from typing import NamedTuple
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPixmap
+from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QHBoxLayout,
     QMenu,
     QPushButton,
     QSizePolicy,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
-from akufora.ausschnitt import LUPE_MAX, Ausschnitt
+from akufora.ausschnitt import LUPE_MAX, Ausschnitt, Stelle
 from akufora.oberflaeche import einstellungen
 from akufora.oberflaeche.dialoge import _Dialog, zahlenfeld
 from akufora.oberflaeche.felder import Formular
-from akufora.oberflaeche.klartext import Beschriftung, Meldung
+from akufora.oberflaeche.klartext import Beschriftung, Meldung, klar
 from akufora.oberflaeche.sprache import uebersetze as _t
 
 RASTE = 1.2  # Faktor je Raste des Mausrads
@@ -79,7 +80,8 @@ class Zoomfeld(Bildfeld):
     """Mausrad holt heran, Ziehen verschiebt, ein Doppelklick zeigt wieder alles.
 
     Ueber der Beschriftung einer Achse wirkt das Mausrad nur auf diese. Bis das Programm neu
-    gezeichnet hat, verschiebt und streckt das Feld das vorhandene Bild.
+    gezeichnet hat, verschiebt und streckt das Feld das vorhandene Bild. Unter dem Zeiger stehen
+    die Werte, ein Ring zeigt den abgelesenen Punkt.
     """
 
     ausschnitt_neu = Signal()  # mit `wunsch` neu zeichnen
@@ -95,6 +97,8 @@ class Zoomfeld(Bildfeld):
         self._zieht = False
         self._takt = QTimer(self, singleShot=True, interval=PAUSE_MS)
         self._takt.timeout.connect(self.ausschnitt_neu)
+        self.setMouseTracking(True)
+        self.stelle: Stelle | None = None  # was gerade abgelesen wird
 
     def beginne(self, wofuer):
         """Vor dem Zeichnen: Bei einem anderen Bild gilt der bisherige Ausschnitt nicht mehr."""
@@ -121,6 +125,7 @@ class Zoomfeld(Bildfeld):
     def _sicht_steht(self):
         mit = self.sicht is not None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus if mit else Qt.FocusPolicy.NoFocus)
+        self._zeige_stelle(None)
         self.sicht_neu.emit()
 
     def _passe_an(self):
@@ -230,6 +235,7 @@ class Zoomfeld(Bildfeld):
     def _zeige_bald(self, x: Grenzen, y: Grenzen):
         if (x, y) == self._jetzt():
             return
+        self._zeige_stelle(None)
         ganz = Ausschnitt(x, y, self.sicht.ganz_x, self.sicht.ganz_y).ganz
         self._wunsch = None if ganz else (x, y)
         self._zeige_vorschau(None if not ganz else (self.sicht.ganz_x, self.sicht.ganz_y))
@@ -269,6 +275,51 @@ class Zoomfeld(Bildfeld):
         maler.end()
         self.setPixmap(bild)
 
+    # Ablesen
+
+    def _bildrahmen(self) -> QRectF:
+        """Wo das Bild in diesem Feld liegt."""
+        bild = QRectF(QPointF(), self._scharf.deviceIndependentSize())
+        bild.moveCenter(QRectF(self.rect()).center())
+        return bild
+
+    def lies(self, ort: QPointF) -> Stelle | None:
+        """Werte an einem Punkt des Feldes; None, solange das Bild nur eine Vorschau ist."""
+        bild = self._bildrahmen()
+        if self.sicht is None or self._takt.isActive() or not bild.contains(ort):
+            return None
+        return self.sicht.lies(
+            (ort.x() - bild.left()) / bild.width(), (bild.bottom() - ort.y()) / bild.height(),
+            1 / bild.width(), 1 / bild.height(),
+        )  # fmt: skip
+
+    def _zeige_stelle(self, stelle: Stelle | None, global_ort=None):
+        if stelle is None and self.stelle is None:
+            return
+        self.stelle = stelle
+        if stelle is None:
+            QToolTip.hideText()
+        else:
+            QToolTip.showText(global_ort, klar(stelle.text), self)
+        self.update()
+
+    def leaveEvent(self, ereignis):
+        super().leaveEvent(ereignis)
+        self._zeige_stelle(None)
+
+    def paintEvent(self, ereignis):
+        super().paintEvent(ereignis)
+        if self.stelle is None or self.stelle.ort is None:
+            return
+        bild, (x, y) = self._bildrahmen(), self.stelle.ort
+        mitte = QPointF(bild.left() + x * bild.width(), bild.bottom() - y * bild.height())
+        maler = QPainter(self)
+        maler.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for farbe, breite in (("white", 4), ("#191919", 1.6)):  # auf jeder Farbe zu sehen
+            maler.setPen(QPen(QColor(farbe), breite))
+            maler.drawEllipse(mitte, 6, 6)
+        maler.end()
+
     # Maus und Tasten
 
     def wheelEvent(self, ereignis):
@@ -289,6 +340,8 @@ class Zoomfeld(Bildfeld):
 
     def mouseMoveEvent(self, ereignis):
         super().mouseMoveEvent(ereignis)
+        if not ereignis.buttons():
+            self._zeige_stelle(self.lies(ereignis.position()), ereignis.globalPosition().toPoint())
         if self._zug is None or not ereignis.buttons() & Qt.MouseButton.LeftButton:
             return
         weg = ereignis.position() - self._zug.ort

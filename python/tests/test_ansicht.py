@@ -79,7 +79,9 @@ def test_oberes_verdeckt_unteres(auge):
             *(((0, 0), (10, 10)) if auge is None else ((-0.4, -0.4), (0.4, 0.4))),
         )
         for flaeche, farbe in reihenfolge:
-            _fuelle_karte(speicher, flaeche, np.tile(farbe, (len(flaeche.punkte_m), 1)), 0.0)
+            anzahl = len(flaeche.punkte_m)
+            werte = np.full(anzahl, farbe[0])
+            _fuelle_karte(speicher, flaeche, np.tile(farbe, (anzahl, 1)), werte, 0.0)
         np.testing.assert_array_equal(farbe_bei(speicher, (8, 5, 4)), BLAU)
         np.testing.assert_array_equal(farbe_bei(speicher, (3, 5, 0)), ROT)
 
@@ -90,12 +92,15 @@ def test_jede_zelle_hat_ihre_farbe():
     flaeche = Publikumsflaeche(ecken, raster_m=2.0)
     farben = np.random.default_rng(2).uniform(size=(len(flaeche.punkte_m), 3))
     speicher = _Bildspeicher(_kamera("schraeg", None, None), (-12, -12), (12, 12))
-    _fuelle_karte(speicher, flaeche, farben, 0.0)
+    _fuelle_karte(speicher, flaeche, farben, farben[:, 0], 0.0)
     for zelle, farbe in zip(flaeche.zellen_m, farben, strict=True):
         for anteil in (0.0, 0.9):  # Mitte und fast in den Ecken
             for ecke in zelle:
                 ort = zelle.mean(axis=0) * (1 - anteil) + anteil * ecke
                 np.testing.assert_array_equal(farbe_bei(speicher, ort), farbe)
+    belegt = np.isfinite(speicher.wert)  # zu jedem Bildpunkt der Karte der Wert seiner Zelle
+    assert belegt.any()
+    np.testing.assert_allclose(speicher.wert[belegt], speicher.farbe[belegt][:, 0], rtol=1e-6)
 
 
 def test_kanten_innerhalb_einer_ebene_entfallen():

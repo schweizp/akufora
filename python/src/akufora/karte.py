@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from akufora.ausschnitt import beschneide, speichere
+from akufora.ausschnitt import Leser, Stelle, beschneide, lesbar, speichere
 from akufora.direktschall import Quelle
 from akufora.farbskala import (
     STANDARD,
@@ -35,6 +35,7 @@ MAX_ISOLINIEN = 8  # an Stufengrenzen, mehr verdeckten die Karte
 FEINSTE_STUFE = 1 / 17  # der ueblichen Breite
 BESCHRIFTUNG_INCH = 0.17  # Abstand der Zahlen am Farbbalken
 _ZIFFERN = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8)  # der automatischen Stufen, mal Zehnerpotenz
+FANG_PX = 10  # so nah an einem Lautsprecher steht beim Ablesen sein Name
 ABSEITS_M = 0.5  # Quellen weiter weg von einer Schnittebene sind als Kreis gezeichnet
 _TEXT, _NEBENTEXT, _LINIE, _OHNE_WERT = "#191919", "#666666", "#b0b0b0", "#d9d9d9"
 _SCHRAFFUR = "#000000"
@@ -490,6 +491,10 @@ def _male_karte(
     achse.set_xlim(mitte[0] - spanne[0] / 2, mitte[0] + spanne[0] / 2)
     achse.set_ylim(mitte[1] - spanne[1] / 2, mitte[1] + spanne[1] / 2)
     beschneide(achse, gekoppelt=True)
+    obere_zuerst = [teile[nr] for nr in np.argsort(hoehen, kind="stable")[::-1]]
+    zellen = [(f.lage_m(f.zellen_m), w) for f, w in obere_zuerst]
+    boxen = [(m.ort, "\n".join(f"{n} · {name}" for n, name in m.eintraege)) for m in marken]
+    lesbar(achse, _lies_karte(zellen, boxen, farben.einheit, stellen))
     # Gleiche Schritte auf beiden Achsen, passend zur laengeren Seite
     laenge = max(np.ptp(achse.get_xlim()), np.ptp(achse.get_ylim()))
     teilung = MaxNLocator(8, steps=[1, 2, 5, 10]).tick_values(0, laenge)
@@ -521,6 +526,43 @@ def _male_karte(
     if zahlen.ohne_wert:
         unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
     return unterzeile, partial(zeichne_marken, achse, marken, umrisse)
+
+
+def werttext(wert: float, einheit: str, stellen: int) -> str:
+    if np.isnan(wert):
+        return uebersetze("ohne Wert")
+    if not np.isfinite(wert):
+        return uebersetze("kein Schall")
+    return f"{_dezimal(wert, stellen)} {einheit}".rstrip()
+
+
+def _lies_karte(zellen, boxen, einheit: str, stellen: int) -> Leser:
+    """Wert der Zelle unter dem Zeiger, an einem Lautsprecher dessen Nummer und Name.
+
+    zellen: Ecken (P, 4, 2) und Werte (P,) je Flaeche, die obere zuerst. boxen: Ort und Text.
+    """
+    flaechen = []
+    for ecken, werte in zellen:
+        seiten = np.stack([ecken[:, 1] - ecken[:, 0], ecken[:, 3] - ecken[:, 0]], axis=2)
+        flaechen.append((ecken[:, 0], np.linalg.pinv(seiten), werte))
+
+    def lies(x, y, je_x, je_y):
+        zeilen = [
+            text
+            for ort, text in boxen
+            if np.hypot((ort[0] - x) / je_x, (ort[1] - y) / je_y) <= FANG_PX
+        ]
+        for ecke, kehrwert, werte in flaechen:
+            anteile = np.einsum("nij,nj->ni", kehrwert, np.array([x, y]) - ecke)
+            innen = np.flatnonzero(((anteile >= 0) & (anteile <= 1)).all(axis=1))
+            if len(innen):
+                zeilen.append(werttext(werte[innen[0]], einheit, stellen))
+                break
+        if not zeilen:
+            return None
+        return Stelle("\n".join([*zeilen, f"({_dezimal(x, 1)}; {_dezimal(y, 1)}) m"]))
+
+    return lies
 
 
 def bezugstext(farben: Einfaerbung) -> str:

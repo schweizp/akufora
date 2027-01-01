@@ -8,16 +8,43 @@
 Wer ein Bild zeichnet, ruft `beschneide`, sobald die Grenzen der Achse stehen, und am Ende
 `speichere`. Bilder ohne solche Achsen (Ballon, Polardiagramm, 3D-Ansicht) werden als Ganzes
 vergroessert; x und y sind dort Anteile der Breite und Hoehe von 0 bis 1, von links und unten.
+
+Was sich an einer Zeichenflaeche ablesen laesst, meldet `lesbar`; danach gibt `Ausschnitt.lies` die
+Werte an einem Punkt des Bildes.
 """
 
+import math
+from collections.abc import Callable
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 import numpy as np
 
 LUPE_MAX = 20.0  # so weit lassen sich Bilder ohne Achsen hoechstens vergroessern
 RAND_ZOLL = 0.1  # wie matplotlib mit bbox_inches="tight"
+
+
+class Stelle(NamedTuple):
+    """Werte an einem Punkt des Bildes. ort: wo der abgelesene Punkt genau liegt, sonst None."""
+
+    text: str
+    ort: tuple[float, float] | None = None
+
+
+#: (x, y, Breite und Hoehe eines Bildpunkts) in Einheiten der Achsen -> was dort steht
+Leser = Callable[[float, float, float, float], Stelle | None]
+
+
+class _Ablesung(NamedTuple):
+    """feld: links, unten, rechts, oben als Anteil des ganzen Bildes; x, y: Grenzen darin."""
+
+    feld: tuple[float, float, float, float]
+    x: tuple[float, float]
+    y: tuple[float, float]
+    log_x: bool
+    lies: Leser
 
 
 @dataclass
@@ -44,12 +71,45 @@ class Ausschnitt:
     name_x: str = ""
     name_y: str = ""
     _achsen: list = field(default_factory=list, repr=False)
+    _lesbar: list = field(default_factory=list, repr=False)
+    _ablesungen: list[_Ablesung] = field(default_factory=list, repr=False)
 
     @property
     def ganz(self) -> bool:
         """Ob das ganze Bild zu sehen ist."""
         paare = ((self.x, self.ganz_x), (self.y, self.ganz_y))
         return all(w is None or np.allclose(w, g, rtol=1e-6, atol=1e-9) for w, g in paare)
+
+    def lies(self, links: float, unten: float, breite: float, hoehe: float) -> Stelle | None:
+        """Was an einem Punkt des gezeigten Bildes steht; alles als Anteil des Bildes.
+
+        breite, hoehe: eines Bildpunkts auf dem Bildschirm, fuer Punkte dicht beieinander.
+        """
+        (x0, x1), (y0, y1) = (self.x, self.y) if self.lupe else ((0.0, 1.0), (0.0, 1.0))
+        ort = np.array([x0 + links * (x1 - x0), y0 + unten * (y1 - y0)])
+        pixel = np.array([breite * (x1 - x0), hoehe * (y1 - y0)])
+        for feld, x, y, log_x, lies in reversed(self._ablesungen):
+            ecke, groesse = np.array(feld[:2]), np.subtract(feld[2:], feld[:2])
+            anteil = (ort - ecke) / groesse
+            if not ((anteil >= 0) & (anteil <= 1)).all():
+                continue
+            grenzen = np.array([np.log10(x) if log_x else x, y], dtype=float)
+            laenge = np.ptp(grenzen, axis=1)
+            weite = grenzen[:, 1] - grenzen[:, 0]
+            (wo_x, wo_y), (je_x, je_y) = grenzen[:, 0] + anteil * weite, pixel / groesse * laenge
+            if log_x:
+                wo_x = 10**wo_x
+                je_x *= wo_x * math.log(10)
+            stelle = lies(float(wo_x), float(wo_y), float(je_x), float(je_y))
+            if stelle is None or stelle.ort is None:
+                return stelle
+            px, py = stelle.ort
+            anteil = (np.array([math.log10(px) if log_x else px, py]) - grenzen[:, 0]) / weite
+            if not ((anteil >= 0) & (anteil <= 1)).all():
+                return Stelle(stelle.text)
+            px, py = (ecke + anteil * groesse - (x0, y0)) / (x1 - x0, y1 - y0)
+            return Stelle(stelle.text, (float(px), float(py)))
+        return None
 
 
 _SICHT: ContextVar[Ausschnitt | None] = ContextVar("ausschnitt", default=None)
@@ -110,6 +170,24 @@ def beschneide(
     sicht._achsen.append((achse, namen))
 
 
+def lesbar(achse, lies: Leser, grenzen: tuple | None = None):
+    """Nach dem Zeichnen gibt `Ausschnitt.lies` an dieser Zeichenflaeche, was lies dazu sagt.
+
+    lies darf das Bild nicht festhalten und spricht spaeter die Sprache, die jetzt gilt.
+    grenzen: ((links, rechts), (unten, oben)) statt der Grenzen der Achse.
+    """
+    if (sicht := _SICHT.get()) is not None:
+        umfeld = copy_context()
+        sicht._lesbar.append((achse, lambda *wo: umfeld.run(lies, *wo), grenzen))
+
+
+def _ort_im_bild(achse, bild, rahmen) -> tuple[float, float, float, float]:
+    """Links, unten, rechts, oben einer Zeichenflaeche als Anteil des Rahmens."""
+    achse.apply_aspect()
+    ort = achse.get_window_extent().transformed(bild.dpi_scale_trans.inverted())
+    return tuple(((np.array([ort.min, ort.max]) - rahmen.min) / rahmen.size).ravel().tolist())
+
+
 def _rahmen(bild):
     """Was `savefig` mit bbox_inches="tight" ausgibt, in Zoll."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
@@ -127,13 +205,16 @@ def speichere(bild, pfad):
     if sicht is None:
         bild.savefig(pfad, bbox_inches=rahmen)
         return rahmen
+    sicht._ablesungen = [
+        _Ablesung(
+            _ort_im_bild(achse, bild, rahmen), *(grenzen or (achse.get_xlim(), achse.get_ylim())),
+            grenzen is None and achse.get_xscale() == "log", lies,
+        )
+        for achse, lies, grenzen in sicht._lesbar
+    ]  # fmt: skip
+    sicht._lesbar = []  # haelt wie _achsen sonst das ganze Bild im Speicher
     if sicht._achsen:
-        sicht.felder = []
-        for achse, _ in sicht._achsen:
-            achse.apply_aspect()
-            ort = achse.get_window_extent().transformed(bild.dpi_scale_trans.inverted())
-            ecken = (np.array([ort.min, ort.max]) - rahmen.min) / rahmen.size
-            sicht.felder.append(tuple(ecken.ravel().tolist()))
+        sicht.felder = [_ort_im_bild(achse, bild, rahmen) for achse, _ in sicht._achsen]
         mit_x, mit_y = sicht._achsen[0][1]
         sicht.name_x = sicht._achsen[0][0].get_xlabel() if mit_x else ""
         sicht.name_y = sicht._achsen[0][0].get_ylabel() if mit_y else ""

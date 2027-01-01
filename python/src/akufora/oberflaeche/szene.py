@@ -50,7 +50,8 @@ BAUWAND = "#e58ba0"  # die ganze Wand, an der das gewaehlte Teil liegt
 NULLFARBE = "#2b4a7a"
 NULLPFEIL = 0.06  # Laenge der Achsen am Nullpunkt im Verhaeltnis zur Raumgroesse
 WUERFEL_M = 0.15  # Kante aller Wuerfel: Hoerplaetze, Griffe, Ziele und Marken
-NAECHSTER_M = 1.0  # so nah holt das Mausrad den Blickpunkt hoechstens heran
+NAECHSTER_M = 0.3  # so nah an eine Flaeche holt das Mausrad hoechstens heran
+LUFTSCHRITT = 0.05  # Tiefe ohne Flaeche unter dem Zeiger, im Verhaeltnis zur Raumgroesse
 WUERFEL_BILD = 0.0055  # aus der Ferne mindestens so gross, im Verhaeltnis zur Bildhoehe
 PLATZWINKEL_GRAD = 70.0  # senkrechter Bildwinkel beim Blick vom Hoerplatz
 ECKENFANG = 0.02  # wie FANG, fuer Raumecken beim Messen
@@ -231,6 +232,7 @@ class Szene:
         # Hoechstens zwei Punkte: Schluessel in `_ziele` oder None, und Ort
         self.messpunkte: list[tuple[tuple[str, str] | None, np.ndarray]] = []
         self.auswahl: tuple[str, str] | None = None
+        self.im_ordner: frozenset[str] = frozenset()  # Lautsprecher des gewaehlten Ordners
         self.kegel_hz: float | None = None  # Terz der Abstrahlkegel, None ohne
         self.ohne_kegel: list[str] = []  # Lautsprecher, die dort keinen haben
         self._ziel: np.ndarray | None = None  # Zielpunkt des gewaehlten Lautsprechers
@@ -423,10 +425,20 @@ class Szene:
         self.bild.ResetCameraClippingRange()
 
     def hole_heran(self, faktor: float, x: float, y: float, seitenverhaeltnis: float):
-        """Bewegt die Kamera; was in der Tiefe des Blickpunkts unter (x, y) liegt, bleibt dort."""
+        """Bewegt die Kamera; was unter (x, y) liegt, bleibt dort.
+
+        Der Blickpunkt rueckt dafuer auf seiner Achse in dessen Tiefe. Bliebe er, wo er ist, kaeme
+        man nur bis zu ihm heran, nach dem Verschieben also oft nur bis mitten in den Raum.
+        """
         kamera = self.bild.GetActiveCamera()
         auge, blickpunkt = np.array(kamera.GetPosition()), np.array(kamera.GetFocalPoint())
         abstand = np.linalg.norm(blickpunkt - auge)
+        tiefe = self._tiefe(x, y, seitenverhaeltnis, auge, (blickpunkt - auge) / abstand)
+        if tiefe is None and faktor > 1:
+            tiefe = max(abstand, LUFTSCHRITT * self.groesse_m)
+        if tiefe is not None:
+            blickpunkt = auge + (blickpunkt - auge) * tiefe / abstand
+            abstand = tiefe
         neu = np.clip(
             abstand / faktor, min(NAECHSTER_M, abstand), max(20 * self.groesse_m, abstand)
         )
@@ -436,6 +448,19 @@ class Szene:
         kamera.SetPosition(*(fest + (auge - fest) * neu / abstand))
         kamera.SetFocalPoint(*(fest + (blickpunkt - fest) * neu / abstand))
         self.bild.ResetCameraClippingRange()
+
+    def _tiefe(self, x, y, seitenverhaeltnis: float, auge, achse) -> float | None:
+        """Abstand laengs der Blickachse zu dem, was unter (x, y) liegt; None, wo nichts ist."""
+        tiefen = []
+        _, wand = self._wand(x, y, seitenverhaeltnis, durchsichtige=False)
+        if wand is not None:
+            tiefen.append((wand - auge) @ achse)
+        orte = list(self._ziele.values())
+        if (nr := self._fang(orte, x, y, seitenverhaeltnis)) is not None:
+            tiefe = (np.asarray(orte[nr]) - auge) @ achse
+            if tiefe > 2 * NAECHSTER_M:  # an einem Platz dicht vor dem Auge geht es vorbei
+                tiefen.append(tiefe)
+        return min((t for t in tiefen if t > 0), default=None)
 
     def zoome(self, faktor: float):
         """Aendert den Bildwinkel, die Kamera bleibt stehen."""
@@ -705,7 +730,8 @@ class Szene:
         return np.array([[matrix.GetElement(i, j) for j in range(4)] for i in range(4)])
 
     def _farbe(self, art: str, name: str, sonst: str) -> str:
-        return GEWAEHLT if self.auswahl == (art, name) else sonst
+        gemeinsam = art in {"quelle", "gruppe"} and name in self.im_ordner
+        return GEWAEHLT if self.auswahl == (art, name) or gemeinsam else sonst
 
     def _zeichne_auswahl(self):
         art, name = self.auswahl or ("", "")

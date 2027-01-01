@@ -29,9 +29,9 @@ STRAHLEN_MS, ENDE_MS = 30, 1800
 GRENZE_HZ, BLENDE_HZ = 250, 199  # dazwischen blendet die Breitband-Impulsantwort ueber
 #: Verfahren -> was darin steckt
 INHALT = {
-    "energie_zeit_kurve": {"direkt", "spiegel", "strahlen", "grob"},
     "direktschall": {"direkt"},
     "reflexionen": {"direkt", "spiegel"},
+    "energie_zeit_kurve": {"direkt", "spiegel", "strahlen", "grob"},
     "wellen": {"wellen"},
     "impulsantwort": {"direkt", "spiegel", "strahlen", "wellen", "blende"},
 }

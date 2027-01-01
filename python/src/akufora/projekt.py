@@ -317,6 +317,18 @@ class Projekt:
     nachhall_gemessen_s: dict[float, float] = field(default_factory=dict)
     materialeinfluss: Materialeinfluss | None = None
     herkunft: list[str] = field(default_factory=list)
+    ordner: dict[str, str] = field(default_factory=dict)
+
+    def lautsprecherordner(self) -> dict[str, list[str]]:
+        """Ordner im Projektbaum und was darin liegt, beides in der Folge des Projekts.
+
+        Sie dienen nur der Uebersicht und aendern an keiner Rechnung etwas.
+        """
+        alle: dict[str, list[str]] = {}
+        for name in (*self.quellen, *self.gruppen):
+            if ordner := self.ordner.get(name):
+                alle.setdefault(ordner, []).append(name)
+        return alle
 
     def lautsprecher(self) -> list[Lautsprecher]:
         """Verwendete Lautsprecher mit Messdaten, auch stumme und die der Varianten, je einmal."""
@@ -2043,6 +2055,8 @@ class Projekt:
             kopf["materialeinfluss"] = self.materialeinfluss.als_json()
         if herkunft:  # Versionen bis 0.1.2 uebergehen sie
             kopf["herkunft"] = list(herkunft)
+        if ordner := self.lautsprecherordner():  # Versionen bis 0.2.0 uebergehen sie
+            kopf["ordner"] = ordner
         kopf["stumm"] = sorted(self.stumm & {*self.alle_quellen(), *self.gruppen})
         kopf["farbskalen"] = [farbskala_als_json(s) for s in self.farbskalen.values()]
         text = json.dumps(
@@ -2327,6 +2341,7 @@ def _lies_projekt(archiv: zipfile.ZipFile, stand: _Verlauf, mit_varianten: bool 
             float(f): float(t) for f, t in daten.get("nachhall_gemessen_s", {}).items()
         },
         herkunft=[str(k) for k in daten.get("herkunft", ())],
+        ordner={n: str(o) for o, namen in daten.get("ordner", {}).items() for n in namen},
         materialeinfluss=(einfluss_aus_json(e) if (e := daten.get("materialeinfluss")) else None),
     )
     projekt._ergaenze_raster()

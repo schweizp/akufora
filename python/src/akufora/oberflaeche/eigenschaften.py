@@ -94,6 +94,8 @@ class Eigenschaften(QScrollArea):
     box_gewuenscht = Signal(str, str)  # Art und Name
     box_import_gewuenscht = Signal(str)
     gehaeuse_gewuenscht = Signal(str, str)  # Art und Name
+    ordner_gewuenscht = Signal(str)  # Ordner im Projektbaum bearbeiten
+    einschalten_gewuenscht = Signal(bool)  # nur das Gewaehlte oder alle Lautsprecher
     besetzung_gewuenscht = Signal(str, str)  # Name der Flaeche und Wahl, siehe `besetzung`
     sichtbarkeit_gewuenscht = Signal(str, float)  # Schicht und Deckkraft
     platzblick_gewuenscht = Signal(str)
@@ -136,6 +138,8 @@ class Eigenschaften(QScrollArea):
         art, name = auswahl or ("", "")
         if art == "schicht":
             self._schicht(projekt, name)
+        elif art == "ordner":
+            self._ordner(projekt, name)
         elif art in FELDER:
             self._objekt(projekt, art, name)
         elif art in {"saal", "teil"}:
@@ -298,9 +302,7 @@ class Eigenschaften(QScrollArea):
         if plan.teile:
             zeile("teile", _t("Teile"), ", ".join(t.name for t in plan.teile))
 
-    def _objekt(self, projekt: Projekt, art: str, name: str):
-        self._art, self._name = art, name
-        self._wert = getattr(projekt, FELDER[art])[name]
+    def _namensfeld(self, art: str, name: str):
         feld = QLineEdit(name)
         feld.editingFinished.connect(
             lambda: (
@@ -309,10 +311,28 @@ class Eigenschaften(QScrollArea):
             )
         )
         self._zeile("name", _t("Name"), feld)
+
+    def _objekt(self, projekt: Projekt, art: str, name: str):
+        self._art, self._name = art, name
+        self._wert = getattr(projekt, FELDER[art])[name]
+        self._namensfeld(art, name)
+        if art in {"quelle", "gruppe"}:
+            self._einschalten(_t("Nur diesen"), _t("Nur diesen Lautsprecher einschalten (Solo)"))
         {
             "quelle": self._quelle, "platz": self._platz, "flaeche": self._flaeche,
             "schnitt": self._schnitt, "gruppe": self._gruppe,
         }[art]()  # fmt: skip
+
+    def _ordner(self, projekt: Projekt, name: str):
+        """Ordner im Projektbaum: Name, was darin liegt und das gemeinsame Einschalten."""
+        self._namensfeld("ordner", name)
+        self._einschalten(_t("Nur diese"), _t("Nur die Lautsprecher in diesem Ordner einschalten"))
+        namen = projekt.lautsprecherordner()[name]
+        self._textzeile("darin", _t("Lautsprecher"), "\n".join(namen))
+        self._knopf(
+            "ordner", _t("Ordner bearbeiten …"),
+            lambda: self._spaeter(self.ordner_gewuenscht, name),
+        )  # fmt: skip
 
     def _zeile(self, schluessel: str, text: str, feld: QWidget) -> QWidget:
         self.felder[schluessel] = feld
@@ -372,6 +392,25 @@ class Eigenschaften(QScrollArea):
         self._winkel("rollen_grad", _t("Rollen"))
         self._ansteuerung()
 
+    def _einschalten(self, nur: str, hinweis: str):
+        """Zwei Knoepfe: nur das Gewaehlte oder alle Lautsprecher einschalten."""
+        zeile = QWidget()
+        reihe = QHBoxLayout(zeile)
+        reihe.setContentsMargins(0, 0, 0, 0)
+        for schluessel, text, was, solo in (
+            ("solo", nur, hinweis, True),
+            ("alle_an", _t("Alle"), _t("Alle Lautsprecher einschalten"), False),
+        ):
+            knopf = QPushButton(text)
+            knopf.setToolTip(klar(was))
+            knopf.setAccessibleName(was)
+            knopf.clicked.connect(
+                lambda _=False, s=solo: self._spaeter(self.einschalten_gewuenscht, s)
+            )
+            reihe.addWidget(knopf)
+            self.felder[schluessel] = knopf
+        self._form.addRow(_t("Einschalten"), zeile)
+
     def _box(self):
         """Typ und Pegel, bei Gruppen gemeinsam fuer alle Boxen."""
         objekt, alle = self._wert, bearbeiten.boxen(self._wert)
@@ -401,6 +440,11 @@ class Eigenschaften(QScrollArea):
             )
         )
         self._zeile("typ", _t("Typ"), typ)
+        if namen := dict.fromkeys(
+            b.lautsprecher.hersteller.strip() for b in alle if b.lautsprecher
+        ):
+            text = ", ".join(filter(None, namen)) or _t("nicht angegeben")
+            self._textzeile("hersteller", _t("Hersteller"), text)
         name = self._name
         self._knopf(
             "datenbank", _t("Aus der Datenbank wählen …"),

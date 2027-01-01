@@ -321,6 +321,20 @@ def ballon(monkeypatch):
     app.processEvents()
 
 
+def test_ballon_ablesen(ballon):
+    def niere(r, f):
+        return np.repeat((0.5 + 0.5 * r[:, :1]).astype(complex), len(f), axis=1)
+
+    ballon.zeige(Quelle((0, 0, 0), richtcharakteristik=niere), "Niere", 1000)
+    ballon.azimut_grad, ballon.hoehe_grad = 90.0, 0.0  # Blick von links auf die Seite
+    text = ballon.lies(*(np.array([ballon.width(), ballon.height()]) / 2 + 2))
+    assert text.startswith(("88° links", "89° links", "90° links", "91° links"))
+    assert float(text.split(": ")[1][:-3].replace(",", ".").replace("−", "-")) == pytest.approx(
+        -6, abs=0.4
+    )
+    assert ballon.lies(1, 1) == ""
+
+
 def test_ballon_drehen_und_zoomen(ballon):
     ballon.zeige(Quelle((0, 0, 0)), "Kugel", 1000)
     assert "1000 Hz" in ballon.titel and "360° × 360°" in ballon.text

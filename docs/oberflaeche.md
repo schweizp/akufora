@@ -335,7 +335,17 @@ Elementen mit Messdaten und EQ auf 12.288 Plätzen (Raster 0,25 m) rund 0,1 s je
 Raster steht 2 s nach dem Loslassen.
 
 **Einen Lautsprecher allein hören:** links auswählen, dann *Bearbeiten → Nur diesen Lautsprecher einschalten (Solo)* oder
-dasselbe mit der rechten Maustaste. *Alle Lautsprecher einschalten* hebt es auf, auch einzeln gesetzte Häkchen.
+dasselbe mit der rechten Maustaste. *Alle Lautsprecher einschalten* hebt es auf, auch einzeln gesetzte Häkchen. Beides steht auch unter
+*Eigenschaften* als *Nur diesen* und *Alle*. Das Häkchen an der Überschrift *Lautsprecher* schaltet alle ein oder aus.
+
+**Lautsprecher in Ordner legen:** *Einfügen → Neuer Ordner für Lautsprecher* oder Rechtsklick im Projektbaum, dann Namen eingeben und
+Lautsprecher ankreuzen, auch Line-Arrays und andere Gruppen.
+
+- Das Häkchen am Ordner schaltet alle darin. Ein Klick auf den Ordner hebt sie im 3D-Bild hervor, *Nur diese* schaltet alle anderen aus.
+- Mit Rechtsklick auf einen Lautsprecher und *In Ordner* wechselt er den Ordner oder kommt heraus. Kopien liegen im selben Ordner.
+- *Ordner auflösen* entfernt nur den Ordner, die Lautsprecher bleiben.
+- Ordner dienen nur der Übersicht: Nummern, Rechnung und Ergebnisse bleiben gleich. Mehrere Boxen, die sich gemeinsam bewegen und drehen,
+  sind ein [Line-Array oder Sub-Array](#eq-line-arrays-und-sub-arrays).
 
 **Delays vorschlagen lassen:** *Bearbeiten → Delays vorschlagen* oder Rechtsklick auf einen Lautsprecher.
 
@@ -472,7 +482,7 @@ gemeinsam, mit einer Farbskala für alle; darunter stehen die Werte zusammen und
 ## Alles auf einmal rechnen, etwa über Nacht
 
 *Verfahren → Alle Verfahren* und *Orte → Alle Orte* (Hörplätze, Publikumsflächen und Schnittebenen) lassen sich einzeln oder
-zusammen wählen, auf Wunsch mit *Alle Varianten rechnen*. Akufora rechnet dann nacheinander, die schnellen Verfahren zuerst.
+zusammen wählen, auf Wunsch mit *Variante → Alle Varianten*. Akufora rechnet dann nacheinander, die schnellen Verfahren zuerst.
 
 - **Fragen kommen vorher:** Was sich nicht rechnen lässt, etwa Nachhall in einem offenen Raummodell, steht mit Grund da und wird
   ausgelassen. Danach läuft alles ohne weitere Fragen durch.
@@ -545,6 +555,7 @@ Blickrichtung, auf Publikumsflächen und Schnittebenen, und bei *Differenz zu* d
 - Der Wert gilt für den Hörplatz in der Mitte der Rasterzelle, nichts ist dazwischen geschätzt. Bei
   Publikumsflächen ist z die Ohrhöhe, auf ansteigenden samt Boden. Für genauere Orte das Raster der Fläche verkleinern.
 - *nicht auswertbar* heißt, dass es an diesem Platz keinen Wert gibt, etwa für T30.
+- In Diagrammen und Bildern geht das ebenso, siehe [Detailauswertung](#detailauswertung).
 
 ### Pegel mit oder ohne A-Bewertung
 
@@ -623,16 +634,18 @@ Achsen, Bezugspunkte und Grenzen des Formats stehen in
 Eine Variante ist ein zweiter Stand desselben Projekts, etwa mit Vorhang, anderer Bestuhlung oder anderen
 Lautsprechern. Alle Stände liegen in derselben Projektdatei.
 
-1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse. Oben neben *Akustik rechnen*
-   steht danach die Auswahl *Variante*; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
+1. *Varianten → Neue Variante* kopiert den angezeigten Stand ohne seine Ergebnisse, *Mit Ergebnissen kopieren* samt Ergebnissen. Oben neben
+   dem Knopf *Varianten* steht danach die Auswahl; alles, was du änderst, gilt nur für den gewählten Stand. *Rückgängig* zählt je Stand für sich.
    Karte und Tabelle bleiben leer, bis die Variante gerechnet ist.
-2. Rechts *Alle Varianten rechnen* ankreuzen und rechnen. Was schon mit denselben Einstellungen gerechnet und
+2. Rechts unter *Variante* den Eintrag *Alle Varianten* wählen und rechnen. Was schon mit denselben Einstellungen gerechnet und
    aktuell ist, bleibt stehen.
 3. *Differenz zu* unter *Karte* zeigt den Unterschied zu einem anderen Stand: rot mehr, blau weniger, grau kaum
    Unterschied. In der Tabelle der Hörplätze steht er in Klammern.
-4. *Varianten → Karten nebeneinander* zeigt alle Stände mit gemeinsamer Farbskala und den Mitteln der Kennwerte,
+4. *Varianten → Karten nebeneinander* zeigt die Stände mit gemeinsamer Farbskala und den Mitteln der Kennwerte. Zuerst sind es alle mit demselben,
+   aktuellen Ergebnis; der Knopf *Varianten* links neben dem Bild schränkt das ein. Was grau ist, muss erst gerechnet werden.
    *Kennwerte als Tabelle (CSV)* speichert die Zahlen.
 
+- **Umbenennen, löschen und mehr** stehen im Menü *Varianten* und am gleichnamigen Knopf in der Werkzeugleiste.
 - **An eine Messung anpassen:** *Varianten → An gemessene Nachhallzeit anpassen* ändert die Absorptionsgrade so, dass die
   Rechnung die gemessene Nachhallzeit trifft, und legt das Ergebnis als Variante an, siehe
   [Materialien anpassen](kalibrierung.md#im-programm).
@@ -793,6 +806,9 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
   Mausrad nur diese. *Achsen …* oder ein Rechtsklick legt Anfang und Ende als Zahlen fest, auch weiter als üblich. Karten behalten ihren Maßstab.
   Beim Wechsel zu einem anderen Hörplatz bleibt der Ausschnitt, so lassen sich Plätze vergleichen. Mit der Tastatur: Plus, Minus, 0 für alles
   und die Pfeiltasten, im Reflektogramm nur auf und ab. Polardiagramme haben keine solchen Achsen, dort wird das ganze Bild größer.
+- **Werte ablesen:** Die Maus über das Bild führen, ohne zu drücken. In Diagrammen steht der Wert jeder Kurve da,
+  die nächste ist markiert; ein Ring zeigt die Stelle. In Karten sind es Wert und Ort, über einer Nummer der Name des Lautsprechers, beim
+  Abstrahlballon Richtung und Pegel. Das geht auch unter *Ausgabe → Diagramme und Bilder*.
 - **Graue Reiter** gehen gerade nicht. Anklicken zeigt den Grund und was hilft, etwa welches Verfahren fehlt.
 - **Mehrere Ergebnisse:** Rechts oben lässt sich wählen, woraus das Diagramm entsteht. Zuerst gilt, was in Karte oder Tabelle steht.
 - **Mehr Platz:** Den Rand zum 3D-Bild ziehen oder den Bereich an seiner Titelzeile herausziehen, etwa auf einen zweiten Bildschirm.
@@ -843,7 +859,7 @@ Impuls ab, mit ihrem Pegel, Delay, EQ und ihrer Polung. Rot ist Überdruck, blau
 | Links ziehen | dreht |
 | Rechts ziehen, Umschalt und links ziehen | verschiebt |
 | Mitte ziehen | verschiebt, mit Umschalt dreht es. Unter [Einstellungen](#einstellungen) umkehrbar |
-| Mausrad | holt heran, was unter dem Zeiger liegt, oder schiebt es weg |
+| Mausrad | holt heran, was unter dem Zeiger liegt, bis auf 0,3 m, oder schiebt es weg |
 | Umschalt und Mausrad | dasselbe in kleinen Schritten, einem Viertel der üblichen |
 | Klick | wählt ein Objekt. Lautsprecher, Hörplätze und Griffe des gewählten Objekts lassen sich dann mit links ziehen |
 
@@ -884,11 +900,11 @@ unerwarteten Fehlern, *Über Akufora* nennt Version, Rechenkern und System für 
 
 | Bereich | Inhalt |
 | --- | --- |
-| Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher stumm, ein Klick auf ein Ergebnis zeigt es an |
+| Projekt (links) | Raum, Materialien, Lautsprecher, Hörplätze, Flächen, Ergebnisse. Das Häkchen schaltet einen Lautsprecher, einen Ordner oder alle stumm, ein Klick auf ein Ergebnis zeigt es an |
 | Eigenschaften (links unten) | Werte des gewählten Objekts oder Materials ändern |
-| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen*, die [Variante](#varianten-vergleichen), sobald es eine gibt, und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
+| Werkzeugleiste (oben) | Öffnen, Speichern, Rückgängig, der Wechsel zwischen *Saal bauen* und *Akustik rechnen*, der Knopf *Varianten* samt [Auswahl](#varianten-vergleichen), sobald es mehrere gibt, und das, was im jeweiligen Modus oft gebraucht wird. Dieselben Symbole stehen in den Menüs und im Projektbaum. Dort heißt ein Dreieck: Material nicht zugewiesen oder Objekt außerhalb des Raums; ein Kreispfeil: Ergebnis ist veraltet |
 | Mitte | Saal in 3D, siehe [Maus im 3D-Bild](#maus-im-3d-bild). *Ansicht* stellt feste Blickrichtungen ein. Die Aufteilung des Fensters bleibt bis zum nächsten Start, *Ansicht → Fensteraufteilung zurücksetzen* stellt die ursprüngliche her |
-| Rechnen (rechts oben) | Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
+| Rechnen (rechts oben) | Variante, Verfahren, Orte und Genauigkeit wählen. Eine laufende Rechnung lässt sich jederzeit abbrechen; der Balken zeigt den Anteil des laufenden Schritts, siehe unten |
 | Karte (rechts unten) | Größe und Terz der Karte, mit *bis Terz* auch ein Bereich: beim Pegel als Summe, sonst als Mittel. Beim Pegel auch die [Bewertung](#pegel-mit-oder-ohne-a-bewertung). Dazu Legende, Anteil der Plätze je Stufe, Mittel, Bereich und Standardabweichung. Einzelne Werte zeigt die Maus im Saal |
 | Detailauswertung (unten) | Diagramme zum gewählten Objekt, siehe [Detailauswertung](#detailauswertung) |
 | Hörplätze (unten, eigener Reiter) | Pegel, T30, EDT, C50, C80, D50 und STI je Hörplatz. Ein Klick auf eine Zeile wählt den Hörplatz auch im 3D-Bild und im Projekt; umgekehrt ist seine Zeile markiert |

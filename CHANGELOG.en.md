@@ -20,6 +20,14 @@ What already works overall and what is missing is listed in the
   now says so and why, before the calculation, with the result and in the report.
 - **Variants in the toolbar:** If a project has variants, the selection is now at the top next to *Calculate acoustics* instead of small above
   the project tree. You can always see which version is shown and changed. In return, *Undo* and *Redo* only show their icon.
+- **Editing variants faster:** The new *Variants* button in the toolbar creates, copies, renames and deletes. With *Copy with results* the copy
+  keeps its calculations; until now every variant started empty.
+- **Folders for loudspeakers:** In the project tree, loudspeakers can be put into folders, such as *Delays* or *Balcony*. The tick on the
+  folder switches everything in it on and off, and *Switch on this folder only (solo)* works too. Folders do not change the calculation.
+- **Values under the mouse:** In the diagrams and maps of the detailed analysis and under *Output → Diagrams and images*, the values appear
+  next to the mouse pointer, for example the frequency and the level of all curves. The directivity balloon shows direction and level as well.
+- **Maps side by side with a choice:** The *Variants* button next to the image sets which variants are shown. Until now it was always all of
+  them with the same, up-to-date result.
 - **Start screen:** When starting, a picture with name and version appears at once until the window is ready.
 - **Mouse settings:** Under *File → Settings* you can choose whether the middle button moves or rotates in the 3D view, and in which
   direction the mouse wheel zooms in.
@@ -89,6 +97,12 @@ What already works overall and what is missing is listed in the
 - **Colours, lines and target:** The arrows on the dB fields now move in steps of 0.5 dB instead of up to 3 dB.
 - **Start page:** *Recently opened* now has its own column on the left, with up to five projects instead of three, each with name and
   folder.
+- **Choosing the variant to calculate:** *Calculate* now shows which variant is calculated. *All variants* is in the same list instead of a
+  separate tick below.
+- **Switching loudspeakers on and off faster:** *Only this* and *All* are now also under *Properties*, and the tick on the heading
+  *Loudspeakers* switches all of them at once.
+- **Manufacturer of the loudspeaker:** It is now shown under *Properties* next to the type.
+- **Order of the methods:** *Reverberation and parameters* is now in third place, when calculating and in the help.
 - **Calmer numbers in the 3D view:** While turning the view, numbers close together flickered because they kept regrouping. Now they stay
   together while you drag and only rearrange when there is enough space or you release the mouse.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
@@ -111,6 +125,8 @@ What already works overall and what is missing is listed in the
   of the first position, and so did tables created in Python for single positions only. The curves themselves and the maps were correct.
 - **Language on the Mac:** Akufora could start in English although the system is set to German. Now the language from the system settings
   applies, including a separate choice for Akufora there.
+- **Zooming ended in the middle of the room:** After moving the 3D view it sometimes would not go any closer, as if there were an invisible wall.
+  Now it always goes right up to what is under the mouse pointer.
 - **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.

@@ -18,7 +18,7 @@ from akufora.abstrahlung import (
     staerkste_richtung,
 )
 from akufora.ansicht import _kamera, schattierung
-from akufora.ausschnitt import beschneide, speichere
+from akufora.ausschnitt import Leser, Stelle, beschneide, lesbar, speichere
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import _FREQUENZEN, _GROESSE_ZOLL, _STRICHE, FARBEN, _hertz
 from akufora.direktschall import Quelle
@@ -151,6 +151,10 @@ def zeichne_polar(
         achse.grid(color="#e6e6e6", linewidth=0.7)
         achse.spines["polar"].set_color("#c4c4c4")
         achse.set_title(name, fontsize=9, color=_NEBENTEXT, pad=10)
+        lesbar(
+            achse, _lies_polar(baender, werte, norden == "N", bereich_db, oben),
+            ((-1, 1), (-1, 1)),
+        )  # fmt: skip
     bild.subplots_adjust(0, 0, 1, 0.92, wspace=0.18)
     weiten = oeffnungswinkel_grad(quelle, baender)
     linien = bild.axes[-1].lines[: len(baender)]
@@ -216,6 +220,7 @@ def zeichne_richtdiagramm(
         achse.axhline(0, color="black", linewidth=0.7, linestyle=":")
         achse.set(xlim=(kanten[0], kanten[-1]), ylim=(-180, 180))
         beschneide(achse, namen=(False, True))
+        lesbar(achse, _lies_richtdiagramm(baender, winkel, werte, plus, minus))
         (links, rechts), (unten_grad, oben_grad) = achse.get_xlim(), achse.get_ylim()
         stellen = [f for f in _FREQUENZEN if f in baender] if rechts - links > 15 else baender
         stellen = [f for f in stellen if links <= baender.index(f) <= rechts]
@@ -245,6 +250,48 @@ def zeichne_richtdiagramm(
     else:
         _ueberschrift(achsen[0], titel, unterzeile, 22)
     speichere(bild, pfad)
+
+
+def _seite(winkel: float, plus: str, minus: str) -> str:
+    """Winkel als Text, etwa "30° links"."""
+    seite = f" {plus if winkel > 0 else minus}" if 0 < abs(winkel) < 180 else ""
+    return f"{_dezimal(abs(winkel), 0)}°{seite}"
+
+
+def _lies_richtdiagramm(baender, winkel, werte, plus: str, minus: str) -> Leser:
+    def lies(x, y, _je_x, _je_y):
+        i = int(np.clip(round(x), 0, len(baender) - 1))
+        j = int(np.argmin(np.abs(winkel - y)))
+        pegel = _dezimal(werte[j, i], 1)
+        return Stelle(f"{_hertz(baender[i])}Hz, {_seite(winkel[j], plus, minus)}: {pegel} dB")
+
+    return lies
+
+
+def _lies_polar(baender, werte, waagrecht: bool, bereich_db: float, oben: float) -> Leser:
+    """x und y gehen von -1 bis 1 ueber den Kreis. werte: je Grad und Band, (361, B)."""
+    plus, minus = (
+        (uebersetze("links"), uebersetze("rechts"))
+        if waagrecht
+        else (uebersetze("oben"), uebersetze("unten"))
+    )
+
+    def lies(x, y, _je_x, _je_y):
+        weite = np.hypot(x, y)
+        if weite > 1 or weite < 0.02:
+            return None
+        grad = round(np.degrees(np.arctan2(y, x)) - 90 * waagrecht) % 360
+        radien = (np.maximum(werte[grad], -bereich_db) + bereich_db) / (oben + bereich_db)
+        nah = int(np.argmin(np.abs(radien - weite)))
+        zeilen = [_seite(grad if grad <= 180 else grad - 360, plus, minus)]
+        for i, b in enumerate(baender):
+            marke = "▸ " if i == nah and len(baender) > 1 else ""
+            zeilen.append(f"{marke}{_hertz(b)}Hz: {_dezimal(werte[grad, i], 1)} dB")
+        richtung = np.radians(grad + 90 * waagrecht)
+        ort = radien[nah] * np.cos(richtung), radien[nah] * np.sin(richtung)
+        return Stelle("\n".join(zeilen), ort)
+
+    return lies
 
 
 def _schnitte(richtung: str) -> tuple[int, ...]:

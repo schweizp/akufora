@@ -169,7 +169,7 @@ def test_mausrad_holt_heran_was_unter_dem_zeiger_liegt(saal3d):
     assert abstand() == pytest.approx(anfang * 1.2)
     for _ in range(60):
         _rad(saal3d, 200, 150, -120)
-    assert abstand() == pytest.approx(1.0)  # nicht durch den Blickpunkt hindurch
+    assert abstand() == pytest.approx(0.3)  # nicht durch die Wand hindurch
 
 
 @pytest.mark.skipif(OHNE_GRAFIK.get(sys.platform, False), reason="kein OpenGL")

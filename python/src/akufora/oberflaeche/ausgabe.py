@@ -189,6 +189,7 @@ def gleiche_achsen(angaben: Mapping) -> tuple:
         wonach.append(angaben.get("groesse"))
     if art in ORTSBILDER:
         wonach += [angaben.get("ergebnis"), angaben.get("ort"), angaben.get("ohne_flaechen")]
+        wonach.append(angaben.get("ohne_varianten"))
     return tuple(wonach)
 
 
@@ -199,6 +200,7 @@ def zeichne(
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
     wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] | None = None,
     klein: bool = False, richtung: str = "beide", ausschnitt: Ausschnitt | None = None,
+    ohne_varianten: Collection[str] = (),
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -212,6 +214,7 @@ def zeichne(
         `Projekt.reflexionswege`.
     ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER` und die Karte.
         Ohne Angabe zeigt die Karte nur die Flaeche des Ergebnisses.
+    ohne_varianten: Namen der Staende, die in "vergleich" fehlen sollen.
     klein: fuer ein Feld im Fenster, Karten dann mit grossen Nummern und ohne deren Legende.
     ausschnitt: gezeigter Teil; danach steht darin, wo die Achsen im Bild liegen.
     richtung: Schnitt der Bilder in `MIT_RICHTUNG`, wie bei `richtbild.zeichne_polar`.
@@ -248,7 +251,13 @@ def zeichne(
                 projekt.zeichne_flaechen(namen[:KURVEN_MAX], ziel, FLAECHENBILDER[art])
         elif art == "vergleich":
             andere = vergleichbare(projekt, ergebnis, staende)
-            erster, *weitere = [p for p in staende if p is projekt or p in andere]
+            gewollt = [p for p in staende if p.name not in ohne_varianten]
+            gewollt = [p for p in gewollt if p is projekt or p in andere]
+            if len(gewollt) < 2:
+                raise ValueError(
+                    _t("Ein Vergleich braucht zwei Varianten. Hake unter „Varianten“ mehr an.")
+                )
+            erster, *weitere = gewollt
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")  # der Empfangsradius darf sich unterscheiden
                 erster.zeichne_vergleich(ergebnis, weitere, ziel, **wahl)

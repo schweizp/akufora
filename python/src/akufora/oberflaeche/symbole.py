@@ -41,6 +41,8 @@ BEFEHLE = {
     "Schnittebene, waagrecht": "schnitt-waagrecht", "Schnittebene, senkrecht": "schnitt-senkrecht",
     "Material zuweisen": "material", "Im Bild ausblenden": "ausblenden", "Blick von hier": "blick",
     "Hier anhören": "anhoeren", "Karten nebeneinander": "vergleich",
+    "Neue Variante": "varianten", "Mit Ergebnissen kopieren": "kopieren",
+    "Neuer Ordner für Lautsprecher": "oeffnen", "Ordner bearbeiten": "umbenennen",
     "An gemessene Nachhallzeit anpassen": "material",
     "Kennwerte als Tabelle (CSV)": "tabelle", "Lautsprecher verwalten": "datenbank",
     "Materialien verwalten": "datenbank", "Am Hörplatz anhören": "anhoeren",

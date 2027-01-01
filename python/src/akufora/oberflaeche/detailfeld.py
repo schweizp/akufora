@@ -56,7 +56,6 @@ class Wegbild(Zoomfeld):
 
     def __init__(self):
         super().__init__()
-        self.setMouseTracking(True)
         self.marken: list[tuple[Weg, float, float]] = []
         self.schluessel: frozenset[tuple] = frozenset()  # der hervorgehobenen Wege
 
@@ -84,6 +83,10 @@ class Wegbild(Zoomfeld):
         if nah and min(n[0] for n in nah) <= LINIENFANG_PIXEL:
             return min(nah, key=lambda n: n[0])[1]
         return None
+
+    def lies(self, ort):
+        """An den Marken steht schon, welcher Weg gemeint ist."""
+        return None if self.marken else super().lies(ort)
 
     def klick(self, ort):
         if self.marken:

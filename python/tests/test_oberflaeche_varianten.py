@@ -131,7 +131,7 @@ def test_ablauf(app, fenster, meldungen, monkeypatch, tmp_path):
 
     # Alle rechnen: Was aktuell ist, bleibt stehen
     fertig = saal.ergebnisse[KARTE]
-    f.alle.setChecked(True)
+    f.rechenstand.setCurrentText("Alle Varianten")
     rechne(app, f, "Parkett")
     assert saal.ergebnisse[KARTE] is fertig and lauter_.ist_aktuell(KARTE)
     assert "„Lauter“ minus „Saal“" in f.beschriftung.text()
@@ -196,7 +196,57 @@ def test_stand_ohne_diesen_ort(app, fenster, monkeypatch):
     f.lege_variante_an("Ohne Parkett")
     del f.projekt.publikum["Parkett"]
     f.waehle_variante(f.grund)
-    f.alle.setChecked(True)
+    f.rechenstand.setCurrentText("Alle Varianten")
     f.ort.setCurrentText("Parkett")
     f.rechne()
     assert f.rechnung is None and "in „Ohne Parkett“:\n„Parkett“ gibt es" in fragen.pop()
+
+
+def test_wahl_beim_rechnen_folgt_der_anzeige(fenster):
+    f, saal = fenster, fenster.projekt
+    assert not f._rechenform.isRowVisible(f.rechenstand)
+    f.lege_variante_an("B")
+    assert f.rechenstand.currentText() == "B" and not f._rechnet_alle()
+    f.rechenstand.setCurrentText("Saal")
+    assert f.projekt is saal
+    f.rechenstand.setCurrentText("Alle Varianten")
+    f.variante.setCurrentText("B")
+    assert f._rechnet_alle() and f.projekt.name == "B"
+    f._loesche_variante()
+    assert not f._rechnet_alle() and f.rechenstand.count() == 1
+
+
+def test_kopie_mit_ergebnissen(fenster, monkeypatch, tmp_path):
+    f, saal = fenster, fenster.projekt
+    saal.berechne(KARTE, "direktschall", flaeche="Parkett")
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_, text, **__: (text, True))
+    f._kopiere_variante()
+    kopie = f.projekt
+    assert kopie.name == "Saal, Kopie" and kopie.ist_aktuell(KARTE)
+    del kopie.ergebnisse[KARTE]
+    assert saal.ist_aktuell(KARTE)
+
+
+def test_welche_varianten_nebeneinander_stehen(fenster, monkeypatch):
+    f, saal = fenster, fenster.projekt
+    saal.berechne(KARTE, "direktschall", flaeche="Parkett")
+    for name in ("B", "C"):
+        f.grund.varianten.append(saal.variante(name, ergebnisse=dict(saal.ergebnisse)))
+    f.grund.varianten.append(saal.variante("Ohne Ergebnis"))
+    f._zeige_projekt()
+    f.zeige_ergebnis(KARTE)
+    gezeigt = []
+    monkeypatch.setattr(
+        Projekt, "zeichne_vergleich",
+        lambda p, _e, andere, ziel, **_: gezeigt.append([p.name, *(a.name for a in andere)])
+        or saal.zeichne_karte(KARTE, ziel),
+    )  # fmt: skip
+    f._zeige_vergleich()
+    assert gezeigt[-1] == ["Saal", "B", "C"]
+    knopf = f.bilder.varianten
+    texte = [a.text() for a in knopf.menu().actions()]
+    assert texte[-1] == "Ohne Ergebnis (dieses Ergebnis fehlt oder ist veraltet)"
+    knopf.auswahl.setze({"Saal"})
+    assert gezeigt[-1] == ["B", "C"] and knopf.text() == "Varianten (2 von 4)"
+    knopf.auswahl.setze({"Saal", "B"})
+    assert f.bilder.feld.bild.isNull() and "zwei Varianten" in f.bilder.feld.text()

@@ -151,9 +151,9 @@ WEITERE = {
 }  # fmt: skip
 
 VERFAHRENSNAMEN = {
-    "energie_zeit_kurve": _t("Nachhall und Kennwerte"),
     "direktschall": _t("Direktschall"),
     "reflexionen": _t("Direktschall und Reflexionen"),
+    "energie_zeit_kurve": _t("Nachhall und Kennwerte"),
     "wellen": _t("Bassbereich bis 250 Hz"),
     "impulsantwort": _t("Breitband-Impulsantwort"),
 }
@@ -171,12 +171,6 @@ def genauigkeitstext(strahlen: int) -> str:
 
 #: Verfahren -> was es rechnet, was das Ergebnis aussagt
 VERFAHREN = {
-    "energie_zeit_kurve": (
-        _t("Verfolgt den Schall mit seinen Reflexionen durch den Saal."),
-        _t("Zeigt, wie hallig der Raum ist und wie gut Sprache und Musik an jedem Platz ankommen: "
-        "Pegel, T30, C80, STI und mehr. Für die meisten Fragen die richtige Wahl. Unter 100 bis "
-        "200 Hz ungenau, dafür gibt es „Bassbereich“."),
-    ),
     "direktschall": (
         _t("Nur der Schall, der direkt vom Lautsprecher kommt, ohne Raum und Verdeckung."),
         _t("Zeigt, ob die Lautsprecher alle Plätze gleichmäßig abdecken und wie sie sich "
@@ -187,6 +181,12 @@ VERFAHREN = {
         _t("Direkter Schall und bis zu zwei Reflexionen, mit Verdeckung und Beugung."),
         _t("Zeigt, was die ersten Rückwürfe am Pegel ändern und welche Plätze hinter Säulen oder "
         "Kanten liegen. Ohne Nachhall."),
+    ),
+    "energie_zeit_kurve": (
+        _t("Verfolgt den Schall mit seinen Reflexionen durch den Saal."),
+        _t("Zeigt, wie hallig der Raum ist und wie gut Sprache und Musik an jedem Platz ankommen: "
+        "Pegel, T30, C80, STI und mehr. Für die meisten Fragen die richtige Wahl. Unter 100 bis "
+        "200 Hz ungenau, dafür gibt es „Bassbereich“."),
     ),
     "wellen": (
         _t("Rechnet tiefe Töne als Wellen. Kann Minuten dauern."),
@@ -219,9 +219,9 @@ def hinweis(name: str) -> str:
 
 #: Verfahren -> Bildunterschrift
 ZUM_BILD = {
-    "energie_zeit_kurve": _t("Dazu kommt der Nachhall. Ergebnis: Pegel, T30, C80, STI und mehr."),
     "direktschall": _t("Nur der gerade Weg. Ergebnis: Pegel."),
     "reflexionen": _t("Höchstens zwei Reflexionen. Ergebnis: Pegel."),
+    "energie_zeit_kurve": _t("Dazu kommt der Nachhall. Ergebnis: Pegel, T30, C80, STI und mehr."),
     "wellen": _t("Alles als Welle, nur bis 250 Hz. Ergebnis: Pegel."),
     "impulsantwort": _t(
         "Unter 200 Hz als Welle, über 250 Hz als Strahlen, dazwischen überblendet. Ergebnis: alle "

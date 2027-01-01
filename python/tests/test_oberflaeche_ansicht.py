@@ -14,6 +14,7 @@ from PySide6.QtCore import Signal  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 from akufora import Projekt, Publikumsflaeche, Quelle  # noqa: E402
+from akufora.geometrie import Material, quader  # noqa: E402
 from akufora.oberflaeche import bearbeiten, fenster  # noqa: E402
 from akufora.oberflaeche.szene import DURCHSICHTIG, Szene  # noqa: E402
 
@@ -177,3 +178,25 @@ def test_im_fenster():
     f.geaendert = False
     f.close()
     warte()
+
+
+def test_zoomen_endet_erst_an_der_wand():
+    """Frueher blieb die Kamera 1 m vor dem Blickpunkt stehen, auch mitten im Raum."""
+    szene = Szene()
+    szene.zeige(Projekt("Saal", quader(20, 12, 6, Material("Putz", 0.2))))
+    szene.blicke("schraeg")
+    kamera, seite = szene.bild.GetActiveCamera(), 4 / 3
+    kamera.SetPosition(2, 6, 3)
+    kamera.SetFocalPoint(4, 6, 3)  # in der Luft, 16 m vor der Wand
+    for _ in range(60):
+        szene.hole_heran(1.2, 0.0, 0.0, seite)
+    assert kamera.GetPosition() == pytest.approx((19.7, 6, 3), abs=1e-3)
+    szene.hole_heran(1 / 1.2, 0.0, 0.0, seite)  # und wieder zurueck
+    assert kamera.GetPosition()[0] == pytest.approx(20 - 0.36, abs=1e-3)
+
+    # Wo unter dem Zeiger nichts liegt, geht es trotzdem weiter
+    kamera.SetPosition(-30, 30, 3)
+    kamera.SetFocalPoint(-29, 30, 3)
+    for _ in range(40):
+        szene.hole_heran(1.2, 0.0, 0.0, seite)
+    assert kamera.GetPosition()[0] > -25

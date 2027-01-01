@@ -162,6 +162,10 @@ ENGLISCH = {
     ),
     "Standardabweichung\n{wert}": "Standard deviation\n{wert}",
     "ohne Wert": "no value",
+    "kein Schall": "no sound",
+    "{name}\nMedian: {median}\n25 bis 75 %: {q1} bis {q3}\n5 bis 95 %: {unten} bis {oben}": (
+        "{name}\nMedian: {median}\n25 to 75 %: {q1} to {q3}\n5 to 95 %: {unten} to {oben}"
+    ),
     "Energie je Zeitschritt": "Energy per time step",
     "Abklingkurve": "Decay curve",
     "Direktschall": "Direct sound",

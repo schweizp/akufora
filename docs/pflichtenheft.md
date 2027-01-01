@@ -276,9 +276,9 @@ Ergebnisse werden in 3D und 2D gezeigt: 3D zum Verstehen von Raum und Anlage, 2D
 - **Isolinien und Zielbereiche:** Isolinien zuschaltbar; Zielwerte markieren, z. B. Abdeckung innerhalb ±3 dB vom Ziel-SPL oder STI unter 0,5 schraffiert.
 - **Toleranzband:** ein Bereich um einen Zielwert wird einheitlich in einer wählbaren Farbe dargestellt, z. B. Ziel-SPL ±3 dB. Das Ziel ist ein fester Wert oder folgt dem Mittel oder Median der Karte. Obere und untere Grenze sind getrennt einstellbar (z. B. −3/+1 dB). Werte außerhalb behalten die Farbskala oder werden wahlweise je in einer eigenen Farbe für „zu leise“ und „zu laut“ gezeigt. Das funktioniert für jeden Kennwert, die Legende zeigt das Band mit seinen Grenzen, und der Anteil der Fläche im Band erscheint in der Statistik. Bei automatischer Skalierung werden die Grenzen des Bands zu Stufengrenzen.
 - **Statistik je Fläche:** Minimum, Maximum, Mittelwert, Standardabweichung, Anteil der Fläche im Zielbereich und Histogramm. Über mehrere Flächen zählt jeder Platz mit seinen Quadratmetern, damit verschiedene Raster das Ergebnis nicht verschieben.
-- **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten.
-- **Varianten:** Differenz-Mapping zwischen zwei Varianten (z. B. mit und ohne Vorhang) mit eigener, symmetrischer Farbskala.
-- **Anteile:** einzelne Lautsprecher oder Gruppen ein- und ausschalten (Solo/Stumm), um ihren Beitrag zu sehen.
+- **Abfrage:** Wert an jedem Punkt per Mausklick bzw. Hover, mit Koordinaten, im Saal ebenso wie in Karten und Diagrammen.
+- **Varianten:** Differenz-Mapping zwischen zwei Varianten (z. B. mit und ohne Vorhang) mit eigener, symmetrischer Farbskala. Mehrere Varianten stehen auf Wunsch nebeneinander, welche, ist wählbar.
+- **Anteile:** einzelne Lautsprecher oder Gruppen ein- und ausschalten (Solo/Stumm), um ihren Beitrag zu sehen. Im Projektbaum lassen sie sich in Ordner legen und gemeinsam schalten; an der Rechnung ändern Ordner nichts.
 
 ### Bedienung der 3D-Ansicht
 

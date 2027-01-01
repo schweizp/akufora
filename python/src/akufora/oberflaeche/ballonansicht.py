@@ -7,9 +7,9 @@ Bereich herausgezogen wird, und unter macOS erschiene es nie (siehe `ansicht3d`)
 
 import numpy as np
 import vtkmodules.vtkRenderingOpenGL2  # noqa: F401  meldet die Grafikausgabe an
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
 from vtkmodules.vtkCommonCore import vtkUnsignedCharArray
 from vtkmodules.vtkRenderingCore import vtkRenderer, vtkRenderWindow
@@ -19,6 +19,7 @@ from akufora.farbskala import Farbskala
 from akufora.karte import STANDARD, Einfaerbung
 from akufora.oberflaeche import einstellungen
 from akufora.oberflaeche.felder import px
+from akufora.oberflaeche.klartext import klar
 from akufora.oberflaeche.sprache import uebersetze as _t
 from akufora.oberflaeche.szene import _koerper, _netz
 from akufora.richtbild import _beschreibe, ballonskala
@@ -203,6 +204,52 @@ class Ballonansicht(Drehansicht):
         self.titel = self.text = ""
         self.koerper: Ballonkoerper | None = None
         self.skala: Einfaerbung | None = None
+        self._abgelesen = ""
+        self.setMouseTracking(True)
+
+    def lies(self, x: float, y: float) -> str:
+        """Richtung und Pegel an einem Bildpunkt; leer neben dem Koerper."""
+        if (k := self.koerper) is None:
+            return ""
+        rechts, oben, zur_kamera = self.bildachsen()
+        massstab = self.height() / 2 * self.zoom / self._weite
+        ort = np.array([x - self.width() / 2, self.height() / 2 - y]) / massstab
+        vorne = np.flatnonzero(k.normalen @ zur_kamera > 0)
+        ecken = k.vierecke[vorne] @ np.column_stack([rechts, oben]) - ort
+        naechste = np.roll(ecken, -1, axis=1)
+        links = ecken[..., 0] * naechste[..., 1] - ecken[..., 1] * naechste[..., 0]
+        getroffen = vorne[(links >= 0).all(axis=1)]
+        if not len(getroffen):
+            return ""
+        mitten = k.vierecke[getroffen].mean(axis=1)
+        nr = int(np.argmax(mitten @ zur_kamera))
+        a, b, c = mitten[nr]
+        azimut, hoehe = np.degrees([np.arctan2(b, a), np.arctan2(c, np.hypot(a, b))])
+        richtungen = [
+            f"{abs(round(w))}° {plus if w > 0 else minus}"
+            for w, plus, minus in (
+                (azimut, _t("links"), _t("rechts")), (hoehe, _t("oben"), _t("unten")),
+            )
+            if round(w)
+        ]  # fmt: skip
+        pegel = zahlentext(f"{k.pegel_db[getroffen[nr]]:.1f}")
+        return f"{', '.join(richtungen) or _t('vorne')}: {pegel} dB"
+
+    def mouseMoveEvent(self, ereignis):
+        super().mouseMoveEvent(ereignis)
+        ort = ereignis.position()
+        text = "" if ereignis.buttons() else self.lies(ort.x(), ort.y())
+        if text:
+            QToolTip.showText(ereignis.globalPosition().toPoint(), klar(text), self)
+        elif self._abgelesen:
+            QToolTip.hideText()
+        self._abgelesen = text
+
+    def event(self, ereignis):
+        """Ueber dem Koerper bleibt der Wert stehen, daneben erscheint die Bedienung."""
+        if ereignis.type() == QEvent.Type.ToolTip and self._abgelesen:
+            return True
+        return super().event(ereignis)
 
     def zeige(self, quelle, titel: str, band_hz: float, farbskala: Farbskala | str = STANDARD):
         """quelle: Lautsprecher oder Fernfeld einer Gruppe. Der Blick bleibt, wie er ist."""

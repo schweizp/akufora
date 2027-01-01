@@ -14,7 +14,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 for paket in ("PySide6.QtWidgets", "vtkmodules.vtkRenderingOpenGL2", "manifold3d"):
     pytest.importorskip(paket, exc_type=ImportError)
 
-from PySide6.QtCore import Signal  # noqa: E402
+from PySide6.QtCore import Qt, Signal  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QFileDialog,
@@ -26,8 +26,10 @@ from PySide6.QtWidgets import (  # noqa: E402
 from akufora import Projekt, Publikumsflaeche, Quelle, lade_projekt  # noqa: E402
 from akufora.geometrie import Material, quader  # noqa: E402
 from akufora.gruppe import LineArray  # noqa: E402
+from akufora.lautsprecher import Ballon, Lautsprecher  # noqa: E402
 from akufora.luft import Luft  # noqa: E402
 from akufora.oberflaeche import ausgabe, bearbeiten  # noqa: E402
+from akufora.oberflaeche import fenster as fenster_modul  # noqa: E402
 from akufora.oberflaeche.bilder import Bilder  # noqa: E402
 from akufora.oberflaeche.dialoge import Luftangaben, Weitergabe  # noqa: E402
 from akufora.oberflaeche.felder import Terzwahl  # noqa: E402
@@ -427,3 +429,107 @@ def test_vorauswahl_beim_hochladen(f, knapp, gewaehlt):
     assert an == [gewaehlt] and dialog.mit_ergebnissen
     ohne_ziel = Weitergabe(1e6, 9e8, [], f, None, None, knapp)
     assert ohne_ziel.ohne.isChecked() and not ohne_ziel.mit_ergebnissen
+
+
+# Alle, Solo in den Eigenschaften, Ordner
+
+
+def eintrag(f, art, name):
+    return f._suche_eintrag(art, name)
+
+
+def lautsprecherzweig(f):
+    return next(e for e in f._eintraege() if e.text(0) == "Lautsprecher")
+
+
+def test_alle_am_zweig_und_knoepfe_in_den_eigenschaften(app, f):
+    an, aus, halb = Qt.CheckState.Checked, Qt.CheckState.Unchecked, Qt.CheckState.PartiallyChecked
+    assert lautsprecherzweig(f).checkState(0) == an
+    f.waehle("quelle", "R")
+    f.eigenschaften.felder["solo"].click()
+    app.processEvents()
+    assert set(f.projekt.aktive_quellen()) == {"R"}
+    assert lautsprecherzweig(f).checkState(0) == halb
+    f.eigenschaften.felder["alle_an"].click()
+    app.processEvents()
+    assert not f.projekt.stumm
+    lautsprecherzweig(f).setCheckState(0, aus)
+    app.processEvents()
+    assert f.projekt.stumm == {"L", "R"} and lautsprecherzweig(f).checkState(0) == aus
+    f._zurueck()
+    assert not f.projekt.stumm
+
+
+def test_ordner_im_projektbaum(app, f, tmp_path, monkeypatch):
+    p = f.projekt
+    p.quellen["Delay"] = Quelle((10, 6, 4))
+    pruefsumme = p.pruefsumme()
+    f.waehle("quelle", "L")
+
+    def fuelle(dialog):
+        assert dialog.namen() == ["L"]  # das Gewaehlte ist schon angehakt
+        dialog.name.setText("Front")
+        dialog.liste.item(1).setCheckState(Qt.CheckState.Checked)
+        return True
+
+    monkeypatch.setattr(fenster_modul.Ordnerangaben, "exec", fuelle)
+    f.neuer_ordner.trigger()
+    assert p.lautsprecherordner() == {"Front": ["L", "R"]} and f.auswahl == ("ordner", "Front")
+    assert p.pruefsumme() == pruefsumme  # Ergebnisse bleiben aktuell
+    ordner = eintrag(f, "ordner", "Front")
+    assert [ordner.child(i).text(0) for i in range(2)] == ["1 · L", "2 · R"]
+    assert eintrag(f, "quelle", "Delay").parent() is lautsprecherzweig(f)
+
+    f.solo.trigger()
+    assert set(p.aktive_quellen()) == {"L", "R"}
+    eintrag(f, "ordner", "Front").setCheckState(0, Qt.CheckState.Unchecked)
+    app.processEvents()
+    assert not p.aktive_quellen()
+    f.alle_an.trigger()
+
+    # Umbenennen, verdoppeln, herausnehmen, speichern
+    f._benenne_um("quelle", "L", "Links")
+    f.waehle("quelle", "Links")
+    f._verdoppele()
+    assert p.lautsprecherordner() == {"Front": ["Links", "R", "Links 1"]}
+    f._benenne_um("ordner", "Front", "Vorne")
+    f._lege_in_ordner("R", None)
+    assert p.lautsprecherordner() == {"Vorne": ["Links", "Links 1"]}
+    p.speichere(tmp_path / "o.akufora")
+    assert lade_projekt(tmp_path / "o.akufora").ordner == p.ordner
+    assert p.variante("B").ordner == p.ordner
+    f._baummenue(eintrag(f, "quelle", "Links"))
+    texte = [a.text() for a in f._ordnermenue.actions()]
+    assert texte[:2] == ["Vorne", "Aus dem Ordner nehmen"]
+    f.waehle("quelle", "Links 1")
+    f._loesche()
+    f.waehle("ordner", "Vorne")
+    f.ordner_weg.trigger()
+    assert not p.lautsprecherordner() and "Links" in p.quellen and f.auswahl is None
+    f._zurueck()
+    assert p.lautsprecherordner() == {"Vorne": ["Links"]}
+
+
+def test_zugeklappter_ordner_bleibt_zu(f):
+    f.projekt.ordner = {"L": "Front", "R": "Front"}
+    f._zeige_projekt()
+    f.baum.collapseItem(eintrag(f, "ordner", "Front"))
+    f.waehle("platz", "Mitte")
+    assert not eintrag(f, "ordner", "Front").isExpanded()
+    f.waehle("quelle", "R")  # im 3D-Bild angeklickt: Der Eintrag soll zu sehen sein
+    assert eintrag(f, "ordner", "Front").isExpanded()
+
+
+def test_hersteller_in_den_eigenschaften(f):
+    def box(hersteller):
+        ballon = Ballon(np.ones((37, 72, 28)))
+        return Lautsprecher(
+            "X 12", np.full(28, 100.0), ballon, (50, 1e4), "CC0", "Test", hersteller
+        )
+
+    for hersteller, text in (("Beispiel Audio", "Beispiel Audio"), ("", "nicht angegeben")):
+        f.projekt.quellen["L"] = box(hersteller).quelle((1, 3, 3))
+        f.waehle("quelle", "L")
+        assert f.eigenschaften.felder["hersteller"].text() == text
+    f.waehle("quelle", "R")
+    assert "hersteller" not in f.eigenschaften.felder

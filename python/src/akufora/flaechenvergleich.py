@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from akufora.ausschnitt import beschneide, speichere
+from akufora.ausschnitt import Stelle, beschneide, lesbar, speichere
 from akufora.diagramm import FARBEN, _beschrifte, _bild
 from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal
 from akufora.publikum import (
@@ -139,11 +139,30 @@ def zeichne_verteilungen(
     achse.set_yticks(range(len(alle)), [v.name or uebersetze("Alle zusammen") for v in alle])
     achse.tick_params(axis="y", labelsize=9, labelcolor=_TEXT)
     beschneide(achse, fest_y=True, namen=(True, False))
+    lesbar(achse, _lies_verteilungen(alle, einheit, stellen))
     _schreibe_zahlen(achse, alle, einheit, stellen, ziel, mit_abzug)
     # Rechts neben der Zeichenflaeche stehen die Zahlen
     lage = achse.get_position()
     achse.set_position([lage.x0, lage.y0, 0.45 * lage.width, lage.height])
     speichere(bild, pfad)
+
+
+def _lies_verteilungen(alle: Sequence[Verteilung], einheit: str, stellen: int):
+    def lies(_x, y, _je_x, _je_y):
+        zeile = round(y)
+        if not 0 <= zeile < len(alle):
+            return None
+        v = alle[zeile]
+        unten, q1, median, q3, oben = (f"{_dezimal(q, stellen)} {einheit}".strip()
+                                       for q in v.quantile)  # fmt: skip
+        text = uebersetze(
+            "{name}\nMedian: {median}\n25 bis 75 %: {q1} bis {q3}\n5 bis 95 %: {unten} bis {oben}",
+            name=v.name or uebersetze("Alle zusammen"), median=median, q1=q1, q3=q3,
+            unten=unten, oben=oben,
+        )  # fmt: skip
+        return Stelle(text, (v.quantile[2], zeile))
+
+    return lies
 
 
 def _schreibe_zahlen(achse, alle, einheit, stellen, ziel, mit_abzug):

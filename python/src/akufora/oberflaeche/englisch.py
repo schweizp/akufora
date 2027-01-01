@@ -739,7 +739,6 @@ ENGLISCH = {
     "Einstellungen": "Settings",
     "Maus": "Mouse",
     "Fenster wird aufgebaut …": "Setting up the window …",
-    "Variante:": "Variant:",
     "verschiebt": "moves",
     "dreht": "rotates",
     "nach vorn holt heran": "forward zooms in",
@@ -1422,10 +1421,6 @@ ENGLISCH = {
     ),
     "Alle Verfahren": "All methods",
     "{name} ({strahlen}.000 Strahlen)": "{name} ({strahlen},000 rays)",
-    "Alle Varianten rechnen": "Calculate all variants",
-    "Nacheinander; was schon gerechnet und aktuell ist, bleibt": (
-        "One after another; what is already calculated and up to date stays"
-    ),
     "Verfahren": "Method",
     "Orte": "Places",
     "Genauigkeit": "Accuracy",
@@ -1568,10 +1563,10 @@ ENGLISCH = {
     ): "Delete the variant “{name}” with its results? This cannot be undone.",
     (
         "Dafür braucht es dasselbe aktuelle Ergebnis in mindestens zwei Varianten. "
-        "Rechts „Alle Varianten rechnen“ ankreuzen und rechnen."
+        "Rechts unter „Variante“ „Alle Varianten“ wählen und rechnen."
     ): (
-        "This needs the same up-to-date result in at least two variants. Tick “Calculate all "
-        "variants” on the right and calculate."
+        "This needs the same up-to-date result in at least two variants. On the right, "
+        "choose “All variants” under “Variant” and calculate."
     ),
     "Das Projekt hat noch keine Varianten: Varianten → Neue Variante.": (
         "The project has no variants yet: Variants → New variant."
@@ -2889,4 +2884,59 @@ ENGLISCH = {
     ),
     "Im Browser öffnen": "Open in browser",
     "Hochladen geht nicht: ": "Upload is not possible: ",
+    "Ordner bearbeiten …": ("Edit folder …"),
+    "Ordner bearbeiten": ("Edit folder"),
+    "Neuer Ordner": ("New folder"),
+    "Ordner": ("Folder"),
+    "&Nur diesen Ordner einschalten (Solo)": ("Switch on this folder &only (solo)"),
+    "Nur diesen Lautsprecher einschalten (Solo)": ("Switch on this loudspeaker only (solo)"),
+    "Alle Lautsprecher einschalten": ("Switch on all loudspeakers"),
+    "Nur diesen": ("Only this"),
+    "Nur diese": ("Only these"),
+    "Einschalten": ("Switch on"),
+    "Nur die Lautsprecher in diesem Ordner einschalten": (
+        "Switch on only the loudspeakers in this folder"
+    ),
+    "Mit Ergebnissen kopieren": ("Copy with results"),
+    "&Mit Ergebnissen kopieren …": ("Copy &with results …"),
+    "{name}, Kopie": ("{name}, copy"),
+    (
+        "Welche Varianten nebeneinander stehen. Zur Wahl stehen alle mit demselben, "
+        "aktuellen Ergebnis."
+    ): (
+        "Which variants stand side by side. You can choose from all with the same, "
+        "up-to-date result."
+    ),
+    "In Ordner": ("In folder"),
+    "Aus dem Ordner nehmen": ("Take out of the folder"),
+    "Neuer &Ordner für Lautsprecher …": ("New f&older for loudspeakers …"),
+    "Ordner auflösen, Lautsprecher behalten": ("Dissolve folder, keep loudspeakers"),
+    "Ein Vergleich braucht zwei Varianten. Hake unter „Varianten“ mehr an.": (
+        "A comparison needs two variants. Tick more under “Variants”."
+    ),
+    (
+        "Welche Variante gerechnet wird; eine andere wird damit auch angezeigt.\nAlle "
+        "Varianten: nacheinander, was schon gerechnet und aktuell ist, bleibt"
+    ): (
+        "Which variant is calculated; choosing another one also displays it.\nAll "
+        "variants: one after another, what is already calculated and up to date stays"
+    ),
+    "Varianten anlegen, kopieren, umbenennen, löschen und vergleichen": (
+        "Create, copy, rename, delete and compare variants"
+    ),
+    "Alle Varianten": ("All variants"),
+    "Varianten": ("Variants"),
+    "Varianten ({an} von {alle})": ("Variants ({an} of {alle})"),
+    "{name} (dieses Ergebnis fehlt oder ist veraltet)": (
+        "{name} (this result is missing or out of date)"
+    ),
+    "rechts": ("right"),
+    "unten": ("down"),
+    (
+        "Ordner dienen der Übersicht im Projektbaum und schalten ihre Lautsprecher "
+        "gemeinsam ein und aus. An der Rechnung ändern sie nichts."
+    ): (
+        "Folders keep the project tree tidy and switch their loudspeakers on and off "
+        "together. They do not change the calculation."
+    ),
 }

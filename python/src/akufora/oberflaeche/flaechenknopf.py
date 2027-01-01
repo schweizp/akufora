@@ -104,13 +104,16 @@ class Flaechenknopf(QToolButton):
             keine.triggered.connect(lambda: self._zeige_keine())
             self._menue.addSeparator()
             for name, da in stand:
-                text = name if da else _t("{name} (noch nicht gerechnet)", name=name)
+                text = name if da else self._fehltext(name)
                 aktion = self._menue.addAction(text.replace("&", "&&"))
                 aktion.setData(name)
                 aktion.setCheckable(da)
                 aktion.setEnabled(da)
                 aktion.triggered.connect(self._melde)
         self._hake_an()
+
+    def _fehltext(self, name: str) -> str:
+        return _t("{name} (noch nicht gerechnet)", name=name)
 
     def _aktionen(self):
         return [a for a in self._menue.actions() if a.isCheckable()]
@@ -176,6 +179,23 @@ class Platzknopf(Flaechenknopf):
         if an == alle:
             return _t("Alle Hörplätze")
         return _t("Hörplätze ({an} von {alle})", an=an, alle=alle)
+
+
+class Variantenknopf(Flaechenknopf):
+    """Welche Varianten nebeneinander stehen."""
+
+    HINWEIS = _t(
+        "Welche Varianten nebeneinander stehen. Zur Wahl stehen alle mit demselben, aktuellen "
+        "Ergebnis."
+    )
+
+    def _fehltext(self, name: str) -> str:
+        return _t("{name} (dieses Ergebnis fehlt oder ist veraltet)", name=name)
+
+    def _text(self, an: int, alle: int) -> str:
+        if an == alle:
+            return _t("Alle Varianten")
+        return _t("Varianten ({an} von {alle})", an=an, alle=alle)
 
 
 class Kartenknopf(Flaechenknopf):

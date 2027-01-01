@@ -319,7 +319,17 @@ Measured on a computer with 20 logical cores: 17 ms per mouse step in the exampl
 at 12,288 positions (0.25 m grid) about 0.1 s per step as a preview, and the full grid is there 2 s after releasing.
 
 **Hearing one loudspeaker alone:** select it on the left, then *Edit → Switch on this loudspeaker only (solo)*, or the same with the right mouse
-button. *Switch on all loudspeakers* undoes this, including ticks you have set individually.
+button. *Switch on all loudspeakers* undoes this, including ticks you have set individually. Both are also under *Properties* as *Only this* and
+*All*. The tick on the heading *Loudspeakers* switches all of them on or off.
+
+**Putting loudspeakers into folders:** *Insert → New folder for loudspeakers* or right-click in the project tree, then enter a name and tick the
+loudspeakers, including line arrays and other groups.
+
+- The tick on the folder switches everything in it. A click on the folder highlights them in the 3D view, *Only these* switches all others off.
+- Right-click a loudspeaker and choose *In folder* to move it to another folder or take it out. Copies are in the same folder.
+- *Dissolve folder* only removes the folder, the loudspeakers stay.
+- Folders only keep things tidy: numbers, calculation and results stay the same. Several boxes that move and rotate together are a
+  [line array or sub array](#eq-line-arrays-and-sub-arrays).
 
 **Having delays suggested:** *Edit → Suggest delays* or right-click a loudspeaker.
 
@@ -450,7 +460,7 @@ below it are the values overall and per area.
 ## Calculating everything at once, for example overnight
 
 *Method → All methods* and *Places → All places* (listening positions, audience areas and section planes) can be chosen separately or together, if you
-like with *Calculate all variants*. Akufora then calculates one after the other, the fast methods first.
+like with *Variant → All variants*. Akufora then calculates one after the other, the fast methods first.
 
 - **Questions come first:** Anything that cannot be calculated, such as reverberation in an open room model, is listed with the reason and left out. After
   that everything runs through without further questions.
@@ -522,6 +532,7 @@ areas and section planes, and with *Difference to* the difference.
 - The value applies to the listening position in the middle of the grid cell, nothing is estimated in between. For audience areas, z is the ear height, on
   rising ones including the floor. For more precise locations, make the grid of the area smaller.
 - *not evaluable* means that there is no value at this position, for example for T30.
+- It works the same way in diagrams and images, see [Detailed analysis](#detailed-analysis).
 
 ### Level with or without A-weighting
 
@@ -592,13 +603,16 @@ Axes, reference points and limits of the format are described in
 A variant is a second version of the same project, for example with a curtain, different seating or other loudspeakers. All versions are in the same project
 file.
 
-1. *Variants → New variant* copies the version on display without its results. The selection *Variant* then appears at the top next to *Calculate acoustics*; everything you change applies only to the
+1. *Variants → New variant* copies the version on display without its results, *Copy with results* includes them. The selection then appears at the top next to the *Variants* button; everything you change applies only to the
    chosen version. *Undo* counts separately for each version. Map and table stay empty until the variant has been calculated.
-2. Tick *Calculate all variants* on the right and calculate. Anything already calculated with the same settings and up to date is kept.
+2. Choose *All variants* under *Variant* on the right and calculate. Anything already calculated with the same settings and up to date is kept.
 3. *Difference to* under *Map* shows the difference to another version: red more, blue less, grey hardly any difference. In the table of listening positions it is in
    brackets.
-4. *Variants → Maps side by side* shows all versions with a common colour scale and the means of the parameters, *Parameters as table (CSV)* saves the numbers.
+4. *Variants → Maps side by side* shows the versions with a common colour scale and the means of the parameters. It starts with all that have the same,
+   up-to-date result; the *Variants* button to the left of the image narrows this down. What is grey must be calculated first.
+   *Parameters as table (CSV)* saves the numbers.
 
+- **Renaming, deleting and more** are in the *Variants* menu and under the button of the same name in the toolbar.
 - **Fitting to a measurement:** *Variants → Fit to measured reverberation time* changes the absorption coefficients so that the calculation matches the
   measured reverberation time, and creates the result as a variant, see [Fitting materials](kalibrierung.md#in-the-program).
 - **No difference:** If the other version does not have the result yet, the map shows its own values and says so below.
@@ -736,6 +750,9 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   axis. *Axes …* or a right click sets start and end as numbers, also wider than usual. Maps keep their scale. When you switch to another
   listening position the section stays, so positions can be compared. With the keyboard: plus, minus, 0 for everything and the arrow keys,
   in the reflectogram only up and down. Polar diagrams have no such axes; there the whole image is enlarged.
+- **Reading values:** Move the mouse over the image without pressing a button. Diagrams show the value of every curve
+  and mark the nearest one; a ring shows the spot. Maps show value and location, over a number the name of the loudspeaker, and the
+  directivity balloon shows direction and level. This also works under *Output → Diagrams and images*.
 - **Grey tabs** are not available right now. Clicking one shows the reason and what helps, for example which method is missing.
 - **Several results:** At the top right you can choose what the diagram is made from. What is in the map or table comes first.
 - **More space:** Drag the border to the 3D view, or pull the panel out by its title bar, for example to a second screen.
@@ -784,7 +801,7 @@ polarity. Red is positive pressure, blue negative pressure.
 | Drag left | rotates |
 | Drag right, Shift and drag left | moves |
 | Drag middle | moves, with Shift it rotates. Can be swapped under [Settings](#settings) |
-| Mouse wheel | zooms towards or away from what is under the pointer |
+| Mouse wheel | zooms towards what is under the pointer, up to 0.3 m, or away from it |
 | Shift and mouse wheel | the same in small steps, a quarter of the usual ones |
 | Click | selects an object. Loudspeakers, listening positions and handles of the selected object can then be dragged with the left button |
 
@@ -821,11 +838,11 @@ for feedback.
 
 | Area | Content |
 | --- | --- |
-| Project (left) | Room, materials, loudspeakers, listening positions, areas, results. The tick mutes a loudspeaker, a click on a result displays it |
+| Project (left) | Room, materials, loudspeakers, listening positions, areas, results. The tick mutes a loudspeaker, a folder or all of them, a click on a result displays it |
 | Properties (bottom left) | Change values of the selected object or material |
-| Toolbar (top) | Open, save, undo, the switch between *Build hall* and *Calculate acoustics*, the [variant](#comparing-variants) as soon as there is one, and whatever is often needed in the current mode. The same icons are in the menus and project tree. There a triangle means: material not assigned or object outside the room; a circular arrow: result is out of date |
+| Toolbar (top) | Open, save, undo, the switch between *Build hall* and *Calculate acoustics*, the *Variants* button with the [selection](#comparing-variants) as soon as there are several, and whatever is often needed in the current mode. The same icons are in the menus and project tree. There a triangle means: material not assigned or object outside the room; a circular arrow: result is out of date |
 | Centre | Hall in 3D, see [Mouse in the 3D view](#mouse-in-the-3d-view). *View* sets fixed viewing directions. The window layout is kept for the next start, *View → Reset window layout* restores the original one |
-| Calculate (top right) | Choose method, places and accuracy. A running calculation can be cancelled at any time; the bar shows the share of the current step, see below |
+| Calculate (top right) | Choose variant, method, places and accuracy. A running calculation can be cancelled at any time; the bar shows the share of the current step, see below |
 | Map (bottom right) | Quantity and third-octave band of the map, with *to band* also a range: as a sum for the level, otherwise as a mean. For the level also the [weighting](#level-with-or-without-a-weighting). Also legend, share of positions per step, mean, range and standard deviation. The mouse shows single values in the hall |
 | Detailed analysis (bottom) | Diagrams for the selected object, see [Detailed analysis](#detailed-analysis) |
 | Listening positions (bottom, separate tab) | Level, T30, EDT, C50, C80, D50 and STI per listening position. Clicking a row also selects the listening position in the 3D view and in the project; the other way round, its row is marked |

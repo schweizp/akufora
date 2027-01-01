@@ -15,12 +15,12 @@ from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
 from akufora.abstrahlung import ballonkoerper
-from akufora.ausschnitt import speichere
+from akufora.ausschnitt import Leser, Stelle, lesbar, speichere
 from akufora.beschriftung import beschrifte
 from akufora.diagramm import FARBEN
 from akufora.direktschall import Quelle
 from akufora.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
-from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, BAND_PT, Einfaerbung, _gewichte
+from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, BAND_PT, Einfaerbung, _gewichte, werttext
 from akufora.marken import (
     RADIUS_PT,
     Marke,
@@ -101,12 +101,13 @@ class _Bildspeicher:
         breite, hoehe = np.maximum(np.round(spanne / self.schritt).astype(int), 1)
         self.farbe = np.ones((hoehe, breite, 3))
         self.tiefe = np.full((hoehe, breite), np.inf)
+        self.wert = np.full((hoehe, breite), np.nan)  # der Karte, in der Groesse des Bildes
 
     def fuelle(self, normale, versatz: float, ecken_m, faerbe, zugabe_m: float = 0.0):
         """Zeichnet einen Teil der Ebene normale * x = versatz.
 
         ecken_m: Umriss (E, 3), begrenzt den Bildausschnitt.
-        faerbe(punkte) liefert Auswahl und Farbe.
+        faerbe(punkte) liefert Auswahl und Farbe, bei Karten auch die Werte.
         zugabe_m: zieht den Teil beim Vergleich der Tiefen etwas nach vorne.
         """
         hoehe, breite = self.tiefe.shape
@@ -130,9 +131,10 @@ class _Bildspeicher:
                 offen &= tiefe > NAH_M
             s, z, tiefe = s[offen], z[offen], tiefe[offen]
             punkte = anfang[offen] + tiefe[:, None] * richtung[offen]
-            wahl, farbe = faerbe(punkte)
+            wahl, farbe, *wert = faerbe(punkte)
             self.tiefe[z[wahl], s[wahl]] = tiefe[wahl]
             self.farbe[z[wahl], s[wahl]] = farbe[wahl] if np.ndim(farbe) > 1 else farbe
+            self.wert[z[wahl], s[wahl]] = wert[0][wahl] if wert else np.nan
 
     def sichtbar(self, punkte_m, zugabe_m: float) -> tuple[np.ndarray, np.ndarray]:
         """Bildkoordinaten und ob nichts davor liegt; an Umrissen grosszuegig."""
@@ -228,9 +230,9 @@ def zeichne_ansicht(
                 f.normale, f.normale @ f.ecken_m[0], f.ecken_m,
                 lambda p, f=f: (f.enthaelt(p), _helligkeit(f.normale)),
             )  # fmt: skip
-    for (flaeche, _), farbe in zip(flaechen, zellfarben, strict=True):
+    for (flaeche, werte), farbe in zip(flaechen, zellfarben, strict=True):
         if farbe is not None:
-            _fuelle_karte(speicher, flaeche, farbe, 2e-3 * groesse_m)
+            _fuelle_karte(speicher, flaeche, farbe, np.asarray(werte), 2e-3 * groesse_m)
 
     breite, hoehe = (oben - unten) * min(8 / (oben - unten)[0], 7 / (oben - unten)[1])
     bild = Figure(figsize=(max(breite, 4) + 1.9, hoehe + 1.2), dpi=150, facecolor="white")
@@ -296,6 +298,7 @@ def zeichne_ansicht(
     )  # fmt: skip
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
     if skala is not None:
+        lesbar(achse, _lies_werte(speicher, skala.einheit))
         skala.zeichne_legende(achse, 0.18 / breite, -0.15 / hoehe)
     speichere(bild, pfad)
 
@@ -355,7 +358,22 @@ def _helligkeit(normale) -> np.ndarray:
     return np.full(3, 0.89 + 0.07 * float(normale @ licht))
 
 
-def _fuelle_karte(speicher: _Bildspeicher, flaeche, farben: np.ndarray, zugabe_m: float):
+def _lies_werte(speicher: _Bildspeicher, einheit: str) -> Leser:
+    """Wert der Karte an einem Bildpunkt; Plaetze ohne Wert und alles andere bleiben stumm."""
+    werte, unten, schritt = speicher.wert.astype(np.float32), speicher.unten, speicher.schritt
+    stellen = 1 if einheit.startswith(("dB", "ms")) else 2
+
+    def lies(x, y, _je_x, _je_y):
+        spalte, zeile = np.floor((np.array([x, y]) - unten) / schritt).astype(int)
+        if not (0 <= zeile < werte.shape[0] and 0 <= spalte < werte.shape[1]):
+            return None
+        wert = werte[zeile, spalte]
+        return None if np.isnan(wert) else Stelle(werttext(wert, einheit, stellen))
+
+    return lies
+
+
+def _fuelle_karte(speicher: _Bildspeicher, flaeche, farben, werte, zugabe_m: float):
     zellen = flaeche.zellen_m
     mitten = zellen.mean(axis=1)
     seiten = np.stack([zellen[0, 1] - zellen[0, 0], zellen[0, 3] - zellen[0, 0]])
@@ -368,7 +386,7 @@ def _fuelle_karte(speicher: _Bildspeicher, flaeche, farben: np.ndarray, zugabe_m
 
     def faerbe(punkte):
         if not len(punkte):
-            return np.zeros(0, dtype=bool), farben[:0]
+            return np.zeros(0, dtype=bool), farben[:0], werte[:0]
         # Bei laenglichen Zellen ist die naechste Mitte nicht immer die eigene
         nummern = baum.query(punkte, min(5, len(mitten)))[1].reshape(len(punkte), -1)
         rel = (punkte[:, None] - mitten[nummern]) @ seiten.T / np.sum(seiten**2, axis=1)
@@ -376,7 +394,8 @@ def _fuelle_karte(speicher: _Bildspeicher, flaeche, farben: np.ndarray, zugabe_m
         wahl = passt.any(axis=1)
         if umriss is not None:
             wahl[wahl] = umriss.enthaelt(punkte[wahl])
-        return wahl, farben[nummern[np.arange(len(punkte)), np.argmax(passt, axis=1)]]
+        zelle = nummern[np.arange(len(punkte)), np.argmax(passt, axis=1)]
+        return wahl, farben[zelle], werte[zelle]
 
     # Rechteck um alle Zellen in ihrer Ebene
     u = np.stack([seiten[0] / np.linalg.norm(seiten[0]), seiten[1] / np.linalg.norm(seiten[1])])

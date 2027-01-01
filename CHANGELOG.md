@@ -21,6 +21,14 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Varianten in der Werkzeugleiste:** Hat ein Projekt Varianten, steht die Auswahl jetzt oben neben *Akustik rechnen* statt klein über
   dem Projektbaum. So ist immer zu sehen, welcher Stand gezeigt und geändert wird. *Rückgängig* und *Wiederholen* zeigen dafür nur noch
   ihr Symbol.
+- **Varianten schneller bearbeiten:** Der neue Knopf *Varianten* in der Werkzeugleiste legt an, kopiert, benennt um und löscht. Mit *Mit
+  Ergebnissen kopieren* behält die Kopie ihre Rechnungen; bisher begann jede Variante leer.
+- **Ordner für Lautsprecher:** Im Projektbaum lassen sich Lautsprecher in Ordner legen, etwa *Delays* oder *Rang*. Das Häkchen am
+  Ordner schaltet alle darin ein und aus, auch *Nur diesen Ordner einschalten (Solo)* geht. An der Rechnung ändern Ordner nichts.
+- **Werte unter der Maus:** In Diagrammen und Karten der Detailauswertung und unter *Ausgabe → Diagramme und Bilder* stehen die Werte
+  neben dem Mauszeiger, etwa Frequenz und Pegel aller Kurven. Auch der Abstrahlballon zeigt Richtung und Pegel.
+- **Karten nebeneinander mit Auswahl:** Der Knopf *Varianten* neben dem Bild legt fest, welche Varianten zu sehen sind. Bisher waren es
+  immer alle mit demselben, aktuellen Ergebnis.
 - **Startbild:** Beim Start erscheint sofort ein Bild mit Name und Version, bis das Fenster da ist.
 - **Maus einstellen:** Unter *Datei → Einstellungen* lässt sich wählen, ob die mittlere Taste im 3D-Bild verschiebt oder dreht und in welche
   Richtung das Mausrad heranholt.
@@ -92,6 +100,12 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Farben, Linien und Ziel:** Die Pfeile an den dB-Feldern gehen jetzt in Schritten von 0,5 dB statt bis zu 3 dB.
 - **Startseite:** *Zuletzt geöffnet* steht jetzt als eigene Spalte ganz links, mit bis zu fünf Projekten statt drei, jedes mit Name und
   Ordner.
+- **Variante beim Rechnen wählen:** Unter *Rechnen* steht jetzt, welche Variante gerechnet wird. *Alle Varianten* steht in derselben Liste
+  statt als eigenes Häkchen darunter.
+- **Lautsprecher schneller ein- und ausschalten:** *Nur diesen* und *Alle* stehen jetzt auch unter *Eigenschaften*, und das Häkchen an der
+  Überschrift *Lautsprecher* schaltet alle auf einmal.
+- **Hersteller des Lautsprechers:** Er steht jetzt unter *Eigenschaften* beim Typ.
+- **Reihenfolge der Verfahren:** *Nachhall und Kennwerte* steht jetzt an dritter Stelle, beim Rechnen und in der Hilfe.
 - **Ruhigere Nummern im 3D-Bild:** Beim Drehen flackerten dicht stehende Nummern, weil sie sich ständig neu zusammenfassten. Jetzt bleiben
   sie beim Ziehen beisammen und ordnen sich erst neu, wenn genug Platz ist oder du die Maus loslässt.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
@@ -114,6 +128,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
   Summenpegel des ersten Platzes, ebenso in Tabellen, die über Python nur für einzelne Plätze entstehen. Die Kurven selbst und die Karten waren richtig.
 - **Sprache auf dem Mac:** Akufora konnte englisch starten, obwohl das System auf Deutsch eingestellt ist. Jetzt gilt die Sprache aus
   den Systemeinstellungen, auch eine eigene Wahl für Akufora dort.
+- **Heranholen endete mitten im Raum:** Nach dem Verschieben im 3D-Bild ging es manchmal nicht näher heran, wie an einer unsichtbaren Wand.
+  Jetzt geht es immer bis dicht an das, was unter dem Mauszeiger liegt.
 - **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.

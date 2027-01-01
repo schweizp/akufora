@@ -114,6 +114,7 @@ from akufora.oberflaeche.dialoge import (
     Luftangaben,
     Materialwahl,
     Objangaben,
+    Ordnerangaben,
     Reportangaben,
     Subangaben,
     Weitergabe,
@@ -212,6 +213,7 @@ BALKEN_PX = 60
 AUFTEILUNG = 3  # erhoehen, wenn Bereiche des Fensters dazukommen oder wegfallen
 ZEILEN_MAX = 12  # mehr Farbstufen stehen enger in der Legende
 NAME, GRUPPE = Qt.ItemDataRole.UserRole, Qt.ItemDataRole.UserRole + 1
+LAUTSPRECHER = {"quelle", "gruppe"}  # Arten im Zweig Lautsprecher, ohne Ordner
 ZWEIGART = GRUPPE + 1  # Ueberschrift, die alle Objekte darunter meint
 
 
@@ -425,11 +427,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.umgruppieren, self.solo, self.alle_an, *aktionen = aktionen
         self.delays, self.ausrichten, _, self.luft, *_ = aktionen
         self.neu_gezeigtes, self.neu_veraltete, self.neu_alle, self.offene = aktionen[-4:]
-        box, array, subs, platz, rechteck, flaeche, waagrecht, senkrecht = self._menue(
+        box, array, subs, ordner, platz, rechteck, flaeche, waagrecht, senkrecht = self._menue(
             _t("&Einfügen"),
             (_t("&Lautsprecher"), None, self._neue_quelle),
             (_t("Line-&Array …"), None, self._neues_array),
             (_t("S&ub-Array …"), None, self._neues_subarray),
+            (_t("Neuer &Ordner für Lautsprecher …"), None, lambda: self._bearbeite_ordner(None)),
             (_t("&Hörplatz"), None, self._neuer_platz),
             (_t("&Publikumsfläche als Rechteck"), None, self._beginne_rechteck),
             (_t("Publikumsfläche auf ganzem &Boden …"), None, self._neue_flaeche),
@@ -437,7 +440,15 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             (_t("Schnittebene, sen&krecht"), None, lambda: self._neuer_schnitt(False)),
         )
         self._einfuegemenue = self._menues[_t("&Einfügen")]
+        self.neuer_ordner = ordner
         # Nur per Rechtsklick; im Fenster stehen sie unter Eigenschaften
+        self.ordner_aendern = QAction(_t("Ordner bearbeiten …"), self)
+        self.ordner_aendern.triggered.connect(
+            lambda _=False: self._bearbeite_ordner(self.auswahl[1])
+        )
+        self.ordner_weg = QAction(_t("Ordner auflösen, Lautsprecher behalten"), self)
+        self.ordner_weg.triggered.connect(lambda _=False: self._loese_ordner_auf())
+        self._ordnermenue = QMenu(_t("In Ordner"), self)
         self.mittig = QAction(_t("Nullpunkt auf die Mittellinie"), self)
         self.mittig.triggered.connect(lambda _=False: self._lege_nullpunkt_mittig())
         self.materialwahl = QAction(_t("Material zuweisen …"), self)
@@ -451,7 +462,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         # Titel im Projektbaum -> was ein Rechtsklick dort einfuegt
         self.einfuegen = {
             _t("Raum"): [self.saal, modell],
-            _t("Lautsprecher"): [box, array, subs, anlage],
+            _t("Lautsprecher"): [box, array, subs, anlage, ordner],
             _t("Hörplätze"): [platz],
             _t("Publikumsflächen"): [rechteck, flaeche],
             _t("Schnittebenen"): [waagrecht, senkrecht],
@@ -459,6 +470,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._menue(
             _t("&Varianten"),
             (_t("&Neue Variante …"), "Ctrl+Shift+N", self._neue_variante),
+            (_t("&Mit Ergebnissen kopieren …"), None, self._kopiere_variante),
             (_t("&Umbenennen …"), None, self._benenne_variante_um),
             (_t("&Löschen"), None, self._loesche_variante),
             None,
@@ -585,6 +597,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.baum.itemChanged.connect(self._schalte)
         self.baum.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.baum.customContextMenuRequested.connect(self._zeige_baummenue)
+        self._zugeklappt: set[tuple[str, str]] = set()  # Ueberschrift und Ordner oder ""
+        self.baum.itemCollapsed.connect(lambda e: self._zugeklappt.add(self._klappstelle(e)))
+        self.baum.itemExpanded.connect(lambda e: self._zugeklappt.discard(self._klappstelle(e)))
         self.baum.itemSelectionChanged.connect(self._waehle_im_baum)
         self.baum.itemDoubleClicked.connect(self._bearbeite_im_baum)
         self._dock("Projekt", _t("Projekt"), self.baum, Qt.DockWidgetArea.LeftDockWidgetArea)
@@ -600,6 +615,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self.eigenschaften.box_gewuenscht.connect(self._waehle_box)
         self.eigenschaften.box_import_gewuenscht.connect(self._importiere_box)
         self.eigenschaften.gehaeuse_gewuenscht.connect(self._aendere_gehaeuse)
+        self.eigenschaften.ordner_gewuenscht.connect(self._bearbeite_ordner)
+        self.eigenschaften.einschalten_gewuenscht.connect(
+            lambda solo: self._schalte_solo() if solo else self._schalte_alle_an()
+        )
         self.eigenschaften.besetzung_gewuenscht.connect(self._setze_besetzung)
         self._nachhalltext: tuple = (None, None, "")  # Raum und Luft, zu denen der Hinweis gehoert
         self._blank_bestaetigt: set[tuple[str, str]] = set()  # Projekt und Flaeche
@@ -632,13 +651,20 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for name, text in VERFAHREN.items():
             self.verfahren.addItem(text, name)
         self.verfahren.addItem(_t("Alle Verfahren"), "alle")
+        self.verfahren.setCurrentIndex(self.verfahren.findData("energie_zeit_kurve"))
         for strahlen in erklaerungen.STRAHLEN.values():
             self.genauigkeit.addItem(erklaerungen.genauigkeitstext(strahlen), strahlen)
         self.genauigkeit.setCurrentIndex(1)
         self.verfahren.currentIndexChanged.connect(self._zeige_erklaerung)
         self._erklaerung = Textfeld()
-        self.alle = QCheckBox(_t("Alle Varianten rechnen"))
-        self.alle.setToolTip(_t("Nacheinander; was schon gerechnet und aktuell ist, bleibt"))
+        self.rechenstand = Auswahl()
+        self.rechenstand.setToolTip(
+            _t(
+                "Welche Variante gerechnet wird; eine andere wird damit auch angezeigt.\nAlle "
+                "Varianten: nacheinander, was schon gerechnet und aktuell ist, bleibt"
+            )
+        )
+        self.rechenstand.currentIndexChanged.connect(self._waehle_rechenstand)
         self.knopf = QPushButton(_t("Rechnen"), icon=symbol("rechnen"))
         self.knopf.clicked.connect(self._rechne_oder_brich_ab)
         self._balken = QProgressBar(minimum=0, maximum=0, visible=False)
@@ -654,12 +680,12 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         form = Formular(inhalt)
         form.addRow(self.offene_knopf)
         form.setRowVisible(self.offene_knopf, False)
+        form.addRow(_t("Variante"), self.rechenstand)
         form.addRow(_t("Verfahren"), self.verfahren)
         form.addRow(self._erklaerung)
         form.addRow(_t("Orte"), self.ort)
         form.addRow(_t("Raster"), self.raster)
         form.addRow(_t("Genauigkeit"), self.genauigkeit)
-        form.addRow(self.alle)
         self._rechenform = form
         form.addRow(self.knopf)
         form.addRow(self._balken)
@@ -1273,7 +1299,13 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
 
     def _zeige_auswahl(self):
         rechnet = not self.baut
-        self.solo.setEnabled(bool(self.auswahl) and self.auswahl[0] in {"quelle", "gruppe"})
+        art = self.auswahl[0] if self.auswahl else None
+        self.solo.setEnabled(art in {"quelle", "gruppe", "ordner"})
+        self.solo.setText(
+            _t("&Nur diesen Ordner einschalten (Solo)")
+            if art == "ordner"
+            else _t("&Nur diesen Lautsprecher einschalten (Solo)")
+        )
         self.alle_an.setEnabled(rechnet and bool(self.projekt.stumm))
         orte = rechnet and bool(self.projekt.publikum or self.projekt.punkte_m)
         klingende = vorschlagdialog.klingende(self.projekt)
@@ -1285,6 +1317,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         for titel, aktionen in self.einfuegen.items():
             for aktion in aktionen if titel != _t("Raum") else ():
                 aktion.setEnabled(rechnet)
+        self.neuer_ordner.setEnabled(rechnet and bool(self.projekt.quellen or self.projekt.gruppen))
         self._schalte_bearbeiten()
         self._markiere_in_tabelle()
         self.eigenschaften.zeige(self.projekt, self._gegenstand(), self.gegen)
@@ -1295,6 +1328,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             szene = self._ansicht.szene
             szene.bau = None
             szene.auswahl = self.auswahl
+            szene.im_ordner = frozenset(self._gemeinte())
             szene.zeige(self.projekt)
             if szene.ohne_kegel:
                 self.statusBar().showMessage(
@@ -1326,6 +1360,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def _namen(self, art: str):
         if art == "schicht":
             return bearbeiten.schichten(self.projekt.raum)
+        if art == "ordner":
+            return self.projekt.lautsprecherordner()
         if art == "nullpunkt":
             return {} if self.projekt.raum is None else {bearbeiten.NULLPUNKT[1]: None}
         if art in {"saal", "teil"}:
@@ -1580,12 +1616,21 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if self.sichtbarkeit.get(name) == 0:
                 eintrag.setText(0, _t("{wert} (ausgeblendet)", wert=eintrag.text(0)))
         zweig = self._zweig(_t("Lautsprecher"))
+        if p.quellen or p.gruppen:
+            self._kreuze_an(zweig, [*p.quellen, *p.gruppen])
+        ordner, inhalte = {}, p.lautsprecherordner()
         for name, nr in p.lautsprechernummern().items():
-            eintrag = self._eintrag(zweig, name, "quelle" if name in p.quellen else "gruppe")
+            ast = zweig
+            if (wo := p.ordner.get(name)) is not None:
+                if wo not in ordner:
+                    ordner[wo] = self._eintrag(zweig, wo, "ordner")
+                    ordner[wo].setIcon(0, symbol("oeffnen"))
+                    self._kreuze_an(ordner[wo], inhalte[wo])
+                ast = ordner[wo]
+            eintrag = self._eintrag(ast, name, "quelle" if name in p.quellen else "gruppe")
+            eintrag.setIcon(0, zweig.icon(0))
             eintrag.setText(0, f"{nr} · {name}")
-            eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            an = Qt.CheckState.Unchecked if name in p.stumm else Qt.CheckState.Checked
-            eintrag.setCheckState(0, an)
+            self._kreuze_an(eintrag, [name])
             if name in p.gruppen:
                 array = isinstance(p.gruppen[name], LineArray)
                 eintrag.setIcon(0, symbol("line-array" if array else "sub-array"))
@@ -1628,16 +1673,23 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             if strahlen := p.offen[name].get("strahlen"):
                 hinweis = _t("{strahlen} Strahlen", strahlen=_anzahl(strahlen)) + "\n" + hinweis
             eintrag.setToolTip(0, klar(hinweis))
-        for i in range(self.baum.topLevelItemCount()):
-            zweig = self.baum.topLevelItem(i)
-            if self._alle and self.auswahl is None and zweig.data(0, ZWEIGART) == self._alle:
-                self.baum.setCurrentItem(zweig)
-            for eintrag in (zweig.child(j) for j in range(zweig.childCount())):
-                hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
-                eintrag.setToolTip(0, klar("\n".join(filter(None, (eintrag.text(0), hinweis)))))
+        for eintrag in self._eintraege():
+            if eintrag.parent() is None:
+                if self._alle and self.auswahl is None and eintrag.data(0, ZWEIGART) == self._alle:
+                    self.baum.setCurrentItem(eintrag)
+                continue
+            hinweis = eintrag.toolTip(0)  # lange Texte schneidet der Baum ab
+            eintrag.setToolTip(0, klar("\n".join(filter(None, (eintrag.text(0), hinweis)))))
         if self.baut:
             self._graue_aus()
         self.baum.expandAll()
+        for eintrag in self._eintraege():  # was gewaehlt ist, bleibt zu sehen
+            gewaehlt = self.baum.currentItem()
+            while gewaehlt is not None and gewaehlt is not eintrag:
+                gewaehlt = gewaehlt.parent()
+            offen = gewaehlt is not None and eintrag is not self.baum.currentItem()
+            if self._klappstelle(eintrag) in self._zugeklappt and not offen:
+                self.baum.collapseItem(eintrag)
         self._stelle_baum_hin(rollstand, vorher, war_sichtbar)
         self.baum.blockSignals(False)
         self._schalte_neurechnen()
@@ -1672,7 +1724,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             return []
         if self.baut:
             return self._bauplatzmenue(eintrag)
-        zweig = eintrag.parent() or eintrag
+        zweig = self._zweig_von(eintrag)
         titel, ist_zweig = zweig.text(0), zweig is eintrag
         if titel == _t("Ergebnisse"):
             self._schalte_neurechnen()
@@ -1701,12 +1753,17 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.ausblenden.setText(_t("Im Bild einblenden") if aus else _t("Im Bild ausblenden"))
             self.ausblenden.setIcon(symbol("blick" if aus else "ausblenden"))
             return [[self.materialwahl, self.umbenennen, self.ausblenden], [self.umgruppieren]]
+        if eintrag.data(0, GRUPPE) == "ordner":
+            return [[self.ordner_aendern, self.umbenennen, self.ordner_weg],
+                    [self.solo, self.alle_an]]  # fmt: skip
         gruppen = [
             [self.ausschneiden, self.kopieren, self.einfuegen_kopie, self.verdoppeln],
             [self.umbenennen, self.loeschen],
         ]
         if titel == _t("Lautsprecher"):
+            self._fuelle_ordnermenue(eintrag.data(0, NAME))
             gruppen.append([self.solo, self.alle_an])
+            gruppen.append([self._ordnermenue.menuAction()])
             gruppen.append([self.delays, self.ausrichten])
         if titel == _t("Hörplätze"):
             gruppen.append([self.platzblick, self.anhoeren])
@@ -1751,10 +1808,76 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         if eintrag.parent() is not None and eintrag.text(0).startswith(_t("Luft:")):
             self._stelle_luft_ein()
 
+    def _eintraege(self) -> list[QTreeWidgetItem]:
+        """Alles im Baum von oben nach unten, auch Ueberschriften und was in Ordnern liegt."""
+
+        def mit_kindern(eintrag):
+            kinder = (eintrag.child(i) for i in range(eintrag.childCount()))
+            return [eintrag, *(e for kind in kinder for e in mit_kindern(kind))]
+
+        oben = (self.baum.topLevelItem(i) for i in range(self.baum.topLevelItemCount()))
+        return [e for zweig in oben for e in mit_kindern(zweig)]
+
     def _suche_eintrag(self, art: str, name: str) -> QTreeWidgetItem:
-        zweige = (self.baum.topLevelItem(i) for i in range(self.baum.topLevelItemCount()))
-        eintraege = (z.child(i) for z in zweige for i in range(z.childCount()))
-        return next(e for e in eintraege if (e.data(0, GRUPPE), e.data(0, NAME)) == (art, name))
+        alle = self._eintraege()
+        return next(e for e in alle if (e.data(0, GRUPPE), e.data(0, NAME)) == (art, name))
+
+    @staticmethod
+    def _zweig_von(eintrag: QTreeWidgetItem) -> QTreeWidgetItem:
+        """Die Ueberschrift, unter der er steht, auch wenn ein Ordner dazwischen liegt."""
+        while eintrag.parent() is not None:
+            eintrag = eintrag.parent()
+        return eintrag
+
+    def _klappstelle(self, eintrag: QTreeWidgetItem) -> tuple[str, str]:
+        return self._zweig_von(eintrag).text(0), eintrag.data(0, NAME) or ""
+
+    def _gemeinte(self) -> list[str]:
+        """Lautsprecher des gewaehlten Ordners."""
+        art, name = self.auswahl or ("", "")
+        return self.projekt.lautsprecherordner().get(name, []) if art == "ordner" else []
+
+    def _bearbeite_ordner(self, name: str | None):
+        """Fragt nach Namen und Inhalt; ohne Namen entsteht ein neuer Ordner."""
+        p = self.projekt
+        gewaehlt = [self.auswahl[1]] if self.auswahl and self.auswahl[0] in LAUTSPRECHER else []
+        dialog = Ordnerangaben(
+            _t("Neuer Ordner") if name is None else _t("Ordner bearbeiten"),
+            bearbeiten.neuer_name(_t("Ordner"), p.lautsprecherordner()) if name is None else name,
+            {n: f"{nr} · {n}" for n, nr in p.lautsprechernummern().items()},
+            gewaehlt if name is None else p.lautsprecherordner()[name],
+            self,
+        )
+        if dialog.exec():
+            with self._aenderung():
+                bearbeiten.setze_ordner(p, name, dialog.name.text(), dialog.namen())
+                self.auswahl, self._alle = ("ordner", dialog.name.text().strip()), ""
+
+    def _lege_in_ordner(self, name: str, ordner: str | None):
+        with self._aenderung():
+            rest = {n: o for n, o in self.projekt.ordner.items() if n != name}
+            self.projekt.ordner = rest if ordner is None else {**rest, name: ordner}
+
+    def _loese_ordner_auf(self):
+        ordner = self.auswahl[1]
+        with self._aenderung():
+            p = self.projekt
+            p.ordner = {n: o for n, o in p.ordner.items() if o != ordner}
+
+    def _fuelle_ordnermenue(self, name: str):
+        """Untermenue "In Ordner" zu einem Lautsprecher."""
+        menue, jetzt = self._ordnermenue, self.projekt.ordner.get(name)
+        menue.clear()
+        for ordner in self.projekt.lautsprecherordner():
+            aktion = menue.addAction(_menuetext(ordner))
+            aktion.setCheckable(True)
+            aktion.setChecked(ordner == jetzt)
+            aktion.triggered.connect(lambda _=False, o=ordner: self._lege_in_ordner(name, o))
+        if jetzt is not None:
+            heraus = menue.addAction(_t("Aus dem Ordner nehmen"))
+            heraus.triggered.connect(lambda _=False: self._lege_in_ordner(name, None))
+        menue.addSeparator()
+        menue.addAction(self.neuer_ordner)
 
     def _zweig(self, titel: str) -> QTreeWidgetItem:
         zweig = QTreeWidgetItem(self.baum, [titel])
@@ -1779,21 +1902,39 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self.baum.setCurrentItem(eintrag)
         return eintrag
 
+    def _kreuze_an(self, eintrag: QTreeWidgetItem, namen: list[str]):
+        """Kaestchen fuer diese Lautsprecher zusammen; sind nur manche an, ist es halb gefuellt."""
+        aus = self.projekt.stumm.intersection(namen)
+        an = Qt.CheckState.PartiallyChecked if aus else Qt.CheckState.Checked
+        eintrag.setFlags(eintrag.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        eintrag.setCheckState(0, Qt.CheckState.Unchecked if len(aus) == len(namen) else an)
+
     def _schalte(self, eintrag: QTreeWidgetItem, _spalte: int):
-        if eintrag.data(0, GRUPPE) not in {"quelle", "gruppe"}:
+        p, name = self.projekt, eintrag.data(0, NAME)
+        if eintrag.data(0, GRUPPE) in LAUTSPRECHER:
+            namen = {name}
+        elif eintrag.data(0, GRUPPE) == "ordner":
+            namen = set(p.lautsprecherordner()[name])
+        elif eintrag.data(0, ZWEIGART) == "quellen":  # die Ueberschrift steht fuer alle
+            namen = {*p.quellen, *p.gruppen}
+        else:
             return
-        name = eintrag.data(0, NAME)
         an = eintrag.checkState(0) == Qt.CheckState.Checked
-        self.verlauf.merke(self.projekt)
-        self.projekt.stumm = self.projekt.stumm - {name} if an else self.projekt.stumm | {name}
+        self.verlauf.merke(p)
+        if an:  # auch einzelne Elemente, die `solo` ausgeschaltet hat
+            namen |= {e for g in p.gruppen if g in namen for e in p._elemente(g)}
+        p.stumm = p.stumm - namen if an else p.stumm | namen
         self.geaendert = True
         # Erst nach dem Ereignis: Der Baum entsteht neu, auch der Eintrag, der es ausgeloest hat
         QTimer.singleShot(0, self._zeige_projekt)
 
     def _schalte_solo(self):
-        if self.auswahl and self.auswahl[0] in {"quelle", "gruppe"}:
+        namen = self._gemeinte()
+        if self.auswahl and self.auswahl[0] in LAUTSPRECHER:
+            namen = [self.auswahl[1]]
+        if namen:
             with self._aenderung():
-                self.projekt.solo(self.auswahl[1])
+                self.projekt.solo(*namen)
 
     def _schalte_alle_an(self):
         with self._aenderung():
@@ -1924,8 +2065,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         return bearbeiten.neuer_name(name, andere) if name in andere else name
 
     def _fuelle_varianten(self):
-        staende = self.staende()
-        for feld in (self.variante, self.vergleich):
+        staende, alle = self.staende(), self._rechnet_alle()
+        for feld in (self.variante, self.vergleich, self.rechenstand):
             feld.blockSignals(True)
             feld.clear()
         self.variante.addItems([p.name for p in staende])
@@ -1936,15 +2077,30 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
                 self.vergleich.addItem(p.name, nr)
                 if p is self.gegen:
                     self.vergleich.setCurrentIndex(self.vergleich.count() - 1)
-        for feld in (self.variante, self.vergleich):
-            feld.blockSignals(False)
         mehrere = len(staende) > 1
+        for nr, p in enumerate(staende):
+            self.rechenstand.addItem(p.name, nr)
+        if mehrere:
+            self.rechenstand.addItem(_t("Alle Varianten"), "alle")
+        self.rechenstand.setCurrentIndex(
+            len(staende) if alle and mehrere else self.variante.currentIndex()
+        )
+        for feld in (self.variante, self.vergleich, self.rechenstand):
+            feld.blockSignals(False)
         for teil in self.variantenteile:
             teil.setVisible(mehrere)
         liste = self.variante.view()  # lange Namen ganz zeigen, auch wenn das Feld schmal ist
         liste.setMinimumWidth(liste.sizeHintForColumn(0) + 2 * liste.verticalScrollBar().width())
-        self._rechenform.setRowVisible(self.alle, mehrere)
+        self._rechenform.setRowVisible(self.rechenstand, mehrere)
         self._kartenform.setRowVisible(self.vergleich, mehrere)
+
+    def _rechnet_alle(self) -> bool:
+        return self.rechenstand.currentData() == "alle"
+
+    def _waehle_rechenstand(self, _nr: int = 0):
+        """Orte und Raster gelten je Stand: Wer einen anderen rechnen will, sieht ihn deshalb."""
+        if (nr := self.rechenstand.currentData()) is not None and not self._rechnet_alle():
+            self.waehle_variante(self.staende()[nr])
 
     def waehle_variante(self, projekt: Projekt):
         """Zeigt einen anderen Stand; Blick, Auswahl, Groesse und Terz bleiben."""
@@ -1984,6 +2140,18 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
     def lege_variante_an(self, name: str):
         """Kopie des angezeigten Stands ohne Ergebnisse; danach ist sie zu sehen."""
         self._nimm_variante_auf(self.projekt.variante(name))
+
+    def _kopiere_variante(self):
+        """Der angezeigte Stand samt Ergebnissen, etwa um ihn vor einer Aenderung festzuhalten."""
+        vorschlag = self._freier_name(_t("{name}, Kopie", name=self.projekt.name))
+        if (name := self._frage_name(_t("Mit Ergebnissen kopieren"), vorschlag)) is not None:
+            p = self.projekt
+            self._nimm_variante_auf(
+                p.variante(
+                    name, ergebnisse=dict(p.ergebnisse), offen=dict(p.offen),
+                    materialeinfluss=p.materialeinfluss,
+                )
+            )  # fmt: skip
 
     def _nimm_variante_auf(self, neu: Projekt):
         vorher = self.projekt
@@ -2151,7 +2319,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._melde(
             _t(
                 "Dafür braucht es dasselbe aktuelle Ergebnis in mindestens zwei Varianten. "
-                "Rechts „Alle Varianten rechnen“ ankreuzen und rechnen."
+                "Rechts unter „Variante“ „Alle Varianten“ wählen und rechnen."
             )
             if len(self.staende()) > 1
             else _t("Das Projekt hat noch keine Varianten: Varianten → Neue Variante.")
@@ -2293,7 +2461,11 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._benenne_teil_um(alt, neu)
             return
         with self._aenderung():
-            bearbeiten.benenne_um(self.projekt, art, alt, neu)
+            if art == "ordner":
+                inhalt = self.projekt.lautsprecherordner()[alt]
+                bearbeiten.setze_ordner(self.projekt, alt, neu, inhalt)
+            else:
+                bearbeiten.benenne_um(self.projekt, art, alt, neu)
             self.auswahl = (art, neu.strip())
 
     def _benenne_schicht_um(self, alt: str, neu: str):
@@ -2408,7 +2580,10 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._ansicht.szene.nullzug_m = self._nullzug_m
         self.verschiebe_nullpunkt(weg_m)  # zeigt auch ohne ihn das Projekt neu
 
-    def _fuege_ein(self, art: str, stamm: str, objekt, name: str | None = None):
+    def _fuege_ein(
+        self, art: str, stamm: str, objekt, name: str | None = None, ordner: str | None = None
+    ):
+        """ordner: im Projektbaum, in den ein Lautsprecher kommt."""
         vorhanden = self._namen(art)
         if art in {"quelle", "gruppe"}:
             vorhanden = {*self.projekt.alle_quellen(), *self.projekt.gruppen}
@@ -2416,6 +2591,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             name = bearbeiten.neuer_name(stamm, vorhanden)
         with self._aenderung():
             getattr(self.projekt, bearbeiten.FELDER[art])[name] = objekt
+            if ordner is not None:
+                self.projekt.ordner[name] = ordner
             self.auswahl = (art, name)
 
     def _neue_quelle(self):
@@ -2579,7 +2756,8 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
             self._lege_teil_daneben(objekt)
             return
         neu = bearbeiten.daneben(self.projekt, art, objekt)
-        self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu, name)
+        ordner = self.projekt.ordner.get(name) if art in LAUTSPRECHER else None
+        self._fuege_ein(art, name.rstrip(" 0123456789") or name, neu, name, ordner)
 
     def _verdoppele(self):
         art, name = self.auswahl or ("", "")
@@ -3634,7 +3812,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         alle: ob alle Varianten gerechnet werden; ohne Angabe wie im Fenster gewaehlt.
         """
         if alle is None:
-            alle = self.alle.isChecked() and len(self.staende()) > 1
+            alle = self._rechnet_alle()
         texte = []
         for p in self.staende() if alle else [self.projekt]:
             if aussen := list(self._ausserhalb(p).values()):
@@ -3656,7 +3834,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         """Fragt einmal je Flaeche nach, wenn unter dem Publikum blanker Boden gerechnet wuerde."""
         if self.verfahren.currentData() == "direktschall":
             return True
-        alle = self.alle.isChecked() and len(self.staende()) > 1
+        alle = self._rechnet_alle()
         neu = {
             (p.name, n): (_t("In „{name}“: ", name=p.name) if alle else "") + n
             for p in (self.staende() if alle else [self.projekt])
@@ -3695,7 +3873,7 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         Bei mehreren auf einmal bleibt, was schon aktuell ist, und Unmoegliches wird ausgelassen.
         """
         verfahren = self.verfahren.currentData()
-        alle = self.alle.isChecked() and len(self.staende()) > 1
+        alle = self._rechnet_alle()
         staende = [self.projekt]
         if alle:
             staende += [p for p in self.staende() if p is not self.projekt]
@@ -3907,7 +4085,9 @@ class Fenster(Baumodus, Publikumsmodus, QMainWindow):
         self._rechenform.setRowVisible(self._stand_text, laeuft)
         self._zeige_anteil(None)
         self._wachhalter.halte(laeuft)
-        for auswahl in (self.verfahren, self.ort, self.raster, self.genauigkeit, self.alle):
+        for auswahl in (
+            self.rechenstand, self.verfahren, self.ort, self.raster, self.genauigkeit,
+        ):  # fmt: skip
             auswahl.setEnabled(not laeuft)
         self._schalte_neurechnen()
         if not laeuft:
