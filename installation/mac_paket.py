@@ -15,7 +15,8 @@ MACOS_MAX = (15, 0)  # hoechste Fassung, die das Programm verlangen darf; netCDF
 VORHANDEN = ("@", "/System/", "/usr/lib/")
 # Installationsfenster: Flaeche wie das Hintergrundbild, Mitte jedes Symbols
 FENSTER = (660, 480)
-TITELLEISTE = 28
+TITELLEISTE = 32
+LUFT = 16  # sonst zeigt der Finder Rollbalken
 SYMBOLE = {"Akufora.app": (170, 165), "Applications": (490, 165), "Zuerst lesen.txt": (560, 345)}
 MAGIE = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe"}  # Mach-O mit 64 Bit, mehrere Architekturen
 
@@ -111,7 +112,7 @@ def _baue_mit_bild(app: Path, ziel: Path):
         "symlinks": {"Applications": "/Applications"},
         # nimmt hintergrund@2x.png fuer scharfe Bildschirme von selbst dazu
         "background": str(HIER / "macos/hintergrund.png"),
-        "window_rect": ((120, 120), (FENSTER[0], FENSTER[1] + TITELLEISTE)),
+        "window_rect": ((120, 120), (FENSTER[0] + LUFT, FENSTER[1] + TITELLEISTE + LUFT)),
         "default_view": "icon-view",
         "icon_size": 112,
         "text_size": 13,

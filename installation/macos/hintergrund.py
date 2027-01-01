@@ -25,9 +25,8 @@ ENGLISCH = """1. Open Akufora, close the message with “Done”
 
 def zeichne(faktor: int) -> QImage:
     bild = QImage(BREITE * faktor, HOEHE * faktor, QImage.Format.Format_RGB32)
-    bild.fill(
-        QColor("#f4f5f7")
-    )  # hell: Die Namen der Symbole schreibt der Finder schwarz
+    # Weiss wie das Fenster neben dem Bild; die Namen schreibt der Finder schwarz
+    bild.fill(QColor("#ffffff"))
     maler = QPainter(bild)
     maler.scale(faktor, faktor)
     maler.setRenderHints(
@@ -52,7 +51,7 @@ def zeichne(faktor: int) -> QImage:
     maler.drawLine(QPointF(286, 165), QPointF(374, 165))
     maler.drawPolyline([QPointF(352, 143), QPointF(374, 165), QPointF(352, 187)])
     maler.setPen(Qt.PenStyle.NoPen)
-    maler.setBrush(QColor("#ffffff"))
+    maler.setBrush(QColor("#eef1f5"))
     maler.drawRoundedRect(QRectF(24, 268, 612, 192), 10, 10)
     schreibe("Beim ersten Öffnen blockiert macOS das Programm:", 40, 280, 14, fett=True)
     schreibe(DEUTSCH, 40, 301, 13)
