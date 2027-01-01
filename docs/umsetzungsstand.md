@@ -54,7 +54,7 @@ Muss = für Version 1 nötig, Soll = für Version 1 gewünscht, Kann = später.
 | F22 | Rückgängig und Wiederholen | Muss | fertig | fertig | *Bearbeiten*, bis zu 100 Schritte |
 | F23 | Prüfung vor dem Rechnen | Muss | fertig | fertig | Hinweis über *Rechnen*, Objekte außerhalb des Raums sind rot. Hinweis auf ungleichmäßigen Nachhall ab 0.2.1, dazu *Ausgabe → Einfluss geschätzter Materialwerte auf T30* |
 | F24 | Fortschritt und Abbruch | Muss | fertig | fertig | rechts oben. Ab 0.2.1 auch bei Direktschall und Reflexionen in Prozent |
-| F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, Menü *Hilfe* |
+| F25 | Startseite und Hilfe | Soll | fertig | fertig | Startseite bei leerem Projekt, ab 0.2.1 mit eigener Spalte für zuletzt geöffnete Projekte, Menü *Hilfe* |
 | F26 | Tastatur, Bildschirmleser, dunkles Farbschema, große Schrift | Soll | teilweise | teilweise | Eingebaut, aber noch nicht mit echtem Bildschirmleser geprüft. Haken in Kästchen sind im dunklen Schema möglicherweise schlecht zu sehen |
 | F27 | Lautsprecher und Materialien gesammelt importieren und verwalten | Soll | offen | fertig | Ab 0.1.1 Menü *Datenbank*. In 0.1.0 jede Datei einzeln importieren. Ab 0.2.0 auch Gehäusedaten, mit Zuordnung zu den Lautsprechern |
 | F28 | Kenngrößen und Verfahren im Programm erklärt | Soll | offen | fertig | Ab 0.1.1 unter *Verfahren* und *Größe*, gesammelt unter *Hilfe → Kenngrößen und Verfahren erklärt*. Bilder zu den Verfahren ab 0.2.1 |

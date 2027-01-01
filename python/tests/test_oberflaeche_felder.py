@@ -27,6 +27,7 @@ from akufora.oberflaeche.beispiel import beispielprojekt  # noqa: E402
 from akufora.oberflaeche.dialoge import zahlenfeld  # noqa: E402
 from akufora.oberflaeche.fenster import Fenster  # noqa: E402
 from akufora.oberflaeche.meldungen import fehlertext  # noqa: E402
+from akufora.oberflaeche.startseite import Startseite  # noqa: E402
 
 OBJ = """
 v 0 0 0\nv 10 0 0\nv 10 8 0\nv 0 8 0\nv 0 0 5\nv 10 0 5\nv 10 8 5\nv 0 8 5
@@ -293,6 +294,7 @@ def test_startseite_nennt_zuletzt_geoeffnete(app, monkeypatch, tmp_path):
     for pfad in pfade:
         beispielprojekt().speichere(pfad)
         merkliste.merke(pfad)
+    monkeypatch.setattr("akufora.oberflaeche.startseite.ZULETZT", 3)
     f = Fenster()
     knoepfe = f.startseite.zuletzt
     assert [k.toolTip() for k in knoepfe] == [str(p) for p in pfade[:1:-1]]
@@ -306,8 +308,35 @@ def test_startseite_nennt_zuletzt_geoeffnete(app, monkeypatch, tmp_path):
     assert f.pfad == pfade[3]
     f._vergiss()
     assert not f.startseite.zuletzt
-    assert next(w for w in f.startseite.findChildren(QLabel) if "Zuletzt" in w.text()).isHidden()
+    titel = next(w for w in f.startseite.findChildren(QLabel) if "Zuletzt" in w.text())
+    assert not titel.isVisibleTo(f.startseite)
     f.close()
+
+
+def test_startseite_passt_sich_dem_platz_an(app, tmp_path):
+    s = Startseite()
+    s.zeige_zuletzt([tmp_path / f"{nr}.akufora" for nr in range(8)])
+    s.resize(1000, 700)
+    s.show()
+    app.processEvents()
+    links, rechts = s.zuletzt[0], s.knoepfe["beispiel"]
+
+    def ort(knopf):
+        return knopf.mapTo(s, QPoint(0, 0))
+
+    assert len(s.zuletzt) == 5 and all(k.isVisible() for k in s.zuletzt)
+    assert ort(links).x() + links.width() < ort(rechts).x()  # nebeneinander
+    s.resize(400, s.minimumHeight())
+    app.processEvents()
+    s.resize(400, s.minimumHeight())
+    app.processEvents()
+    assert [k.isVisible() for k in s.zuletzt] == [True] + 4 * [False]
+    assert ort(links).y() + links.height() < ort(rechts).y()  # untereinander
+    unten = s.knoepfe["projekt"]
+    assert ort(unten).y() + unten.height() < s.height()
+    s.zeige_zuletzt([])
+    assert not s.zuletzt and rechts.isVisible()
+    s.close()
 
 
 def test_verstaendliche_importfehler(f, monkeypatch, tmp_path):

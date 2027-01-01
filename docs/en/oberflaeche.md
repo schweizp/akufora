@@ -180,7 +180,8 @@ element. Instead of a model, the report shows a box with its dimensions.
 ## Saving and automatic backup
 
 *File → Save* confirms in the status bar where the project was saved. For large projects a window shows that saving is in progress and for how
-long. *File → Recently opened* lists the last eight projects, the start page the last three.
+long. *File → Recently opened* lists the last eight projects, the start page up to
+five on the left with name and folder, fewer in small windows.
 
 If someone else has changed the open project file in the meantime, for example on a network drive, saving asks: *Save as* keeps both versions,
 *Overwrite* discards the other one.

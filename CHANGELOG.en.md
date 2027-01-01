@@ -87,6 +87,8 @@ What already works overall and what is missing is listed in the
 - **Hatching easier to see:** Positions outside the target range and with an audible echo are hatched more densely, with black lines that have
   a light edge. They stand out from any colour, in the 3D view and in the map from above.
 - **Colours, lines and target:** The arrows on the dB fields now move in steps of 0.5 dB instead of up to 3 dB.
+- **Start page:** *Recently opened* now has its own column on the left, with up to five projects instead of three, each with name and
+  folder.
 - **Calmer numbers in the 3D view:** While turning the view, numbers close together flickered because they kept regrouping. Now they stay
   together while you drag and only rearrange when there is enough space or you release the mouse.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and

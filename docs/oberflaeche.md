@@ -192,7 +192,7 @@ Vorderseite am Ort des Elements. Der Report zeigt statt eines Modells eine Box m
 
 *Datei → Speichern* bestätigt unten in der Statuszeile, wohin gespeichert wurde. Bei großen Projekten zeigt ein Fenster,
 dass gespeichert wird und wie lange schon. *Datei → Zuletzt geöffnet* nennt die
-letzten acht Projekte, die Startseite die letzten drei.
+letzten acht Projekte, die Startseite links bis zu fünf mit Name und Ordner, in kleinen Fenstern weniger.
 
 Hat jemand anders die geöffnete Projektdatei inzwischen geändert, etwa auf einem Netzlaufwerk, fragt das Speichern nach:
 *Speichern unter* behält beide Fassungen, *Überschreiben* verwirft die fremde.

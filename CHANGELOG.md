@@ -90,6 +90,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Schraffur besser zu sehen:** Plätze außerhalb des Zielbereichs und mit hörbarem Echo sind enger schraffiert, mit schwarzen, hell
   gesäumten Linien. So heben sie sich von jeder Farbe ab, im 3D-Bild und in der Karte von oben.
 - **Farben, Linien und Ziel:** Die Pfeile an den dB-Feldern gehen jetzt in Schritten von 0,5 dB statt bis zu 3 dB.
+- **Startseite:** *Zuletzt geöffnet* steht jetzt als eigene Spalte ganz links, mit bis zu fünf Projekten statt drei, jedes mit Name und
+  Ordner.
 - **Ruhigere Nummern im 3D-Bild:** Beim Drehen flackerten dicht stehende Nummern, weil sie sich ständig neu zusammenfassten. Jetzt bleiben
   sie beim Ziehen beisammen und ordnen sich erst neu, wenn genug Platz ist oder du die Maus loslässt.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines

@@ -2238,6 +2238,7 @@ ENGLISCH = {
     ),
     "Projekt öffnen …": "Open project …",
     "Eine gespeicherte Projektdatei": "A saved project file",
+    "Neu oder aus einer Datei": "New or from a file",
     "Womit beginnen?": "How would you like to start?",
     "Zuletzt geöffnet": "Recently opened",
     "{stem} öffnen": "Open {stem}",
