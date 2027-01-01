@@ -71,8 +71,11 @@ jobs:
           ditto /tmp/abbild/Akufora.app /Applications/Akufora.app
           hdiutil detach /tmp/abbild
           codesign --verify --deep --strict --verbose=1 /Applications/Akufora.app
+          defaults write -g AppleLanguages -array de-DE en-DE  # startete auf einem deutschen Mac englisch
+          sleep 3  # macOS schreibt die Einstellung mit Verzoegerung
           /Applications/Akufora.app/Contents/MacOS/Akufora --selbsttest bericht.txt || { cat bericht.txt; exit 1; }
           cat bericht.txt
+          grep "System de" bericht.txt
       - name: Projektdatei wie per Doppelklick oeffnen
         run: |
           cat > fenster.swift <<'EOF'

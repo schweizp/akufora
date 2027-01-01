@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora.ausschnitt import beschneide, speichere
 from akufora.diagramm import FARBEN, _beschrifte, _bild
 from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, _dezimal
 from akufora.publikum import (
@@ -137,11 +138,12 @@ def zeichne_verteilungen(
     achse.set_ylim(len(alle) - 0.4, -1.0)
     achse.set_yticks(range(len(alle)), [v.name or uebersetze("Alle zusammen") for v in alle])
     achse.tick_params(axis="y", labelsize=9, labelcolor=_TEXT)
+    beschneide(achse, fest_y=True, namen=(True, False))
     _schreibe_zahlen(achse, alle, einheit, stellen, ziel, mit_abzug)
     # Rechts neben der Zeichenflaeche stehen die Zahlen
     lage = achse.get_position()
     achse.set_position([lage.x0, lage.y0, 0.45 * lage.width, lage.height])
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def _schreibe_zahlen(achse, alle, einheit, stellen, ziel, mit_abzug):

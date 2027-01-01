@@ -403,8 +403,10 @@ Absorption and scattering coefficients are rarely known exactly. *Output → Inf
 matters. Akufora calculates 13 times at the listening positions, only for the 500 Hz and 1 kHz octaves: with half and twice the scattering
 coefficient, with absorption coefficients 20 % smaller and larger, and with other random numbers. Two ranges for T30 are then given per position:
 
-- **Random only:** same material values, different rays. If this range is already wide, more rays are worthwhile.
-- **Total:** all calculations together, including those with deviating material values.
+- **With the material values as set:** several calculations in which everything is the same. The rays start at random, so each gives a slightly
+  different T30. If this range is already wide, more rays are worthwhile.
+- **If the material values deviate:** all calculations together, including those with lower and higher material values. If this range is much
+  wider than the first, good material values matter.
 
 The range then also appears with the result and in the report until something in the model changes. **It is not a statement of accuracy.** If surfaces
 are missing in the model or a material does not fit at all, the real reverberation time can lie outside. This was often the case in comparisons with
@@ -503,7 +505,8 @@ Loudspeakers and groups have a number, listening positions a letter. They stand 
 in maps, in *Diagrams and images* and in the report.
 
 - **3D view:** The full name appears when the mouse is over the loudspeaker or listening position or when it is selected. Numbers that would
-  cover each other share one label, such as *3–8*. They separate as you move closer.
+  cover each other share one label, such as *3–8*. They separate as you move closer. While you turn the
+  view with the mouse they stay together a little longer so that they do not flicker.
 - **Maps and saved images:** A legend with the names is below the image. It is missing in the small map of the
   [detailed analysis](#detailed-analysis); use the project tree there.
 - **Order:** First single loudspeakers, then line arrays and other groups, each in the order of the project tree. Muted ones
@@ -643,7 +646,7 @@ The button *Colours, lines and target …* below the map sets how the selected q
 | Contour lines | Lines of equal values, at up to 8 round step limits or at your own values, for example `85; 88` |
 | Histogram | Only for images and report, where it is next to the colour scale. It is always visible in the window |
 | Target range | *at least*, *at most* or both. Positions outside are hatched, for example all with an STI below 0.5. The share of positions within the target is shown below the map |
-| Tolerance band | Colours all positions around a target value uniformly, for example 92 dB, down to 3 dB below and 1 dB above. The share of positions within the band is shown below the map. If you like, the positions on either side also get one colour each |
+| Tolerance band | Colours all positions around a target value uniformly, for example 92 dB, down to 3 dB below and 1 dB above. The *Target* is the *Mean of the map*, the *Median of the map* or a *Fixed value*; mean and median follow each map by themselves. A new band starts with the mean and ±3 dB. The target and the share of positions within the band are shown below the map. If you like, the positions on either side also get one colour each |
 
 Fixed limits, your own contour values, target range and tolerance band of a quantity apply to every third-octave band. For the level, limits for the overall level
 therefore usually do not suit a single band. *Defaults* resets everything. The settings are stored in the project file; *Undo* does not affect them.
@@ -727,6 +730,11 @@ Below the 3D view is the analysis of whatever is selected, in the project tree o
   the same choice applies to *Diagrams and images*. Only results with the same method and the same accuracy are compared.
 - **Directivity balloon:** Dragging rotates it, the mouse wheel zooms, a double-click resets the view. The third-octave band is at the top right; the view stays when you change
   it, so frequencies are easy to compare. With the keyboard: arrow keys, plus, minus and Home. Front, left and up refer to the loudspeaker itself, not to its aiming in the hall.
+- **Zooming and moving:** In diagrams and maps the mouse wheel zooms at the mouse pointer, more finely with Shift. Dragging moves the
+  section, a double click or *Show all* shows everything again. With the mouse on the labels of an axis, the mouse wheel changes only that
+  axis. *Axes …* or a right click sets start and end as numbers, also wider than usual. Maps keep their scale. When you switch to another
+  listening position the section stays, so positions can be compared. With the keyboard: plus, minus, 0 for everything and the arrow keys,
+  in the reflectogram only up and down. Polar diagrams have no such axes; there the whole image is enlarged.
 - **Grey tabs** are not available right now. Clicking one shows the reason and what helps, for example which method is missing.
 - **Several results:** At the top right you can choose what the diagram is made from. What is in the map or table comes first.
 - **More space:** Drag the border to the 3D view, or pull the panel out by its title bar, for example to a second screen.
@@ -740,7 +748,7 @@ Everything is in the *Output* menu. Out-of-date results cannot be output, they h
 
 | Entry | Content |
 | --- | --- |
-| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity plot, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard |
+| Diagrams and images | A window of its own: frequency response, reverberation time, energy-time curve, impulse response, map, 3D view, frequency response, reverberation time and distribution per audience area, variants side by side, difference map, reflectogram, reflection paths in the hall, arrival time, polar diagram, directivity plot, directivity balloon. Save as PNG, SVG or PDF, or pass on through the clipboard. Zooming and axes as in the [detailed analysis](#detailed-analysis); the section shown is saved |
 | Wave propagation as an animation | A pulse spreads in a plane of the hall, see [below](#wave-propagation-as-an-animation) |
 | Create report (PDF) | Room, loudspeakers, materials, maps and parameters, comparison of the audience areas, in German or English. Created in the background and can be cancelled |
 | Table (CSV) | Overview, all values per third-octave band or the frequency response of an impulse response |
@@ -871,6 +879,7 @@ Package `akufora.oberflaeche`, with PySide6 (Qt 6, LGPL-3.0) and VTK (BSD-3-Clau
 | `flaechenknopf.py` | choice of the audience areas and listening positions that the detailed analysis and the images show together |
 | `ballonansicht.py` | directivity balloon that can be rotated |
 | `ausgabe.py`, `bilder.py` | possible images for a project and the window for them |
+| `bildfeld.py` | shows an image; zooming, moving, setting axes |
 | `startseite.py`, `hilfe.py` | first steps for an empty project, menu *Help* |
 | `erklaerungen.py`, `verfahrensbild.py`, `kenngroessenfenster.py` | texts and pictures on quantities and methods, window for looking them up |
 | `warten.py` | shows during imports and opening that work is in progress |

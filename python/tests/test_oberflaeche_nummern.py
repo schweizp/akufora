@@ -59,6 +59,28 @@ def test_dichte_nummern_stehen_zusammen(szene):
     assert {"3", "4", "5", "6", "7"} <= schilder(szene)
 
 
+def test_schilder_flackern_nicht_beim_drehen(szene, projekt):
+    """Beim Hin- und Herdrehen beruehren sich Schilder immer wieder gerade so."""
+    projekt.punkte_m |= {f"P{i}": (4 + 3 * (i % 4), -3 + 2 * (i // 4), 1.2) for i in range(13)}
+    szene.zeige(projekt)
+    szene.blicke()
+    kamera = szene.bild.GetActiveCamera()
+
+    def wechsel():
+        staende = []
+        for schritt in range(360):
+            kamera.Azimuth(-0.5 if schritt // 60 % 2 else 0.5)
+            szene.ordne_nummern()
+            da = [n.schild for n in szene._nummern if n.schild.GetVisibility()]
+            staende.append({(s.GetInput(), s.GetDisplayOffset()) for s in da})
+        return sum(a != b for a, b in zip(staende, staende[1:], strict=False))
+
+    ohne = wechsel()
+    szene.in_bewegung = True  # wie beim Ziehen mit der Maus
+    mit = wechsel()
+    assert ohne >= 15 and mit <= ohne / 5, (ohne, mit)
+
+
 def test_voller_name_fuer_gewaehltes_und_unter_der_maus(szene, projekt):
     assert namen(szene) == []
     (lage,) = szene.bildlage([projekt.quellen["Rechts"].position_m], 1.6)

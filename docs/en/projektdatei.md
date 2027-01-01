@@ -43,7 +43,7 @@ Whether they may be passed on must be clarified first. Project files do not belo
 ## File format
 
 ZIP archive, format `akufora-projekt`, version 1; with groups version 2; with variants version 3; with contour lines, target range or histogram in `darstellung` version 4; with its own `stufenzahl` there version 5; with `abstand_m` for a
-section plane version 6, with `material` for an audience area version 7. The program rejects newer versions.
+section plane version 6, with `material` for an audience area version 7, with `bezug` in a `toleranzband` version 8. The program rejects newer versions.
 
 | File in the archive | Content |
 | --- | --- |
@@ -72,7 +72,7 @@ section plane version 6, with `material` for an audience area version 7. The pro
 | `gruppen` | per name `art` (`line_array` or `gruppe`) and the settings as in [Line arrays](line-arrays.md); `element` and `quellen` are structured like `quellen`; may be missing |
 | `stumm` | names of the sources and groups that are switched off; may be missing |
 | `farbskala`, `farbskalen` | name of the colour scale for [maps](publikum.md) and copies of your own scales in use (`name`, `farben`, optionally `werte` and `stufig`); may be missing |
-| `darstellung` | per quantity (`pegel`, `t30`, …) the settings for [maps](publikum.md#storing-colours-in-the-project) that differ: `stufe`, `von` and `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` or list of values), `ziel_von`, `ziel_bis`, `histogramm`; may be missing |
+| `darstellung` | per quantity (`pegel`, `t30`, …) the settings for [maps](publikum.md#storing-colours-in-the-project) that differ: `stufe`, `von` and `bis`, `stufenlos`, `toleranzband` (`ziel`, `unter`, `ueber`, colours, from 0.2.1 optionally `bezug`: `mittel` or `median`), `differenzstufe`, `farbskala`, `isolinien` (`true` or list of values), `ziel_von`, `ziel_bis`, `histogramm`; may be missing |
 | `saalplan` | dimensions of the hall if it was [built from dimensions](oberflaeche.md#building-a-hall-without-a-3d-model) in the window (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` with `art`, `name` and `masse`, with a free floor plan `ecken_m`, for halls created in English `schichten` with the names for floor, walls, ceiling and upper sides); the calculation uses `flaechen`; may be missing |
 | `nullpunkt_m` | where the origin (x, y) lies in the hall plan or imported model; in the hall plan, (0, 0) is the middle of the front wall. All locations in the file already count from the origin. May be missing, then (0, 0); for a rectangular `saalplan` from early test versions of 0.1.2 the left end of the front wall |
 | `offene_rechnungen` | per name `verfahren`, optionally `flaeche` or `schnitt`, and the parameters of a calculation whose result was left out when passing on; may be missing, versions up to 0.1.2 skip it |

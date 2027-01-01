@@ -15,11 +15,12 @@ from scipy.ndimage import maximum_filter
 from scipy.spatial import cKDTree
 
 from akufora.abstrahlung import ballonkoerper
+from akufora.ausschnitt import speichere
 from akufora.beschriftung import beschrifte
 from akufora.diagramm import FARBEN
 from akufora.direktschall import Quelle
 from akufora.geometrie import FANG_M, Material, Polygon, Raum, gleiche_punkte
-from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, BAND_PT, Einfaerbung
+from akufora.karte import _LINIE, _NEBENTEXT, _TEXT, BAND_PT, Einfaerbung, _gewichte
 from akufora.marken import (
     RADIUS_PT,
     Marke,
@@ -296,7 +297,7 @@ def zeichne_ansicht(
     achse.annotate(unterzeile, (0, 1), (0, 8), color=_NEBENTEXT, fontsize=9, **links)
     if skala is not None:
         skala.zeichne_legende(achse, 0.18 / breite, -0.15 / hoehe)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def _faerbe(flaechen, farben: dict) -> tuple[Einfaerbung | None, list[np.ndarray | None]]:
@@ -317,7 +318,10 @@ def _faerbe(flaechen, farben: dict) -> tuple[Einfaerbung | None, list[np.ndarray
     if not np.isfinite(alle).any():
         raise ValueError("Kein Platz hat einen Wert")
     im_schnitt = any(isinstance(f, Schnittraster) for f, w in flaechen if w is not None)
-    skala = Einfaerbung(alle, **{"oben_prozent": 98 if im_schnitt else 100, **farben})
+    gemalt = [(f, w) for f, w in flaechen if w is not None]
+    gewichte = None if im_schnitt else _gewichte(gemalt)
+    vorgaben = {"oben_prozent": 98 if im_schnitt else 100, "gewichte": gewichte}
+    skala = Einfaerbung(alle, **{**vorgaben, **farben})
     teile = iter(np.split(skala.farben(), np.cumsum([len(w) for w in mit_wert])[:-1]))
     return skala, [None if w is None else next(teile) for w in werte]
 

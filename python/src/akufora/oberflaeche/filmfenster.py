@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from akufora.oberflaeche.bilder import Bildfeld
+from akufora.oberflaeche.bildfeld import Bildfeld
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.felder import Auswahl, Formular, Ganzzahlfeld, px, setze_groesse
 from akufora.oberflaeche.klartext import Beschriftung, Meldung

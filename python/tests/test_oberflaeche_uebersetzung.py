@@ -4,6 +4,7 @@
 import ast
 import json
 import os
+import plistlib
 import re
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from akufora.materialien import lade_materialien  # noqa: E402
 from akufora.oberflaeche import merkliste, sprache  # noqa: E402
 from akufora.oberflaeche.englisch import ENGLISCH  # noqa: E402
 from akufora.oberflaeche.englisch_kern import MELDUNGEN  # noqa: E402
+from akufora_start import systemsprache  # noqa: E402
 
 PAKET = Path(akufora.__file__).parent
 OHNE = {"selbsttest.py", "englisch.py", "englisch_kern.py", "__init__.py", "symbole.py"}
@@ -148,7 +150,8 @@ def test_sprache_beim_start(monkeypatch, wahl, system, erwartet):
         def uiLanguages(self):
             return [system]
 
-    monkeypatch.setattr(sprache.QLocale, "system", lambda: System())
+    monkeypatch.setattr(systemsprache.sys, "platform", "linux")
+    monkeypatch.setattr(systemsprache.QLocale, "system", lambda: System())
     if wahl:
         merkliste.merke_einstellungen({"sprache": wahl})
     monkeypatch.setenv(texte.UMGEBUNG, "")
@@ -157,6 +160,33 @@ def test_sprache_beim_start(monkeypatch, wahl, system, erwartet):
     monkeypatch.setenv(texte.UMGEBUNG, "de")  # von aussen gesetzt
     sprache.stelle_ein()
     assert texte.grundsprache() == "de"
+
+
+def test_sprache_unter_macos(monkeypatch, tmp_path):
+    """Dort zaehlt, was in den Systemeinstellungen steht, auch wenn Qt etwas anderes meldet."""
+
+    class System:
+        def uiLanguages(self):
+            return ["en-US"]
+
+    monkeypatch.setattr(systemsprache.sys, "platform", "darwin")
+    monkeypatch.setattr(systemsprache.QLocale, "system", lambda: System())
+    monkeypatch.setattr(systemsprache.Path, "home", lambda: tmp_path)
+    ordner = tmp_path / "Library/Preferences"
+    ordner.mkdir(parents=True)
+
+    def schreibe(name, sprachen):
+        (ordner / f"{name}.plist").write_bytes(
+            plistlib.dumps({"AppleLanguages": sprachen}, fmt=plistlib.FMT_BINARY)
+        )
+
+    assert systemsprache.systemsprache() == "en"  # ohne Einstellungen wie Qt
+    schreibe(".GlobalPreferences", ["de-DE", "en-DE"])
+    assert systemsprache.systemsprache() == "de"
+    schreibe(systemsprache.KENNUNG, ["en"])  # eigene Wahl fuer Akufora
+    assert systemsprache.systemsprache() == "en"
+    (ordner / f"{systemsprache.KENNUNG}.plist").write_bytes(b"kaputt")
+    assert systemsprache.systemsprache() == "de"
 
 
 def test_flaechennamen(monkeypatch):

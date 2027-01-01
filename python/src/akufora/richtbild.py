@@ -18,6 +18,7 @@ from akufora.abstrahlung import (
     staerkste_richtung,
 )
 from akufora.ansicht import _kamera, schattierung
+from akufora.ausschnitt import beschneide, speichere
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import _FREQUENZEN, _GROESSE_ZOLL, _STRICHE, FARBEN, _hertz
 from akufora.direktschall import Quelle
@@ -87,7 +88,7 @@ def zeichne_ballon(
         "Pegel relativ zur Achse; Mitte des Körpers = {db} dB", db=_dezimal(-bereich_db, 0)
     )
     _ueberschrift(bild.axes[0], titel, unterzeile, 24)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def ballonskala(
@@ -161,7 +162,7 @@ def zeichne_polar(
     )  # fmt: skip
     unterzeile = uebersetze("Pegel in dB relativ zur Achse; gepunktet: −6 dB")
     _ueberschrift(bild.axes[0], titel, unterzeile, 46)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def zeichne_richtdiagramm(
@@ -214,9 +215,15 @@ def zeichne_richtdiagramm(
                 achse.stairs(grenze, kanten, baseline=None, color=farbe, linewidth=dicke)
         achse.axhline(0, color="black", linewidth=0.7, linestyle=":")
         achse.set(xlim=(kanten[0], kanten[-1]), ylim=(-180, 180))
-        stellen = [f for f in _FREQUENZEN if f in baender]
+        beschneide(achse, namen=(False, True))
+        (links, rechts), (unten_grad, oben_grad) = achse.get_xlim(), achse.get_ylim()
+        stellen = [f for f in _FREQUENZEN if f in baender] if rechts - links > 15 else baender
+        stellen = [f for f in stellen if links <= baender.index(f) <= rechts]
         achse.set_xticks([baender.index(f) for f in stellen], [_hertz(f).strip() for f in stellen])
-        achse.set_yticks(np.arange(-180, 181, 90 if flach else 30))
+        schritt = (90 if flach else 30) if oben_grad - unten_grad > 150 else 10
+        winkelstriche = np.arange(-180, 181, schritt)
+        da = (winkelstriche >= unten_grad) & (winkelstriche <= oben_grad)
+        achse.set_yticks(winkelstriche[da])
         achse.yaxis.set_major_formatter(lambda w, _: _dezimal(w, 0) + "°")
         achse.tick_params(colors=_NEBENTEXT, labelsize=8, length=2)
         achse.spines[:].set_visible(False)
@@ -237,7 +244,7 @@ def zeichne_richtdiagramm(
         )  # fmt: skip
     else:
         _ueberschrift(achsen[0], titel, unterzeile, 22)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def _schnitte(richtung: str) -> tuple[int, ...]:

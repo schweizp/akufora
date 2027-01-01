@@ -147,6 +147,10 @@ MELDUNGEN = {
     "'{}' ist keine Farbe wie #1757ac": "'{0}' is not a colour like #1757ac",
     "{} enthält keine Farbskalen": "{0} contains no colour scales",
     "Format {} ist neuer als dieses Programm ({})": "Format {0} is newer than this program ({1})",
+    "Ein Ausschnitt braucht zwei aufsteigende Grenzen": "A section needs two ascending limits",
+    "Die Frequenzachse beginnt über 0 Hz": "The frequency axis starts above 0 Hz",
+    "Toleranzband braucht ein Ziel": "The tolerance band needs a target",
+    "bezug muss mittel oder median sein": "bezug must be mittel or median",
     "Toleranzband braucht endliche Zahlen": "The tolerance band needs finite numbers",
     "Toleranzband braucht nicht negative Abweichungen und eine Breite": (
         "The tolerance band needs non-negative deviations and a width"

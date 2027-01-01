@@ -63,6 +63,7 @@ KEGEL = "#b35c00"
 SCHNITT = "#6a3fb5"
 SCHNITTFELDER = 40  # so fein ist die gewaehlte Schnittebene gefuellt, je laengste Raumseite
 BOX, BOX_FRONT, PLATZ, UMRISS, TEXT = "#30363d", "#f2a600", "#1757ac", "#1757ac", "#191919"
+ABSTAND = 2.0  # Faktor auf Schilder, ab dem Zusammengefasstes beim Ziehen des Blicks zerfaellt
 SCHILD_PX, ZEICHEN_PX = 20, 8.0  # Hoehe der Schilder mit Nummern und Breite je Zeichen
 SCHRAFFUR = 0.014  # Abstand der Linien im Verhaeltnis zur Raumgroesse
 ANHEBEN_M = 0.02  # Karten liegen knapp ueber dem Boden, sonst flimmern sie
@@ -197,6 +198,9 @@ class Szene:
             "name": [],
         }
         self._nummern: list[_Nummer] = []
+        # Gezeigte Schilder: Ziel mit dem Schild, alle Ziele darauf und ob es tiefer haengt
+        self._schilder: list[tuple[tuple, frozenset, bool]] = []
+        self.in_bewegung = False  # der Blick wird gerade mit der Maus gezogen
         self._unter_maus: tuple[str, str] | None = None  # sein voller Name steht da
         self._namen: list[tuple[np.ndarray, str, vtkTextActor]] = []  # Ort, Text und Schild
         self._wuerfel: dict[str, list[vtkActor]] = {gruppe: [] for gruppe in self._teile}
@@ -1147,6 +1151,8 @@ class Szene:
         """Fasst Nummern, die sich im Bild ueberdecken, zu einem Schild wie "3–8" zusammen.
 
         Geschieht vor jedem Zeichnen. Was mit vollem Namen dasteht, braucht allein keine Nummer.
+        Damit Schilder nicht flackern, wenn sie sich beim Ziehen des Blicks immer wieder gerade
+        so beruehren, bleibt Zusammengefasstes bis `ABSTAND` beisammen und haengt am selben Ort.
         """
         breite, hoehe = self.bild.GetSize()
         if not self._nummern or not breite or not hoehe:
@@ -1157,24 +1163,33 @@ class Szene:
         lage = lage * [breite / 2, hoehe / 2]
         belegt: list[tuple[np.ndarray, float]] = []
         plaetze: list[tuple[np.ndarray, float]] = []  # nur zusammengefasste
+        vorher = self._schilder if self.in_bewegung else []
+        gruppe_zu = {ziel: nr for nr, (_, alle, _) in enumerate(vorher) for ziel in alle}
+        halter, tiefer = {s[0] for s in vorher}, {s[0] for s in vorher if s[2]}
+        bisher = [gruppe_zu.get(n.ziel, -1 - i) for i, n in enumerate(self._nummern)]
+        self._schilder = []
         for platz in (False, True):
             wer = [
                 i for i, n in enumerate(self._nummern)
                 if n.platz == platz and np.isfinite(lage[i]).all()
             ]  # fmt: skip
-            for gruppe in _zusammen(lage, wer, self._schildtext, SCHILD_PX * px):
+            for gruppe in _zusammen(lage, wer, self._schildtext, SCHILD_PX * px, bisher):
                 mitte = lage[gruppe].mean(axis=0)
-                vorn = gruppe[np.argmin(np.linalg.norm(lage[gruppe] - mitte, axis=1))]
+                wahl = [i for i in gruppe if self._nummern[i].ziel in halter] or gruppe
+                vorn = wahl[np.argmin(np.linalg.norm(lage[wahl] - mitte, axis=1))]
                 text = self._schildtext(gruppe)
                 halb = _schildbreite(text, px) / 2
                 allein, benannt = len(gruppe) == 1, self._nummern[vorn].ziel in self._benannt()
-                versatz = 0
+                versatz, ziel = 0, self._nummern[vorn].ziel
+                luft = ABSTAND if ziel in tiefer else 1
                 if platz and any(
-                    abs(lage[vorn][0] - ort[0]) < halb + weit
-                    and abs(lage[vorn][1] - ort[1]) < SCHILD_PX * px
+                    abs(lage[vorn][0] - ort[0]) < luft * (halb + weit)
+                    and abs(lage[vorn][1] - ort[1]) < luft * SCHILD_PX * px
                     for ort, weit in belegt
                 ):
                     versatz = -int(2 * SCHILD_PX * px)  # unter den Wuerfel, frei vom Lautsprecher
+                alle = frozenset(self._nummern[i].ziel for i in gruppe)
+                self._schilder.append((ziel, alle, versatz != 0))
                 for i in gruppe:
                     schild = self._nummern[i].schild
                     schild.SetVisibility(i == vorn and not (allein and benannt))
@@ -1252,10 +1267,16 @@ def _schildbreite(text: str, px: float) -> float:
     return ZEICHEN_PX * px * len(text)
 
 
-def _zusammen(lage: np.ndarray, wer: list[int], schildtext, hoehe: float) -> list[list[int]]:
-    """Gruppen von Nummern, deren Schilder sich nicht mehr ueberdecken."""
+def _zusammen(
+    lage: np.ndarray, wer: list[int], schildtext, hoehe: float, bisher: Sequence[int]
+) -> list[list[int]]:
+    """Gruppen von Nummern, deren Schilder sich nicht mehr ueberdecken.
+
+    bisher: je Nummer ihre letzte Gruppe; diese loest sich erst auf, wenn um die Schilder Luft ist.
+    """
     gruppen, px = [[i] for i in wer], hoehe / SCHILD_PX
-    mitten = lage[wer].copy()
+    gruppen = _bisherige(lage, gruppen, schildtext, hoehe, bisher)
+    mitten = np.array([lage[g].mean(axis=0) for g in gruppen]).reshape(-1, 2)
     halb = np.array([_schildbreite(schildtext(g), px) / 2 for g in gruppen])
     while len(gruppen) > 1:
         dx, dy = np.abs(np.moveaxis(mitten[:, None] - mitten, 2, 0))
@@ -1267,6 +1288,26 @@ def _zusammen(lage: np.ndarray, wer: list[int], schildtext, hoehe: float) -> lis
         mitten, halb = np.delete(mitten, b, axis=0), np.delete(halb, b)
         mitten[a] = lage[gruppen[a]].mean(axis=0)
         halb[a] = _schildbreite(schildtext(gruppen[a]), px) / 2
+    return gruppen
+
+
+def _bisherige(lage, einzeln, schildtext, hoehe: float, bisher) -> list[list[int]]:
+    """Bisherige Gruppen, soweit ihre Mitglieder noch nah beieinander liegen."""
+    je_gruppe: dict[int, list[int]] = {}
+    for (i,) in einzeln:
+        je_gruppe.setdefault(bisher[i], []).append(i)
+    gruppen = []
+    for alle in je_gruppe.values():
+        rest = alle
+        while rest:  # was zusammenhaengt, eines nach dem anderen
+            kette, rest = rest[:1], rest[1:]
+            for i in kette:
+                breite = _schildbreite(schildtext([i]), hoehe / SCHILD_PX)
+                weg = np.abs(lage[rest] - lage[i]) if rest else np.empty((0, 2))
+                nah = (weg[:, 0] < ABSTAND * breite) & (weg[:, 1] < ABSTAND * hoehe)
+                kette += [r for r, n in zip(rest, nah, strict=True) if n]
+                rest = [r for r, n in zip(rest, nah, strict=True) if not n]
+            gruppen.append(kette)
     return gruppen
 
 

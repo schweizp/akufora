@@ -116,7 +116,11 @@ class Darstellung:
     def als_json(self) -> dict:
         """Nur, was von den Vorgaben abweicht."""
         # Kein Vergleich mit ==: Auch 0.0 ist gleich False, als Grenze aber eine Angabe
-        return {f: w for f, w in asdict(self).items() if w is not None and w is not False}
+        angaben = {f: w for f, w in asdict(self).items() if w is not None and w is not False}
+        band = angaben.get("toleranzband")
+        if band and band["bezug"] is None:  # Versionen bis 0.2.0 kennen die Angabe nicht
+            del band["bezug"]
+        return angaben
 
 
 def aus_json(daten: dict) -> Darstellung:

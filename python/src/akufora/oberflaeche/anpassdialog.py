@@ -25,7 +25,7 @@ from akufora.direktschall import Quelle
 from akufora.kalibrierung import ALPHA_GRENZEN, Kalibrierung, nachhallzeit_geschaetzt_s
 from akufora.materialeinfluss import Materialeinfluss
 from akufora.oberflaeche import bearbeiten
-from akufora.oberflaeche.bilder import Bildfeld
+from akufora.oberflaeche.bildfeld import Bildfeld
 from akufora.oberflaeche.dialoge import _Dialog
 from akufora.oberflaeche.felder import Auswahl, Formular, Tafel, px, setze_groesse
 from akufora.oberflaeche.klartext import Beschriftung
@@ -378,8 +378,8 @@ class Einfluss(_Dialog):
         super().__init__(_t("Einfluss geschätzter Materialwerte"), eltern)
         koepfe = [
             _t("Hörplatz"),
-            _t("T30 in s, nur Zufall"),
-            _t("T30 in s, gesamt"),
+            _t("T30 in s mit den eingestellten\nMaterialwerten"),
+            _t("T30 in s, wenn die Material-\nwerte abweichen"),
         ]
         self.werte = _tafel(koepfe, _t("T30 je Hörplatz"))
         zufall, gesamt = einfluss.grenzen_s(nur_zufall=True), einfluss.grenzen_s()
@@ -389,7 +389,14 @@ class Einfluss(_Dialog):
             for spalte, (von, bis) in enumerate((zufall[:, zeile], gesamt[:, zeile]), 1):
                 text = _t("{von} bis {bis}", von=_sekunden(von), bis=_sekunden(bis))
                 self.werte.setItem(zeile, spalte, _nur_lesen(text if np.isfinite(von) else "–"))
-        self.stand = Beschriftung(einfluss.text, wordWrap=True)
+        hilfe = _t(
+            "So liest du die Tabelle: Die Strahlen starten zufällig, deshalb ergibt jede Rechnung "
+            "ein etwas anderes T30, auch wenn sonst alles gleich ist. Die erste Spalte zeigt nur "
+            "diese Schwankung. Die zweite zeigt den ganzen Bereich, wenn zusätzlich die "
+            "Materialwerte abweichen. Ist sie viel breiter als die erste, kommt es auf gute "
+            "Materialwerte an. Ist schon die erste breit, rechne genauer."
+        )
+        self.stand = Beschriftung(f"{einfluss.text}\n\n{hilfe}", wordWrap=True)
         self.knoepfe.setStandardButtons(QDialogButtonBox.StandardButton.Close)
         aufbau = QVBoxLayout(self)
         aufbau.setSpacing(px(self, 8))

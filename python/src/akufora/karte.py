@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora.ausschnitt import beschneide, speichere
 from akufora.direktschall import Quelle
 from akufora.farbskala import (
     STANDARD,
@@ -150,14 +151,17 @@ class Einfaerbung:
     """Farben und Legende zu Werten in dB o. ae., gemeinsam fuer Karten und 3D-Ansicht.
 
     Parameter wie bei `zeichne_karte`. oben_prozent: Anteil der Werte, die ohne eigene grenzen
-    unter dem oberen Ende der Skala liegen sollen.
+    unter dem oberen Ende der Skala liegen sollen. gewichte (P,): Quadratmeter je Platz, zaehlen
+    nur fuer ein Toleranzband um Mittel oder Median.
     """
 
     def __init__(
         self, werte, einheit="dB", stufe=3.0, grenzen=None, farbskala=STANDARD, stufenlos=False,
         toleranzband=None, oben_prozent=100, automatisch=False,
-        stufenzahl=MAX_STUFEN,
+        stufenzahl=MAX_STUFEN, gewichte=None,
     ):  # fmt: skip
+        if toleranzband is not None:
+            toleranzband = toleranzband.fuer(werte, gewichte, 1 if einheit == "dB" else 2)
         self.einheit, self.toleranzband = einheit, toleranzband
         if grenzen is None:
             if stufe <= 0:
@@ -485,8 +489,10 @@ def _male_karte(
     achse.set_aspect("equal")
     achse.set_xlim(mitte[0] - spanne[0] / 2, mitte[0] + spanne[0] / 2)
     achse.set_ylim(mitte[1] - spanne[1] / 2, mitte[1] + spanne[1] / 2)
+    beschneide(achse, gekoppelt=True)
     # Gleiche Schritte auf beiden Achsen, passend zur laengeren Seite
-    teilung = MaxNLocator(8, steps=[1, 2, 5, 10]).tick_values(0, spanne.max())
+    laenge = max(np.ptp(achse.get_xlim()), np.ptp(achse.get_ylim()))
+    teilung = MaxNLocator(8, steps=[1, 2, 5, 10]).tick_values(0, laenge)
     for eine in (achse.xaxis, achse.yaxis):
         eine.set_major_locator(MultipleLocator(teilung[1] - teilung[0]))
         eine.set_major_formatter(lambda x, _: zahlentext(f"{x:g}"))
@@ -511,9 +517,22 @@ def _male_karte(
     if farben.toleranzband is not None:
         anteil = np.average(farben.im_band, weights=gewichte)
         unterzeile += uebersetze("; {anteil} % im Toleranzband", anteil=_dezimal(100 * anteil, 0))
+        unterzeile += bezugstext(farben)
     if zahlen.ohne_wert:
         unterzeile += uebersetze("; {anzahl} Plätze ohne Wert", anzahl=zahlen.ohne_wert)
     return unterzeile, partial(zeichne_marken, achse, marken, umrisse)
+
+
+def bezugstext(farben: Einfaerbung) -> str:
+    """Ziel eines Toleranzbands, das Mittel oder Median folgt, sonst leer."""
+    band = farben.toleranzband
+    if band.bezug is None:
+        return ""
+    ziel = _dezimal(band.ziel, 1 if farben.einheit == "dB" else 2)
+    ziel = f"{ziel} {farben.einheit}".rstrip()
+    if band.bezug == "mittel":
+        return uebersetze(" um das Mittel ({ziel})", ziel=ziel)
+    return uebersetze(" um den Median ({ziel})", ziel=ziel)
 
 
 def _ebene(zorder: float, rang: int, anzahl: int) -> float:
@@ -597,7 +616,7 @@ def zeichne_karten(
     farben = Einfaerbung(
         werte, einheit, stufe, grenzen, farbskala, stufenlos, toleranzband,
         oben_prozent=98 if schnitt else 100, automatisch=automatisch,
-        stufenzahl=stufenzahl,
+        stufenzahl=stufenzahl, gewichte=gewichte,
     )  # fmt: skip
 
     # Rand fuer Achsen, Titel und Legende
@@ -625,7 +644,7 @@ def zeichne_karten(
         streuung = _dezimal(zahlen.standardabweichung, stellen)
         streuung += f" {einheit}" if einheit else ""
         _zeichne_histogramm(legende, werte, farben.grenzen, streuung, LEGENDE_INCH, gewichte)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def _unterschied(werte, vergleich) -> np.ndarray:

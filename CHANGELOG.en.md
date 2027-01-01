@@ -46,7 +46,12 @@ What already works overall and what is missing is listed in the
   alike the sound is at both ears: the smaller, the more spacious. Calculate existing results again to get it.
 - **How certain is T30?** *Output → Influence of estimated material values on T30* calculates with deviating absorption and scattering
   coefficients and states for each listening position between which values T30 then lies. The range also appears with the result and in the
-  report. It does not cover other errors in the model, such as missing surfaces.
+  report. Next to it you see how much T30 varies even without these deviations because the rays start at random. It does not cover other errors in the model, such as missing surfaces.
+- **Zooming diagrams and maps:** In the detailed analysis and under *Output → Diagrams and images* the mouse wheel zooms, dragging moves
+  and a double click shows everything again. Over the labels of an axis the mouse wheel changes only that axis. *Axes …* sets start and
+  end as numbers. Saving and copying use the section shown.
+- **Tolerance band around mean or median:** Under *Colours, lines and target* the target can now follow the mean or the median of each
+  map, also after a new calculation. A new band starts with the mean and ±3 dB. Projects with this choice need 0.2.1 or later.
 - **Sharper images:** PNG images and the clipboard are also available at 300 and 600 dpi, for printing.
 
 ### Improved
@@ -82,6 +87,8 @@ What already works overall and what is missing is listed in the
 - **Hatching easier to see:** Positions outside the target range and with an audible echo are hatched more densely, with black lines that have
   a light edge. They stand out from any colour, in the 3D view and in the map from above.
 - **Colours, lines and target:** The arrows on the dB fields now move in steps of 0.5 dB instead of up to 3 dB.
+- **Calmer numbers in the 3D view:** While turning the view, numbers close together flickered because they kept regrouping. Now they stay
+  together while you drag and only rearrange when there is enough space or you release the mouse.
 - **Smaller cubes in the 3D view:** Listening positions and all points you can grab, such as on audience areas, parts of the hall and
   the target of a loudspeaker, now have the same size: 15 cm, and only as much more as it takes to stay visible
   from a distance. They are as easy to click as before.
@@ -100,6 +107,8 @@ What already works overall and what is missing is listed in the
 - **Very large results:** A single calculation with a result of more than 4 GB was lost at the end on Windows.
 - **Wrong level for single positions:** Below the frequency response of a single position, results with reverberation showed the overall level
   of the first position, and so did tables created in Python for single positions only. The curves themselves and the maps were correct.
+- **Language on the Mac:** Akufora could start in English although the system is set to German. Now the language from the system settings
+  applies, including a separate choice for Akufora there.
 - **Mouse wheel in the 3D view:** It did not zoom the hall. Now it does, towards the position of the mouse pointer.
 - **Project tree:** It no longer jumps when a value changes under *Properties* or a loudspeaker is switched on or off.
 - **Uploading to the web platform:** in 0.2.0, *File → Upload to the web platform* always stopped with an error report.

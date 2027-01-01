@@ -20,6 +20,7 @@ from akufora.karte import (
     _stellen,
     _unterschied,
     _zieltext,
+    bezugstext,
     isolinien_m,
     passende_stufe,
     runde_grenzen,
@@ -203,7 +204,7 @@ def karte(
     if not np.isfinite(werte).any():
         raise ValueError(_t("{text}: an keinem Platz auswertbar", text=text))
     oben = 98 if e.schnitt else 100  # wie in `zeichne_karte`
-    skala = Einfaerbung(werte, farbskala=skala_, oben_prozent=oben, **vorgaben)
+    skala = Einfaerbung(werte, farbskala=skala_, oben_prozent=oben, gewichte=gewichte, **vorgaben)
     grenzen, einheit = skala.grenzen, f" {skala.einheit}".rstrip()
     zahlen = [_dezimal(g, _stellen(grenzen)) for g in grenzen]
     mitten = (grenzen[1:] + grenzen[:-1]) / 2
@@ -263,6 +264,7 @@ def karte(
         da = np.isfinite(werte)
         anteil = np.average(skala.im_band[da], weights=None if gewichte is None else gewichte[da])
         statistik += _t(", {wert} % im Toleranzband", wert=zahlentext(f"{100 * anteil:.0f}"))
+        statistik += bezugstext(skala)
     if s.ohne_wert:
         statistik += _t(", {ohne_wert} ohne Wert", ohne_wert=s.ohne_wert)
     for teil, w in teile if len(teile) > 1 else ():

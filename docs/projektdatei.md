@@ -61,7 +61,7 @@ Repository (`.gitignore`).
 
 ## Dateiformat
 
-ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5, mit `abstand_m` bei einer Schnittebene Version 6, mit `material` bei einer Publikumsfläche Version 7. Neuere Versionen lehnt das Programm ab.
+ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Varianten Version 3, mit Isolinien, Zielbereich oder Histogramm in `darstellung` Version 4, mit eigener `stufenzahl` dort Version 5, mit `abstand_m` bei einer Schnittebene Version 6, mit `material` bei einer Publikumsfläche Version 7, mit `bezug` in einem `toleranzband` Version 8. Neuere Versionen lehnt das Programm ab.
 
 | Datei im Archiv | Inhalt |
 | --- | --- |
@@ -90,7 +90,7 @@ ZIP-Archiv, Format `akufora-projekt`, Version 1, mit Gruppen Version 2, mit Vari
 | `gruppen` | je Name `art` (`line_array` oder `gruppe`) und die Angaben wie in [Line-Arrays](line-arrays.md); `element` bzw. `quellen` sind aufgebaut wie `quellen`; darf fehlen |
 | `stumm` | Namen der ausgeschalteten Quellen und Gruppen; darf fehlen |
 | `farbskala`, `farbskalen` | Name der Farbskala für [Karten](publikum.md) und Kopien der verwendeten eigenen Skalen (`name`, `farben`, wahlweise `werte` und `stufig`); dürfen fehlen |
-| `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband`, `differenzstufe`, `farbskala`, `isolinien` (`true` oder Liste von Werten), `ziel_von`, `ziel_bis`, `histogramm`; darf fehlen |
+| `darstellung` | je Größe (`pegel`, `t30`, …) die abweichenden Angaben für [Karten](publikum.md#farben-im-projekt-speichern): `stufe`, `von` und `bis`, `stufenlos`, `toleranzband` (`ziel`, `unter`, `ueber`, Farben, ab 0.2.1 wahlweise `bezug`: `mittel` oder `median`), `differenzstufe`, `farbskala`, `isolinien` (`true` oder Liste von Werten), `ziel_von`, `ziel_bis`, `histogramm`; darf fehlen |
 | `saalplan` | Maße des Saals, wenn er im Fenster [aus Maßen gebaut](oberflaeche.md#einen-saal-ohne-3d-modell-bauen) ist (`laenge_m`, `breite_m`, `breite_hinten_m`, `hoehe_m`, `dach`, `first_m`, `teile` mit `art`, `name` und `masse`, bei freiem Grundriss `ecken_m`, bei englisch angelegten Sälen `schichten` mit den Namen für Boden, Wände, Decke und Oberseiten); gerechnet wird mit `flaechen`; darf fehlen |
 | `nullpunkt_m` | wo der Nullpunkt (x, y) im Saalplan bzw. im importierten Modell liegt; beim Saalplan ist (0, 0) die Mitte der Stirnwand. Alle Orte der Datei zählen schon ab dem Nullpunkt. Darf fehlen, dann (0, 0); bei einem rechteckigen `saalplan` aus frühen Testversionen von 0.1.2 das linke Ende der Stirnwand |
 | `offene_rechnungen` | je Name `verfahren`, wahlweise `flaeche` oder `schnitt` und die Parameter einer Rechnung, deren Ergebnis beim Weitergeben wegblieb; darf fehlen, Versionen bis 0.1.2 übergehen sie |

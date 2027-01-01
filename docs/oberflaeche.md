@@ -425,8 +425,10 @@ Absorptions- und Streugrade kennt man selten genau. *Ausgabe → Einfluss gesch�
 rechnet dafür 13-mal an den Hörplätzen, nur für die Oktaven 500 Hz und 1 kHz: mit dem halben und dem doppelten Streugrad, mit um 20 %
 kleineren und größeren Absorptionsgraden und mit anderen Zufallszahlen. Je Hörplatz stehen dann zwei Bereiche für T30 da:
 
-- **Nur Zufall:** gleiche Materialwerte, andere Strahlen. Ist schon dieser Bereich breit, lohnen mehr Strahlen.
-- **Gesamt:** alle Rechnungen zusammen, auch die mit abweichenden Materialwerten.
+- **Mit den eingestellten Materialwerten:** mehrere Rechnungen, in denen alles gleich ist. Die Strahlen starten zufällig, deshalb ergibt jede ein
+  etwas anderes T30. Ist schon dieser Bereich breit, lohnen mehr Strahlen.
+- **Wenn die Materialwerte abweichen:** alle Rechnungen zusammen, auch die mit kleineren und größeren Materialwerten. Ist dieser Bereich viel
+  breiter als der erste, kommt es auf gute Materialwerte an.
 
 Der Bereich steht danach auch beim Ergebnis und im Report, bis sich am Modell etwas ändert. **Er ist keine Genauigkeitsangabe.** Fehlen im Modell
 Flächen oder passt ein Material gar nicht, liegt die wirkliche Nachhallzeit auch außerhalb. In Vergleichen mit Messungen war das öfter so, siehe
@@ -527,7 +529,8 @@ Lautsprecher und Gruppen haben eine Zahl, Hörplätze einen Buchstaben. Sie steh
 Karten, *Diagramme und Bilder* und Report dieselben.
 
 - **3D-Bild:** Der volle Name erscheint, wenn die Maus auf dem Lautsprecher oder Hörplatz steht oder er gewählt ist. Nummern, die sich
-  überdecken würden, stehen zusammen auf einem Schild, etwa *3–8*. Näher heran trennen sie sich.
+  überdecken würden, stehen zusammen auf einem Schild, etwa *3–8*. Näher heran trennen sie sich. Beim Drehen mit der
+  Maus bleiben sie etwas länger beisammen, damit sie nicht flackern.
 - **Karten und gespeicherte Bilder:** Unter dem Bild steht eine Legende mit den Namen. In der kleinen Karte der
   [Detailauswertung](#detailauswertung) fehlt sie, dort hilft der Projektbaum.
 - **Reihenfolge:** Erst einzelne Lautsprecher, dann Line-Arrays und andere Gruppen, jeweils in der Folge des Projektbaums. Stumme
@@ -684,7 +687,7 @@ die Karte im Saal, alle Bilder, den Report und das 3D-Modell, und zwar in allen 
 | Isolinien | Linien gleicher Werte, an höchstens 8 runden Stufengrenzen oder an eigenen Werten, zum Beispiel `85; 88` |
 | Histogramm | Nur für Bilder und Report, dort steht es neben der Farbskala. Im Fenster ist es immer zu sehen |
 | Zielbereich | *Mindestens*, *höchstens* oder beides. Plätze außerhalb sind schraffiert, etwa alle mit einem STI unter 0,5. Der Anteil der Plätze im Ziel steht unter der Karte |
-| Toleranzband | Färbt alle Plätze um einen Zielwert einheitlich, etwa 92 dB, bis 3 dB darunter und 1 dB darüber. Der Anteil der Plätze im Band steht unter der Karte. Wahlweise bekommen auch die Plätze daneben je eine Farbe |
+| Toleranzband | Färbt alle Plätze um einen Zielwert einheitlich, etwa 92 dB, bis 3 dB darunter und 1 dB darüber. Als *Ziel* gilt das *Mittel der Karte*, der *Median der Karte* oder ein *Fester Wert*; Mittel und Median folgen jeder Karte von selbst. Ein neues Band beginnt mit dem Mittel und ±3 dB. Ziel und Anteil der Plätze im Band steht unter der Karte. Wahlweise bekommen auch die Plätze daneben je eine Farbe |
 
 Feste Grenzen, eigene Werte für Isolinien, Zielbereich und Toleranzband einer Größe gelten für jede Terz. Beim Pegel passen Grenzen für den Summenpegel
 deshalb meist nicht zu einer einzelnen Terz. *Vorgaben* stellt alles zurück. Die Einstellungen stehen in der
@@ -785,6 +788,11 @@ Unter dem 3D-Bild steht die Auswertung zu dem, was gerade gewählt ist, im Proje
 - **Abstrahlballon:** Ziehen dreht ihn, das Mausrad zoomt, ein Doppelklick stellt den Blick zurück. Rechts oben steht die Terz;
   beim Wechsel bleibt der Blick, so lassen sich Frequenzen gut vergleichen. Mit der Tastatur: Pfeiltasten, Plus, Minus und Pos1.
   Vorne, links und oben gelten für den Lautsprecher selbst, nicht für seine Ausrichtung im Saal.
+- **Heranholen und verschieben:** In Diagrammen und Karten holt das Mausrad dort heran, wo der Mauszeiger steht, mit Umschalt feiner. Ziehen
+  verschiebt den Ausschnitt, ein Doppelklick oder *Ganz zeigen* zeigt wieder alles. Steht die Maus auf der Beschriftung einer Achse, ändert das
+  Mausrad nur diese. *Achsen …* oder ein Rechtsklick legt Anfang und Ende als Zahlen fest, auch weiter als üblich. Karten behalten ihren Maßstab.
+  Beim Wechsel zu einem anderen Hörplatz bleibt der Ausschnitt, so lassen sich Plätze vergleichen. Mit der Tastatur: Plus, Minus, 0 für alles
+  und die Pfeiltasten, im Reflektogramm nur auf und ab. Polardiagramme haben keine solchen Achsen, dort wird das ganze Bild größer.
 - **Graue Reiter** gehen gerade nicht. Anklicken zeigt den Grund und was hilft, etwa welches Verfahren fehlt.
 - **Mehrere Ergebnisse:** Rechts oben lässt sich wählen, woraus das Diagramm entsteht. Zuerst gilt, was in Karte oder Tabelle steht.
 - **Mehr Platz:** Den Rand zum 3D-Bild ziehen oder den Bereich an seiner Titelzeile herausziehen, etwa auf einen zweiten Bildschirm.
@@ -799,7 +807,7 @@ Alles steht im Menü *Ausgabe*. Veraltete Ergebnisse lassen sich nicht ausgeben,
 
 | Eintrag | Inhalt |
 | --- | --- |
-| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Richtdiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben |
+| Diagramme und Bilder | Eigenes Fenster: Frequenzgang, Nachhallzeit, Energie-Zeit-Kurve, Impulsantwort, Karte, 3D-Ansicht, Frequenzgang, Nachhallzeit und Verteilung je Publikumsfläche, Varianten nebeneinander, Differenzkarte, Reflektogramm, Reflexionswege im Saal, Ankunftszeit, Polardiagramm, Richtdiagramm, Abstrahlballon. Speichern als PNG, SVG oder PDF, oder über die Zwischenablage weitergeben. Heranholen und Achsen wie in der [Detailauswertung](#detailauswertung), gespeichert wird der gezeigte Ausschnitt |
 | Wellenausbreitung als Animation | Ein Impuls breitet sich in einer Ebene des Saals aus, siehe [unten](#wellenausbreitung-als-animation) |
 | Report erstellen (PDF) | Raum, Lautsprecher, Materialien, Karten und Kennwerte, Vergleich der Publikumsflächen, auf Deutsch oder Englisch. Entsteht im Hintergrund und lässt sich abbrechen |
 | Tabelle (CSV) | Übersicht, alle Werte je Terz oder der Frequenzgang einer Impulsantwort |
@@ -937,6 +945,7 @@ Paket `akufora.oberflaeche`, mit PySide6 (Qt 6, LGPL-3.0) und VTK (BSD-3-Clause)
 | `flaechenknopf.py` | Auswahl der Publikumsflächen und Hörplätze, die Detailauswertung und Bilder gemeinsam zeigen |
 | `ballonansicht.py` | Abstrahlballon zum Drehen |
 | `ausgabe.py`, `bilder.py` | mögliche Bilder zu einem Projekt und das Fenster dazu |
+| `bildfeld.py` | zeigt ein Bild; heranholen, verschieben, Achsen einstellen |
 | `startseite.py`, `hilfe.py` | erste Schritte bei leerem Projekt, Menü *Hilfe* |
 | `erklaerungen.py`, `verfahrensbild.py`, `kenngroessenfenster.py` | Texte und Bilder zu Kenngrößen und Verfahren, Fenster zum Nachschlagen |
 | `warten.py` | zeigt bei Importen und beim Öffnen, dass gearbeitet wird |

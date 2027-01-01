@@ -279,3 +279,19 @@ def test_pfeile_gehen_bei_pegeln_in_halben_db():
             feld.stepUp()
             assert feld.value() - vorher == pytest.approx(schritt), groesse
     app.processEvents()
+
+
+def test_neues_toleranzband_folgt_dem_mittel():
+    projekt = saal()
+    dialog = Farbdialog(projekt, "pegel", lambda stufe: (80.0, 95.0))
+    dialog.band.setChecked(True)
+    band = dialog.darstellung().toleranzband
+    assert (band.bezug, band.unter, band.ueber) == ("mittel", 3, 3) and dialog.ziel.isHidden()
+    dialog.bezug.setCurrentIndex(dialog.bezug.findData("median"))
+    assert dialog.darstellung().toleranzband.bezug == "median"
+    dialog.bezug.setCurrentIndex(dialog.bezug.findData(None))
+    band = dialog.darstellung().toleranzband
+    assert band.bezug is None and band.ziel == 87.5 and not dialog.ziel.isHidden()
+    projekt.darstellung["pegel"] = Darstellung(toleranzband=Toleranzband(92, 1, 2))
+    band = Farbdialog(projekt, "pegel", lambda stufe: (80.0, 95.0)).darstellung().toleranzband
+    assert band == Toleranzband(92, 1, 2)  # Vorhandenes bleibt

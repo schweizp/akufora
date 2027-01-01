@@ -13,6 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
+from akufora.ausschnitt import beschneide, speichere
 from akufora.baender import TERZ_MITTENFREQUENZEN, exakte_mittenfrequenzen
 from akufora.geometrie import Raum
 from akufora.impulsantwort import Impulsantwort
@@ -43,6 +44,7 @@ GEWAEHLT = "#d1395a"  # wie im 3D-Bild
 _ZEICHEN = "osD^vPX*"
 _STRICHE = ("-", "--", "-.", ":", (0, (5, 1)), (0, (3, 1, 1, 1)), (0, (1, 1)), (0, (8, 3)))
 _FREQUENZEN = (31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000)
+ALLE_TERZEN_BIS = 50.0  # Verhaeltnis der Enden einer Frequenzachse
 VORLAUF_MS = 5.0
 LEGENDENZEILE_PT = 14
 ZEILENPAAR_PT = 23  # Hoehe eines Eintrags neben dem Reflektogramm
@@ -132,10 +134,11 @@ def zeichne_impulsantwort(
     achse.axhline(0, color=_LINIE, linewidth=0.8, zorder=1)
     achse.plot(zeit[wahl], h[wahl], color=FARBEN[0], linewidth=0.9)
     achse.set_xlim(zeit[wahl][0], zeit[wahl][-1])
+    beschneide(achse)
     _beschrifte(
         achse, uebersetze("Zeit nach der ersten Ankunft in ms"), uebersetze("Schalldruck in Pa")
     )
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def zeichne_energie_zeit_kurve(
@@ -191,13 +194,14 @@ def zeichne_energie_zeit_kurve(
     )  # fmt: skip
     achse.set_xlim(-VORLAUF_MS, bis_ms)
     achse.set_ylim(-bereich_db, 3)
+    beschneide(achse)
     _beschrifte(
         achse,
         uebersetze("Zeit nach der ersten Ankunft in ms"),
         uebersetze("Pegel in dB, Höchstwert = 0"),
     )
     _legende(achse)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def zeichne_reflektogramm(
@@ -221,7 +225,8 @@ def zeichne_reflektogramm(
     gewaehlt: `Weg.schluessel` der Wege, die hervorgehoben sind.
     Uebrige Angaben wie bei `wege.waehle_wege`.
 
-    Ergebnis: je Weg im Bild auch, wo seine Marke liegt, von links und von oben, 0 bis 1.
+    Ergebnis: je Weg im gezeigten Ausschnitt auch, wo seine Marke im Bild liegt, von links und von
+    oben, 0 bis 1.
     """
     auswahl = waehle_wege(
         ankuenfte, raum, band_hz, bis_ms, bereich_db, anzahl, ab_ms, relativ, leiser_db
@@ -269,6 +274,7 @@ def zeichne_reflektogramm(
         )  # fmt: skip
     achse.set_xlim(-0.03 * bis_ms, bis_ms)
     achse.set_ylim(unten, oben)
+    beschneide(achse)
     if bezug:
         achse.axhline(0, color=_NEBENTEXT, linewidth=1, zorder=2)
         was = achse_text
@@ -281,13 +287,14 @@ def zeichne_reflektogramm(
     _beschrifte(achse, uebersetze("Zeit nach der ersten Ankunft in ms"), was)
     _legende(achse)
     _benenne(achse, auswahl.wege)
-    rahmen = bild.get_tightbbox(bild.canvas.get_renderer()).padded(0.1)  # wie "tight"
-    bild.savefig(pfad, bbox_inches=rahmen)
-    if not auswahl.wege:
+    rahmen = speichere(bild, pfad)
+    (links, rechts), (tief, hoch) = achse.get_xlim(), achse.get_ylim()
+    wege = [w for w in auswahl.wege if links <= w.zeit_ms <= rechts and tief <= w.pegel_db <= hoch]
+    if not wege:
         return []
-    marken = achse.transData.transform([(w.zeit_ms, w.pegel_db) for w in auswahl.wege]) / bild.dpi
+    marken = achse.transData.transform([(w.zeit_ms, w.pegel_db) for w in wege]) / bild.dpi
     x, y = ((marken - rahmen.min) / rahmen.size).T
-    return list(zip(auswahl.wege, x.tolist(), (1 - y).tolist(), strict=True))
+    return list(zip(wege, x.tolist(), (1 - y).tolist(), strict=True))
 
 
 def _benenne(achse, wege: Sequence[Weg]):
@@ -359,12 +366,17 @@ def _zeichne_ueber_frequenz(kurven, pfad, titel, unterzeile, achsenname, grenzen
         )  # fmt: skip
     achse.set_xlim(18, 11500)
     achse.set_ylim(grenzen)
-    achse.set_xticks(_FREQUENZEN, [_hertz(f).strip() for f in _FREQUENZEN])
+    beschneide(achse)
+    von, bis = achse.get_xlim()
+    # Nah herangeholt ist Platz fuer alle Terzen; Striche daneben erweiterten die Achse wieder
+    stellen = TERZ_MITTENFREQUENZEN if bis / von < ALLE_TERZEN_BIS else _FREQUENZEN
+    stellen = [f for f in stellen if von <= f <= bis]
+    achse.set_xticks(stellen, [_hertz(f).strip() for f in stellen])
     achse.set_xticks([], minor=True)
     _beschrifte(achse, uebersetze("Frequenz in Hz"), achsenname, zeitachse=False)
     if len(kurven) > 1:
         _legende(achse)
-    bild.savefig(pfad, bbox_inches="tight")
+    speichere(bild, pfad)
 
 
 def _bild(titel: str, unterzeile: str, farbe: str = _NEBENTEXT):

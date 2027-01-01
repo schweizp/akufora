@@ -112,8 +112,19 @@ ENGLISCH = {
     "&Einfluss geschätzter Materialwerte auf T30 …": (
         "&Influence of estimated material values on T30 …"
     ),
-    "T30 in s, nur Zufall": "T30 in s, random only",
-    "T30 in s, gesamt": "T30 in s, total",
+    "T30 in s mit den eingestellten\nMaterialwerten": "T30 in s with the\nmaterial values as set",
+    "T30 in s, wenn die Material-\nwerte abweichen": "T30 in s if the\nmaterial values deviate",
+    "So liest du die Tabelle: Die Strahlen starten zufällig, deshalb ergibt jede Rechnung ein "
+    "etwas anderes T30, auch wenn sonst alles gleich ist. Die erste Spalte zeigt nur diese "
+    "Schwankung. Die zweite zeigt den ganzen Bereich, wenn zusätzlich die Materialwerte "
+    "abweichen. Ist sie viel breiter als die erste, kommt es auf gute Materialwerte an. Ist schon "
+    "die erste breit, rechne genauer.": (
+        "How to read the table: the rays start at random, so every calculation gives a slightly "
+        "different T30 even if everything else is the same. The first column shows only this "
+        "variation. The second shows the whole range if the material values deviate as well. If "
+        "it is much wider than the first, good material values matter. If the first is already "
+        "wide, calculate with higher accuracy."
+    ),
     "{von} bis {bis}": "{von} to {bis}",
     "T30 je Hörplatz": "T30 per listening position",
     "Alle Lautsprecher sind stumm, oder es gibt keine.": (
@@ -1125,6 +1136,35 @@ ENGLISCH = {
     "Zielbereich mindestens": "Target range at least",
     "Zielbereich höchstens": "Target range at most",
     "Ziel des Toleranzbands": "Target of the tolerance band",
+    "Ganz zeigen": "Show all",
+    "Achsen einstellen …": "Set axes …",
+    "Achsen einstellen": "Set axes",
+    "Achsen …": "Axes …",
+    "{achse}, von": "{achse}, from",
+    "{achse}, bis": "{achse}, to",
+    "Übliche": "Defaults",
+    "Zurück zum ganzen Bild": "Back to the whole image",
+    "Beide Achsen behalten denselben Maßstab, der Ausschnitt wächst dafür.": (
+        "Both axes keep the same scale; the section grows to fit."
+    ),
+    "Das Ende einer Achse muss über dem Anfang liegen.": (
+        "The end of an axis must be above its start."
+    ),
+    "Anfang und Ende der Achsen festlegen. Im Bild holt das Mausrad heran, über der Beschriftung "
+    "einer Achse nur diese. Ziehen verschiebt, ein Doppelklick zeigt wieder alles.": (
+        "Set the start and end of the axes. In the image the mouse wheel zooms, over the labels of "
+        "an axis only that axis. Dragging moves, a double click shows everything again."
+    ),
+    "Mittel der Karte": "Mean of the map",
+    "Median der Karte": "Median of the map",
+    "Fester Wert": "Fixed value",
+    "Mittel und Median folgen den Werten jeder Karte, auch nach einer neuen Rechnung. Median: Auf "
+    "der einen Hälfte der Fläche ist der Wert kleiner, auf der anderen größer. Ein fester Wert "
+    "gilt für alle Karten dieser Größe.": (
+        "Mean and median follow the values of each map, also after a new calculation. Median: the "
+        "value is lower on one half of the area and higher on the other. A fixed value applies to "
+        "all maps of this quantity."
+    ),
     "Erlaubt darunter": "Allowed below",
     "Erlaubt darüber": "Allowed above",
     "Farbe im Toleranzband": "Colour within the tolerance band",

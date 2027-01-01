@@ -96,6 +96,15 @@ def _importe():
         raise RuntimeError("IFC: kein Körper")
 
 
+def _sprache():
+    """Nennt auch, was Qt meldet: Auf dem Mac stimmte das schon einmal nicht."""
+    from PySide6.QtCore import QLocale
+
+    from akufora_start.systemsprache import systemsprache
+
+    return f"System {systemsprache()}, Qt {' '.join(QLocale.system().uiLanguages()[:3])}"
+
+
 def _fenster():
     from PySide6.QtWidgets import QApplication
 
@@ -155,6 +164,7 @@ TEILE = {
     "Rechenkern": _kern,
     "Rechnen, Report, Exporte": _rechnen_und_ausgeben,
     "Importe": _importe,
+    "Sprache": _sprache,
     "Fenster": _fenster,
     "3D-Bild": _bild_3d,
     "Netz": _netz,

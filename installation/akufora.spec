@@ -87,6 +87,9 @@ if sys.platform == "darwin":
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.music",
             "CFBundleDevelopmentRegion": "de",
+            # Ohne diese Angabe haelt macOS das Programm fuer einsprachig: Knoepfe in Dateidialogen
+            # und die Sprachwahl je Programm richten sich danach
+            "CFBundleLocalizations": ["de", "en"],
             # Doppelklick auf eine Projektdatei; raumakustik hiess die Endung vor der Umbenennung
             "CFBundleDocumentTypes": [{
                 "CFBundleTypeName": "Akufora-Projekt", "CFBundleTypeRole": "Editor",

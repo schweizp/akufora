@@ -9,12 +9,13 @@ import os
 import time
 from importlib import metadata
 
-from PySide6.QtCore import QEventLoop, QLocale, QRectF, Qt
+from PySide6.QtCore import QEventLoop, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QImage, QImageReader, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
 from akufora_start.ordner import benutzerordner
 from akufora_start.programm import symboldatei
+from akufora_start.systemsprache import systemsprache
 
 BREITE, HOEHE = 460, 220
 #: Flaeche, Rand, Name, uebriger Text
@@ -38,8 +39,7 @@ def _sprache(wahl) -> str:
     for kuerzel in (os.environ.get("AKUFORA_SPRACHE"), wahl):
         if kuerzel in ("de", "en"):
             return kuerzel
-    system = QLocale.system().uiLanguages() or ["de"]
-    return "de" if system[0].casefold().startswith("de") else "en"
+    return systemsprache()
 
 
 def _version() -> str:

@@ -271,6 +271,8 @@ band = Toleranzband(92, 3, 1, farbe="#0aac23", farbe_unter="#257de0", farbe_uebe
 ```
 
 - By default ±2 applies, in the unit of the map. This works for every parameter, for example `Toleranzband(0.6, 0.05, 0.4)` for the STI.
+- `Toleranzband(unter=3, ueber=3, bezug="mittel")` follows the mean of each map, `bezug="median"` the median, weighted by square metres
+  and rounded to 0.1 dB (0.01 without dB). Variants shown side by side share one target.
 - The limits belong to the band. They are stated below the map and marked on the colour bar; the share of positions within the band is below the title.
 - As a number: `flaechenstatistik(pegel, ziel=band.grenzen).anteil_im_ziel`.
 - Red and green are hard to tell apart with red-green colour blindness; in that case use blue, white and orange (`"#f47230"`), for example.

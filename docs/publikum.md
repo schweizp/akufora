@@ -332,6 +332,8 @@ band = Toleranzband(92, 3, 1, farbe="#0aac23", farbe_unter="#257de0", farbe_uebe
 
 - Ohne Angabe gilt ±2, in der Einheit der Karte. Das geht für jeden Kennwert, etwa
   `Toleranzband(0.6, 0.05, 0.4)` für den STI.
+- `Toleranzband(unter=3, ueber=3, bezug="mittel")` folgt dem Mittel jeder Karte, `bezug="median"` dem Median, nach Quadratmetern
+  gewichtet und auf 0,1 dB gerundet (ohne dB auf 0,01). Nebeneinander gezeigte Varianten haben ein gemeinsames Ziel.
 - Die Grenzen gehören zum Band. Sie stehen unter der Karte und sind auf dem Farbbalken markiert, der
   Anteil der Plätze im Band steht unter dem Titel.
 - Als Zahl: `flaechenstatistik(pegel, ziel=band.grenzen).anteil_im_ziel`.

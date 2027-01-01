@@ -173,6 +173,7 @@ class Ansicht3D(QVTKRenderWindowInteractor):
             ):
                 self._griff = self.szene.griff(*self._bildort(ereignis))
                 return  # Ziehen dreht dann nicht zugleich das Bild
+        self.szene.in_bewegung = True
         super().mousePressEvent(
             QMouseEvent(
                 ereignis.type(), ereignis.position(), ereignis.globalPosition(),
@@ -238,6 +239,9 @@ class Ansicht3D(QVTKRenderWindowInteractor):
         self._taste = None
         if self._griff is None and not self._zielt and not self._bauzug:
             super().mouseReleaseEvent(ereignis)
+            if self.szene.in_bewegung:
+                self.szene.in_bewegung = False
+                self.aktualisiere()  # jetzt ist Ruhe, die Schilder duerfen sich neu ordnen
             if self._gedrueckt is None or self._weit_genug(ereignis):
                 pass
             elif self.misst:

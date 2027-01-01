@@ -5,7 +5,6 @@ import io
 from collections.abc import Sequence
 from pathlib import Path
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,10 +14,10 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QPushButton,
-    QSizePolicy,
     QWidget,
 )
 
+from akufora.ausschnitt import Ausschnitt
 from akufora.groessen import GROESSEN
 from akufora.oberflaeche.ausgabe import (
     BILDARTEN,
@@ -33,9 +32,11 @@ from akufora.oberflaeche.ausgabe import (
     bildarten,
     boxen,
     flaechennamen,
+    gleiche_achsen,
     orte,
     zeichne,
 )
+from akufora.oberflaeche.bildfeld import Sichtknoepfe, Zoomfeld
 from akufora.oberflaeche.felder import (
     Auswahl,
     Bewertungswahl,
@@ -52,7 +53,7 @@ from akufora.oberflaeche.flaechenknopf import (
     Platzknopf,
 )
 from akufora.oberflaeche.karte import OHNE_BAND, hat_kurve
-from akufora.oberflaeche.klartext import Beschriftung, Meldung
+from akufora.oberflaeche.klartext import Meldung
 from akufora.oberflaeche.meldungen import fehlertext
 from akufora.oberflaeche.sprache import groessenname
 from akufora.oberflaeche.sprache import uebersetze as _t
@@ -71,38 +72,6 @@ AUFLOESUNGEN = {
     _t("Großer Druck (600 dpi)"): 600,
 }
 FORMATE = _t("PNG-Bild (*.png);;SVG-Grafik (*.svg);;PDF (*.pdf)")
-
-
-class Bildfeld(Beschriftung):
-    """Zeigt ein Bild so gross, wie das Fenster es erlaubt."""
-
-    def __init__(self):
-        super().__init__(alignment=Qt.AlignmentFlag.AlignCenter, wordWrap=True)
-        self.setMinimumSize(480, 320)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.bild = QPixmap()
-
-    def zeige(self, bild: QPixmap):
-        self.bild = bild
-        self._passe_an()
-
-    def zeige_text(self, text: str):
-        self.bild = QPixmap()
-        self.setText(text)
-
-    def resizeEvent(self, ereignis):
-        super().resizeEvent(ereignis)
-        self._passe_an()
-
-    def _passe_an(self):
-        if self.bild.isNull():
-            return
-        dichte = self.devicePixelRatioF()
-        platz = (self.size() * dichte).boundedTo(self.bild.size())
-        art = Qt.AspectRatioMode.KeepAspectRatio
-        klein = self.bild.scaled(platz, art, Qt.TransformationMode.SmoothTransformation)
-        klein.setDevicePixelRatio(dichte)
-        self.setPixmap(klein)
 
 
 class Bilder(QDialog):
@@ -153,7 +122,9 @@ class Bilder(QDialog):
                 "jeder Größe scharf."
             )
         )
-        self.feld = Bildfeld()
+        self.feld = Zoomfeld()
+        self.feld.ausschnitt_neu.connect(self._zeichne)
+        self.sichtknoepfe = Sichtknoepfe(self.feld)
         self._speichern = QPushButton(_t("Speichern unter …"), autoDefault=False)
         self._speichern.clicked.connect(self._frage_pfad)
         self._kopieren = QPushButton(_t("In die Zwischenablage"), autoDefault=False)
@@ -178,6 +149,7 @@ class Bilder(QDialog):
         self._form.addRow(self.kartenflaechen)
         self._form.addRow(self.relativ)
         self._form.addRow(self.wegefilter)
+        self._form.addRow(self.sichtknoepfe)
         self._form.addRow(_t("Auflösung"), self.aufloesung)
         self._form.addRow(self._speichern)
         self._form.addRow(self._kopieren)
@@ -237,7 +209,7 @@ class Bilder(QDialog):
         try:
             dpi = self.aufloesung.currentData()
             with wartezeiger():
-                zeichne(self.projekt, ziel=pfad, staende=self.staende, dpi=dpi, **self.angaben())
+                self._zeichne_in(pfad, dpi=dpi)
         except (OSError, ValueError) as fehler:
             text = _t(
                 "Das Bild lässt sich nicht speichern:\n{pfad}\n\n{fehler}",
@@ -248,12 +220,18 @@ class Bilder(QDialog):
             return False
         return True
 
+    def _zeichne_in(self, ziel, **angaben) -> Ausschnitt:
+        """Was gerade gewaehlt ist, im gezeigten Ausschnitt."""
+        sicht, angaben = self.feld.wunsch(), {**self.angaben(), **angaben}
+        zeichne(self.projekt, ziel=ziel, staende=self.staende, ausschnitt=sicht, **angaben)
+        return sicht
+
     def _kopiere(self):
         bild, dpi = self.feld.bild, self.aufloesung.currentData()
         if dpi is not None:
             puffer, bild = io.BytesIO(), QPixmap()
             with wartezeiger():
-                zeichne(self.projekt, ziel=puffer, staende=self.staende, dpi=dpi, **self.angaben())
+                self._zeichne_in(puffer, dpi=dpi)
                 bild.loadFromData(puffer.getvalue())
         QApplication.clipboard().setPixmap(bild)
 
@@ -346,11 +324,13 @@ class Bilder(QDialog):
             self.bewertung, angaben["art"] in KARTEN and angaben["groesse"] == "pegel"
         )
         puffer, bild = io.BytesIO(), QPixmap()
+        self.feld.beginne(gleiche_achsen(angaben))
+        self.feld.setAccessibleName(self.art.currentText())
         try:
             with wartezeiger():
-                zeichne(self.projekt, ziel=puffer, staende=self.staende, **angaben)
+                sicht = self._zeichne_in(puffer)
                 bild.loadFromData(puffer.getvalue())
-                self.feld.zeige(bild)
+                self.feld.zeige(bild, sicht)
         except (ValueError, ImportError) as fehler:
             self.feld.zeige_text(fehlertext(fehler))
         for knopf in (self._speichern, self._kopieren):

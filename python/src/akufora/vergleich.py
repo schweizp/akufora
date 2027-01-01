@@ -9,6 +9,7 @@ from textwrap import wrap
 
 import numpy as np
 
+from akufora.ausschnitt import speichere
 from akufora.export_daten import _schreibe, _zelle
 from akufora.groessen import beschrifte_sti
 from akufora.groessen import groesse as finde_groesse
@@ -257,7 +258,7 @@ def zeichne_vergleich(
     )
     if zeilen:
         _zeichne_tabelle(ganz, zeilen, fuss, gitter, fussraum)
-    bilder.savefig(pfad, bbox_inches="tight")
+    speichere(bilder, pfad)
 
 
 def _gemeinsame_nummern(projekte: Sequence[Projekt]) -> list[dict]:

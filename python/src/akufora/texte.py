@@ -69,6 +69,8 @@ ENGLISCH = {
         "; {anteil}% on target ({bereich}{e}), others hatched"
     ),
     "; {anteil} % im Toleranzband": "; {anteil}% within tolerance band",
+    " um das Mittel ({ziel})": " around the mean ({ziel})",
+    " um den Median ({ziel})": " around the median ({ziel})",
     "; {anzahl} Plätze ohne Wert": "; {anzahl} positions without value",
     "Strecke ab ({x} m; {y} m) in m": "Distance from ({x} m; {y} m) in m",
     "{ort}: {was}, „{name}“ minus „{vergleich}“": "{ort}: {was}, “{name}” minus “{vergleich}”",
@@ -447,13 +449,15 @@ ENGLISCH = {
         "coefficient is half or twice as large. Other errors in the model come on top."
     ),
     "Einfluss geschätzter Materialwerte auf T30": "Influence of estimated material values on T30",
-    "Zufall von": "Random from",
-    "Gesamt von": "Total from",
+    "Eingestellt von": "As set, from",
+    "Abweichend von": "Deviating, from",
     "bis": "to",
-    "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Zufall: gleiche Materialwerte, andere "
-    "Strahlen.": (
-        "T30 in s, mean of the 500 Hz and 1 kHz octaves. Random: same material values, different "
-        "rays."
+    "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Eingestellt: mehrere Rechnungen mit den "
+    "Materialwerten des Projekts; schon sie fallen etwas verschieden aus, weil die Strahlen "
+    "zufällig starten. Abweichend: dazu Rechnungen mit kleineren und größeren Materialwerten.": (
+        "T30 in s, mean of the 500 Hz and 1 kHz octaves. As set: several calculations with the "
+        "material values of the project; even these differ slightly because the rays start at "
+        "random. Deviating: also calculations with lower and higher material values."
     ),
     "Ungleichmäßiger Nachhall: {grund}": "Uneven reverberation: {grund}",
     "T30 ist im Mittel {t30} s, nach Eyring wären es {eyring} s.": (

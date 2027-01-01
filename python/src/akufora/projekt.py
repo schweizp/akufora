@@ -118,9 +118,10 @@ from akufora.wellenfilm import Wellenfilm, wellenfilm
 FORMAT = "akufora-projekt"
 _FORMATE = (FORMAT, "raumakustik-projekt")  # frueherer Name des Programms
 # 2: mit Gruppen, 3: mit Varianten, 4: mit Isolinien, Zielbereich oder Histogramm in `darstellung`,
-# 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen;
+# 5: mit eigener Stufenzahl dort, 6: mit Abstand einer Schnittebene zu den Raumflaechen,
+# 7: mit Material einer Publikumsflaeche, 8: mit Toleranzband um Mittel oder Median;
 # geschrieben wird die niedrigste, die reicht
-VERSION = 7
+VERSION = 8
 PACKEN_AB_BYTES = 4_000_000  # kleinere Felder packt HDF5 selbst
 PACKSTUECK_BYTES = 2_000_000
 #: Diese Felder machen fast die ganze Datei aus. Beim Speichern behalten sie so viele
@@ -1993,6 +1994,8 @@ class Projekt:
             version = 6
         if any(p.material is not None for p in self.publikum.values()):
             version = 7  # fruehere wuerden sonst mit dem blanken Boden rechnen
+        if any(d.toleranzband and d.toleranzband.bezug for d in self.darstellung.values()):
+            version = 8
         kopf = {"format": FORMAT, "version": version}
         kopf |= {"programmversion": _programmversion()}
         kopf |= {"name": self.name, "beschreibung": self.beschreibung}

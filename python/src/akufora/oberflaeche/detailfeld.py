@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 from akufora.baender import TERZ_MITTENFREQUENZEN
 from akufora.diagramm import bildgroesse
 from akufora.oberflaeche import ausgabe, details
-from akufora.oberflaeche.bilder import RELATIV, Bildfeld, _fuelle
+from akufora.oberflaeche.bilder import RELATIV, _fuelle
+from akufora.oberflaeche.bildfeld import Sichtknoepfe, Zoomfeld
 from akufora.oberflaeche.felder import Auswahl, nebenfarbe, px
 from akufora.oberflaeche.flaechenknopf import (
     Flaechenauswahl,
@@ -48,7 +49,7 @@ ZEICHENANTEIL = 0.25
 FANG_PIXEL, LINIENFANG_PIXEL = 12, 5  # so nah an einer Marke oder ihrer Linie zaehlt ein Klick
 
 
-class Wegbild(Bildfeld):
+class Wegbild(Zoomfeld):
     """Reflektogramm, dessen Marken sich mit Maus und Pfeiltasten waehlen lassen."""
 
     gewaehlt = Signal(object)  # der Weg oder None neben den Marken
@@ -63,8 +64,6 @@ class Wegbild(Bildfeld):
         """marken: Ergebnis von `ausgabe.zeichne`, nach der Zeit geordnet abgelegt."""
         self.marken = sorted(marken or (), key=lambda m: (m[0].zeit_ms, -m[0].pegel_db))
         mit = bool(self.marken)
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus if mit else Qt.FocusPolicy.NoFocus)
-        self.setAccessibleName(_t("Reflektogramm") if mit else "")
         self.setAccessibleDescription(self._text(self.schluessel))
         if not mit:
             self.unsetCursor()
@@ -86,14 +85,13 @@ class Wegbild(Bildfeld):
             return min(nah, key=lambda n: n[0])[1]
         return None
 
-    def mousePressEvent(self, ereignis):
-        super().mousePressEvent(ereignis)
-        if self.marken and ereignis.button() == Qt.MouseButton.LeftButton:
-            self.gewaehlt.emit(self.weg_an(ereignis.position().x(), ereignis.position().y()))
+    def klick(self, ort):
+        if self.marken:
+            self.gewaehlt.emit(self.weg_an(ort.x(), ort.y()))
 
     def mouseMoveEvent(self, ereignis):
         super().mouseMoveEvent(ereignis)
-        if not self.marken:
+        if not self.marken or ereignis.buttons():
             return
         weg = self.weg_an(ereignis.position().x(), ereignis.position().y())
         if weg is None:
@@ -115,7 +113,7 @@ class Wegbild(Bildfeld):
         hier = [i for i, w in enumerate(wege) if w.schluessel in self.schluessel]
         if ereignis.key() == Qt.Key.Key_Escape and hier:
             self.gewaehlt.emit(None)
-        elif richtung and wege:
+        elif richtung and wege and self.marken:
             nr = 0 if richtung > 0 else len(wege) - 1
             if hier:
                 nr = max(hier) + 1 if richtung > 0 else min(hier) - 1
@@ -238,11 +236,14 @@ class Detailauswertung(QWidget):
         self._wegtakt.timeout.connect(self._melde_wege)
         self.feld = Wegbild()
         self.feld.gewaehlt.connect(self._waehle_weg)
+        self.feld.ausschnitt_neu.connect(self.zeichne)
+        self.sichtknoepfe = Sichtknoepfe(self.feld)
         self.feld.setMinimumSize(px(self, 240), px(self, 120))
         self.feld.setMargin(4)
         kopf = QHBoxLayout()
         kopf.addWidget(self.titel)
         kopf.addWidget(self.reiter, 1)
+        kopf.addWidget(self.sichtknoepfe)
         kopf.addWidget(self.wegefilter)
         kopf.addWidget(self.relativ)
         kopf.addWidget(self.wege)
@@ -507,16 +508,25 @@ class Detailauswertung(QWidget):
         # Karte und Abstrahlung haengen auch an Farben und Lautsprechern, die uebrigen Bilder nur
         # am Ergebnis; das ist nach jeder Rechnung ein neues Objekt
         e = self.projekt.ergebnisse.get(angaben["ergebnis"])
-        stand = (e, angaben, self.feld.size()) if bild in details.JE_PLATZ and e else None
+        self.feld.beginne(ausgabe.gleiche_achsen(angaben))
+        sicht = self.feld.wunsch()
+        stand = (
+            (e, angaben, self.feld.size(), (sicht.x, sicht.y))
+            if bild in details.JE_PLATZ and e
+            else None
+        )
         if stand and self._stand and stand[0] is self._stand[0] and stand[1:] == self._stand[1:]:
             return
         klein = self.feld.height() < KLEIN_PX
         beginn = time.perf_counter()
         try:
             with bildgroesse(*self._zoll()):
-                marken = ausgabe.zeichne(self.projekt, ziel=puffer, klein=klein, **angaben)
+                marken = ausgabe.zeichne(
+                    self.projekt, ziel=puffer, klein=klein, ausschnitt=sicht, **angaben
+                )
             pixel.loadFromData(puffer.getvalue())
-            self.feld.zeige(pixel)
+            self.feld.setAccessibleName(ausgabe.BILDARTEN[bild].name)
+            self.feld.zeige(pixel, sicht)
             self.feld.setze_marken(marken)
             self._stand = stand
         except (ValueError, ImportError) as fehler:
@@ -536,6 +546,7 @@ class Detailauswertung(QWidget):
             self._zeige_text(fehlertext(fehler))
             return
         self.feld.hide()
+        self.sichtknoepfe.hide()
         self.ballon.show()
         self._fertig_s = time.perf_counter()
         self._dauer_s = self._fertig_s - beginn
@@ -544,6 +555,7 @@ class Detailauswertung(QWidget):
         if self.ballon is not None:
             self.ballon.hide()
         self.feld.show()
+        self.sichtknoepfe.show()
 
     def _zeige_text(self, text: str):
         self._zeige_feld()

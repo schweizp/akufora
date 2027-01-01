@@ -9,13 +9,12 @@ import os
 import re
 from functools import lru_cache
 
-from PySide6.QtCore import QLocale
-
 from akufora import texte
 from akufora.groessen import GROESSEN
 from akufora.oberflaeche import merkliste
 from akufora.oberflaeche.englisch import ENGLISCH
 from akufora.oberflaeche.englisch_kern import MELDUNGEN
+from akufora_start.systemsprache import systemsprache
 
 
 def uebersetze(text: str, /, **werte) -> str:
@@ -88,8 +87,7 @@ def gewaehlte() -> str:
     wahl = merkliste.einstellungen().get("sprache")
     if wahl in texte.SPRACHEN:
         return wahl
-    system = QLocale.system().uiLanguages() or ["de"]
-    return "de" if system[0].casefold().startswith("de") else "en"
+    return systemsprache()
 
 
 def stelle_ein():

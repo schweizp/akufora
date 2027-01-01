@@ -5,6 +5,7 @@ import warnings
 from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
+from akufora.ausschnitt import Ausschnitt, zeige_ausschnitt
 from akufora.diagramm import KURVEN_MAX
 from akufora.groessen import Frequenzwahl
 from akufora.impulsantwort import Impulsantwort
@@ -62,6 +63,8 @@ MEHRERE_PLAETZE = {"frequenzgang", "nachhallzeit"}
 OHNE_ERGEBNIS = {"reflektogramm", "wege", "ankunftszeit", "polar", "richtdiagramm", "ballon"}
 #: Bilder der Abstrahlung mit waehlbarem Schnitt
 MIT_RICHTUNG = {"polar", "richtdiagramm"}
+#: Hier haengen die Achsen am Ort; bei den uebrigen bleibt ein Ausschnitt beim Wechsel des Platzes
+ORTSBILDER = {"karte", "ansicht", "vergleich", "differenz", "wege", "ankunftszeit"}
 RICHTUNGSNAMEN = {
     _t("Horizontal und vertikal"): "beide",
     _t("Horizontal"): "horizontal",
@@ -178,13 +181,24 @@ def boxen(projekt: Projekt) -> list[str]:
     return [*(name for name in projekt.quellen if name in an), *gruppen]
 
 
+def gleiche_achsen(angaben: Mapping) -> tuple:
+    """Solange das gleich bleibt, gilt ein Ausschnitt weiter. angaben: wie bei `zeichne`."""
+    art = angaben["art"]
+    wonach = [art, angaben.get("relativ"), angaben.get("richtung") if art in MIT_RICHTUNG else None]
+    if art in KARTEN:
+        wonach.append(angaben.get("groesse"))
+    if art in ORTSBILDER:
+        wonach += [angaben.get("ergebnis"), angaben.get("ort"), angaben.get("ohne_flaechen")]
+    return tuple(wonach)
+
+
 def zeichne(
     projekt: Projekt, art: str, ziel, ergebnis: str | None = None, ort=None,
     groesse: str = "pegel", band_hz: Frequenzwahl | None = None, staende: Sequence[Projekt] = (),
     box: str | None = None, bezug: str | None = None, gewaehlt: Collection[tuple] = (),
     relativ: bool = False, bewertung: str | None = None, dpi: int | None = None,
     wegefilter: Mapping[str, float] | None = None, ohne_flaechen: Collection[str] | None = None,
-    klein: bool = False, richtung: str = "beide",
+    klein: bool = False, richtung: str = "beide", ausschnitt: Ausschnitt | None = None,
 ):  # fmt: skip
     """Zeichnet ein Bild in eine Datei oder einen Puffer.
 
@@ -199,6 +213,7 @@ def zeichne(
     ohne_flaechen: abgewaehlte Publikumsflaechen fuer die Bilder aus `FLAECHENBILDER` und die Karte.
         Ohne Angabe zeigt die Karte nur die Flaeche des Ergebnisses.
     klein: fuer ein Feld im Fenster, Karten dann mit grossen Nummern und ohne deren Legende.
+    ausschnitt: gezeigter Teil; danach steht darin, wo die Achsen im Bild liegen.
     richtung: Schnitt der Bilder in `MIT_RICHTUNG`, wie bei `richtbild.zeichne_polar`.
     ValueError, wenn es dazu keine auswertbaren Werte gibt.
     """
@@ -212,7 +227,8 @@ def zeichne(
     wegewahl = {"quellen": box, "band_hz": band_hz, "relativ": relativ, **(wegefilter or {})}
     # Namen mit $ sind keine Formeln, Schrift in SVG und PDF bleibt Text
     schrift = {"text.parse_math": False, "pdf.fonttype": 42, "svg.fonttype": "none"}
-    with rc_context(schrift | ({} if dpi is None else {"savefig.dpi": dpi})):
+    schrift |= {} if dpi is None else {"savefig.dpi": dpi}
+    with rc_context(schrift), zeige_ausschnitt(ausschnitt):
         if art == "karte" and (ohne_flaechen is None or not projekt.ergebnisse[ergebnis].flaeche):
             projekt.zeichne_karte(ergebnis, ziel, **wahl, **form)
         elif art == "ansicht":

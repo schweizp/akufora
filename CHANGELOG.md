@@ -47,8 +47,14 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Wie räumlich klingt es?** Bei Impulsantworten steht je Hörplatz der Wert IACC in Tabelle, Report und CSV. Er sagt, wie ähnlich der Schall
   an beiden Ohren ist: je kleiner, desto räumlicher. Vorhandene Ergebnisse dafür neu rechnen.
 - **Wie sicher ist T30?** *Ausgabe → Einfluss geschätzter Materialwerte auf T30* rechnet mit abweichenden Absorptions- und Streugraden und
-  nennt je Hörplatz, zwischen welchen Werten T30 dann liegt. Der Bereich steht auch beim Ergebnis und im Report. Andere Fehler im Modell,
+  nennt je Hörplatz, zwischen welchen Werten T30 dann liegt. Der Bereich steht auch beim Ergebnis und im Report. Daneben steht, wie weit T30 schon ohne
+  diese Abweichungen schwankt, weil die Strahlen zufällig starten. Andere Fehler im Modell,
   etwa fehlende Flächen, deckt er nicht ab.
+- **Diagramme und Karten heranholen:** In der Detailauswertung und unter *Ausgabe → Diagramme und Bilder* holt das Mausrad heran, Ziehen
+  verschiebt, und ein Doppelklick zeigt wieder alles. Über der Beschriftung einer Achse ändert das Mausrad nur diese. *Achsen …* legt Anfang
+  und Ende als Zahlen fest. Gespeichert und kopiert wird der gezeigte Ausschnitt.
+- **Toleranzband um Mittel oder Median:** Unter *Farben, Linien und Ziel* kann das Ziel jetzt dem Mittel oder dem Median jeder Karte
+  folgen, auch nach einer neuen Rechnung. Ein neues Band beginnt mit dem Mittel und ±3 dB. Projekte mit dieser Wahl öffnet erst 0.2.1.
 - **Schärfere Bilder:** PNG-Bilder und die Zwischenablage gibt es auch mit 300 und 600 dpi, für den Druck.
 
 ### Verbessert
@@ -84,6 +90,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Schraffur besser zu sehen:** Plätze außerhalb des Zielbereichs und mit hörbarem Echo sind enger schraffiert, mit schwarzen, hell
   gesäumten Linien. So heben sie sich von jeder Farbe ab, im 3D-Bild und in der Karte von oben.
 - **Farben, Linien und Ziel:** Die Pfeile an den dB-Feldern gehen jetzt in Schritten von 0,5 dB statt bis zu 3 dB.
+- **Ruhigere Nummern im 3D-Bild:** Beim Drehen flackerten dicht stehende Nummern, weil sie sich ständig neu zusammenfassten. Jetzt bleiben
+  sie beim Ziehen beisammen und ordnen sich erst neu, wenn genug Platz ist oder du die Maus loslässt.
 - **Kleinere Würfel im 3D-Bild:** Hörplätze und alle Punkte zum Anfassen, etwa an Publikumsflächen, Bauteilen und am Ziel eines
   Lautsprechers, sind jetzt gleich groß: 15 cm, und nur so viel mehr, dass sie von weitem sichtbar bleiben.
   Anklicken lassen sie sich so leicht wie bisher.
@@ -102,6 +110,8 @@ Was sich in jeder Version für die Anwendung ändert, die neueste zuerst. Welche
 - **Sehr große Ergebnisse:** Eine einzelne Rechnung mit mehr als 4 GB Ergebnis ging unter Windows am Ende verloren.
 - **Falscher Pegel bei einzelnen Plätzen:** Unter dem Frequenzgang eines einzelnen Platzes stand bei Ergebnissen mit Nachhall der
   Summenpegel des ersten Platzes, ebenso in Tabellen, die über Python nur für einzelne Plätze entstehen. Die Kurven selbst und die Karten waren richtig.
+- **Sprache auf dem Mac:** Akufora konnte englisch starten, obwohl das System auf Deutsch eingestellt ist. Jetzt gilt die Sprache aus
+  den Systemeinstellungen, auch eine eigene Wahl für Akufora dort.
 - **Mausrad im 3D-Bild:** Es holte den Saal bisher nicht heran. Jetzt geht es, und zwar dorthin, wo der Mauszeiger steht.
 - **Projektbaum:** Er springt nicht mehr, wenn sich unter *Eigenschaften* ein Wert ändert oder ein Lautsprecher an- oder abgeschaltet wird.
 - **Hochladen auf die Web-Plattform:** *Datei → Auf die Web-Plattform hochladen* brach in 0.2.0 immer mit einem Fehlerbericht ab.

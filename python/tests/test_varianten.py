@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from akufora import (
+    Darstellung,
     Material,
     Projekt,
     Publikumsflaeche,
@@ -219,6 +220,31 @@ def test_zielbereich(tmp_path):
     for ziel in ((5,), (5, 5), (np.nan, 3)):
         with pytest.raises(ValueError, match="Zielbereich"):
             zeichne_karte(f, werte, tmp_path / "x.svg", "Test", ziel=ziel)
+
+
+def test_toleranzband_um_mittel_und_median(tmp_path):
+    werte = np.array([80.0, 81, 82, 90, np.nan])
+    mittel, median = (Toleranzband(unter=3, ueber=3, bezug=b) for b in ("mittel", "median"))
+    assert mittel.fuer(werte).ziel == 83.2 and median.fuer(werte).ziel == 81.5  # 83,25 und 81,5
+    assert median.fuer(werte).grenzen == (78.5, 84.5)
+    # Nach Flaeche: Die vierte Stelle steht fuer so viel wie die uebrigen zusammen und mehr
+    gewichte = [1, 1, 1, 4, 9]
+    assert median.fuer(werte, gewichte).ziel == 90
+    assert mittel.fuer(werte, gewichte).ziel == round(603 / 7, 1)
+    assert Toleranzband(85).fuer(werte).ziel == 85
+    with pytest.raises(ValueError, match="bezug"):
+        Toleranzband(bezug="modus")
+    with pytest.raises(ValueError, match="Ziel"):
+        Toleranzband()
+    p = Projekt(
+        "P",
+        quellen={"A": Quelle((0, 0, 1))},
+        darstellung={"pegel": Darstellung(toleranzband=median)},
+    )
+    p.speichere(tmp_path / "p.akufora")
+    assert lade_projekt(tmp_path / "p.akufora").darstellung["pegel"].toleranzband == median
+    fest = Darstellung(toleranzband=Toleranzband(85)).als_json()
+    assert "bezug" not in fest["toleranzband"]  # so oeffnen auch aeltere Versionen die Datei
 
 
 def test_toleranzband(tmp_path):

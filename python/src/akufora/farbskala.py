@@ -4,7 +4,7 @@
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -38,23 +38,36 @@ def _farbe(text: str) -> str:
     return str(text).lower()
 
 
+#: Woran sich das Ziel eines Toleranzbands ausrichten laesst
+BEZUEGE = ("mittel", "median")
+
+
 @dataclass(frozen=True)
 class Toleranzband:
     """Bereich um einen Zielwert, in der Karte einheitlich gefaerbt, z. B. 92 dB -3/+1 dB.
 
     unter, ueber: erlaubte Abweichung nach unten und oben, nicht negativ.
+    bezug: "mittel" oder "median", dann folgt das Ziel den Werten jeder Karte, siehe `fuer`; ziel
+        ist so lange ohne Bedeutung und darf fehlen.
     farbe_unter, farbe_ueber: eigene Farben fuer Werte neben dem Band ("zu leise", "zu laut"); ohne
         Angabe behalten sie die Farbskala.
     """
 
-    ziel: float
+    ziel: float | None = None
     unter: float = 2.0
     ueber: float = 2.0
     farbe: str = "#0aac23"
     farbe_unter: str | None = None
     farbe_ueber: str | None = None
+    bezug: str | None = None
 
     def __post_init__(self):
+        if self.bezug not in (None, *BEZUEGE):
+            raise ValueError("bezug muss mittel oder median sein")
+        if self.ziel is None:
+            if self.bezug is None:
+                raise ValueError("Toleranzband braucht ein Ziel")
+            object.__setattr__(self, "ziel", 0.0)
         if not (np.isfinite([self.ziel, self.unter, self.ueber]).all()):
             raise ValueError("Toleranzband braucht endliche Zahlen")
         if self.unter < 0 or self.ueber < 0 or self.unter + self.ueber == 0:
@@ -67,6 +80,33 @@ class Toleranzband:
     def grenzen(self) -> tuple[float, float]:
         """Untere und obere Grenze, beide gehoeren zum Band."""
         return self.ziel - self.unter, self.ziel + self.ueber
+
+    def fuer(self, werte, gewichte=None, stellen: int = 1) -> "Toleranzband":
+        """Mit dem Ziel zu diesen Werten, gerundet auf stellen; ohne bezug unveraendert.
+
+        gewichte: etwa die Quadratmeter je Platz, wie bei `publikum.flaechenstatistik`.
+        """
+        werte = np.asarray(werte, dtype=float)
+        da = np.isfinite(werte)
+        if self.bezug is None or not da.any():
+            return self
+        gewichte = np.ones(len(werte)) if gewichte is None else np.asarray(gewichte, dtype=float)
+        if self.bezug == "mittel":
+            ziel = np.average(werte[da], weights=gewichte[da])
+        else:
+            ziel = median(werte[da], gewichte[da])
+        return replace(self, ziel=round(float(ziel), stellen))
+
+
+def median(werte: np.ndarray, gewichte: np.ndarray) -> float:
+    """Wert, unter und ueber dem gleich viel Gewicht liegt."""
+    folge = np.argsort(werte)
+    werte, summe = werte[folge], np.cumsum(gewichte[folge])
+    haelfte = summe[-1] / 2
+    nah = 1e-9 * summe[-1]
+    unten = np.searchsorted(summe, haelfte - nah)
+    oben = np.searchsorted(summe, haelfte + nah, side="right")
+    return float((werte[unten] + werte[oben]) / 2)
 
 
 @dataclass(frozen=True)

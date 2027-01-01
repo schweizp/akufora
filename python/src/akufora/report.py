@@ -245,7 +245,7 @@ def _gemeinsame_grenzen(wahl, werte: dict[str, np.ndarray], angaben: dict) -> np
     if not angaben.get("automatisch"):
         return _grenzen(alle, angaben["stufe"], oben, zahl)
     band = angaben.get("toleranzband")
-    band = () if band is None else band.grenzen
+    band = () if band is None or band.bezug else band.grenzen  # sonst je Karte ein anderes
     return automatische_grenzen(alle, angaben["stufe"], oben, zahl, band)
 
 
@@ -776,11 +776,13 @@ def _materialeinfluss(seiten, projekt):
             e.punkte, np.concatenate([e.grenzen_s(nur_zufall=True), e.grenzen_s()]).T, strict=True
         )
     ]
-    kopf = [_t("Nr."), _t("Platz"), _t("Zufall von"), _t("bis"), _t("Gesamt von"), _t("bis")]
-    seiten.tabelle(kopf, zeilen, [24, 178, 65, 65, 65, 65], rechts={2, 3, 4, 5})
+    kopf = [_t("Nr."), _t("Platz"), _t("Eingestellt von"), _t("bis")]
+    kopf += [_t("Abweichend von"), _t("bis")]
+    seiten.tabelle(kopf, zeilen, [24, 158, 80, 55, 90, 55], rechts={2, 3, 4, 5})
     text = _t(
-        "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Zufall: gleiche Materialwerte, andere "
-        "Strahlen."
+        "T30 in s, Mittel der Oktaven 500 Hz und 1 kHz. Eingestellt: mehrere Rechnungen mit den "
+        "Materialwerten des Projekts; schon sie fallen etwas verschieden aus, weil die Strahlen "
+        "zufällig starten. Abweichend: dazu Rechnungen mit kleineren und größeren Materialwerten."
     )
     seiten.text(f"{text} {e.text}", groesse=7.5, farbe=_NEBENTEXT)
 

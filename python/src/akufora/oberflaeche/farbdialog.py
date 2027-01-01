@@ -41,6 +41,13 @@ BESCHREIBUNG = {
     "jet": _t("Jet (Regenbogen)"),
 }
 STREIFEN = QSize(96, 14)
+#: Woran sich das Ziel des Toleranzbands ausrichtet, siehe `Toleranzband.bezug`
+BEZUGSNAMEN = {
+    _t("Mittel der Karte"): "mittel",
+    _t("Median der Karte"): "median",
+    _t("Fester Wert"): None,
+}
+BAND_DB = 3.0  # erlaubt nach unten und oben, wenn noch nichts eingestellt ist
 SCHRITT_DB = 0.5  # Pfeile an den Zahlenfeldern; eine ganze Farbstufe waere zu grob
 
 
@@ -164,11 +171,23 @@ class Farbdialog(_Dialog):
         )
         # Toleranzband
         band = jetzt.toleranzband
-        werte = band or Toleranzband(0.0, 2 * art.stufe, 2 * art.stufe)
+        weit = BAND_DB if art.einheit == "dB" else 2 * art.stufe
+        werte = band or Toleranzband(0.0, weit, weit, bezug="mittel")
         self.band = QGroupBox(
             _t("Toleranzband: Werte um ein Ziel einheitlich färben"), checkable=True
         )
         self.band.setChecked(band is not None)
+        self.bezug = Auswahl()
+        for text, bezug in BEZUGSNAMEN.items():
+            self.bezug.addItem(text, bezug)
+        self.bezug.setCurrentIndex(self.bezug.findData(werte.bezug))
+        self.bezug.setToolTip(
+            _t(
+                "Mittel und Median folgen den Werten jeder Karte, auch nach einer neuen Rechnung. "
+                "Median: Auf der einen Hälfte der Fläche ist der Wert kleiner, auf der anderen "
+                "größer. Ein fester Wert gilt für alle Karten dieser Größe."
+            )
+        )
         self.ziel = feld(werte.ziel)
         self.unter, self.ueber = feld(werte.unter, 0.0), feld(werte.ueber, 0.0)
         self.farbe = Farbknopf(werte.farbe)
@@ -176,7 +195,7 @@ class Farbdialog(_Dialog):
         self.ausserhalb.setChecked(bool(werte.farbe_unter or werte.farbe_ueber))
         self.farbe_unter = Farbknopf(werte.farbe_unter or "#257de0")
         self.farbe_ueber = Farbknopf(werte.farbe_ueber or "#dc3c3d")
-        if band is None and (enden := grenzen(self.stufe.value())):
+        if werte.bezug and (enden := grenzen(self.stufe.value())):
             self.ziel.setValue(sum(enden) / 2)
 
         for feld_, name in (
@@ -185,7 +204,8 @@ class Farbdialog(_Dialog):
             (self.linienwerte, _t("Isolinien bei")),
             (self.ziel_von, _t("Zielbereich mindestens")),
             (self.ziel_bis, _t("Zielbereich höchstens")),
-            (self.ziel, _t("Ziel des Toleranzbands")),
+            (self.bezug, _t("Ziel des Toleranzbands")),
+            (self.ziel, _t("Fester Wert")),
             (self.unter, _t("Erlaubt darunter")),
             (self.ueber, _t("Erlaubt darüber")),
             (self.farbe, _t("Farbe im Toleranzband")),
@@ -204,7 +224,7 @@ class Farbdialog(_Dialog):
         form.addRow("", self.stufenlos)
         form.addRow(self.fest, _reihe(_t("von"), self.von, _t("bis"), self.bis, self.passend))
         form.addRow(_t("Stufe der Differenzkarte"), self.differenz)
-        unten.addRow(_t("Ziel"), _reihe(self.ziel, self.farbe))
+        unten.addRow(_t("Ziel"), _reihe(self.bezug, self.ziel, self.farbe))
         unten.addRow(
             _t("Erlaubt"), _reihe(_t("bis"), self.unter, _t("darunter,"), self.ueber, _t("darüber"))
         )
@@ -223,6 +243,7 @@ class Farbdialog(_Dialog):
         spalte.addWidget(self.knoepfe)
         self.skala.currentIndexChanged.connect(self._zeige)
         self.ausserhalb.toggled.connect(self._zeige)
+        self.bezug.currentIndexChanged.connect(self._zeige)
         self.automatisch.toggled.connect(self._zeige)
         self.stufenzahl.valueChanged.connect(self._passe_stufe_an)
         self.fest.toggled.connect(self._beginne_fest)
@@ -318,7 +339,7 @@ class Farbdialog(_Dialog):
             band = Toleranzband(
                 self.ziel.value(), self.unter.value(), self.ueber.value(), self.farbe.farbe,
                 self.farbe_unter.farbe if daneben else None,
-                self.farbe_ueber.farbe if daneben else None,
+                self.farbe_ueber.farbe if daneben else None, self.bezug.currentData(),
             )  # fmt: skip
         ziel, linien = self.zielbereich.isChecked(), self.linien.isChecked()
         if ziel and not (self.mindestens.isChecked() or self.hoechstens.isChecked()):
@@ -402,6 +423,7 @@ class Farbdialog(_Dialog):
         self.linienwerte.setEnabled(self.linien.isChecked())
         self.ziel_von.setEnabled(self.mindestens.isChecked())
         self.ziel_bis.setEnabled(self.hoechstens.isChecked())
+        self.ziel.setVisible(self.bezug.currentData() is None)
         # Kinder einer Gruppe ohne Haken schaltet Qt selbst aus
         for knopf in (self.farbe_unter, self.farbe_ueber):
             knopf.setEnabled(self.ausserhalb.isChecked())
